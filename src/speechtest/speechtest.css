@@ -1,0 +1,38 @@
+/* speech-test screen; colours come from the app's own variables */
+.st-intro { font-size: 18px; line-height: 1.45; margin: 0 0 14px; }
+.st-field { display: block; font-weight: 700; margin: 0 0 12px; }
+.st-field input, .st-type { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px; font-size: 18px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+.st-sim { background: var(--amber2); color: var(--amber); border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; font-size: 16px; }
+.st-main, .st-second, .st-pick { display: block; width: 100%; box-sizing: border-box; min-height: 52px; padding: 12px 16px; font-size: 18px; font-weight: 700; border-radius: 14px; margin: 10px 0 0; }
+.st-main { background: var(--green); color: #fff; }
+.st-second, .st-pick { background: var(--card); color: var(--green); border: 2px solid var(--green); }
+.st-pick.on { background: var(--green2); border-width: 3px; }
+.st-row { display: flex; gap: 10px; }
+.st-row > button { flex: 1; }
+.st-link { background: none; color: var(--green); font-weight: 700; font-size: 18px; padding: 14px 0; text-decoration: underline; }
+.st-count { margin: 4px 0 6px; font-weight: 700; color: var(--muted); }
+.st-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-bottom: 14px; }
+.st-bar span { display: block; height: 100%; background: var(--green); }
+.st-lbl { margin: 14px 0 4px; color: var(--muted); font-weight: 700; }
+.st-say { font-size: 30px; line-height: 1.3; font-weight: 800; margin: 0 0 14px; padding: 16px; background: var(--card); border: 2px solid var(--line); border-radius: 14px; }
+.st-mic { display: block; width: 100%; min-height: 84px; font-size: 22px; font-weight: 800; background: var(--green); color: #fff; border-radius: 42px; margin-top: 8px; }
+.st-live { margin-top: 8px; }
+.st-listening { font-weight: 800; font-size: 20px; color: var(--green); margin: 0 0 6px; }
+.st-words { min-height: 40px; font-size: 24px; margin: 0; }
+.st-problem { background: var(--amber2); color: var(--amber); border-radius: 12px; padding: 12px; margin-top: 12px; font-size: 17px; }
+.st-problem p { margin: 0 0 4px; font-weight: 700; }
+.st-heardbig { font-size: 26px; line-height: 1.3; margin: 0 0 6px; word-break: break-word; }
+.st-others { color: var(--muted); font-size: 16px; margin: 0 0 8px; word-break: break-word; }
+.st-verdict { font-size: 22px; font-weight: 800; margin: 8px 0; padding: 10px 12px; border-radius: 12px; }
+.st-verdict.st-ok { background: var(--green2); color: var(--green); }
+.st-verdict.st-miss { background: var(--red2); color: var(--red); }
+.st-tally { font-size: 24px; font-weight: 800; margin: 6px 0 12px; }
+.st-note { background: var(--green2); color: var(--green); border-radius: 12px; padding: 10px 12px; font-weight: 700; }
+.st-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.st-list li { display: grid; grid-template-columns: 28px 1fr; gap: 0 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.st-list .st-mark { grid-row: span 3; font-size: 22px; font-weight: 800; }
+.st-list .st-ok .st-mark { color: var(--green); }
+.st-list .st-miss .st-mark { color: var(--red); }
+.st-phrase { font-weight: 700; font-size: 17px; }
+.st-heard { color: var(--muted); font-size: 16px; word-break: break-word; }
+.st-alt { color: var(--amber); font-size: 15px; }
