@@ -1,19 +1,35 @@
-const CACHE = 'sangha-bol-v2';
+// Bump VERSION when this file or the app shell changes; old caches are deleted on activate.
+const VERSION = '4';
+const CACHE = 'sangha-bol-v' + VERSION;
+const SHELL = ['/', '/manifest.webmanifest', '/icon.svg'];
+
+// keep the page and its script and style files, so the first visit also works offline
+async function precache() {
+  const c = await caches.open(CACHE);
+  await c.addAll(SHELL);
+  const html = await (await fetch('/')).text();
+  const files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+  await Promise.all(files.map((f) => c.add(f).catch(() => {})));
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg'])));
+  e.waitUntil(precache().catch(() => {}));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ));
-// network first so a new deploy shows up; the cache answers when there is no signal
+// network first so a new deploy shows up; the cache answers when there is no signal.
+// Pages are kept by path only, so ?screen=... and other query variants do not pile up as separate copies.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  if (url.origin !== location.origin) return;
+  const key = url.pathname;
   e.respondWith(
     fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
       return res;
-    }).catch(() => caches.match(e.request).then((hit) => hit || caches.match('/')))
+    }).catch(() => caches.match(key).then((hit) => hit || caches.match('/')))
   );
 });
