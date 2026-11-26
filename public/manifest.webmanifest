@@ -1,0 +1,9 @@
+{
+  "name": "Sangha Bol",
+  "short_name": "Sangha Bol",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fffaf0",
+  "theme_color": "#1b5e20",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
