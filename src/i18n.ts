@@ -14,8 +14,8 @@ const L = {
   rate: ['వడ్డీ రేటు (నెలకు)', 'ब्याज दर (महीना)', 'Rate a month'],
   absenceFine: ['గైర్హాజరు జరిమానా', 'गैरहाज़िरी जुर्माना', 'Absence fine'],
   done: ['పూర్తి', 'पूरा', 'Done'],
-  start: ['మీటింగ్ మొదలు పెట్టు', 'मीटिंग शुरू करो', 'Start meeting'],
-  resume: ['మీటింగ్ కొనసాగించు', 'मीटिंग जारी रखें', 'Resume meeting'],
+  start: ['మీటింగ్ మొదలుపెట్టండి', 'मीटिंग शुरू करें', 'Start meeting'],
+  resume: ['మీటింగ్ కొనసాగించండి', 'मीटिंग जारी रखें', 'Resume meeting'],
   past: ['గత మీటింగ్‌లు', 'पिछली मीटिंग', 'Past meetings'],
   settings: ['సెట్టింగ్స్', 'सेटिंग्स', 'Settings'],
   records: ['రికార్డులు', 'रिकॉर्ड', 'Records'],
@@ -23,7 +23,7 @@ const L = {
   rollcall: ['హాజరు', 'हाज़िरी', 'Roll call'],
   present: ['ఉన్నారు', 'हाज़िर', 'Present'],
   absent: ['రాలేదు', 'गैरहाज़िर', 'Absent'],
-  repeat: ['మళ్ళీ చెప్పు', 'फिर से', 'Repeat'],
+  repeat: ['మళ్ళీ చెప్పండి', 'फिर से बोलें', 'Repeat'],
   next: ['తర్వాతి', 'अगला', 'Next'],
   talk: ['నొక్కి మాట్లాడండి', 'दबाकर बोलें', 'Tap to talk'],
   listening: ['వింటున్నాను…', 'सुन रहे हैं…', 'Listening…'],
@@ -40,43 +40,45 @@ const L = {
   amount: ['మొత్తం', 'राशि', 'Amount'],
   purpose: ['దేనికోసం', 'किस लिए', 'Purpose'],
   months: ['నెలలు', 'महीने', 'Months'],
-  given: ['ఇవ్వండి', 'दे दो', 'Give'],
+  given: ['ఇవ్వండి', 'दें', 'Give'],
   nextMonth: ['వచ్చే నెల', 'अगले महीने', 'Next month'],
-  refuse: ['వద్దు', 'मत दो', 'No'],
+  refuse: ['వద్దు', 'न दें', "Don't give"],
   close: ['మీటింగ్ ముగింపు', 'मीटिंग खत्म', 'Close meeting'],
   presentCount: ['హాజరు', 'हाज़िर', 'Present'],
   principal: ['అసలు', 'मूलधन', 'Principal'],
   fines: ['జరిమానాలు', 'जुर्माने', 'Fines'],
   loansGiven: ['ఇచ్చిన అప్పులు', 'दिए कर्ज़', 'Loans given'],
-  cash: ['బ్యాంకులో వేయాల్సింది', 'जमा करने को नकद', 'Cash to deposit'],
-  lock: ['సరే, లాక్ చేయి', 'हाँ, लॉक करें', 'Yes, lock'],
-  locked: ['లాక్ అయింది', 'लॉक', 'Locked'],
+  cash: ['బ్యాంకులో వేయాల్సింది', 'बैंक में जमा करने की नकद', 'Cash to deposit'],
+  lock: ['సరే, లాక్ చేయండి', 'हाँ, लॉक करें', 'Yes, lock'],
+  locked: ['లాక్ అయింది', 'लॉक हो गया', 'Locked'],
   passbook: ['పాస్‌బుక్', 'पासबुक', 'Passbook'],
   minutes: ['మినిట్స్', 'कार्यवृत्त', 'Minutes'],
-  sendFile: ['ఫైల్ పంపు', 'फ़ाइल भेजो', 'Send file'],
+  sendFile: ['ఫైల్ పంపండి', 'फ़ाइल भेजें', 'Send file'],
   savingsTotal: ['మొత్తం పొదుపు', 'कुल बचत', 'Total savings'],
   loanLeft: ['మిగిలిన అప్పు', 'बाकी कर्ज़', 'Loan left'],
   play: ['వినండి', 'सुनें', 'Play'],
   typed: ['టైప్ చేశారు', 'टाइप किया', 'typed'],
   confirmBig: ['ఇది చాలా ఎక్కువ. సరేనా?', 'यह बहुत ज़्यादा है। ठीक है?', 'This is very high. Confirm?'],
   done1: ['అయిపోయింది', 'हो गया', 'Already done'],
-  correct: ['సరిచేయి', 'सुधारें', 'Correct it'],
+  correct: ['సరిచేయండి', 'सुधारें', 'Correct it'],
   home: ['హోమ్', 'होम', 'Home'],
   sample: ['నమూనా సంఘం', 'नमूना समूह', 'Load sample group'],
   synonyms: ['పద జాబితా (పదం = అర్థం)', 'शब्द सूची (शब्द = अर्थ)', 'Synonym list (word = meaning)'],
   save: ['సేవ్', 'सेव', 'Save'],
   meeting: ['మీటింగ్', 'मीटिंग', 'Meeting'],
-  withdraw: ['బ్యాంకు నుంచి తీసుకోవాల్సింది', 'बैंक से निकालने को', 'Cash to withdraw'],
+  withdraw: ['బ్యాంకు నుంచి తీసుకోవాల్సింది', 'बैंक से निकालने की नकद', 'Cash to withdraw'],
   banNetwork: ['సిగ్నల్ లేదు: కీప్యాడ్ మోడ్', 'सिग्नल नहीं: कीपैड मोड', 'No signal: keypad mode'],
   banMic: ['మైక్ బ్లాక్ అయింది: కీప్యాడ్ లేదా టైపింగ్ వాడండి', 'माइक बंद है: कीपैड या टाइपिंग इस्तेमाल करें', 'Microphone blocked: use the keypad or typing'],
-  banUnsupported: ['ఈ బ్రౌజర్‌లో మాట గుర్తింపు లేదు. Chrome లేదా Edge వాడండి. కీప్యాడ్, టైపింగ్ పనిచేస్తాయి', 'इस ब्राउज़र में आवाज़ पहचान नहीं है। Chrome या Edge इस्तेमाल करें। कीपैड और टाइपिंग चलेंगे', 'Speech not supported in this browser. Use Chrome or Edge. Keypad and typing still work'],
+  banUnsupported: ['ఈ బ్రౌజర్‌లో మాట గుర్తింపు లేదు. Chrome లేదా Edge వాడండి. కీప్యాడ్, టైపింగ్ పనిచేస్తాయి',
+    'इस ब्राउज़र में आवाज़ पहचान नहीं है। Chrome या Edge इस्तेमाल करें। कीपैड और टाइपिंग चलेंगे',
+    'Speech not supported in this browser. Use Chrome or Edge. Keypad and typing still work'],
   banStorage: ['స్టోరేజ్ నిండింది: ఇప్పుడే ఫైల్ పంపండి', 'स्टोरेज भरा है: अभी फ़ाइल भेजें', 'Storage full: export now'],
   banNoVoice: ['ఈ భాషకు వాయిస్ లేదు, పెద్ద అంకెలు చూడండి', 'इस भाषा की आवाज़ नहीं है, बड़े अंक देखें', 'No voice for this language, read the big numbers'],
   banTampered: ['మీటింగ్ బయట రికార్డులు మారాయి', 'मीटिंग के बाहर रिकॉर्ड बदले गए', 'Records changed outside a meeting'],
   typeBox: ['మాట్లాడే బదులు టైప్ చేయండి', 'बोलने की जगह टाइप करें', 'Type instead of speaking'],
   dueHint: ['"సరే" అంటే అన్నీ రావాల్సినంత', '"हाँ" बोलें तो सब देय अनुसार', 'Say "sare" for everything as due'],
   demoTools: ['డెమో సాధనాలు', 'डेमो टूल', 'Demo tools'],
-  tamper: ['సేవ్ అయిన ఒక అమౌంట్ చేతితో మార్చు', 'सेव की गई एक राशि हाथ से बदलें', 'Edit one saved amount by hand'],
+  tamper: ['సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి', 'सेव की गई एक राशि हाथ से बदलें', 'Edit one saved amount by hand'],
   tamperNone: ['ముందు ఒక సభ్యుని ఎంట్రీ సేవ్ చేయండి', 'पहले एक सदस्य की एंट्री सेव करें', 'Save one member entry first'],
   resetSample: ['నమూనా డేటా రీసెట్', 'नमूना डेटा रीसेट', 'Reset sample data'],
   pendingExport: ['సిగ్నల్ వచ్చాక పంపుతాం', 'सिग्नल आने पर भेजेंगे', 'Will send when signal returns'],
@@ -86,6 +88,9 @@ const L = {
   corrected: ['సరిచేసిన ఎంట్రీ, అసలు రికార్డులో ఉంది', 'सुधारी गई एंट्री, मूल रिकॉर्ड में है', 'Corrected entry, the original stays in the record'],
   loanPrompt: ['అప్పు కావాల్సిన వారి పేరు చెప్పండి. అయిపోతే "తర్వాతి"', 'जिसे कर्ज़ चाहिए उसका नाम बोलें। हो गया तो "अगला"', 'Say the name of who wants a loan. When done, say "next"'],
   loanSpoken: ['ఎవరికి అప్పు?', 'किसे कर्ज़?', 'Who wants a loan?'],
+  whichOne: ['ఏది?', 'कौन सा?', 'Which one?'],
+  voiceHi: ['హిందీ వాయిస్ వాడండి', 'हिंदी आवाज़ इस्तेमाल करें', 'Use the Hindi voice'],
+  voiceEn: ['ఇంగ్లీష్ వాయిస్ వాడండి', 'अंग्रेज़ी आवाज़ इस्तेमाल करें', 'Use the English voice'],
 } satisfies Record<string, [string, string, string]>;
 
 /**
@@ -94,7 +99,7 @@ const L = {
  */
 const H = {
   start: ['మీటింగ్ మొదలు పెట్టు', 'मीटिंग शुरू करो', 'start meeting'],
-  roll: ['ఉన్నాను / రాలేదు', 'हाज़िर / गैरहाजिर', 'present / absent'],
+  roll: ['ఉన్నాను / రాలేదు', 'हाज़िर / गैरहाज़िर', 'present / absent'],
   yes: ['సరే', 'हाँ', 'yes'],
   turn: ['పొదుపు వంద, వాయిదా వెయ్యి, వడ్డీ డెబ్బై', 'बचत सौ, किस्त हज़ार, ब्याज सत्तर', 'savings 100 instalment 1000 interest 70'],
   next: ['తర్వాతి', 'अगला', 'next'],
@@ -118,6 +123,26 @@ export const hint = (k: HintKey, lang: Lang) => H[k][IDX[lang]];
 export const HINT_KEYS = Object.keys(H) as HintKey[];
 /** A hint as a button label, in quotes. */
 export const quoted = (k: HintKey, lang: Lang) => `"${hint(k, lang)}"`;
+
+const PURPOSE_NAMES: Record<string, Texts> = {
+  goats: { te: 'మేకలు', hi: 'बकरी', en: 'goats' },
+  buffalo: { te: 'గేదెలు', hi: 'भैंस', en: 'buffalo' },
+  education: { te: 'చదువు', hi: 'पढ़ाई', en: 'education' },
+  medical: { te: 'వైద్యం', hi: 'इलाज', en: 'medical' },
+  wedding: { te: 'పెళ్లి', hi: 'शादी', en: 'wedding' },
+  business: { te: 'వ్యాపారం', hi: 'व्यापार', en: 'business' },
+  farming: { te: 'వ్యవసాయం', hi: 'खेती', en: 'farming' },
+  cow: { te: 'ఆవు', hi: 'गाय', en: 'cow' },
+};
+/** A loan purpose in the group's language; a word the parser did not know is shown as it was said. */
+export const purposeName = (p: string, lang: Lang) => PURPOSE_NAMES[p]?.[lang] ?? p;
+
+const DECISION_NAMES: Record<string, Texts> = {
+  given: { te: 'ఇచ్చారు', hi: 'दिया गया', en: 'Given' },
+  next_month: { te: 'వచ్చే నెల', hi: 'अगले महीने', en: 'Next month' },
+  refused: { te: 'ఇవ్వలేదు', hi: 'नहीं दिया', en: 'Not given' },
+};
+export const decisionName = (d: string, lang: Lang) => DECISION_NAMES[d]?.[lang] ?? d;
 
 export const inr = (n: number) => n.toLocaleString('en-IN');
 
@@ -176,7 +201,8 @@ export const say = {
   totals: (x: Totals): Texts => ({
     te: `హాజరు ${x.present}. పొదుపు ${inr(x.savings)}. అసలు ${inr(x.principal)}. వడ్డీ ${inr(x.interest)}. జరిమానాలు ${inr(x.fines)}. ఇచ్చిన అప్పులు ${inr(x.loansGiven)}. ${cashLine(x.cash, 'te')}.`,
     hi: `हाज़िर ${x.present}। बचत ${inr(x.savings)}। मूलधन ${inr(x.principal)}। ब्याज ${inr(x.interest)}। जुर्माने ${inr(x.fines)}। दिए कर्ज़ ${inr(x.loansGiven)}। ${cashLine(x.cash, 'hi')}।`,
-    en: `Present ${x.present}. Savings ${inr(x.savings)}. Principal ${inr(x.principal)}. Interest ${inr(x.interest)}. Fines ${inr(x.fines)}. Loans given ${inr(x.loansGiven)}. ${cashLine(x.cash, 'en')}.`,
+    en: `Present ${x.present}. Savings ${inr(x.savings)}. Principal ${inr(x.principal)}. Interest ${inr(x.interest)}. Fines ${inr(x.fines)}. Loans given ${inr(x.loansGiven)}. `
+      + `${cashLine(x.cash, 'en')}.`,
   }),
   closest: (names: string[]): Texts => ({ te: `మీరు ${names.join(', ')} అన్నారా?`, hi: `क्या आपने ${names.join(', ')} कहा?`, en: `Did you mean ${names.join(', ')}?` }),
   exportNow: (): Texts => ({ te: 'ఇప్పుడే ఫైల్ పంపండి', hi: 'अभी फ़ाइल भेजें', en: 'Export now' }),
