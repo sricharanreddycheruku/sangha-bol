@@ -11,5 +11,5 @@ export function sampleGroup(): Group {
     id: 'm' + (i + 1), name, code: 'M' + String(i + 1).padStart(2, '0'),
     openingSavings: s, openingLoan: l, instalment: l ? (name === 'Lakshmi' ? 1000 : Math.round(l / 10 / 10) * 10) : 0,
   }));
-  return { name: 'Sri Lakshmi Podupu Sangham', lang: 'te', savingsAmount: 100, rate: 0.01, absenceFine: 0, members };
+  return { name: 'Sri Lakshmi Podupu Sangham', lang: 'te', savingsAmount: 100, rate: 0.01, absenceFine: 0, members, sample: true };
 }

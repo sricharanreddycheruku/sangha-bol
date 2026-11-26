@@ -1,0 +1,27 @@
+// The scripted sample meeting for "Play sample meeting" (Home > Settings > Demo tools, or ?play).
+// Each line is typed into the same path as speech; wait is the pause after it in ms.
+export interface PlayStep { say: string; wait: number }
+
+const SLOW = 1500, FAST = 450;
+const s = (say: string, wait = SLOW): PlayStep => ({ say, wait });
+
+export const PLAY_SCRIPT: PlayStep[] = [
+  s('meeting modalu pettu'),
+  // roll call, 12 members in the order of the sample group: Rani and Mary are absent
+  ...['unnanu', 'unnanu', 'unnanu'].map((x) => s(x)),
+  ...['unnanu', 'unnanu', 'unnanu', 'unnanu', 'unnanu', 'raaledu', 'raaledu', 'unnanu', 'unnanu'].map((x) => s(x, FAST)),
+  // Saraswathi: everything as due
+  s('sare'), s('sare'), s('tarvati'),
+  // Lakshmi: amounts said, then one correction
+  s('podupu vanda, vaayida veyyi, vaddi debbai', 2000), s('sare'), s('vanda kaadu, rendu vandalu', 2200), s('sare'), s('tarvati'),
+  // Padma: savings 50 is short, the read-back says how much
+  s('podupu yabhai, vaayida 500, vaddi 50', 3000), s('sare'), s('tarvati'),
+  // Ramanamma says only savings; the instalment and interest are filled with what is due
+  s('podupu yabhai', 2500), s('sare'), s('tarvati'),
+  // the other six turns, filled fast
+  ...Array.from({ length: 6 }, () => [s('sare', FAST), s('sare', FAST), s('tarvati', FAST)]).flat(),
+  // loan to Venkayamma
+  s('appulu'), s('Venkayamma'), s('naaku padi vela appu kavali, mekala kosam', 2000), s('padi nelalu'), s('ivvandi', 1800), s('tarvati', 2500),
+  // close: cash to withdraw, lock, then Records
+  s('sare', 2500),
+];
