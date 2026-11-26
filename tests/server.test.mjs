@@ -1,0 +1,29 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { spawn } from 'node:child_process';
+import { connect } from 'node:net';
+
+const port = 18931;
+let child;
+
+// raw request, so the bad path reaches the server unchanged
+const raw = (path) => new Promise((resolve, reject) => {
+  const s = connect(port, '127.0.0.1', () => s.write(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
+  let out = '';
+  s.on('data', (d) => (out += d));
+  s.on('end', () => resolve(out));
+  s.on('error', reject);
+});
+
+beforeAll(async () => {
+  child = spawn('node', ['server.mjs'], { env: { ...process.env, PORT: String(port) }, stdio: 'pipe' });
+  await new Promise((r) => child.stdout.once('data', r));
+});
+afterAll(() => { child.kill(); });
+
+describe('static server', () => {
+  it('answers a bad URL with 400 and keeps running', async () => {
+    expect(await raw('/%E0%A4%A')).toMatch(/^HTTP\/1.1 400/);
+    expect(child.exitCode).toBeNull();
+    expect(await raw('/')).toMatch(/^HTTP\/1.1 (200|404)/);
+  });
+});
