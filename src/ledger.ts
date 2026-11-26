@@ -9,6 +9,8 @@ export interface MemberDef {
 export interface Group {
   name: string; lang: Lang; savingsAmount: number; rate: number; absenceFine: number;
   members: MemberDef[];
+  /** true only for the built-in sample group */
+  sample?: boolean;
 }
 export interface MemberState { savingsTotal: number; loanOutstanding: number; instalment: number }
 
@@ -27,19 +29,31 @@ export interface Expected { savings: number; instalment: number; interest: numbe
 
 export const round10 = (n: number) => Math.round(n / 10) * 10;
 
+/** What the member still owes on her loan; never below zero. */
+export const owedOf = (m: MemberState) => Math.max(0, m.loanOutstanding);
+
 export function expectedFor(g: Group, m: MemberState): Expected {
+  const owed = owedOf(m);
   return {
     savings: g.savingsAmount,
-    interest: Math.round(m.loanOutstanding * g.rate),
-    instalment: Math.min(m.instalment, m.loanOutstanding),
+    interest: Math.round(owed * g.rate),
+    instalment: Math.max(0, Math.min(m.instalment, owed)),
     fine: 0,
   };
 }
 
-export type Flag = 'savings_short' | 'instalment_short' | 'instalment_missed' | 'interest_off_rate' | 'absent_unpaid' | 'typed' | 'out_of_range';
+/** Principal that reduces the loan. A turn can carry more cash than is owed; the extra is flagged, not applied. */
+export const appliedOf = (v: { principal?: unknown; applied?: unknown }) => Number(v.applied ?? v.principal) || 0;
 
-export function flagsFor(exp: Expected, v: TurnValues): Flag[] {
+/** A loan needs an amount above zero and at least one month. */
+export const loanOk = (amount: number, months: number) => Number.isFinite(amount) && Number.isFinite(months) && amount > 0 && months >= 1;
+
+export type Flag = 'savings_short' | 'instalment_short' | 'instalment_missed' | 'interest_off_rate' | 'absent_unpaid' | 'typed' | 'out_of_range' | 'overpaid';
+
+/** owed: the loan balance before this turn. When given, paying more than that is flagged. */
+export function flagsFor(exp: Expected, v: TurnValues, owed?: number): Flag[] {
   const f: Flag[] = [];
+  if (owed !== undefined && v.principal > owed) f.push('overpaid');
   if (v.savings < exp.savings) f.push('savings_short');
   if (exp.instalment > 0 && v.principal === 0) f.push('instalment_missed');
   else if (v.principal < exp.instalment) f.push('instalment_short');
@@ -53,10 +67,12 @@ export function outOfRange(value: number, expected: number): boolean {
 }
 
 export function commitTurn(m: MemberState, v: TurnValues): MemberState {
-  return { ...m, savingsTotal: m.savingsTotal + v.savings, loanOutstanding: m.loanOutstanding - v.principal };
+  const applied = Math.min(appliedOf(v), owedOf(m));
+  return { ...m, savingsTotal: m.savingsTotal + v.savings, loanOutstanding: m.loanOutstanding - applied };
 }
 
 export function giveLoan(m: MemberState, amount: number, months: number): MemberState {
+  if (!loanOk(amount, months)) return m;
   return { ...m, loanOutstanding: m.loanOutstanding + amount, instalment: round10(amount / months) };
 }
 
@@ -94,6 +110,8 @@ export function replay(g: Group, log: Entry[]) {
   for (const m of g.members) members[m.id] = { savingsTotal: m.openingSavings, loanOutstanding: m.openingLoan, instalment: m.instalment };
   const eff = new Set(effective(log).map((e) => e.id));
   const byId = new Map(log.map((e) => [e.id, e]));
+  // principal each turn really took off the loan, so a correction gives back exactly that
+  const applied = new Map<string, number>();
   const meetings: MeetingView[] = [];
   const mv = (id: string) => meetings.find((x) => x.id === id)!;
 
@@ -104,14 +122,18 @@ export function replay(g: Group, log: Entry[]) {
     }
     const M = mv(e.meetingId);
     if (!M) continue;
+    // an entry for a member who is not in the group (edited data) is left out
+    if (e.member && !members[e.member]) continue;
     if (e.type === 'attendance' && e.member) M.attendance[e.member] = e.values.status as 'present' | 'absent';
     if (e.type === 'turn' && e.member) {
       let st = members[e.member];
       if (e.corrects) {
         const old = byId.get(e.corrects);
-        if (old) st = undoTurn(st, old.values as unknown as TurnValues);
+        if (old) st = undoTurn(st, old.values as unknown as TurnValues, applied.get(old.id));
       }
-      members[e.member] = commitTurn(st, e.values as unknown as TurnValues);
+      const tv = e.values as unknown as TurnValues;
+      applied.set(e.id, Math.min(appliedOf(tv), owedOf(st)));
+      members[e.member] = commitTurn(st, tv);
       if (eff.has(e.id)) M.turns[e.member] = e;
     }
     if (e.type === 'loan' && e.member && e.values.decision === 'given') {
@@ -124,8 +146,8 @@ export function replay(g: Group, log: Entry[]) {
   return { members, meetings };
 }
 
-function undoTurn(m: MemberState, v: TurnValues): MemberState {
-  return { ...m, savingsTotal: m.savingsTotal - v.savings, loanOutstanding: m.loanOutstanding + v.principal };
+function undoTurn(m: MemberState, v: TurnValues, applied = appliedOf(v)): MemberState {
+  return { ...m, savingsTotal: m.savingsTotal - v.savings, loanOutstanding: m.loanOutstanding + applied };
 }
 
 const zero = (): Totals => ({ present: 0, savings: 0, principal: 0, interest: 0, fines: 0, loansGiven: 0, cash: 0 });
@@ -147,9 +169,11 @@ export function absentUnpaid(M: MeetingView): string[] {
   return Object.entries(M.attendance).filter(([id, s]) => s === 'absent' && !M.turns[id]).map(([id]) => id);
 }
 
-const esc = (s: unknown) => {
-  const t = String(s ?? '');
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+/** A text cell starting with = + - @ would run as a formula in a spreadsheet, so it gets a leading quote. Numbers stay as they are. */
+export const csvCell = (s: unknown) => {
+  let t = String(s ?? '');
+  if (typeof s === 'string' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
 
 /** One CSV row per member for LokOS entry. */
@@ -165,7 +189,7 @@ export function toCSV(g: Group, M: MeetingView, chainOk: boolean): string {
     if (unpaid.has(m.id)) flags.push('absent_unpaid');
     if (!chainOk) flags.push('records_changed');
     rows.push([g.name, M.date, m.name, m.code, M.attendance[m.id] ?? '', v.savings ?? 0, v.principal ?? 0, v.interest ?? 0, v.fine ?? 0,
-      loan ? loan.values.amount : 0, loan ? loan.values.purpose : '', flags.join(' ')].map(esc).join(','));
+      loan ? loan.values.amount : 0, loan ? loan.values.purpose : '', flags.join(' ')].map(csvCell).join(','));
   }
   return rows.join('\n') + '\n';
 }

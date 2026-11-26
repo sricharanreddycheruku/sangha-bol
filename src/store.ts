@@ -30,12 +30,19 @@ export async function loadAll() {
 export const putKV = async (k: string, v: unknown) => guard((await db()).put('kv', v, k));
 export const delKV = async (k: string) => (await db()).delete('kv', k);
 export const appendLog = async (e: Entry) => guard((await db()).add('log', e));
-export async function replaceAll(group: Group, log: Entry[]) {
+/** Key that holds the real books while the sample meeting runs. */
+export const DEMO_BACKUP = 'demoBackup';
+
+/** Swap the books in one transaction. clearDemo also drops the books set aside for the sample meeting (a restore must win over them). */
+export async function replaceAll(group: Group, log: Entry[], clearDemo = false) {
   const d = await db();
-  await d.clear('log');
-  for (const e of log) await d.add('log', e);
-  await d.put('kv', group, 'group');
-  await d.delete('kv', 'session');
+  const tx = d.transaction(['kv', 'log'], 'readwrite');
+  await tx.objectStore('log').clear();
+  for (const e of log) await tx.objectStore('log').add(e);
+  await tx.objectStore('kv').put(group, 'group');
+  await tx.objectStore('kv').delete('session');
+  if (clearDemo) await tx.objectStore('kv').delete(DEMO_BACKUP);
+  await tx.done;
 }
 
 /** Demo only: change one saved amount without re-hashing, as someone editing the phone data would. */

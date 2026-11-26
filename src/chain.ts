@@ -1,4 +1,4 @@
-import type { Entry } from './ledger';
+import type { Entry, Group } from './ledger';
 
 export const GENESIS = '0'.repeat(64);
 
@@ -37,4 +37,32 @@ export async function verifyChain(log: Entry[]): Promise<{ ok: boolean; brokenAt
     prev = hash;
   }
   return { ok: true, brokenAt: -1 };
+}
+
+/**
+ * Fingerprint of the group setup (names, opening balances, rate, fines). The display language is left out
+ * because it can be changed any time. Each meeting-start entry carries it, so the chain covers the setup.
+ */
+export function groupDigest(g: Group): Promise<string> {
+  const { lang: _lang, ...setup } = g;
+  return sha256(canonical(setup));
+}
+
+export interface BooksCheck {
+  ok: boolean;
+  /** entry number where the chain breaks, -1 when it holds */
+  brokenAt: number;
+  /** a meeting-start entry holds a different setup fingerprint than the saved group */
+  groupChanged: boolean;
+  /** at least one meeting started on a version that fingerprints the setup; older books are not covered */
+  groupCovered: boolean;
+}
+
+/** Chain check plus the group-setup check. ok is false when either fails. */
+export async function verifyBooks(group: Group, log: Entry[]): Promise<BooksCheck> {
+  const chain = await verifyChain(log);
+  const starts = log.filter((e) => e.type === 'start' && typeof e.values.groupHash === 'string');
+  const digest = await groupDigest(group);
+  const groupChanged = starts.some((e) => e.values.groupHash !== digest);
+  return { ok: chain.ok && !groupChanged, brokenAt: chain.brokenAt, groupChanged, groupCovered: starts.length > 0 };
 }
