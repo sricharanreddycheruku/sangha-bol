@@ -1,0 +1,22 @@
+.rp .rp-bar { display: grid; grid-template-columns: 92px 1fr 44px; gap: 8px; align-items: center; margin: 6px 0; font-size: 15px; }
+.rp .rp-bar b { text-align: right; }
+.rp .rp-track { background: var(--green2); border-radius: 8px; height: 12px; overflow: hidden; }
+.rp .rp-track i { display: block; height: 100%; background: var(--green); }
+.rp .rp-risk { margin-top: 10px; }
+.rp .rp-risk.bad { border-color: var(--red); background: var(--red2); }
+.rp .rp-loans { font-size: 15px; }
+.rp .rp-loans td, .rp .rp-loans th { vertical-align: top; }
+.rp .rp-loans small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.rp .rp-loans td:nth-child(n+2), .rp .rp-loans th:nth-child(n+2) { text-align: right; white-space: nowrap; }
+.rp .rp-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--green2); color: var(--green); font-size: 12px; font-style: normal; font-weight: 700; }
+.rp .rp-bad { color: var(--red); font-weight: 800; }
+.rp .rp-text { white-space: pre-wrap; font-size: 16px; }
+.rp .rp-err { border-radius: 12px; margin: 8px 0; }
+.rp .rp-confirm { border-color: var(--amber); background: var(--amber2); margin: 8px 0; }
+.rp .rp-foot { margin: 14px 0; font-size: 14px; }
+
+@media print {
+  .modebar, .sim, .banner, .rp > :not(.rp-print) { display: none !important; }
+  .rp .rp-text { border: 0; font-size: 14pt; line-height: 1.6; }
+}
+.rp .rp-scroll { overflow-x: auto; }

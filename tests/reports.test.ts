@@ -1,0 +1,154 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it, vi } from 'vitest';
+import { seal } from '../src/chain';
+import { expectedFor, replay, type Entry, type Group } from '../src/ledger';
+import { sampleGroup } from '../src/sample';
+import { loadAll } from '../src/store';
+import { loanBook } from '../src/reports/loans';
+import { groupHealth } from '../src/reports/health';
+import { minutes, shareText } from '../src/reports/minutes';
+import { BackupError, parseBackup, restoreBackup } from '../src/reports/restore';
+
+const g: Group = sampleGroup();
+const id = (name: string) => g.members.find((m) => m.name === name)!.id;
+const base = { alternatives: [], chosenText: '', mode: 'voice' as const, corrects: null };
+
+interface Opts { absent?: string[]; pay?: Record<string, number>; loans?: [string, number, number][]; close?: boolean }
+
+/** Adds one meeting: everyone pays what is due unless `pay` says otherwise. */
+async function addMeeting(log: Entry[], mid: string, date: string, o: Opts = {}) {
+  const add = async (b: Omit<Entry, 'hash' | 'prevHash' | 'seq' | 'id' | 'time'>) => {
+    log.push(await seal(log, { ...b, id: 'e' + log.length, time: 't' + log.length }));
+  };
+  await add({ ...base, meetingId: mid, type: 'start', member: null, values: { date } });
+  const absent = new Set((o.absent ?? []).map(id));
+  for (const m of g.members) await add({ ...base, meetingId: mid, type: 'attendance', member: m.id, values: { status: absent.has(m.id) ? 'absent' : 'present' } });
+  for (const m of g.members.filter((x) => !absent.has(x.id))) {
+    const e = expectedFor(g, replay(g, log).members[m.id]);
+    const principal = o.pay?.[m.name] ?? e.instalment;
+    const interest = e.interest;
+    await add({ ...base, meetingId: mid, type: 'turn', member: m.id, values: { savings: e.savings, principal, interest, fine: 0, flags: [] } });
+  }
+  for (const [name, amount, months] of o.loans ?? []) {
+    await add({ ...base, meetingId: mid, type: 'loan', member: id(name), values: { amount, purpose: 'goats', months, decision: 'given', instalment: Math.round(amount / months / 10) * 10 } });
+  }
+  if (o.close !== false) await add({ ...base, meetingId: mid, type: 'close', member: null, values: {} });
+}
+
+async function twoMeetings() {
+  const log: Entry[] = [];
+  await addMeeting(log, 'M1', '2026-10-14', { pay: { Lakshmi: 600, Padma: 0 }, loans: [['Saraswathi', 1000, 10]] });
+  await addMeeting(log, 'M2', '2026-11-14', { absent: ['Padma'], pay: { Saraswathi: 1000 } });
+  return log;
+}
+
+describe('loan book', () => {
+  it('partial pay keeps the balance and the replay agrees', async () => {
+    const log = await twoMeetings();
+    const rows = loanBook(g, log);
+    const l = rows.find((r) => r.name === 'Lakshmi')!;
+    expect(l).toMatchObject({ principal: 7000, instalment: 1000, paid: 1600, balance: 5400, missed: 0, status: 'active' });
+    expect(l.interestDue).toBe(54);
+    expect(l.interestPaid).toBe(134);
+    for (const r of rows) expect(r.balance).toBe(replay(g, log).members[r.memberId].loanOutstanding);
+  });
+  it('a missed meeting and an absence both count as missed', async () => {
+    const rows = loanBook(g, await twoMeetings());
+    expect(rows.find((r) => r.name === 'Padma')).toMatchObject({ paid: 0, balance: 5000, missed: 2 });
+  });
+  it('closing early is told apart from closing on time', async () => {
+    const rows = loanBook(g, await twoMeetings());
+    expect(rows.find((r) => r.name === 'Saraswathi')).toMatchObject({ principal: 1000, months: 10, paid: 1000, balance: 0, status: 'closedEarly' });
+  });
+  it('members who never had a loan are not listed; an open meeting is not counted as missed', async () => {
+    const log: Entry[] = [];
+    await addMeeting(log, 'M1', '2026-10-14', { close: false, pay: { Padma: 0 } });
+    const rows = loanBook(g, log);
+    expect(rows.find((r) => r.name === 'Anjamma')).toBeUndefined();
+    expect(rows.find((r) => r.name === 'Padma')!.missed).toBe(0);
+  });
+});
+
+describe('group health', () => {
+  it('pool, outstanding, repayment, attendance, at-risk, cash', async () => {
+    const log = await twoMeetings();
+    const h = groupHealth(g, log);
+    const st = replay(g, log).members;
+    expect(h.savingsPool).toBe(Object.values(st).reduce((s, m) => s + m.savingsTotal, 0));
+    expect(h.loansOutstanding).toBe(Object.values(st).reduce((s, m) => s + m.loanOutstanding, 0));
+    expect(h.repaymentPct).toBe(Math.round((8300 / 9700) * 100));
+    expect(h.meetings.map((m) => m.attendancePct)).toEqual([100, 92]);
+    expect(h.atRisk).toEqual([{ memberId: id('Padma'), name: 'Padma', missed: 2 }]);
+    const { meetings } = replay(g, log);
+    expect(h.cashTotal).toBe(meetings[0].totals.cash + meetings[1].totals.cash);
+  });
+  it('no repayment rate before a meeting is closed', async () => {
+    const log: Entry[] = [];
+    await addMeeting(log, 'M1', '2026-10-14', { close: false });
+    expect(groupHealth(g, log).repaymentPct).toBeNull();
+  });
+});
+
+describe('minutes', () => {
+  it('lists present, totals, loans with months and rate, cash, chain status in te/hi/en', async () => {
+    const log = await twoMeetings();
+    const M1 = replay(g, log).meetings[0];
+    const en = minutes(g, M1, 'en');
+    expect(en).toContain('Present 12 of 12');
+    expect(en).toContain('Saraswathi: ₹1,000, 10 months, 1% interest a month (goats)');
+    expect(en).toContain('Cash deposited in bank');
+    expect(en).toContain('Records intact');
+    expect(minutes(g, M1, 'te')).toContain('10 నెలలు, నెలకు 1% వడ్డీ');
+    expect(minutes(g, M1, 'hi')).toContain('10 महीने, 1% प्रति माह ब्याज');
+    expect(minutes(g, M1, 'en', false)).toContain('Records were changed');
+    expect(minutes(g, replay(g, log).meetings[1], 'en')).toContain('Absent: Padma');
+  });
+  it('says withdrawn when the loans are bigger than the money coming in', async () => {
+    const log: Entry[] = [];
+    await addMeeting(log, 'M1', '2026-10-14', { loans: [['Anjamma', 90000, 10]] });
+    expect(minutes(g, replay(g, log).meetings[0], 'en')).toContain('Cash withdrawn from bank');
+  });
+});
+
+describe('share', () => {
+  it('uses Web Share when there is one, else the clipboard', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { share });
+    expect(await shareText('t', 'x')).toBe('shared');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    expect(await shareText('t', 'x')).toBe('copied');
+    expect(writeText).toHaveBeenCalledWith('x');
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('restore from backup', () => {
+  const file = (log: Entry[], extra = {}) => JSON.stringify({ group: g, log, chainOk: true, ...extra }, null, 1);
+
+  it('a valid backup parses and replaces the books', async () => {
+    const log = await twoMeetings();
+    const b = await parseBackup(file(log));
+    expect(b.log).toHaveLength(log.length);
+    await restoreBackup(b);
+    const now = await loadAll();
+    expect(now.group?.name).toBe(g.name);
+    expect(now.log.map((e) => e.hash)).toEqual(log.map((e) => e.hash));
+  });
+  it('a changed amount is refused and the entry number is reported', async () => {
+    const log = await twoMeetings();
+    const i = log.findIndex((e) => e.type === 'turn');
+    const bad = log.map((e, k) => (k === i ? { ...e, values: { ...e.values, savings: 9999 } } : e));
+    await expect(parseBackup(file(bad))).rejects.toMatchObject({ kind: 'tamper', brokenAt: i });
+  });
+  it('a removed entry breaks the chain', async () => {
+    const log = await twoMeetings();
+    const bad = log.filter((_, k) => k !== 5);
+    await expect(parseBackup(file(bad))).rejects.toBeInstanceOf(BackupError);
+  });
+  it('files that are not backups are refused as a bad file', async () => {
+    for (const text of ['not json', '{}', '[]', JSON.stringify({ group: g }), JSON.stringify({ group: { ...g, rate: 'x' }, log: [] }), JSON.stringify({ group: g, log: [{ id: 1 }] })]) {
+      await expect(parseBackup(text)).rejects.toMatchObject({ kind: 'file' });
+    }
+  });
+});

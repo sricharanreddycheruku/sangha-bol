@@ -1,0 +1,141 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { cashView, type Lang, type MeetingView } from '../ledger';
+import type { Ctx } from '../app/ctx';
+import { verifyBooks } from '../chain';
+import { inr } from '../i18n';
+import { groupHealth } from '../reports/health';
+import { loanBook } from '../reports/loans';
+import { minutes, shareText } from '../reports/minutes';
+import { BackupError, parseBackup, restoreBackup } from '../reports/restore';
+import { rt } from '../reports/strings';
+import '../reports/reports.css';
+
+const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिन्दी'], ['en', 'English']];
+
+export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings: MeetingView[]; onBack(): void }) {
+  const { group, log, lang } = ctx;
+  const health = useMemo(() => groupHealth(group, log), [group, log]);
+  const book = useMemo(() => loanBook(group, log), [group, log]);
+  const [chainOk, setChainOk] = useState(true);
+  useEffect(() => { verifyBooks(group, log).then((r) => setChainOk(r.ok)); }, [group, log]);
+
+  const [sel, setSel] = useState(meetings.filter((m) => m.locked).at(-1)?.id ?? meetings.at(-1)?.id ?? null);
+  const [mlang, setMlang] = useState<Lang>(lang);
+  const [note, setNote] = useState('');
+  const M = meetings.find((m) => m.id === sel);
+  const text = M ? minutes(group, M, mlang, chainOk) : '';
+
+  const share = async () => {
+    if (!M) return;
+    const r = await shareText(`${group.name} ${M.date}`, text);
+    setNote(r === 'copied' ? rt('copied', lang) : '');
+  };
+
+  // restore: pick a file, check it, ask, then replace
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<Awaited<ReturnType<typeof parseBackup>> | null>(null);
+  const [err, setErr] = useState('');
+  const pick = async (f: File | undefined) => {
+    setPending(null); setErr('');
+    if (!f) return;
+    try { setPending(await parseBackup(await f.text())); } catch (e) {
+      if (e instanceof BackupError && e.kind === 'tamper') setErr(`${rt('errTamper', lang)} (${rt('errAt', lang)} ${e.brokenAt + 1})`);
+      else if (e instanceof BackupError && e.kind === 'group') setErr(rt('errGroup', lang));
+      else setErr(rt('errFile', lang));
+    }
+    if (fileRef.current) fileRef.current.value = '';
+  };
+  const replace = async () => {
+    if (!pending) return;
+    await restoreBackup(pending);
+    location.assign(location.pathname);
+  };
+
+  const cash = cashView(health.cashTotal);
+  // the file picker sits low on the page: bring the answer into view
+  const answer = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (pending || err) answer.current?.scrollIntoView({ block: 'center' }); }, [pending, err]);
+  const repay = health.repaymentPct === null ? rt('repayNone', lang) : health.repaymentPct + '%';
+
+  return (
+    <section className="rp">
+      <button className="back" onClick={onBack}>← {rt('back', lang)}</button>
+      <h1>📊 {rt('title', lang)}</h1>
+
+      <h2>{rt('health', lang)}</h2>
+      <div className="grid2">
+        <div className="card"><div className="lbl">💰 {rt('pool', lang)}</div><div className="num sm">₹{inr(health.savingsPool)}</div></div>
+        <div className="card"><div className="lbl">🏦 {rt('outstanding', lang)}</div><div className="num sm">₹{inr(health.loansOutstanding)}</div></div>
+        <div className="card"><div className="lbl">↩ {rt('repay', lang)}</div><div className="num sm">{repay}</div></div>
+        <div className="card"><div className="lbl">🏧 {rt(cash.withdraw ? 'cashOut' : 'cashIn', lang)}</div><div className="num sm">₹{inr(cash.amount)}</div></div>
+      </div>
+      <div className="card">
+        <div className="lbl">👥 {rt('attendance', lang)}</div>
+        {health.meetings.length === 0 && <div className="muted">{rt('noMeeting', lang)}</div>}
+        {health.meetings.map((m) => (
+          <div key={m.id} className="rp-bar">
+            <span>{m.date}</span>
+            <span className="rp-track"><i style={{ width: m.attendancePct + '%' }} /></span>
+            <b>{m.attendancePct}%</b>
+          </div>
+        ))}
+      </div>
+      <div className={'card rp-risk' + (health.atRisk.length ? ' bad' : '')}>
+        <div className="lbl">⚠ {rt('atRisk', lang)}</div>
+        {health.atRisk.length === 0 ? <div className="muted">{rt('nobody', lang)}</div>
+          : health.atRisk.map((r) => <div key={r.memberId}><b>{r.name}</b> · {r.missed} {rt('missedN', lang)}</div>)}
+      </div>
+
+      <h2>📒 {rt('loanBook', lang)}</h2>
+      {book.length === 0 ? <div className="muted">{rt('noLoans', lang)}</div> : (
+        <div className="rp-scroll"><table className="mtable rp-loans">
+          <thead><tr><th>{rt('colName', lang)}</th><th>{rt('colPrincipal', lang)}</th><th>{rt('colPaid', lang)}</th><th>{rt('colBalance', lang)}</th><th>{rt('colMissed', lang)}</th></tr></thead>
+          <tbody>{book.map((r) => (
+            <tr key={r.memberId}>
+              <td>
+                <b>{r.name}</b>
+                {r.status !== 'active' && <em className="rp-chip">{rt(r.status === 'closed' ? 'statusClosed' : 'statusEarly', lang)}</em>}
+                <small>{r.months > 0 && `${r.months} ${rt('colMonths', lang)} · `}{rt('colInstalment', lang)} {inr(r.instalment)} · {rt('colInterest', lang)} {inr(r.interestDue)}</small>
+              </td>
+              <td>{inr(r.principal)}</td><td>{inr(r.paid)}</td><td><b>{inr(r.balance)}</b></td>
+              <td className={r.missed >= 2 ? 'rp-bad' : ''}>{r.missed}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+
+      <h2>📝 {rt('minutes', lang)}</h2>
+      {!M ? <div className="muted">{rt('noMeeting', lang)}</div> : (
+        <>
+          <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} onClick={() => setSel(x.id)}>{x.date}</button>)}</div>
+          <div className="row">{LANGS.map(([l, name]) => <button key={l} className={'pill' + (l === mlang ? ' on' : '')} onClick={() => setMlang(l)}>{name}</button>)}</div>
+          <div className="rp-print">
+            <div className="minutes rp-text">{text}</div>
+          </div>
+          <div className="row">
+            <button className="secondary" onClick={() => window.print()}>🖨 {rt('print', lang)}</button>
+            <button className="secondary" onClick={share}>📤 {rt('share', lang)}</button>
+          </div>
+          {note && <div className="note" role="status">{note}</div>}
+        </>
+      )}
+
+      <h2>💾 {rt('restore', lang)}</h2>
+      <p className="muted">{rt('restoreHint', lang)}</p>
+      <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pick(e.target.files?.[0])} data-testid="restore-file" />
+      <button className="secondary" onClick={() => fileRef.current?.click()}>📂 {rt('restore', lang)}</button>
+      {err && <div ref={answer} className="banner red rp-err" role="alert">{err}</div>}
+      {pending && (
+        <div ref={answer} className="card rp-confirm" role="alertdialog">
+          <p><b>{pending.group.name}</b> · {pending.log.length} {rt('entries', lang)}</p>
+          <p>{rt('restoreAsk', lang)}</p>
+          <div className="row">
+            <button className="no" onClick={() => setPending(null)}>{rt('cancel', lang)}</button>
+            <button className="yes" onClick={replace}>{rt('restoreYes', lang)}</button>
+          </div>
+        </div>
+      )}
+      <div className="muted rp-foot">{rt(chainOk ? 'chainOk' : 'chainBad', lang)}</div>
+    </section>
+  );
+}
