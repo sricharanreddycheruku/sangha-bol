@@ -1,0 +1,197 @@
+# Accuracy and checks
+
+What we measured, how to re-run it, and what we have not measured yet.
+All numbers below were produced on 27 Nov 2026 by the commands in "How to
+re-run". Nothing here is estimated.
+
+## Read this first
+
+The phrase corpus measures our **parser on typed transcripts that the team
+wrote by hand**. It does **not** measure speech recognition on real voices.
+Real voices go through the browser's speech service first (Chrome, te-IN),
+and we have not measured that part. No real SHG member has used the app yet.
+
+## Summary
+
+| Check | Result | Source |
+|---|---|---|
+| All tests | 173 passed, 0 failed, 12 files (measured 03:40 IST, 27 Nov) | `npx vitest run` |
+| Phrase corpus (parser on typed text) | 658 of 658 understood (100.0%) | `tests/corpus.test.ts` |
+| Tamper tests | 9 (all caught) | `tests/receipts.test.ts`, block "tamper tests" |
+| Receipt tests | 6 | `tests/receipts.test.ts` |
+| Money logic tests | 8 (plus 2 meeting-replay tests) | `tests/ledger.test.ts` |
+| Speech on real voices | NOT VERIFIED YET | see table below |
+
+## Phrase corpus
+
+The files in `tests/corpus/` list what a speaker means and the words she might
+say. The test runs each one through the parser and compares. The test fails if
+the score drops under 95%. Every miss is printed.
+
+| Set | Phrases | Understood |
+|---|---|---|
+| numbers (words and digits, Telugu, Hindi, English) | 152 | 152 |
+| turns (savings, instalment, interest, corrections) | 86 | 86 |
+| commands (start, present, absent, pause, yes, close and so on) | 161 | 161 |
+| loans (amount, purpose, months, rate) | 89 | 89 |
+| names (spoken name to member, sound-alikes) | 45 | 45 |
+| noisy variants (numbers 44, turns 28, commands 16, loans 11, names 26) | 125 | 125 |
+| **Total** | **658** | **658 (100.0%)** |
+
+By language of the phrase: Telugu script 252 of 252, Telugu in English letters
+131 of 131, Hindi 103 of 103, English 89 of 89, mixed 12 of 12, names 71 of 71.
+
+What this means and what it does not:
+
+- It checks that the parser reads what we expect from the words we thought of.
+  Misses were treated as parser bugs and fixed, so 100% is a regression guard.
+  It is not a score on phrases we had never seen.
+- The "noisy" set holds typed misspellings and wrong-sounding spellings, the kind
+  of text a recogniser may return. It is not recorded audio.
+- A real recogniser may return different words, drop words or hear a different
+  language. That is the open row in the table below.
+
+## Held-out set
+
+The 658-phrase corpus above was written next to the parser, so a high score there
+proves little. To check for that, a second set was written first, before any parser
+fix in this round, and kept separate so the 658 number keeps its meaning.
+
+**How it was written.** 181 phrases in `tests/heldout/heldout.json`, taken from the
+review's failure list and from what a Telugu SHG secretary or member might say:
+Telugu script, romanised Telugu (Prakasam / Ongole forms), Hindi, English and mixed.
+The expected meaning was written from what a person means, without reading the
+parser code. It is not a recording of real voices; it is still typed text.
+
+**Split rule.** Inside each category, the 1st, 3rd, 5th... phrase is "dev" (used to
+find and fix bugs), the 2nd, 4th, 6th... is "test" (meant only for scoring; see the
+note below on why it is not fully independent).
+`tests/heldout.test.ts` prints both scores. Its floor on the test half is the
+measured score rounded down to 5% (100%), so a later regression fails the build.
+
+| Category | Dev | Test | Total |
+|---|---|---|---|
+| Numbers (and, zero, half forms, lakh, repeats, digits) | 23 | 22 | 45 |
+| Turns (fields, asked field, correction) | 13 | 13 | 26 |
+| Present / absent / next / yes / no / cancel | 21 | 20 | 41 |
+| Loan requests (amount followed by months) | 11 | 11 | 22 |
+| Months only | 4 | 4 | 8 |
+| Member names (sample group, honorifics, strangers) | 20 | 19 | 39 |
+| **Total** | **92** | **89** | **181** |
+
+| | Dev | Test |
+|---|---|---|
+| Before fixes | 67 of 92 (72.8%) | 67 of 89 (75.3%) |
+| After fixes | 92 of 92 (100.0%) | 89 of 89 (100.0%) |
+
+Remaining misses in the test half: none.
+
+**The honest number is the first run: 75.3% on the test half (67 of 89).** That
+run came before any fix. The 100% after fixes is a regression guard, not an
+accuracy score, because the test-half misses were seen before the fixes.
+
+**Read the 100% with care.**
+- The baseline run printed the test-half misses once, before the harness was changed to hide them. Fixes were then made from the dev misses and the review list only, but several test phrases (for example "she is not here", "kamalamma", "zero", "vanda vanda") are the same kinds of case the review named, so the fixes cover them. The test half is therefore less independent than a set written by someone else.
+- Three expectations were adjusted after the baseline, all on dev items except the shared rule: spoken corrections ("hundred, no, two hundred") arrive as a correction object, so the harness applies it before comparing; "vaddu" and "వద్దు" accept `refuse` as well as `no`, because the app already uses `refuse` for them.
+- "vanda vanda" is scored as 100: a repeated hundred is a stutter or a recogniser echo, and nobody says ten thousand that way.
+- The set is small and typed. The real test is the speech test with real speakers below.
+
+## Tamper and receipt checks
+
+"Tamper test" means one test inside the `tamper tests` block of
+`tests/receipts.test.ts`. There are 9, all pass, and `tests/about.test.ts`
+counts them so the About screen cannot drift:
+
+| File | Tests | What they do |
+|---|---|---|
+| `tests/receipts.test.ts` | 9 | amount edited after the meeting; edit to a later entry; edit with the whole chain re-hashed (chain valid, member code gone); deleted turn; last entries cut off; two entries swapped; turn moved to another meeting; forged entry slipped in; changed time stamp, link or close entry |
+
+What the chain covers: every saved entry, and the group setup (members, opening
+balances, rate) for meetings that carry a group fingerprint, which is every meeting
+made with this version and the sample meeting. Books made before that still load,
+marked "group setup not covered", and a group edit made before the first
+fingerprinted meeting is not detected. An overpaid instalment is saved and flagged,
+and the loan goes down only by what was owed.
+
+Two more groups of tests also attack the record but are not counted above:
+
+| File | Tests | What they do |
+|---|---|---|
+| `tests/ledger.test.ts` | 2 | hand-edited entry and removed entry break the chain |
+| `tests/reports.test.ts` | 2 | backup with a changed amount, and with a removed entry, is refused on restore |
+
+6 receipt tests in `tests/receipts.test.ts` cover the receipt code itself: format and stability, typed-back
+forms (any case, spaces, no dash, O for 0), one code per paying member, a good
+code, an unknown code, and the code of a corrected turn.
+
+Not covered: someone with the phone can delete the whole database. Nothing on
+one device stops that.
+
+## Money logic
+
+`tests/ledger.test.ts` has 13 tests: 5 on the money rules (a worked example with
+exact numbers, a short payment flag, a missed instalment, instalment rounding to
+Rs 10, an out-of-range amount), 3 on cash to deposit (a negative result shows as
+"withdraw" with no minus sign, in the screen and in the spoken totals; "sare"
+alone gives everything as due), 2 on meeting replay (totals equal the entries,
+a correction keeps the original) and 3 on the hash chain. `tests/reports.test.ts`
+adds 13 tests on the loan book, group health, minutes, sharing and restore.
+
+## Other tests
+
+| File | Tests | Covers |
+|---|---|---|
+| `tests/parser.test.ts` | 45 | numbers, joined number words, turns, corrections, commands, loans, member names |
+| `tests/hints.test.ts` | 27 | every example phrase shown in the app, in all three languages |
+| `tests/speech.test.ts` | 22 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
+| `tests/speechtest.test.ts` | 13 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
+| `tests/about.test.ts` | 4 | the numbers on the About screen match the corpus, the tamper block and the 95% floor |
+| `tests/server.test.mjs` | 2 | bad URL gets 400, `/healthz` answers ok |
+| `tests/corpus.test.ts` | 2 | the corpus above |
+| `tests/heldout.test.ts` | 2 | the held-out set below, dev half and test half |
+
+## NOT VERIFIED YET
+
+| What | Status | What would verify it |
+|---|---|---|
+| Real SHG members finish a meeting unaided | NOT VERIFIED YET. No member has used it. | Watch 2 or 3 members or a village-organisation leader near Ongole; note where they get stuck |
+| Telugu speech recognition accuracy on real phones and noise | NOT VERIFIED YET | The speech test below, on real phones, in a quiet room and a noisy one |
+| Latency on low-end phones | NOT VERIFIED YET. The app shows Listening, Understanding and Speaking times, measured on the device. In our headless e2e runs the speech is simulated, so those numbers are not real-phone times. | Read the strip, and the `listen_ms` and `understand_ms` columns of the speech-test CSV, on a low-cost Android |
+| iPhone and Safari | NOT VERIFIED YET. Chrome or Edge is the target. | Try the same path on an iPhone |
+| Telugu voice for the read-back on common phones | NOT VERIFIED YET. Many phones have none; the app falls back to Hindi or English and prints the numbers. | List the phones tried and whether a Telugu voice was present |
+
+## Speech test with real speakers
+
+The same 9 phrases as the in-app speech test (Home > Settings > Speech test).
+One copy of the table per tester: first name only, phone model only. Count
+first-try results only; a phrase that worked on the second try is a miss.
+Results will be added here.
+
+| No. | Phrase | Meaning | Testers | Understood first try | Heard instead (misses) |
+|---|---|---|---|---|---|
+| 1 | మీటింగ్ మొదలు పెట్టు | start meeting | | | |
+| 2 | ఉన్నాను | present | | | |
+| 3 | రాలేదు | absent | | | |
+| 4 | సరే | yes, okay | | | |
+| 5 | పొదుపు వంద, వాయిదా వెయ్యి, వడ్డీ డెబ్బై | savings 100, instalment 1000, interest 70 | | | |
+| 6 | వంద కాదు, రెండు వందలు | not 100, 200 | | | |
+| 7 | నా బ్యాలెన్స్ ఎంత | what is my balance | | | |
+| 8 | నాకు పది వేల అప్పు కావాలి | I need a 10,000 loan | | | |
+| 9 | మీటింగ్ ముగింపు | close meeting | | | |
+
+Testers so far: 0. Phones so far: none listed.
+
+## How to re-run
+
+Node 20 or newer.
+
+    npm ci
+    npx vitest run                         # all 173 tests
+    npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
+    npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
+    npx vitest run tests/ledger.test.ts    # money logic and the hash chain
+    npx tsc --noEmit                       # type check
+    npm run build                          # production build
+
+The corpus line looks like `corpus accuracy 658/658 = 100.0%`, followed by the
+count per set and per language.

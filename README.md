@@ -1,50 +1,148 @@
 # Sangha Bol
 
-Voice bookkeeping for a women's self-help group (SHG) meeting. The group
-secretary talks, the app writes the ledger. Telugu first, with English and
-Hindi labels.
+Voice bookkeeping for a women's self-help group (SHG) meeting. The secretary
+talks, the app writes the ledger, reads every line back, and keeps a record
+that cannot be changed quietly. Telugu first, with Hindi and English.
 
-In a real SHG meeting the secretary writes savings, loan instalments, interest
-and fines by hand while 12 or more women talk at once. Mistakes are common and
-nobody can check them later. Sangha Bol lets her say the numbers aloud, reads
-them back, and keeps a record that cannot be changed quietly.
+## For judges
+
+| What | Where |
+|---|---|
+| Demo video | VIDEO_LINK_HERE |
+| Live app | LIVE_LINK_HERE |
+| Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
+| Run it | `docker compose up --build`, then open http://localhost:8080 |
+| Accuracy and checks | [docs/EVAL.md](docs/EVAL.md) |
+| 90-second click path | [docs/DEMO.md](docs/DEMO.md) |
+| Every outside number and its source | [docs/FACTS.md](docs/FACTS.md) |
+
+### Run in one command
+
+    docker compose up --build
+
+Open http://localhost:8080. No keys, no accounts, no setup. Without Docker
+(Node 20 or newer):
+
+    npm ci && npm run build && PORT=8080 node server.mjs
+
+Voice input needs Chrome or Edge, a microphone and a network (see "What it
+depends on"). Without them the typed box and the keypad run the same meeting,
+so a judge can finish everything below on a laptop with no microphone.
+
+### 90-second judge path
+
+The first visit loads a sample group, "Sri Lakshmi Podupu Sangham", with 12
+sample members (not real people). Full steps with button labels are in
+[docs/DEMO.md](docs/DEMO.md).
+
+1. Open the app. Tap **English** at the top if you do not read Telugu.
+2. Tap **Settings > Demo tools > Play sample meeting** (or open
+   `http://localhost:8080/?play`). About a minute, no microphone and no sound:
+   roll call, turns with a short-payment read-back and a spoken correction, a
+   loan to Venkayamma, close with a cash withdrawal of Rs 4,850, then Records.
+   Do not tap the purple "Demo playing" bar yet, it puts your own books back.
+3. In **Records**, tap **Bhavani** under Passbook and copy her "Latest receipt"
+   code. Go back, type it under **Check my receipt** and press **check**. It
+   matches.
+4. Home > **Settings > Demo tools > Edit one saved amount by hand**. This edits
+   the last saved turn (Bhavani's) behind the app's back. The red banner
+   "Records changed outside a meeting" shows on every screen. Check her code
+   again: "This entry was changed after the meeting. Do not trust this record."
+5. Home > Settings > **Reports** (or `?screen=reports`): group health, loan
+   book, meeting minutes, restore from backup.
+6. Home > Settings > **Speech test** (or `?speechtest`, which opens it in typed
+   mode): 9 phrases, the app marks each one understood or not.
+7. Home > Settings > **About, data** (or `?screen=about`): where the data is
+   kept, what leaves the phone, how it was checked (the corpus and tamper
+   numbers come from the real tests) and a box of what is not checked yet.
+
+## Screenshots
+
+Phone size (412 x 915), Telugu, sample group.
+
+| | | |
+|:-:|:-:|:-:|
+| <img src="docs/shots/home.png" width="180" alt="Home"> | <img src="docs/shots/turn.png" width="180" alt="Turn"> | <img src="docs/shots/close.png" width="180" alt="Close"> |
+| Home: start a meeting, chain status | Turn: heard and due tags, read-back, Yes / No, timing strip | Close: member receipt codes |
+| <img src="docs/shots/records-receipt.png" width="180" alt="Records receipt check"> | <img src="docs/shots/reports.png" width="180" alt="Reports"> | <img src="docs/shots/about.png" width="180" alt="About"> |
+| Records: a good receipt check | Reports: group health, loan book | About and data (English) |
 
 ## What it does
 
-- Roll call by voice: say "unnanu" (present) or "raaledu" (absent) for each member.
-- One turn per present member: say "sare" and the app fills in the amounts
-  that member owes this month (savings, loan instalment, interest). Or say the
-  amounts yourself, for example "podupu vanda, vaayida veyyi, vaddi debbai".
-  Anything the member does not say is filled with the amount due, not 0.
-- The app reads back all four amounts. If something is short, it says how much
-  before it asks to confirm, for example "Padma garu, podupu 50, vaayida 500,
-  vaddi 50, jarimana 0. Podupu 50 takkuva. Sarena?". The chip on the screen
-  turns amber. Nothing is saved until you say "sare".
-- After the last member the app moves to loans by itself. Say "appulu" or
-  "sare" for the prompt, a member's name to start a loan, or "tarvati" to go
-  on to closing.
-- Fix mistakes by voice: "vanda kaadu, rendu vandalu". A correction is a new
-  entry that points at the old one. Nothing is overwritten.
-- New loans by voice: amount, purpose and months. Interest and instalment are
-  worked out by the app.
-- Close the meeting: totals for the month and the cash to deposit in the bank.
-  If the group has to take cash out, the screen says "withdraw" and shows the
-  amount without a minus sign.
-- Records screen: every meeting, the passbook of each member (a corrected
-  line is shown struck through, the original stays in the log), a CSV export
-  and a separate JSON backup button.
+One core flow: run the monthly meeting by voice.
 
-The first time the app opens it loads the sample group (12 members) and shows
-the home screen, so a voice meeting can start at once. The language switch
-(te / hi / en) is at the top of the home screen. Settings on the home screen
-has "New group" (the setup screen for your own members), the synonym list, and
-the demo tools.
+- **Roll call.** Say "unnanu" (present) or "raaledu" (absent) for each member.
+- **One turn per present member.** Say "sare" and the app fills in what that
+  member owes this month (savings, instalment, interest). Or say the amounts:
+  "podupu vanda, vaayida veyyi, vaddi debbai". Anything she does not say is
+  filled with the amount due, not 0.
+- **Read-back.** The app reads all four amounts aloud. If something is short it
+  says how much, for example "Padma garu, podupu 50, vaayida 500, vaddi 50,
+  jarimana 0. Podupu 50 takkuva. Sarena?". The chip turns amber. Nothing is
+  saved until you say "sare".
+- **Heard or due.** After something is said, each amount carries a small tag:
+  "heard" (green, the member said it) or "due" (grey outline, filled from the
+  amount due). The tags show while a turn is being entered, not on saved turns.
+- **Pause.** Say "aagu" (also "stop", "ruko", "ఆగు") and the app stops reading
+  and listening. Nothing is saved and no amount changes.
+- **Timing strip.** Under the read-back a strip shows three steps with the time
+  each took: Listening, Understanding, Speaking. The times are measured on the
+  device in the browser. In our headless tests the speech is simulated, so the
+  numbers there say nothing about a real phone. Real-phone times: NOT VERIFIED
+  YET.
+- **Corrections.** "vanda kaadu, rendu vandalu". A correction is a new entry
+  that points at the old one. Nothing is overwritten.
+- **Loans.** After the last member the app moves to loans. Say a member's name,
+  then amount, purpose and months. Interest and instalment are worked out by
+  the app.
+- **Close.** Totals for the month and the cash to deposit. If the group has to
+  take cash out, the screen says "withdraw" and shows the amount without a
+  minus sign. Each member who paid gets a 6-character receipt code such as
+  `7K2-9QF`.
 
-## Try it in 2 minutes
+Around that flow:
 
-Open the app, tap the talk button and say the phrase, or type the same words in
-the box at the bottom and press the arrow. Both go through the same parser.
-Telugu in Telugu script works too, and so do digits ("podupu 100 vaayida 1000").
+- **Records.** Every meeting, each member's passbook (a corrected line is
+  struck through, the original stays in the log), "Check my receipt", a CSV
+  file and a JSON backup.
+- **Reports** (Home > Settings > Reports, `?screen=reports`), in Telugu, Hindi
+  or English:
+  - Group health: savings pool, loans outstanding, repayment rate, attendance
+    per meeting, members who missed 2 or more instalments, cash deposited or
+    withdrawn.
+  - Loan book: per member, the loan, months, instalment, interest, paid, balance
+    and missed meetings. A loan paid off early is marked "closed early".
+  - Meeting minutes: the resolution-book text for any meeting. Print or share.
+  - Restore from backup: pick the JSON file. The app checks the hash chain and
+    the group setup first, and checks that every entry names a member of the
+    group and has usable numbers. A changed or non-backup file is refused and
+    nothing is replaced.
+- **Speech test** (Home > Settings > Speech test): 9 phrases, auto verdict you
+  can override, tally and a CSV. The CSV has `listen_ms` and `understand_ms`
+  columns (measured on the device, empty when typed).
+- **About, data** (Home > Settings, `?screen=about`): plain account of where the
+  data is, what leaves the phone, how it was checked and what is not checked
+  yet.
+- **Sample-data banner.** While the sample group is loaded, a purple note at the
+  top of every screen says "Sample group, not real data" with a button to start
+  your own group (it asks first).
+- **Play sample meeting** (Home > Settings > Demo tools, `?play`): the whole
+  meeting above on the sample group, silent, with no microphone. Your own books
+  are set aside while it plays and put back when you tap the bar, or the next
+  time the app opens if the page was closed in the middle.
+- **Easy-read mode** (Settings): bigger text, high contrast, an icon beside each
+  amount.
+- **Passbook by voice.** Say "naa balance entha" on Home, or pick a name in
+  Records.
+
+Settings also has "New group" (set up your own members), the synonym list and
+the demo tools. The language switch (te / hi / en) is at the top of Home.
+
+## Try the words
+
+Tap the talk button and say the phrase, or type the same words in the box at
+the bottom. Both go through the same parser. Telugu script works, and so do
+digits ("podupu 100 vaayida 1000").
 
 | Step | Telugu (typed in English letters) | Hindi | English |
 |---|---|---|---|
@@ -66,47 +164,112 @@ Telugu in Telugu script works too, and so do digits ("podupu 100 vaayida 1000").
 
 A turn is: "sare" (fills the amounts due), "sare" (saves), "tarvati" (next
 member). Open `?error=network` to see the no-signal banner and keypad.
+`?say=sare||sare` plays typed phrases in order. `?screen=home`, `?screen=turn`,
+`?screen=close` and so on jump to a sample state; they replace the books in that
+browser, so use a fresh profile.
 
 ## How the record is kept honest
 
 Every entry is stored with a SHA-256 hash of the entry before it. The chain is
 checked when the app opens and before every export. If someone edits an old
-number, the banner turns red and says the record was changed. Settings on the
-home screen has Demo tools with a "tamper" button (and a reset to the sample
-data) so you can see this happen. The chain status is shown on the home screen.
+number, the banner turns red and says the record was changed. The chain status
+shows on the home screen.
 
-## Languages and voice
+The group setup (names, opening balances, rate, fine) is not an entry in the
+chain. Instead every meeting-start entry stores a SHA-256 fingerprint of the
+setup, and the chain covers that entry. If the saved group is edited after a
+meeting was started (in the phone's storage, or in a backup file), the
+fingerprint no longer matches and the same red warning shows; a backup like
+that is refused on restore. The display language is not part of the fingerprint
+because it can be changed any time. Books made by an older version of the app
+have no fingerprint: they still load, and their group setup is not covered
+until a new meeting is started. Edits made before the first meeting is
+started are not detected either.
 
-- Speech in: the browser's Web Speech API (`te-IN`, `hi-IN`, `en-IN`).
-- Speech out: the browser's `speechSynthesis`, with a Hindi or English voice
+The receipt code is taken from the SHA-256 hash of the member's turn entry, and
+that hash covers the entry and every entry before it. If someone changes an old
+amount and recomputes every hash so the chain looks fine, the member's paper
+code no longer exists in the records, and the check says so.
+
+Check it yourself:
+
+1. Close a meeting (or play the sample meeting). Write down one member's code
+   from the Close screen or her passbook.
+2. Records > "Check my receipt": type the code (capitals or not, with or
+   without the dash) and press the check button. The app shows the member, the
+   date, her amounts and whether the records are intact.
+3. Home > Settings > Demo tools > "Edit one saved amount by hand" changes one
+   saved amount (the last turn) behind the app's back. Check that member's code
+   again: the app says the entry was changed after the meeting. Earlier members'
+   codes still match but carry a warning that the records changed elsewhere.
+4. A wrong code says it is not in the records. The code of a turn that was
+   corrected later says "replaced by correction" and gives the new code.
+
+The tests that attack the record (`npm test`):
+
+- `tests/receipts.test.ts`, the 9 tamper tests (the number shown on the About
+  screen and counted by `tests/about.test.ts`): an amount edited after the meeting;
+  an edit to a later entry; an edit with the whole chain re-hashed (chain valid,
+  member code gone); a deleted turn; the last entries cut off; two entries
+  swapped; a turn moved to another meeting; a forged entry slipped in; a changed
+  time stamp, link or close entry.
+
+Other tests also attack the record but are not counted as tamper tests:
+
+- `tests/ledger.test.ts`: a hand-edited entry and a removed entry break the chain.
+- `tests/reports.test.ts`: a backup with a changed amount or a removed entry is
+  refused on restore.
+
+The same file has 6 receipt tests (code format, typed-back forms, one code per
+paying member, good code, unknown code, corrected turn).
+
+Not covered: someone who has the phone can delete the whole database. Nothing
+on one device can stop that; the member's code and the CSV the group sends out
+are the copies that survive.
+
+## What it depends on
+
+| Part | What it needs | Cost |
+|---|---|---|
+| Speech in (te-IN, hi-IN, en-IN) | The Web Speech API in Chrome or Edge. By default the browser sends the audio to its recognition service, so Telugu recognition needs a network connection. We do not claim offline Telugu recognition. | Rs 0, no key |
+| Speech out | The phone's own `speechSynthesis` voices. Many phones have no Telugu voice. | Rs 0 |
+| Microphone | The page must be on `https` or `localhost`, and the member must allow the mic. | Rs 0 |
+| Keypad and typed box | Nothing. Works fully offline. | Rs 0 |
+| Records | IndexedDB on the phone only. No server database, no account. | Rs 0 |
+| Understanding the words | A plain parser in the page. No server-side AI, no API key. | Rs 0 |
+| Opening the app with no signal | The service worker keeps the page after the first visit. | Rs 0 |
+
+## If it stops working
+
+| What fails | What the app does |
+|---|---|
+| No signal, or the speech service is unreachable | An amber banner, the app switches to the keypad and the typed box, nothing is lost. When the signal returns the banner clears. |
+| The phone is offline | An amber "No internet. Records are safe on this phone" badge. Everything except voice input keeps working. A CSV send waits and is offered again when the signal comes back. |
+| Microphone blocked, or the page is on plain `http` | Banner, keypad and typed box. The same parser reads typed words. |
+| Browser has no speech recognition (for example Firefox) | Banner, keypad and typed box from the start. |
+| No voice for the group's language | A banner offers the Hindi or English voice (the choice is remembered). The read-back is always printed on screen as text, with the amounts in large numbers. |
+| The words are not understood | The app says "again" and asks once more. After two misses the keypad opens. The typed box is always there. |
+| Phone storage is full | A red banner asks you to send the file now. |
+
+What is not built: no sync between phones, no bank or LokOS link.
+
+## Languages, privacy and money rules
+
+- **Speech in:** the browser's Web Speech API (`te-IN`, `hi-IN`, `en-IN`).
+  Recognition works best in Chrome or Edge; Chrome on Android is the target.
+- **Speech out:** the browser's `speechSynthesis`, with a Hindi or English voice
   if the device has no Telugu voice.
-- Understanding: a plain parser in `src/parser.ts`. One word table covers
-  Telugu script, Telugu typed in English letters, Hindi and English. It is
-  deterministic: the same words always give the same result. No AI service is
-  called.
-- Every screen has a typed box. If the microphone is blocked, the browser has
-  no speech support, or the room is too loud, type the same words there.
-  They go through the same code as speech.
-
-Speech recognition works best in Chrome or Edge. Chrome on Android is the
-target device.
-
-## Privacy
-
-All data stays on the device in IndexedDB. There is no server database, no
-account, no key and no network call for the data. The only server is a tiny
-static file server.
-
-## Money rules
-
-The rules live in `src/ledger.ts`.
-
-- Monthly interest = loan still owed x monthly rate (1 percent in the sample
-  group), rounded to the nearest rupee.
-- A new loan's monthly instalment = amount / months, rounded to Rs 10. The
-  instalment due is never more than what is still owed.
-- Cash to deposit = savings + principal + interest + fines - new loans given.
-  A negative answer means the group must withdraw that much.
+- **Understanding:** a plain parser in `src/parser.ts`. One word table covers
+  Telugu script, Telugu typed in English letters, Hindi and English. The same
+  words always give the same result. No AI service is called.
+- **Privacy:** all data stays on the device in IndexedDB. There is no server
+  database, no account, no key and no network call for the data. The only
+  server is a tiny static file server.
+- **Money rules** (`src/ledger.ts`): monthly interest = loan still owed x
+  monthly rate (1 percent in the sample group), rounded to the nearest rupee.
+  A new loan's monthly instalment = amount / months, rounded to Rs 10, and never
+  more than what is still owed. Cash to deposit = savings + principal +
+  interest + fines - new loans given. A negative answer means withdraw.
 
 ## Run it
 
@@ -119,29 +282,21 @@ You need Node 20 or newer.
 
 Then open http://localhost:8080. For development use `npm run dev`.
 
-Open `?screen=home`, `?screen=turn`, `?screen=close` and so on to jump to a
-sample state. `?say=sare||sare` plays typed phrases in order.
-
-## Docker
-
-    docker compose up --build
-
-The page is then at http://localhost:8080. The image is built in two stages
-(Node builds the app, a small Node image serves `dist/`). It listens on
-`$PORT` and defaults to 8080, so it also runs on Render as a Docker web
-service with no extra settings.
-
-The compose file restarts the container if it stops
-(`restart: unless-stopped`).
+With Docker, `docker compose up --build` builds in two stages (Node builds the
+app, a small Node image serves `dist/`). The server listens on `$PORT` and
+defaults to 8080. The compose file restarts the container if it stops and checks
+`/healthz`, which answers `ok` while the server is up.
 
 ## Tests
 
     npm test
 
-Vitest runs 71 tests: the parser (Telugu, Hindi, English, numbers, joined
-number words, fuzzy spelling, corrections), every example phrase shown in the
-app in all three languages, the read-back text, the ledger maths (interest,
-instalments, flags, cash to deposit, the hash chain) and the static server.
+Vitest, 173 tests in 12 files at the time of writing: the receipts and tamper
+cases above, the parser, the 658-phrase corpus, the speech-test logic, the
+read-back text, the ledger maths, the reports and the static server. Numbers and
+the exact re-run commands are in [docs/EVAL.md](docs/EVAL.md).
+`.github/workflows/ci.yml` runs `npm ci`, `npx tsc --noEmit`, `npx vitest run`,
+`npm run build` and `docker build` on every push to main and every pull request.
 
 ## Layout
 
@@ -151,14 +306,22 @@ instalments, flags, cash to deposit, the hash chain) and the static server.
     src/store.ts    IndexedDB
     src/speech.ts   speech in and out
     src/i18n.ts     labels and spoken lines
-    src/App.tsx     screens
-    server.mjs      static server for the container
-    tests/          Vitest tests
+    src/App.tsx     app shell and routing
+    src/screens/    one file per screen
+    src/reports/    loan book, group health, minutes, backup restore, receipts
+    src/speechtest/ speech-test phrases, verdicts, CSV
+    src/app/play.ts the sample meeting script
+    server.mjs      static server for the container (also serves /healthz)
+    tests/          Vitest tests and the phrase corpus
+    docs/           EVAL.md, DEMO.md, FACTS.md, deck.pdf, shots/
 
 ## Limits
 
 - Browser speech recognition for Telugu is good but not perfect, which is why
   the app reads everything back and keeps the typed box.
+- No real SHG member has used it yet. The accuracy numbers are from typed
+  phrases written by the team, not from real voices. See
+  [docs/EVAL.md](docs/EVAL.md).
 - One device holds the group. There is no sync between phones.
 - To change the members or rates, make a new group (Settings > New group).
   That starts an empty record. Editing one member of an existing group is not
