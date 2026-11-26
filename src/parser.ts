@@ -1,68 +1,108 @@
+import { HI_BELOW_100 } from './speechtest/numwords';
+
 export type Field = 'savings' | 'instalment' | 'interest' | 'fine' | 'loan';
 export type Cmd =
   | 'yes' | 'no' | 'present' | 'absent' | 'repeat' | 'next' | 'balance'
   | 'start' | 'close' | 'given' | 'nextmonth' | 'refuse' | 'sendfile'
-  | 'passbook' | 'months' | 'want' | 'for' | 'rupee';
+  | 'passbook' | 'months' | 'want' | 'for' | 'rupee' | 'percent' | 'year' | 'pause';
 
 export type Kind = 'num' | 'mult' | 'field' | 'cmd';
 export interface Syn { kind: Kind; key: string; words: string[] }
 
 // One synonym table: Telugu script, romanised Telugu, Hindi, English.
 export const DEFAULT_SYNONYMS: Syn[] = [
-  { kind: 'num', key: '1', words: ['ఒకటి', 'ఒక', 'okati', 'oka', 'ek', 'एक', 'one'] },
-  { kind: 'num', key: '2', words: ['రెండు', 'rendu', 'do', 'दो', 'two'] },
-  { kind: 'num', key: '3', words: ['మూడు', 'moodu', 'mudu', 'teen', 'तीन', 'three'] },
-  { kind: 'num', key: '4', words: ['నాలుగు', 'naalugu', 'nalugu', 'chaar', 'चार', 'four'] },
-  { kind: 'num', key: '5', words: ['ఐదు', 'అయిదు', 'aidu', 'ayidu', 'paanch', 'पांच', 'पाँच', 'five'] },
-  { kind: 'num', key: '6', words: ['ఆరు', 'aaru', 'chhe', 'छह', 'six'] },
-  { kind: 'num', key: '7', words: ['ఏడు', 'edu', 'saat', 'सात', 'seven'] },
-  { kind: 'num', key: '8', words: ['ఎనిమిది', 'enimidi', 'aath', 'आठ', 'eight'] },
-  { kind: 'num', key: '9', words: ['తొమ్మిది', 'tommidi', 'nau', 'नौ', 'nine'] },
-  { kind: 'num', key: '10', words: ['పది', 'padi', 'das', 'दस', 'ten'] },
-  { kind: 'num', key: '20', words: ['ఇరవై', 'iravai', 'bees', 'बीस', 'twenty'] },
-  { kind: 'num', key: '30', words: ['ముప్పై', 'muppai', 'tees', 'तीस', 'thirty'] },
-  { kind: 'num', key: '40', words: ['నలభై', 'nalabhai', 'chaalis', 'चालीस', 'forty'] },
-  { kind: 'num', key: '50', words: ['యాభై', 'yabhai', 'yaabhai', 'pachaas', 'पचास', 'fifty'] },
-  { kind: 'num', key: '60', words: ['అరవై', 'aravai', 'saath', 'साठ', 'sixty'] },
-  { kind: 'num', key: '70', words: ['డెబ్బై', 'debbai', 'sattar', 'सत्तर', 'seventy'] },
-  { kind: 'num', key: '80', words: ['ఎనభై', 'enabhai', 'assi', 'अस्सी', 'eighty'] },
-  { kind: 'num', key: '90', words: ['తొంభై', 'tombhai', 'nabbe', 'नब्बे', 'ninety'] },
-  { kind: 'mult', key: '100', words: ['వంద', 'vanda', 'నూరు', 'nooru', 'sau', 'सौ', 'హండ్రెడ్', 'హండ్రేడ్', 'hundred'] },
-  { kind: 'mult', key: '1000', words: ['వెయ్యి', 'veyyi', 'వేలు', 'velu', 'వేల', 'vela', 'hazaar', 'hazar', 'हज़ार', 'हजार', 'థౌజండ్', 'thousand'] },
-  { kind: 'mult', key: '100000', words: ['లక్ష', 'laksha', 'lakh', 'लाख'] },
-  { kind: 'field', key: 'savings', words: ['పొదుపు', 'podupu', 'bachat', 'बचत', 'savings', 'saving', 'సేవింగ్స్'] },
-  { kind: 'field', key: 'instalment', words: ['వాయిదా', 'vaayida', 'vayida', 'కిస్తీ', 'kisthi', 'kisht', 'किस्त', 'emi', 'ఈఎంఐ', 'instalment', 'installment'] },
-  { kind: 'field', key: 'interest', words: ['వడ్డీ', 'vaddi', 'byaaj', 'byaj', 'ब्याज', 'interest'] },
-  { kind: 'field', key: 'loan', words: ['అప్పు', 'appu', 'karz', 'karza', 'कर्ज़', 'कर्ज', 'loan'] },
-  { kind: 'field', key: 'fine', words: ['జరిమానా', 'jarimana', 'jurmana', 'जुर्माना', 'fine'] },
-  { kind: 'cmd', key: 'yes', words: ['సరే', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'ok', 'okay'] },
-  { kind: 'cmd', key: 'no', words: ['కాదు', 'kaadu', 'kadu', 'nahi', 'नहीं', 'no'] },
-  { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'unnanu', 'unnaanu', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'హాజరు', 'hajaru', 'haazir', 'hazir', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
-  { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'raaledu', 'raledu', 'raaledandi', 'raledandi', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
-  { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'phir se', 'repeat'] },
-  { kind: 'cmd', key: 'next', words: ['తర్వాతి', 'tarvati', 'tarvaati', 'తర్వాత', 'తరువాత', 'tarvata', 'taruvata', 'agla', 'अगला', 'next'] },
-  { kind: 'cmd', key: 'balance', words: ['naa balance entha', 'నా బ్యాలెన్స్ ఎంత', 'balance', 'బ్యాలెన్స్', 'बैलेंस'] },
-  { kind: 'cmd', key: 'start', words: ['meeting modalu pettu', 'మీటింగ్ మొదలు పెట్టు', 'మీటింగ్ మొదలుపెట్టు', 'మొదలు పెట్టు', 'మొదలు పెట్టండి', 'మొదలుపెట్టు', 'మొదలుపెట్టండి', 'modalu pettandi', 'modalupettu', 'meeting shuru karo', 'मीटिंग शुरू करो', 'शुरू करो', 'शुरू करें', 'start meeting', 'begin meeting'] },
-  { kind: 'cmd', key: 'close', words: ['meeting mugimpu', 'మీటింగ్ ముగింపు', 'ముగింపు', 'ముగించు', 'ముగించండి', 'ముగిద్దాం', 'mugiddam', 'mugimpu', 'meeting khatam', 'मीटिंग खत्म', 'खत्म करो', 'close meeting', 'end meeting'] },
-  { kind: 'cmd', key: 'given', words: ['ivvandi', 'ఇవ్వండి', 'de do', 'दे दो', 'give'] },
+  { kind: 'num', key: '1.25', words: ['सवा', 'sava'] },
+  { kind: 'num', key: '0', words: ['సున్నా', 'సున్న', 'జీరో', 'sunna', 'sunnaa', 'zero', 'shunya', 'शून्य', 'सिफर', 'sifar'] },
+  { kind: 'num', key: '0.5', words: ['saadhe', 'sadhe', 'sade', 'साढ़े', 'साढे', 'साड़े'] },
+  { kind: 'num', key: '1', words: ['ఒకటి', 'ఒక', 'ఒక్క', 'okati', 'oka', 'okka', 'ek', 'एक', 'one', 'వన్'] },
+  { kind: 'num', key: '2', words: ['రెండు', 'rendu', 'do', 'दो', 'two', 'టూ'] },
+  { kind: 'num', key: '3', words: ['మూడు', 'moodu', 'mudu', 'teen', 'तीन', 'three', 'త్రీ'] },
+  { kind: 'num', key: '4', words: ['నాలుగు', 'naalugu', 'nalugu', 'chaar', 'चार', 'four', 'ఫోర్'] },
+  { kind: 'num', key: '5', words: ['ఐదు', 'అయిదు', 'aidu', 'ayidu', 'paanch', 'panch', 'पांच', 'पाँच', 'five', 'ఫైవ్'] },
+  { kind: 'num', key: '6', words: ['ఆరు', 'aaru', 'chhe', 'छह', 'six', 'సిక్స్'] },
+  { kind: 'num', key: '7', words: ['ఏడు', 'edu', 'saat', 'सात', 'seven', 'సెవెన్'] },
+  { kind: 'num', key: '8', words: ['ఎనిమిది', 'enimidi', 'aath', 'आठ', 'eight', 'ఎయిట్'] },
+  { kind: 'num', key: '9', words: ['తొమ్మిది', 'tommidi', 'nau', 'नौ', 'nine', 'నైన్'] },
+  { kind: 'num', key: '10', words: ['పది', 'padi', 'das', 'दस', 'ten', 'టెన్'] },
+  { kind: 'num', key: '11', words: ['పదకొండు', 'padakondu', 'gyarah', 'ग्यारह', 'eleven'] },
+  { kind: 'num', key: '12', words: ['పన్నెండు', 'pannendu', 'barah', 'बारह', 'twelve'] },
+  { kind: 'num', key: '13', words: ['పదమూడు', 'padamoodu', 'terah', 'तेरह', 'thirteen'] },
+  { kind: 'num', key: '14', words: ['పద్నాలుగు', 'పధ్నాలుగు', 'padnaalugu', 'padnalugu', 'chaudah', 'चौदह', 'fourteen'] },
+  { kind: 'num', key: '15', words: ['పదిహేను', 'padihenu', 'padihaenu', 'pandrah', 'पंद्रह', 'fifteen'] },
+  { kind: 'num', key: '16', words: ['పదహారు', 'padahaaru', 'padaharu', 'solah', 'सोलह', 'sixteen'] },
+  { kind: 'num', key: '17', words: ['పదిహేడు', 'padihedu', 'satrah', 'सत्रह', 'seventeen'] },
+  { kind: 'num', key: '18', words: ['పద్దెనిమిది', 'paddenimidi', 'atharah', 'अठारह', 'eighteen'] },
+  { kind: 'num', key: '19', words: ['పంతొమ్మిది', 'pantommidi', 'unnis', 'उन्नीस', 'nineteen'] },
+  { kind: 'num', key: '20', words: ['ఇరవై', 'ఇరవయ్యి', 'iravai', 'iravayyi', 'bees', 'बीस', 'twenty', 'ట్వంటీ'] },
+  { kind: 'num', key: '30', words: ['ముప్పై', 'ముప్పయ్యి', 'muppai', 'muppayyi', 'tees', 'तीस', 'thirty', 'థర్టీ'] },
+  { kind: 'num', key: '40', words: ['నలభై', 'నలభయ్యి', 'నలబై', 'nalabhai', 'nalabai', 'nalabhayyi', 'chaalis', 'चालीस', 'forty', 'ఫార్టీ'] },
+  { kind: 'num', key: '50', words: ['యాభై', 'యాభయ్యి', 'yabhai', 'yabhayyi', 'yabai', 'yaabhai', 'pachaas', 'पचास', 'fifty', 'ఫిఫ్టీ'] },
+  { kind: 'num', key: '60', words: ['అరవై', 'అరవయ్యి', 'aravai', 'aravayyi', 'saath', 'साठ', 'sixty', 'సిక్స్టీ'] },
+  { kind: 'num', key: '70', words: ['డెబ్బై', 'డెబ్భై', 'డెబ్భయ్యి', 'debbai', 'debbhai', 'debbhayyi', 'sattar', 'सत्तर', 'seventy', 'సెవెంటీ'] },
+  { kind: 'num', key: '80', words: ['ఎనభై', 'ఎనభయ్యి', 'enabhai', 'enabhayyi', 'assi', 'अस्सी', 'eighty', 'ఎయిటీ'] },
+  { kind: 'num', key: '90', words: ['తొంభై', 'తొంభయ్యి', 'tombhai', 'tombhayyi', 'nabbe', 'नब्बे', 'ninety', 'నైంటీ'] },
+  { kind: 'num', key: '25', words: ['pachchis', 'pacchis', 'पच्चीस'] },
+  { kind: 'num', key: '75', words: ['pachhattar', 'pachattar', 'पचहत्तर'] },
+  { kind: 'num', key: '1.5', words: ['ఒకటిన్నర', 'okatinnara', 'రూపాయిన్నర', 'rupayinnara', 'rupaayinnara', 'dedh', 'डेढ़', 'डेढ'] },
+  { kind: 'num', key: '2.5', words: ['రెండున్నర', 'rendunnara', 'dhai', 'adhai', 'ढाई'] },
+  { kind: 'num', key: '3.5', words: ['మూడున్నర', 'moodunnara'] },
+  { kind: 'num', key: '4.5', words: ['నాలుగున్నర', 'nalugunnara', 'naalugunnara'] },
+  { kind: 'num', key: '5.5', words: ['ఐదున్నర', 'అయిదున్నర', 'aidunnara', 'ayidunnara'] },
+  { kind: 'num', key: '6.5', words: ['ఆరున్నర', 'aarunnara'] },
+  { kind: 'num', key: '7.5', words: ['ఏడున్నర', 'edunnara'] },
+  { kind: 'num', key: '8.5', words: ['ఎనిమిదిన్నర', 'enimidinnara'] },
+  { kind: 'num', key: '9.5', words: ['తొమ్మిదిన్నర', 'tommidinnara'] },
+  { kind: 'num', key: '10.5', words: ['పదిన్నర', 'padinnara'] },
+  { kind: 'num', key: '200', words: ['రెండొందలు', 'రెండొందల', 'rendondalu', 'rendondala'] },
+  { kind: 'num', key: '300', words: ['మూడొందలు', 'మూడొందల', 'moodondalu', 'moodondala'] },
+  { kind: 'num', key: '400', words: ['నాలుగొందలు', 'నాలుగొందల', 'nalugondalu', 'nalugondala'] },
+  { kind: 'num', key: '500', words: ['ఐదొందలు', 'ఐదొందల', 'అయిదొందలు', 'aidondalu', 'aidondala', 'ఐనూరు', 'ఐన్నూరు', 'ainooru', 'ainnooru'] },
+  { kind: 'num', key: '600', words: ['ఆరొందలు', 'ఆరొందల', 'arondalu', 'arondala'] },
+  { kind: 'num', key: '700', words: ['ఏడొందలు', 'ఏడొందల', 'edondalu', 'edondala'] },
+  { kind: 'num', key: '800', words: ['ఎనిమిదొందలు', 'ఎనిమిదొందల', 'enimidondalu', 'enimidondala'] },
+  { kind: 'num', key: '900', words: ['తొమ్మిదొందలు', 'తొమ్మిదొందల', 'tommidondalu', 'tommidondala'] },
+  { kind: 'mult', key: '100', words: ['వంద', 'వందా', 'vanda', 'నూరు', 'నూట', 'nooru', 'noota', 'sau', 'सौ', 'హండ్రెడ్', 'హండ్రేడ్', 'hundred', 'hundreds'] },
+  { kind: 'mult', key: '1000', words: ['వెయ్యి', 'veyyi', 'వేలు', 'velu', 'వేల', 'వేయి', 'vela', 'veyi', 'hazaar', 'hazar', 'hajaar', 'हज़ार', 'हजार', 'థౌజండ్', 'థౌసండ్', 'thousand'] },
+  { kind: 'mult', key: '100000', words: ['లక్ష', 'లక్షా', 'laksha', 'lakh', 'lakhs', 'लाख'] },
+  { kind: 'field', key: 'savings', words: ['పొదుపు', 'podupu', 'bachat', 'बचत', 'savings', 'saving', 'సేవింగ్స్', 'సేవింగ్', 'పోదుపు', 'podhupu'] },
+  { kind: 'field', key: 'instalment', words: ['వాయిదా', 'vaayida', 'vayida', 'vaidha', 'vaida', 'vayidha', 'vaayidha', 'కిస్తీ', 'kisthi', 'kisht', 'किस्त', 'emi', 'ఈఎంఐ', 'ఇ ఎం ఐ', 'instalment', 'installment', 'ఇన్స్టాల్మెంట్', 'kist', 'kishtu'] },
+  { kind: 'field', key: 'interest', words: ['వడ్డీ', 'వడ్డి', 'vaddi', 'byaaj', 'byaj', 'ब्याज', 'interest'] },
+  { kind: 'field', key: 'loan', words: ['అప్పు', 'appu', 'karz', 'karza', 'कर्ज़', 'कर्ज', 'loan', 'లోన్', 'రుణం', 'runam'] },
+  { kind: 'field', key: 'fine', words: ['జరిమానా', 'jarimana', 'jurmana', 'जुर्माना', 'fine', 'పెనాల్టీ', 'penalty'] },
+  { kind: 'cmd', key: 'yes', words: ['సరే', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా'] },
+  { kind: 'cmd', key: 'no', words: ['కాదు', 'కాదండి', 'kaadu', 'kadu', 'kaadandi', 'nahi', 'nahin', 'नहीं', 'नही', 'galat', 'गलत', 'no'] },
+  { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'హాజరు', 'హాజరున్నాను', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
+  { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'raale', 'raaledu', 'raledu', 'raaledandi', 'raledandi', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
+  { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'once more', 'say again', 'repeat'] },
+  { kind: 'cmd', key: 'next', words: ['తర్వాతి', 'tarvati', 'tarvaati', 'తర్వాత', 'తరువాత', 'tarvata', 'taruvata', 'తరువాతి', 'agla', 'अगला', 'నెక్స్ట్', 'next'] },
+  { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'wait', 'stop'] },
+  { kind: 'cmd', key: 'balance', words: ['naa balance entha', 'నా బ్యాలెన్స్ ఎంత', 'balance', 'బ్యాలెన్స్', 'బ్యాలెన్సు', 'బాలెన్స్', 'బ్యాలన్స్', 'बैलेंस', 'बैलेन्स'] },
+  { kind: 'cmd', key: 'start', words: ['meeting modalu pettu', 'మీటింగ్ మొదలు పెట్టు', 'మీటింగ్ మొదలుపెట్టు', 'మీటింగ్ స్టార్ట్', 'మీటింగ్ మొదలెట్టు', 'మొదలెట్టు', 'మొదలు పెడదాం', 'మొదలుపెడదాం', 'స్టార్ట్', 'meeting start', 'start', 'మొదలు పెట్టు', 'మొదలు పెట్టండి', 'మొదలుపెట్టు', 'మొదలుపెట్టండి', 'modalu pettandi', 'modalupettu', 'meeting shuru karo', 'meeting start karo', 'meeting shuru', 'मीटिंग शुरू करो', 'शुरू करो', 'शुरू करें', 'start meeting', 'begin meeting'] },
+  { kind: 'cmd', key: 'close', words: ['meeting mugimpu', 'meeting close', 'మీటింగ్ క్లోజ్', 'క్లోజ్', 'మీటింగ్ అయిపోయింది', 'మీటింగ్ ముగిసింది', 'మీటింగ్ ముగింపు', 'ముగింపు', 'ముగించు', 'ముగించండి', 'ముగిద్దాం', 'mugiddam', 'mugimpu', 'meeting khatam', 'meeting khatam karo', 'मीटिंग खत्म', 'मीटिंग बंद', 'खत्म करो', 'close meeting', 'end meeting', 'meeting end', 'close the meeting', 'end the meeting'] },
+  { kind: 'cmd', key: 'given', words: ['ivvandi', 'ఇవ్వండి', 'ఇవ్వు', 'ఇద్దాం', 'ఇస్తాం', 'iddam', 'istam', 'de do', 'दे दो', 'give'] },
   { kind: 'cmd', key: 'nextmonth', words: ['vachhe nela', 'vache nela', 'వచ్చే నెల', 'agle mahine', 'अगले महीने', 'next month'] },
-  { kind: 'cmd', key: 'refuse', words: ['vaddu', 'వద్దు', 'mat do', 'मत दो'] },
-  { kind: 'cmd', key: 'sendfile', words: ['file pampu', 'ఫైల్ పంపు', 'file bhejo', 'फ़ाइल भेजो', 'send file'] },
-  { kind: 'cmd', key: 'passbook', words: ['passbook', 'పాస్బుక్', 'पासबुक'] },
-  { kind: 'cmd', key: 'months', words: ['nelalu', 'నెలలు', 'nela', 'నెల', 'months', 'month', 'mahine', 'महीने'] },
-  { kind: 'cmd', key: 'want', words: ['kavali', 'కావాలి', 'chahiye', 'चाहिए', 'want', 'need'] },
+  { kind: 'cmd', key: 'refuse', words: ['vaddu', 'వద్దు', 'cancel', 'క్యాన్సిల్', 'ivvaddu', 'ఇవ్వద్దు', 'వద్దండి', 'mat do', 'मत दो'] },
+  { kind: 'cmd', key: 'sendfile', words: ['file pampu', 'ఫైల్ పంపు', 'ఫైల్ పంపండి', 'ఫైల్ షేర్ చెయ్యి', 'file pampandi', 'file bhejo', 'फ़ाइल भेजो', 'send file'] },
+  { kind: 'cmd', key: 'passbook', words: ['passbook', 'pass book', 'పాస్బుక్', 'పాస్ బుక్', 'पासबुक', 'पास बुक'] },
+  { kind: 'cmd', key: 'months', words: ['nelalu', 'నెలలు', 'masalu', 'మాసాలు', 'nelala', 'నెలల', 'nela', 'నెల', 'months', 'month', 'mahine', 'महीने'] },
+  { kind: 'cmd', key: 'want', words: ['kavali', 'కావాలి', 'కావలి', 'kaavali', 'chahiye', 'चाहिए', 'want', 'need'] },
   { kind: 'cmd', key: 'for', words: ['kosam', 'కోసం', 'liye', 'लिए', 'for'] },
-  { kind: 'cmd', key: 'rupee', words: ['rupaayi', 'rupayi', 'రూపాయి', 'rupayala', 'రూపాయల', 'rupee', 'rupaye', 'रुपये'] },
+  { kind: 'cmd', key: 'rupee', words: ['rupaayi', 'rupayi', 'రూపాయి', 'rupayala', 'రూపాయల', 'rupee', 'rupees', 'rupaye', 'रुपये', 'రూపాయలు', 'rupayalu', 'rupaayalu'] },
+  { kind: 'cmd', key: 'percent', words: ['శాతం', 'shaatam', 'shatam', 'percent', 'per cent', 'प्रतिशत', 'pratishat'] },
+  { kind: 'cmd', key: 'year', words: ['సంవత్సరం', 'సంవత్సరాలు', 'ఏడాది', 'ఏళ్ళు', 'ఏళ్లు', 'samvatsaram', 'edaadi', 'year', 'years', 'saal', 'साल', 'वर्ष'] },
 ];
 
 export const PURPOSES: Record<string, string> = {
   mekala: 'goats', మేకల: 'goats', mekalu: 'goats', బకరీ: 'goats', bakri: 'goats', बकरी: 'goats', goats: 'goats',
-  gedelu: 'buffalo', గేదెలు: 'buffalo', bhains: 'buffalo',
-  chaduvu: 'education', చదువు: 'education', padhai: 'education',
-  vaidyam: 'medical', వైద్యం: 'medical', ilaaj: 'medical',
-  pelli: 'wedding', పెళ్లి: 'wedding', shaadi: 'wedding',
-  vyapaaram: 'business', వ్యాపారం: 'business', dukaan: 'business',
-  vyavasayam: 'farming', వ్యవసాయం: 'farming', kheti: 'farming',
+  gedelu: 'buffalo', గేదెలు: 'buffalo', గేదెల: 'buffalo', gedela: 'buffalo', బర్రెలు: 'buffalo', బర్రెల: 'buffalo', burrelu: 'buffalo', burrela: 'buffalo', bhains: 'buffalo', buffalo: 'buffalo', buffaloes: 'buffalo',
+  chaduvu: 'education', చదువు: 'education', padhai: 'education', education: 'education', studies: 'education',
+  vaidyam: 'medical', వైద్యం: 'medical', ilaaj: 'medical', medical: 'medical', hospital: 'medical',
+  pelli: 'wedding', పెళ్లి: 'wedding', shaadi: 'wedding', wedding: 'wedding', marriage: 'wedding',
+  vyapaaram: 'business', వ్యాపారం: 'business', dukaan: 'business', business: 'business', shop: 'business',
+  vyavasayam: 'farming', వ్యవసాయం: 'farming', kheti: 'farming', farming: 'farming', farm: 'farming',
+  avula: 'cow', ఆవుల: 'cow', cow: 'cow', cows: 'cow', गाय: 'cow',
+  पढ़ाई: 'education', पढाई: 'education', शिक्षा: 'education', इलाज: 'medical', शादी: 'wedding', दुकान: 'business', व्यापार: 'business',
+  खेती: 'farming', भैंस: 'buffalo', भैंसें: 'buffalo', भैंसों: 'buffalo', बकरियों: 'goats',
 };
 
 // ---------- normalisation & transliteration ----------
@@ -79,6 +119,15 @@ const TE_SIGN: Record<string, string> = {
   'ా': 'aa', 'ి': 'i', 'ీ': 'ee', 'ు': 'u', 'ూ': 'oo', 'ృ': 'ru', 'ె': 'e', 'ే': 'e', 'ై': 'ai', 'ొ': 'o', 'ో': 'o', 'ౌ': 'au',
 };
 const TE_DIGITS = '౦౧౨౩౪౫౬౭౮౯';
+// Devanagari, so Hindi speech can be compared with names and words kept in Latin letters
+const DV_CONS: Record<string, string> = {
+  क: 'k', ख: 'kh', ग: 'g', घ: 'gh', ङ: 'n', च: 'ch', छ: 'chh', ज: 'j', झ: 'jh', ञ: 'n',
+  ट: 't', ठ: 'th', ड: 'd', ढ: 'dh', ण: 'n', त: 't', थ: 'th', द: 'd', ध: 'dh', न: 'n',
+  प: 'p', फ: 'ph', ब: 'b', भ: 'bh', म: 'm', य: 'y', र: 'r', ल: 'l', व: 'v', श: 'sh',
+  ष: 'sh', स: 's', ह: 'h', ळ: 'l',
+};
+const DV_VOW: Record<string, string> = { अ: 'a', आ: 'aa', इ: 'i', ई: 'ee', उ: 'u', ऊ: 'oo', ऋ: 'ru', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au' };
+const DV_SIGN: Record<string, string> = { 'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ru', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o' };
 
 export function transliterate(s: string): string {
   let out = '';
@@ -86,7 +135,18 @@ export function transliterate(s: string): string {
   for (let i = 0; i < ch.length; i++) {
     const c = ch[i];
     const nx = ch[i + 1];
-    if (TE_CONS[c]) {
+    if (DV_CONS[c]) {
+      out += DV_CONS[c];
+      if (nx === '्') { i++; continue; }
+      if (nx === '़') i++;
+      const sg = ch[i + 1];
+      if (sg && DV_SIGN[sg]) { out += DV_SIGN[sg]; i++; continue; }
+      // a bare consonant at the end of a word carries no vowel in Hindi
+      if (sg && /[\p{L}\p{M}]/u.test(sg)) out += 'a';
+    } else if (DV_VOW[c]) out += DV_VOW[c];
+    else if (c === 'ं' || c === 'ँ') out += 'n';
+    else if (c === '़' || c === '्') continue;
+    else if (TE_CONS[c]) {
       out += TE_CONS[c];
       if (nx === '్') { i++; continue; }
       if (nx && TE_SIGN[nx]) { out += TE_SIGN[nx]; i++; continue; }
@@ -104,10 +164,25 @@ export function normalise(text: string): string {
   let t = text.toLowerCase().replace(/[‌‍]/g, '');
   t = t.replace(/[౦-౯]/g, (d) => String(TE_DIGITS.indexOf(d)));
   t = t.replace(/(\d),(?=\d)/g, '$1');
-  t = t.replace(/[₹]/g, ' ').replace(/rs\.?/g, ' ');
+  t = t.replace(/[₹]/g, ' ').replace(/\brs\b\.?/g, ' ').replace(/%/g, ' percent ');
+  t = t.replace(/(\d)\.(?=\d)/g, '$1§');
   t = t.replace(/[,;.!?।]/g, ' , ');
-  t = t.replace(/[^\p{L}\p{M}\p{N}\s,]/gu, ' ');
+  t = t.replace(/[^\p{L}\p{M}\p{N}\s,§]/gu, ' ').replace(/§/g, '.');
   return t.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Sound-alike form of romanised text, so spellings that sound the same compare equal:
+ * Lakshmi / Laxmi / Latchmi, Venkayamma / Venkamma, aidu / ayidu, vaddi / vaddee.
+ */
+export function phon(s: string): string {
+  let t = s.toLowerCase();
+  t = t.replace(/x/g, 'ks').replace(/ksh/g, 'ks').replace(/tch/g, 'c').replace(/w/g, 'v').replace(/z/g, 'j').replace(/q/g, 'k').replace(/f/g, 'p');
+  t = t.replace(/([bcdgjkpstz])h/g, '$1');
+  t = t.replace(/aa/g, 'a').replace(/ee|ii/g, 'i').replace(/oo|uu/g, 'u');
+  t = t.replace(/([aeiou])m(?=[^aeiou\s])/g, '$1n');
+  t = t.replace(/(.)\1+/g, '$1');
+  return t;
 }
 
 export function lev(a: string, b: string): number {
@@ -146,14 +221,16 @@ function lex(): Lex {
   const single = new Map<string, Syn>();
   const phrases: Lex['phrases'] = [];
   const latin: [string, Syn][] = [];
-  for (const syn of [...extra, ...DEFAULT_SYNONYMS]) {
+  // every Hindi number word 1-99, so none of them has to be listed by hand above
+  const hindi: Syn[] = HI_BELOW_100.slice(1).map((w, i) => ({ kind: 'num', key: String(i + 1), words: [w] }));
+  for (const syn of [...extra, ...DEFAULT_SYNONYMS, ...hindi]) {
     for (const w of syn.words) {
       const nw = normalise(w);
       const toks = nw.split(' ');
       if (toks.length > 1) phrases.push({ toks, syn });
       else if (!single.has(nw)) single.set(nw, syn);
       const lat = /[a-z]/.test(nw) ? nw : transliterate(nw);
-      latin.push([lat, syn]);
+      latin.push([phon(lat), syn]);
     }
   }
   phrases.sort((a, b) => b.toks.length - a.toks.length);
@@ -174,8 +251,8 @@ export function lookup(tok: string): Syn | null {
       if (h) return h;
     }
   }
-  const lat = /[a-z]/.test(tok) ? tok : transliterate(tok);
-  if (lat.length < 4) return null;
+  const lat = phon(/[a-z]/.test(tok) ? tok : transliterate(tok));
+  if (lat.length < 4 || /\d/.test(lat)) return null;
   if (splitNumbers(tok)) return null;
   let best: Syn | null = null, bestD = 99;
   for (const [w, syn] of L.latin) {
@@ -183,7 +260,8 @@ export function lookup(tok: string): Syn | null {
     const d = lev(lat, w);
     if (d < bestD) { bestD = d; best = syn; }
   }
-  const limit = lat.length >= 8 ? 2 : 1;
+  // short words only match on sound, longer ones may differ by one or two letters
+  const limit = lat.length >= 7 ? 2 : lat.length >= 5 ? 1 : 0;
   return bestD <= limit ? best : null;
 }
 
@@ -218,7 +296,8 @@ export type Tok =
   | { t: 'cmd'; c: Cmd } | { t: 'sep' } | { t: 'word'; w: string };
 
 export function tokenize(text: string): Tok[] {
-  const words = normalise(text).split(' ').filter(Boolean);
+  // "she is not here", "did not come" mean absent; "present" or "here" alone must not survive them
+  const words = normalise(text).replace(/(?:\bnot|\bnt|n t) (?:here|present|come|came|coming)\b/g, 'absent').split(' ').filter(Boolean);
   const L = lex();
   const out: Tok[] = [];
   for (let i = 0; i < words.length; i++) {
@@ -234,7 +313,10 @@ export function tokenize(text: string): Tok[] {
       }
     }
     if (matched) continue;
-    if (/^\d+$/.test(w)) { out.push({ t: 'num', v: Number(w) }); continue; }
+    // "two hundred and fifty": the "and" joins the number, it does not end it
+    const last = out[out.length - 1];
+    if ((w === 'and' || w === 'aur') && last && last.t === 'mult' && last.v >= 100 && words[i + 1] && (/^\d/.test(words[i + 1]) || lookup(words[i + 1])?.kind === 'num')) continue;
+    if (/^\d+(?:\.\d+)?$/.test(w)) { out.push({ t: 'num', v: Number(w) }); continue; }
     const syn = lookup(w);
     if (syn) { out.push(toTok(syn)); continue; }
     const parts = splitNumbers(w);
@@ -252,10 +334,22 @@ function toTok(s: Syn): Tok {
 
 /** Sum a run of number tokens: "rendu vandala yabhai" = 250, "padi vela" = 10000. */
 export function sumNumber(run: Tok[]): number {
-  let total = 0, cur = 0;
+  let total = 0, cur = 0, prevUnit = false, half = false, prevMult = 0;
   for (const k of run) {
-    if (k.t === 'num') cur += k.v;
+    // "vanda vanda" is one hundred said twice, not a hundred hundreds
+    if (k.t === 'mult' && k.v === prevMult) continue;
+    prevMult = k.t === 'mult' ? k.v : 0;
+    if (k.t === 'num') {
+      // "saadhe teen sau": the half goes onto the number that follows it
+      if (k.v === 0.5) { half = true; continue; }
+      // "two fifty", "one twenty five": a single digit before a tens word means hundreds
+      if (cur >= 1 && cur <= 9 && Number.isInteger(cur) && k.v >= 20 && k.v <= 90 && k.v % 10 === 0 && prevUnit) cur = cur * 100 + k.v;
+      else cur += k.v;
+      prevUnit = k.v >= 1 && k.v <= 9;
+      if (half) { cur += 0.5; half = false; }
+    }
     else if (k.t === 'mult') {
+      prevUnit = false;
       if (k.v === 100) cur = (cur || 1) * 100;
       else { total += (cur || 1) * k.v; cur = 0; }
     }
@@ -277,11 +371,31 @@ export interface Parsed {
 }
 
 /**
+ * "100 savings 1000 instalment": when the utterance opens with a number, each
+ * number belongs to the money word after it. Put the word first so the rest of
+ * the parser sees "savings 100 instalment 1000".
+ */
+function fieldFirst(toks: Tok[]): Tok[] {
+  const first = toks.find((k) => k.t !== 'sep');
+  if (!first || (first.t !== 'num' && first.t !== 'mult')) return toks;
+  if (!toks.some((k) => k.t === 'field') || toks.some((k) => k.t === 'cmd' && k.c === 'no')) return toks;
+  const out: Tok[] = [];
+  let buf: Tok[] = [];
+  for (const k of toks) {
+    if (k.t === 'num' || k.t === 'mult') buf.push(k);
+    else if (k.t === 'cmd' && k.c === 'rupee') continue;
+    else if (k.t === 'field') { out.push(k, ...buf); buf = []; }
+    else { out.push(...buf, k); buf = []; }
+  }
+  return [...out, ...buf];
+}
+
+/**
  * Fields from one utterance. A number counts only after a money word,
  * unless exactly one field was asked for.
  */
 export function parseUtterance(text: string, asked?: Field): Parsed {
-  const toks = tokenize(text);
+  const toks = fieldFirst(tokenize(text));
   const res: Parsed = { fields: {}, corrections: [], loose: [], cmds: [], words: [] };
   let field: Field | null = null;
   let run: Tok[] = [];
@@ -299,6 +413,7 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
       res.corrections.push({ from: wrong, to: v, field: pendingWrong.f ?? named ?? field ?? undefined });
       if (named) delete res.fields[named];
       pendingWrong = null;
+      field = null;
       return;
     }
     if (field) { res.fields[field] = v; field = null; }
@@ -350,49 +465,142 @@ export function chooseAlternative(alts: string[], expected: Partial<Record<Field
   return best;
 }
 
-/** Loan request: "naaku padi vela appu kavali, mekala kosam" -> 10000, goats. */
-export function parseLoanRequest(text: string) {
+const PARTICLES = new Set(['के', 'का', 'की', 'को', 'ke', 'ka', 'ki', 'ko', 'a', 'the']);
+
+/**
+ * Loan request: "naaku padi vela appu kavali, mekala kosam" -> 10000, goats.
+ * A number that comes right before "months" is the term, not the amount.
+ */
+export function parseLoanRequest(text: string): { amount: number | null; purpose: string; months?: number } {
   const toks = tokenize(text);
-  const run = toks.filter((k) => k.t === 'num' || k.t === 'mult');
   const norm = normalise(text).split(' ');
+  let amount: number | null = null, months: number | undefined;
+  for (let i = 0; i < toks.length; i++) {
+    if (toks[i].t !== 'num' && toks[i].t !== 'mult') continue;
+    const run: Tok[] = [];
+    while (i < toks.length && (toks[i].t === 'num' || toks[i].t === 'mult')) run.push(toks[i++]);
+    const nx = toks[i];
+    const isTerm = nx && nx.t === 'cmd' && (nx.c === 'months' || nx.c === 'year');
+    if (isTerm) {
+      // "padi vela padi nelalu": the group after the last hundred or thousand is the term, what is before it is the amount
+      let b = run.length - 1;
+      while (b >= 0 && !((run[b] as { v: number }).v >= 100)) b--;
+      const split = b >= 0 && b < run.length - 1 ? b + 1 : 0;
+      months = sumNumber(run.slice(split)) * (nx.c === 'year' ? 12 : 1);
+      if (split && amount === null) amount = sumNumber(run.slice(0, split));
+    }
+    else if (amount === null) amount = sumNumber(run);
+    i--;
+  }
   let purpose = '';
   const idx = toks.findIndex((k) => k.t === 'cmd' && k.c === 'for');
   if (idx > 0) {
-    const prev = toks[idx - 1];
-    const raw = prev.t === 'word' ? prev.w : '';
-    purpose = PURPOSES[raw] ?? PURPOSES[transliterate(raw)] ?? '';
-    if (!purpose) for (const w of norm) if (PURPOSES[w]) purpose = PURPOSES[w];
-    if (!purpose) purpose = raw;
+    // "mekala kosam" has the purpose before the word, "for goats" after it
+    for (const k of [toks[idx - 1], toks[idx + 1], toks[idx - 2]]) {
+      const raw = k && k.t === 'word' ? k.w : '';
+      purpose = PURPOSES[raw] ?? PURPOSES[transliterate(raw)] ?? '';
+      if (purpose) break;
+    }
   }
   if (!purpose) for (const w of norm) if (PURPOSES[w]) purpose = PURPOSES[w];
-  return { amount: run.length ? sumNumber(run) : null, purpose };
+  if (!purpose && idx > 0) {
+    // not a known purpose: keep the word as said, but not a particle such as "ke"
+    const w = [toks[idx - 1], toks[idx - 2]].find((k) => k && k.t === 'word' && !PARTICLES.has(k.w));
+    purpose = w && w.t === 'word' ? w.w : '';
+  }
+  // "for a year" with no number in front of it
+  if (months === undefined && toks.some((k) => k.t === 'cmd' && k.c === 'year')) months = 12;
+  return months === undefined ? { amount, purpose } : { amount, purpose, months };
 }
 
-/** Answer to "enni nelalu?": "padi nelalu" -> 10. */
+/** Answer to "enni nelalu?": "padi nelalu" -> 10; "oka samvatsaram" and "edaadi" -> 12. */
 export function parseMonths(text: string): number | null {
-  return parseNumber(text);
+  const toks = tokenize(text);
+  const years = toks.some((k) => k.t === 'cmd' && k.c === 'year');
+  const n = parseNumber(text);
+  if (!years) return n;
+  return (n ?? 1) * 12;
 }
 
-/** "rupaayi vaddi" = 1% a month; "rendu rupayala vaddi" = 2%. */
+/** Monthly rate as a fraction: "rupaayi vaddi" = 1% = 0.01, "rendu rupayala vaddi" = 2%, "1.5 percent" = 0.015. */
 export function parseRate(text: string): number | null {
   const toks = tokenize(text);
-  if (!toks.some((k) => (k.t === 'cmd' && k.c === 'rupee') || (k.t === 'field' && k.f === 'interest'))) return null;
+  if (!toks.some((k) => (k.t === 'cmd' && (k.c === 'rupee' || k.c === 'percent')) || (k.t === 'field' && k.f === 'interest'))) return null;
   const n = parseNumber(text);
   return (n ?? 1) / 100;
 }
 
-/** Closest member names to what was heard (any script). */
-export function matchName(heard: string, names: string[]): { best: string | null; close: string[] } {
-  const h = normalise(heard).split(' ').filter((w) => w !== ',');
+// ---------- member names ----------
+const HONORIFICS = new Set(['garu', 'gari', 'akka', 'ama', 'madam', 'mam', 'ji', 'didi', 'behen', 'sister', 'aunty', 'bhabhi']);
+const HONORIFIC_ENDS = ['garu', 'gaaru', 'akka', 'akkaa', 'amma'];
+
+/** Sound-alike key for a name in any script. `stem` is without "garu", "akka" or "amma" ending the word. */
+function nameKey(w: string): { stem: string; full: string } {
+  const full = phon(/[a-z]/.test(w) ? w : transliterate(w)).replace(/y$/, 'i');
+  let stem = full;
+  for (const e of HONORIFIC_ENDS) {
+    const pe = phon(e);
+    if (full.length > pe.length + 2 && full.endsWith(pe)) { stem = full.slice(0, -pe.length); break; }
+  }
+  return { stem, full };
+}
+
+// A missing or extra letter ("Venkamma" for "Venkayamma") costs less than a wrong one ("Sunitha" for "Sujatha").
+function nameDist(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j * 0.7);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i * 0.7];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 0.7, cur[j - 1] + 0.7, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// Farther than this and nobody is named: better to ask again than to credit the wrong member.
+const NAME_LIMIT = 0.3;
+
+export interface NameMatch {
+  best: string | null;
+  close: string[];
+  /** Two or more names sound the same as what was heard: ask "which one?" and offer `close`. */
+  ambiguous: boolean;
+}
+
+/**
+ * Closest member names to what was heard (any script). `best` is set only when one name
+ * is clearly the match; otherwise `close` has the candidates to ask about.
+ */
+export function matchName(heard: string, names: string[]): NameMatch {
+  const words = normalise(heard).split(' ').filter((w) => w !== ',');
+  const keys = words.map(nameKey).filter((k) => k.full && !HONORIFICS.has(k.full));
+  const joined = keys.map((k) => k.stem).join('');
   const scored = names.map((n) => {
-    const nl = n.toLowerCase();
+    const nameWords = normalise(n).split(' ').filter(Boolean).map(nameKey);
+    const fullName = { stem: nameWords.map((k) => k.stem).join(''), full: nameWords.map((k) => k.full).join('') };
     let d = 99;
-    for (const w of h) {
-      const lat = /[a-z]/.test(w) ? w : transliterate(w);
-      d = Math.min(d, lev(lat, nl) / Math.max(nl.length, 1));
+    for (const k of [...keys, { stem: joined, full: keys.map((x) => x.full).join('') }]) {
+      for (const cand of [fullName, ...nameWords]) {
+        if (!cand.stem || !k.stem) continue;
+        // a bare first name matches a full name only if the heard word is that name part
+        const scale = cand === fullName ? 1 : 1.15;
+        d = Math.min(d, nameDist(k.stem, cand.stem) / Math.max(cand.stem.length, k.stem.length, 1) * scale);
+        // "-amma" on both sides is weak evidence, so matching the whole word costs extra
+        d = Math.min(d, nameDist(k.full, cand.full) / Math.max(cand.full.length, k.full.length, 1) * scale + 0.1);
+      }
     }
     return { n, d };
   }).sort((a, b) => a.d - b.d);
-  const best = scored[0] && scored[0].d <= 0.34 ? scored[0].n : null;
-  return { best, close: scored.slice(0, 3).map((s) => s.n) };
+  // a full name said in full beats a shared first name
+  if (keys.length > 1) {
+    const exact = scored.filter((s) => s.n && normalise(s.n).split(' ').filter(Boolean).map((x) => nameKey(x).stem).join('') === joined);
+    if (exact.length === 1) return { best: exact[0].n, close: [exact[0].n], ambiguous: false };
+  }
+  const near = scored.filter((s) => s.d <= NAME_LIMIT);
+  const top = scored[0], second = scored[1];
+  const tie = !!top && !!second && second.d <= NAME_LIMIT && second.d - top.d < 0.1;
+  return {
+    best: near.length && !tie ? top.n : null,
+    close: (tie ? near : scored).slice(0, 3).map((s) => s.n),
+    ambiguous: tie,
+  };
 }

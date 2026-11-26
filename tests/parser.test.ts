@@ -128,3 +128,130 @@ describe('forms a recogniser really returns', () => {
     expect(parseUtterance('పొదుపు వంద వాయిదా పదివేల').fields).toEqual({ savings: 100, instalment: 10000 });
   });
 });
+
+describe('matching a heard name to the group', () => {
+  const group = ['Lakshmi Devi', 'Venkayamma', 'Padma', 'Yellamma', 'Sridevi'];
+  it('Telugu script and roman give the same member', () => {
+    expect(matchName('పద్మ', group).best).toBe('Padma');
+    expect(matchName('వెంకయమ్మ', group).best).toBe('Venkayamma');
+    expect(matchName('పద్మ', ['పద్మ', 'లక్ష్మి']).best).toBe('పద్మ');
+  });
+  it('Hindi script', () => {
+    expect(matchName('पद्मा', group).best).toBe('Padma');
+    expect(matchName('येल्लम्मा', group).best).toBe('Yellamma');
+  });
+  it('sound-alikes of the same name', () => {
+    for (const heard of ['Laxmi Devi', 'Latchmi Devi', 'Lakshmi Devi', 'Lakshmi Devi garu']) expect(matchName(heard, group).best).toBe('Lakshmi Devi');
+    expect(matchName('Venkamma', group).best).toBe('Venkayamma');
+    expect(matchName('Venkayamma', ['Venkamma', 'Padma']).best).toBe('Venkamma');
+    expect(matchName('Padhma', group).best).toBe('Padma');
+  });
+  it('garu, akka, amma and other endings are dropped', () => {
+    expect(matchName('Padma garu', group).best).toBe('Padma');
+    expect(matchName('Padma akka', group).best).toBe('Padma');
+    expect(matchName('పద్మ గారు', group).best).toBe('Padma');
+    expect(matchName('Sridevi madam', group).best).toBe('Sridevi');
+  });
+  it('two close names: no best, both offered', () => {
+    const two = ['Lakshmi Devi', 'Lakshmi Bai', 'Padma'];
+    const r = matchName('Lakshmi', two);
+    expect(r.best).toBeNull();
+    expect(r.ambiguous).toBe(true);
+    expect(r.close).toEqual(expect.arrayContaining(['Lakshmi Devi', 'Lakshmi Bai']));
+    expect(r.close).not.toContain('Padma');
+  });
+  it('the full name settles it', () => {
+    const r = matchName('Lakshmi Bai', ['Lakshmi Devi', 'Lakshmi Bai', 'Padma']);
+    expect(r.best).toBe('Lakshmi Bai');
+    expect(r.ambiguous).toBe(false);
+  });
+  it('nobody close: no best, not ambiguous', () => {
+    const r = matchName('Kamala', group);
+    expect(r.best).toBeNull();
+    expect(r.ambiguous).toBe(false);
+  });
+  it('nothing heard', () => { expect(matchName('', group).best).toBeNull(); });
+});
+
+describe('balance and loan words', () => {
+  it('asking for the balance, in three languages', () => {
+    expect(hasCmd('నా బ్యాలెన్స్ ఎంత', 'balance')).toBe(true);
+    expect(hasCmd('naa balance entha', 'balance')).toBe(true);
+    expect(hasCmd('मेरा बैलेंस कितना है', 'balance')).toBe(true);
+    expect(hasCmd('what is my balance', 'balance')).toBe(true);
+    expect(hasCmd('పొదుపు వంద', 'balance')).toBe(false);
+  });
+  it('shorthand amounts', () => {
+    expect(parseNumber('two fifty')).toBe(250);
+    expect(parseNumber('one twenty five')).toBe(125);
+    expect(parseNumber('three hundred fifty')).toBe(350);
+    expect(parseNumber('twenty five')).toBe(25);
+  });
+  it('number said before the money word', () => {
+    expect(parseUtterance('100 savings 1000 instalment').fields).toEqual({ savings: 100, instalment: 1000 });
+  });
+});
+
+describe('pause word', () => {
+  it('is found in Telugu, Hindi and English', () => {
+    for (const s of ['ఆగు', 'aagu', 'aapu', 'ఆపు', 'ruko', 'ruk jao', 'रुको', 'रुक जाओ', 'wait', 'stop', 'aagu aagu']) expect(hasCmd(s, 'pause'), s).toBe(true);
+  });
+  it('is not mixed up with loan, numbers, yes or start', () => {
+    expect(hasCmd('appu kavali', 'pause')).toBe(false);
+    expect(hasCmd('అప్పు', 'pause')).toBe(false);
+    expect(hasCmd('start', 'pause')).toBe(false);
+    expect(hasCmd('సరే', 'pause')).toBe(false);
+    expect(hasCmd('meeting modalu pettu', 'pause')).toBe(false);
+    expect(parseUtterance('savings 100 vaddi 20').cmds).not.toContain('pause');
+  });
+  it('does not change the amounts in an utterance', () => {
+    const p = parseUtterance('aagu podupu 200');
+    expect(p.cmds).toContain('pause');
+    expect(p.fields.savings).toBe(200);
+  });
+});
+
+describe('review fixes', () => {
+  it('a loan amount followed by months is not summed with them', () => {
+    expect(parseLoanRequest('naaku padi vela padi nelalu kavali')).toMatchObject({ amount: 10000, months: 10 });
+    expect(parseLoanRequest('das hazaar das mahine')).toMatchObject({ amount: 10000, months: 10 });
+    expect(parseLoanRequest('loan 20000 12 months')).toMatchObject({ amount: 20000, months: 12 });
+    expect(parseLoanRequest('పది వేలు పది నెలలకు')).toMatchObject({ amount: 10000, months: 10 });
+    expect(parseLoanRequest('five thousand two years')).toMatchObject({ amount: 5000, months: 24 });
+    expect(parseMonths('aaru nelalu')).toBe(6);
+  });
+  it('"and", zero and half forms', () => {
+    expect(parseNumber('two hundred and fifty')).toBe(250);
+    expect(parseNumber('ainnooru')).toBe(500);
+    expect(parseNumber('padi vela ainnooru')).toBe(10500);
+    expect(parseNumber('sunna')).toBe(0);
+    expect(parseUtterance('podupu sunna').fields).toEqual({ savings: 0 });
+    expect(parseUtterance('savings zero').fields).toEqual({ savings: 0 });
+    expect(parseNumber('saadhe teen sau')).toBe(350);
+    expect(parseNumber('ఐదున్నర వేలు')).toBe(5500);
+  });
+  it('a repeated hundred is one hundred', () => {
+    expect(parseNumber('vanda vanda')).toBe(100);
+    expect(parseNumber('రెండు వందలు వందలు')).toBe(200);
+  });
+  it('absent in all its forms, and "not here" is never present', () => {
+    for (const w of ['ledu', 'లేదు', 'raaledu', 'ivala raledu', 'she is not here', 'she did not come', 'not present']) {
+      expect(hasCmd(w, 'absent')).toBe(true);
+      expect(hasCmd(w, 'present')).toBe(false);
+    }
+    expect(hasCmd('she is here', 'present')).toBe(true);
+  });
+  it('skip words reach the loan steps as next, refuse or no', () => {
+    expect(hasCmd('next', 'next')).toBe(true);
+    expect(hasCmd('tarvati', 'next')).toBe(true);
+    expect(hasCmd('vaddu', 'refuse')).toBe(true);
+    expect(hasCmd('cancel', 'refuse')).toBe(true);
+  });
+  it('names: -amma and -garu are dropped, strangers match nobody', () => {
+    const names = ['Saraswathi', 'Lakshmi', 'Padma', 'Ramanamma', 'Venkayamma', 'Sujatha', 'Kavitha', 'Anjamma', 'Rani', 'Mary', 'Fathima', 'Bhavani'];
+    expect(matchName('Padmamma', names).best).toBe('Padma');
+    expect(matchName('Ramanamma garu', names).best).toBe('Ramanamma');
+    expect(matchName('మేరీ', names).best).toBe('Mary');
+    for (const w of ['Kamalamma', 'కమలమ్మ', 'Sunitha', 'Lalitha', 'Anjali']) expect(matchName(w, names).best).toBeNull();
+  });
+});
