@@ -1,0 +1,1335 @@
+[
+{
+"cat": "number",
+"l": "en",
+"say": "two hundred and fifty",
+"n": 250
+},
+{
+"cat": "number",
+"l": "en",
+"say": "one hundred and twenty",
+"n": 120
+},
+{
+"cat": "number",
+"l": "en",
+"say": "five hundred and five",
+"n": 505
+},
+{
+"cat": "number",
+"l": "en",
+"say": "two thousand five hundred",
+"n": 2500
+},
+{
+"cat": "number",
+"l": "en",
+"say": "twelve hundred",
+"n": 1200
+},
+{
+"cat": "number",
+"l": "en",
+"say": "ten thousand",
+"n": 10000
+},
+{
+"cat": "number",
+"l": "en",
+"say": "one lakh",
+"n": 100000
+},
+{
+"cat": "number",
+"l": "en",
+"say": "zero",
+"n": 0
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "ainnooru",
+"n": 500
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "aidu vandalu",
+"n": 500
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "rendu vela aidu vandalu",
+"n": 2500
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "moodu vandala yabhai",
+"n": 350
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "padi vela ainnooru",
+"n": 10500
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "vanda yabhai",
+"n": 150
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "nalugu vandala yabhai",
+"n": 450
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "vanda vanda",
+"n": 100
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "sunna",
+"n": 0
+},
+{
+"cat": "number",
+"l": "te-rom",
+"say": "rendu lakshalu",
+"n": 200000
+},
+{
+"cat": "number",
+"l": "te",
+"say": "రెండు వందల యాభై",
+"n": 250
+},
+{
+"cat": "number",
+"l": "te",
+"say": "మూడు వందల ఇరవై",
+"n": 320
+},
+{
+"cat": "number",
+"l": "te",
+"say": "వెయ్యి ఐదు వందలు",
+"n": 1500
+},
+{
+"cat": "number",
+"l": "te",
+"say": "రెండు వేల ఐదు వందలు",
+"n": 2500
+},
+{
+"cat": "number",
+"l": "te",
+"say": "పన్నెండు వందలు",
+"n": 1200
+},
+{
+"cat": "number",
+"l": "te",
+"say": "ఇరవై ఐదు వేలు",
+"n": 25000
+},
+{
+"cat": "number",
+"l": "te",
+"say": "ఇరవై వేల ఐదు వందలు",
+"n": 20500
+},
+{
+"cat": "number",
+"l": "te",
+"say": "ఒక లక్ష",
+"n": 100000
+},
+{
+"cat": "number",
+"l": "te",
+"say": "రెండు లక్షలు",
+"n": 200000
+},
+{
+"cat": "number",
+"l": "te",
+"say": "మూడున్నర వందలు",
+"n": 350
+},
+{
+"cat": "number",
+"l": "te",
+"say": "ఐదున్నర వేలు",
+"n": 5500
+},
+{
+"cat": "number",
+"l": "te",
+"say": "సున్నా",
+"n": 0
+},
+{
+"cat": "number",
+"l": "te",
+"say": "వంద యాభై",
+"n": 150
+},
+{
+"cat": "number",
+"l": "te",
+"say": "తొంబై తొమ్మిది",
+"n": 99
+},
+{
+"cat": "number",
+"l": "hi",
+"say": "paanch sau",
+"n": 500
+},
+{
+"cat": "number",
+"l": "hi",
+"say": "dhai sau",
+"n": 250
+},
+{
+"cat": "number",
+"l": "hi",
+"say": "dedh sau",
+"n": 150
+},
+{
+"cat": "number",
+"l": "hi",
+"say": "saadhe teen sau",
+"n": 350
+},
+{
+"cat": "number",
+"l": "hi",
+"say": "do hazaar",
+"n": 2000
+},
+{
+"cat": "number",
+"l": "hi",
+"say": "ek lakh pachaas hazaar",
+"n": 150000
+},
+{
+"cat": "number",
+"l": "hi",
+"say": "teen sau pachaas",
+"n": 350
+},
+{
+"cat": "number",
+"l": "hi",
+"say": "shunya",
+"n": 0
+},
+{
+"cat": "number",
+"l": "digits",
+"say": "1,500",
+"n": 1500
+},
+{
+"cat": "number",
+"l": "digits",
+"say": "300 rupees",
+"n": 300
+},
+{
+"cat": "number",
+"l": "digits",
+"say": "Rs 750",
+"n": 750
+},
+{
+"cat": "number",
+"l": "digits",
+"say": "₹2000",
+"n": 2000
+},
+{
+"cat": "number",
+"l": "digits",
+"say": "రూపాయలు 300",
+"n": 300
+},
+{
+"cat": "turn",
+"l": "en",
+"say": "savings hundred instalment five hundred interest fifty",
+"fields": {
+"savings": 100,
+"instalment": 500,
+"interest": 50
+}
+},
+{
+"cat": "turn",
+"l": "en",
+"say": "savings 200 and interest 40",
+"fields": {
+"savings": 200,
+"interest": 40
+}
+},
+{
+"cat": "turn",
+"l": "en",
+"say": "savings two hundred and fifty",
+"fields": {
+"savings": 250
+}
+},
+{
+"cat": "turn",
+"l": "en",
+"say": "savings zero",
+"fields": {
+"savings": 0
+}
+},
+{
+"cat": "turn",
+"l": "en",
+"say": "savings zero instalment five hundred",
+"fields": {
+"savings": 0,
+"instalment": 500
+}
+},
+{
+"cat": "turn",
+"l": "en",
+"say": "fine fifty",
+"fields": {
+"fine": 50
+}
+},
+{
+"cat": "turn",
+"l": "en",
+"say": "savings hundred no two hundred",
+"fields": {
+"savings": 200
+}
+},
+{
+"cat": "turn",
+"l": "en",
+"say": "five hundred",
+"fields": {
+"instalment": 500
+},
+"asked": "instalment"
+},
+{
+"cat": "turn",
+"l": "en",
+"say": "two fifty",
+"fields": {
+"savings": 250
+},
+"asked": "savings"
+},
+{
+"cat": "turn",
+"l": "te-rom",
+"say": "podupu vanda, vayida 500, vaddi yabhai",
+"fields": {
+"savings": 100,
+"instalment": 500,
+"interest": 50
+}
+},
+{
+"cat": "turn",
+"l": "te-rom",
+"say": "podupu sunna",
+"fields": {
+"savings": 0
+}
+},
+{
+"cat": "turn",
+"l": "te-rom",
+"say": "podupu sunna vayida vanda",
+"fields": {
+"savings": 0,
+"instalment": 100
+}
+},
+{
+"cat": "turn",
+"l": "te-rom",
+"say": "podupu rendu vandalu vaddi muppai",
+"fields": {
+"savings": 200,
+"interest": 30
+}
+},
+{
+"cat": "turn",
+"l": "te-rom",
+"say": "nooru",
+"fields": {
+"savings": 100
+},
+"asked": "savings"
+},
+{
+"cat": "turn",
+"l": "te-rom",
+"say": "ainnooru",
+"fields": {
+"instalment": 500
+},
+"asked": "instalment"
+},
+{
+"cat": "turn",
+"l": "te",
+"say": "ఈ నెల పొదుపు వంద వడ్డీ ముప్పై",
+"fields": {
+"savings": 100,
+"interest": 30
+}
+},
+{
+"cat": "turn",
+"l": "te",
+"say": "పొదుపు సున్నా",
+"fields": {
+"savings": 0
+}
+},
+{
+"cat": "turn",
+"l": "te",
+"say": "జరిమానా యాభై",
+"fields": {
+"fine": 50
+}
+},
+{
+"cat": "turn",
+"l": "te",
+"say": "నూట యాభై",
+"fields": {
+"savings": 150
+},
+"asked": "savings"
+},
+{
+"cat": "turn",
+"l": "te",
+"say": "అయిదు వందలు",
+"fields": {
+"instalment": 500
+},
+"asked": "instalment"
+},
+{
+"cat": "turn",
+"l": "te",
+"say": "పొదుపు రెండు వందల యాభై వాయిదా వెయ్యి",
+"fields": {
+"savings": 250,
+"instalment": 1000
+}
+},
+{
+"cat": "turn",
+"l": "hi",
+"say": "bachat do sau, kisht paanch sau",
+"fields": {
+"savings": 200,
+"instalment": 500
+}
+},
+{
+"cat": "turn",
+"l": "hi",
+"say": "bachat sau byaaj bees",
+"fields": {
+"savings": 100,
+"interest": 20
+}
+},
+{
+"cat": "turn",
+"l": "hi",
+"say": "bachat zero",
+"fields": {
+"savings": 0
+}
+},
+{
+"cat": "turn",
+"l": "mixed",
+"say": "savings vanda instalment aidu vandalu",
+"fields": {
+"savings": 100,
+"instalment": 500
+}
+},
+{
+"cat": "turn",
+"l": "mixed",
+"say": "podupu 150 interest 30",
+"fields": {
+"savings": 150,
+"interest": 30
+}
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "I am here",
+"is_": [
+"present"
+],
+"not": [
+"absent"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "unnanu",
+"is_": [
+"present"
+],
+"not": [
+"absent"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "ఉన్నాను",
+"is_": [
+"present"
+],
+"not": [
+"absent"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "vachanu",
+"is_": [
+"present"
+],
+"not": [
+"absent"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "haazir hoon",
+"is_": [
+"present"
+],
+"not": [
+"absent"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "present madam",
+"is_": [
+"present"
+],
+"not": [
+"absent"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "she is here",
+"is_": [
+"present"
+],
+"not": [
+"absent"
+]
+},
+{
+"cat": "cmd",
+"l": "te-rom",
+"say": "ledu",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "te-rom",
+"say": "raaledu",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "te",
+"say": "ఇవాళ రాలేదు",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "te-rom",
+"say": "ivala raledu",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "en",
+"say": "she is not here",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "en",
+"say": "not here",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "en",
+"say": "absent",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "hi",
+"say": "aaj nahi aayi",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "te",
+"say": "ఆమె రాలేదు",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "hi",
+"say": "gairhaazir",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "te",
+"say": "రాలేదండి",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "en",
+"say": "she did not come",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "en",
+"say": "is not present",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "te-rom",
+"say": "ivala ledu",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "te-rom",
+"say": "avida raledu",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "te-rom",
+"say": "raaledhu",
+"is_": [
+"absent"
+],
+"not": [
+"present"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "next",
+"is_": [
+"next"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "next member",
+"is_": [
+"next"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "next please",
+"is_": [
+"next"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "tarvati",
+"is_": [
+"next"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "తర్వాత వారు",
+"is_": [
+"next"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "agla",
+"is_": [
+"next"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "vaddu",
+"is_": [
+"no",
+"refuse"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "వద్దు",
+"is_": [
+"no",
+"refuse"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "repeat",
+"is_": [
+"repeat"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "malli cheppu",
+"is_": [
+"repeat"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "close the meeting",
+"is_": [
+"close"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "meeting mugimpu",
+"is_": [
+"close"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "avunu",
+"is_": [
+"yes"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "kaadu",
+"is_": [
+"no"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "haan",
+"is_": [
+"yes"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "yes",
+"is_": [
+"yes"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "cancel",
+"is_": [
+"no",
+"refuse"
+]
+},
+{
+"cat": "cmd",
+"l": "mixed",
+"say": "cancel cheyyi",
+"is_": [
+"no",
+"refuse"
+]
+},
+{
+"cat": "loan",
+"l": "te-rom",
+"say": "naaku padi vela padi nelalu kavali",
+"amount": 10000,
+"months": 10
+},
+{
+"cat": "loan",
+"l": "hi",
+"say": "das hazaar das mahine",
+"amount": 10000,
+"months": 10
+},
+{
+"cat": "loan",
+"l": "en",
+"say": "loan 20000 12 months",
+"amount": 20000,
+"months": 12
+},
+{
+"cat": "loan",
+"l": "te",
+"say": "పది వేలు పది నెలలకు",
+"amount": 10000,
+"months": 10
+},
+{
+"cat": "loan",
+"l": "en",
+"say": "I need five thousand rupees for goats",
+"amount": 5000,
+"purpose": "goats"
+},
+{
+"cat": "loan",
+"l": "te-rom",
+"say": "naaku aidu vela appu kavali",
+"amount": 5000
+},
+{
+"cat": "loan",
+"l": "te",
+"say": "నాకు ఇరవై వేలు అప్పు కావాలి పన్నెండు నెలలు",
+"amount": 20000,
+"months": 12
+},
+{
+"cat": "loan",
+"l": "hi",
+"say": "mujhe pachaas hazaar ka loan chahiye 24 mahine ke liye",
+"amount": 50000,
+"months": 24
+},
+{
+"cat": "loan",
+"l": "en",
+"say": "need loan of 15000 for six months",
+"amount": 15000,
+"months": 6
+},
+{
+"cat": "loan",
+"l": "en",
+"say": "twenty five thousand twelve months",
+"amount": 25000,
+"months": 12
+},
+{
+"cat": "loan",
+"l": "te-rom",
+"say": "naaku rendu lakshala appu kavali",
+"amount": 200000
+},
+{
+"cat": "loan",
+"l": "en",
+"say": "loan one lakh for 24 months",
+"amount": 100000,
+"months": 24
+},
+{
+"cat": "loan",
+"l": "te",
+"say": "ఐదు వేలు ఆరు నెలలు",
+"amount": 5000,
+"months": 6
+},
+{
+"cat": "loan",
+"l": "en",
+"say": "ten thousand for goats ten months",
+"amount": 10000,
+"months": 10,
+"purpose": "goats"
+},
+{
+"cat": "loan",
+"l": "te-rom",
+"say": "mekala kosam padi vela",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"cat": "loan",
+"l": "en",
+"say": "five thousand three months",
+"amount": 5000,
+"months": 3
+},
+{
+"cat": "loan",
+"l": "te-rom",
+"say": "3000 loan 6 masalu",
+"amount": 3000,
+"months": 6
+},
+{
+"cat": "loan",
+"l": "te-rom",
+"say": "naaku appu vaddu",
+"amount": null
+},
+{
+"cat": "loan",
+"l": "te-rom",
+"say": "aidu vela aaru nelalu",
+"amount": 5000,
+"months": 6
+},
+{
+"cat": "loan",
+"l": "hi",
+"say": "do hazaar teen mahine",
+"amount": 2000,
+"months": 3
+},
+{
+"cat": "loan",
+"l": "en",
+"say": "I want a loan of 8000 for 8 months",
+"amount": 8000,
+"months": 8
+},
+{
+"cat": "loan",
+"l": "te",
+"say": "నాకు పదిహేను వేలు పన్నెండు నెలలకు కావాలి",
+"amount": 15000,
+"months": 12
+},
+{
+"cat": "months",
+"l": "te",
+"say": "ఆరు నెలలు",
+"months": 6
+},
+{
+"cat": "months",
+"l": "en",
+"say": "twelve months",
+"months": 12
+},
+{
+"cat": "months",
+"l": "en",
+"say": "one year",
+"months": 12
+},
+{
+"cat": "months",
+"l": "te-rom",
+"say": "aaru masalu",
+"months": 6
+},
+{
+"cat": "months",
+"l": "hi",
+"say": "6 mahine",
+"months": 6
+},
+{
+"cat": "months",
+"l": "te",
+"say": "రెండు సంవత్సరాలు",
+"months": 24
+},
+{
+"cat": "months",
+"l": "te-rom",
+"say": "pannendu nelalu",
+"months": 12
+},
+{
+"cat": "months",
+"l": "en",
+"say": "18 months",
+"months": 18
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Ramanamma garu",
+"best": "Ramanamma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "రామనమ్మ గారు",
+"best": "Ramanamma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Ramanamma akka",
+"best": "Ramanamma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Lakshmi akka",
+"best": "Lakshmi"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Padmamma",
+"best": "Padma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Padma garu",
+"best": "Padma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "పద్మమ్మ",
+"best": "Padma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Anjamma",
+"best": "Anjamma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "అంజమ్మ",
+"best": "Anjamma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "ఫాతిమా",
+"best": "Fathima"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Fatima",
+"best": "Fathima"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "మేరీ",
+"best": "Mary"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Mary garu",
+"best": "Mary"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "భవాని",
+"best": "Bhavani"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Bhavani amma",
+"best": "Bhavani"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Venkamma",
+"best": "Venkayamma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "వెంకాయమ్మ గారు",
+"best": "Venkayamma"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Sujatha garu",
+"best": "Sujatha"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "సుజాత",
+"best": "Sujatha"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Kavita akka",
+"best": "Kavitha"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "కవిత",
+"best": "Kavitha"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Saraswati",
+"best": "Saraswathi"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "సరస్వతి గారు",
+"best": "Saraswathi"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Rani akka",
+"best": "Rani"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "రాణి",
+"best": "Rani"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "లక్ష్మి గారు",
+"best": "Lakshmi"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Laxmamma",
+"best": "Lakshmi"
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Kamalamma",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Sunitha",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Geetha",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Jyothi",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Radha",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Saroja garu",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Anjali",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Lalitha",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Sridevi",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "Seetha akka",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "కమలమ్మ",
+"best": null
+},
+{
+"cat": "name",
+"l": "name",
+"say": "సీత",
+"best": null
+}
+]

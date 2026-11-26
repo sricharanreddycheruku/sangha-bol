@@ -1,0 +1,585 @@
+[
+{
+"l": "te",
+"say": "నాకు పది వేల అప్పు కావాలి",
+"kind": "loan",
+"amount": 10000,
+"purpose": ""
+},
+{
+"l": "te",
+"say": "నాకు పది వేలు అప్పు కావాలి, మేకల కోసం",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"l": "te",
+"say": "నాకు పదివేల అప్పు కావాలి మేకల కోసం",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"l": "te",
+"say": "నాకు 10000 అప్పు కావాలి",
+"kind": "loan",
+"amount": 10000,
+"purpose": ""
+},
+{
+"l": "te",
+"say": "నాకు ఇరవై వేలు కావాలి గేదెల కోసం",
+"kind": "loan",
+"amount": 20000,
+"purpose": "buffalo"
+},
+{
+"l": "te",
+"say": "నాకు ఐదు వేలు అప్పు కావాలి పిల్లల చదువు కోసం",
+"kind": "loan",
+"amount": 5000,
+"purpose": "education"
+},
+{
+"l": "te",
+"say": "నాకు పదిహేను వేలు అప్పు కావాలి వ్యాపారం కోసం",
+"kind": "loan",
+"amount": 15000,
+"purpose": "business"
+},
+{
+"l": "te",
+"say": "నాకు ఇరవై ఐదు వేలు కావాలి పెళ్లి కోసం",
+"kind": "loan",
+"amount": 25000,
+"purpose": "wedding"
+},
+{
+"l": "te",
+"say": "నాకు రెండు వేలు కావాలి వైద్యం కోసం",
+"kind": "loan",
+"amount": 2000,
+"purpose": "medical"
+},
+{
+"l": "te",
+"say": "నాకు యాభై వేలు అప్పు కావాలి వ్యవసాయం కోసం",
+"kind": "loan",
+"amount": 50000,
+"purpose": "farming"
+},
+{
+"l": "te",
+"say": "నాకు పది వేల రూపాయలు అప్పు కావాలి",
+"kind": "loan",
+"amount": 10000,
+"purpose": ""
+},
+{
+"l": "te",
+"say": "నాకు పది వేలు అప్పు కావాలి పది నెలలకు",
+"kind": "loan",
+"amount": 10000,
+"purpose": "",
+"months": 10
+},
+{
+"l": "te",
+"say": "నాకు ఇరవై వేలు అప్పు కావాలి ఆరు నెలలు",
+"kind": "loan",
+"amount": 20000,
+"purpose": "",
+"months": 6
+},
+{
+"l": "te",
+"say": "నాకు లక్ష అప్పు కావాలి వ్యాపారం కోసం",
+"kind": "loan",
+"amount": 100000,
+"purpose": "business"
+},
+{
+"l": "te",
+"say": "నాకు ఐదు వేలు అప్పు కావాలి బర్రెల కోసం",
+"kind": "loan",
+"amount": 5000,
+"purpose": "buffalo"
+},
+{
+"l": "te",
+"say": "నాకు పన్నెండు వేలు అప్పు కావాలి ఏడాదికి",
+"kind": "loan",
+"amount": 12000,
+"purpose": "",
+"months": 12
+},
+{
+"l": "te",
+"say": "నాకు రెండున్నర వేలు అప్పు కావాలి",
+"kind": "loan",
+"amount": 2500,
+"purpose": ""
+},
+{
+"l": "rom",
+"say": "naaku padi velu appu kavali",
+"kind": "loan",
+"amount": 10000,
+"purpose": ""
+},
+{
+"l": "rom",
+"say": "naaku padi vela appu kavali, mekala kosam",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"l": "rom",
+"say": "naaku iravai velu kavali gedela kosam",
+"kind": "loan",
+"amount": 20000,
+"purpose": "buffalo"
+},
+{
+"l": "rom",
+"say": "naaku aidu velu appu kavali chaduvu kosam",
+"kind": "loan",
+"amount": 5000,
+"purpose": "education"
+},
+{
+"l": "rom",
+"say": "naaku padihenu velu appu kavali vyapaaram kosam",
+"kind": "loan",
+"amount": 15000,
+"purpose": "business"
+},
+{
+"l": "rom",
+"say": "mekala kosam padi velu appu kavali",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"l": "rom",
+"say": "naaku appu kavali padi velu",
+"kind": "loan",
+"amount": 10000,
+"purpose": ""
+},
+{
+"l": "rom",
+"say": "naaku rendu velu kavali vaidyam kosam",
+"kind": "loan",
+"amount": 2000,
+"purpose": "medical"
+},
+{
+"l": "rom",
+"say": "naaku iravai velu appu kavali aaru nelalu",
+"kind": "loan",
+"amount": 20000,
+"purpose": "",
+"months": 6
+},
+{
+"l": "rom",
+"say": "naaku 5000 appu kavali pelli kosam",
+"kind": "loan",
+"amount": 5000,
+"purpose": "wedding"
+},
+{
+"l": "rom",
+"say": "naaku muppai velu kavali vyavasayam kosam",
+"kind": "loan",
+"amount": 30000,
+"purpose": "farming"
+},
+{
+"l": "hi",
+"say": "मुझे दस हज़ार का कर्ज़ चाहिए बकरी के लिए",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"l": "hi",
+"say": "मुझे पाँच हज़ार कर्ज़ चाहिए",
+"kind": "loan",
+"amount": 5000,
+"purpose": ""
+},
+{
+"l": "hi",
+"say": "mujhe das hazaar karz chahiye bakri ke liye",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"l": "hi",
+"say": "मुझे बीस हज़ार चाहिए पढ़ाई के लिए",
+"kind": "loan",
+"amount": 20000,
+"purpose": "education"
+},
+{
+"l": "hi",
+"say": "मुझे पंद्रह हज़ार कर्ज़ चाहिए दुकान के लिए",
+"kind": "loan",
+"amount": 15000,
+"purpose": "business"
+},
+{
+"l": "hi",
+"say": "mujhe paanch hazaar karz chahiye ilaaj ke liye",
+"kind": "loan",
+"amount": 5000,
+"purpose": "medical"
+},
+{
+"l": "hi",
+"say": "मुझे दस हज़ार कर्ज़ चाहिए दस महीने के लिए",
+"kind": "loan",
+"amount": 10000,
+"purpose": "",
+"months": 10
+},
+{
+"l": "en",
+"say": "I need ten thousand loan for goats",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"l": "en",
+"say": "I want 20000 for education",
+"kind": "loan",
+"amount": 20000,
+"purpose": "education"
+},
+{
+"l": "en",
+"say": "I need 5000 rupees loan for medical",
+"kind": "loan",
+"amount": 5000,
+"purpose": "medical"
+},
+{
+"l": "en",
+"say": "loan 15000 for business",
+"kind": "loan",
+"amount": 15000,
+"purpose": "business"
+},
+{
+"l": "en",
+"say": "I need fifty thousand loan for farming",
+"kind": "loan",
+"amount": 50000,
+"purpose": "farming"
+},
+{
+"l": "en",
+"say": "I want a loan of ten thousand rupees",
+"kind": "loan",
+"amount": 10000,
+"purpose": ""
+},
+{
+"l": "en",
+"say": "need twenty five thousand for wedding",
+"kind": "loan",
+"amount": 25000,
+"purpose": "wedding"
+},
+{
+"l": "en",
+"say": "I need ten thousand loan for ten months",
+"kind": "loan",
+"amount": 10000,
+"purpose": "",
+"months": 10
+},
+{
+"l": "te",
+"say": "పది నెలలు",
+"kind": "months",
+"months": 10
+},
+{
+"l": "te",
+"say": "ఆరు నెలలు",
+"kind": "months",
+"months": 6
+},
+{
+"l": "te",
+"say": "పన్నెండు నెలలు",
+"kind": "months",
+"months": 12
+},
+{
+"l": "te",
+"say": "12 నెలలు",
+"kind": "months",
+"months": 12
+},
+{
+"l": "te",
+"say": "ఒక సంవత్సరం",
+"kind": "months",
+"months": 12
+},
+{
+"l": "te",
+"say": "ఏడాది",
+"kind": "months",
+"months": 12
+},
+{
+"l": "te",
+"say": "రెండు సంవత్సరాలు",
+"kind": "months",
+"months": 24
+},
+{
+"l": "te",
+"say": "ఐదు నెలలు",
+"kind": "months",
+"months": 5
+},
+{
+"l": "te",
+"say": "మూడు నెలలు",
+"kind": "months",
+"months": 3
+},
+{
+"l": "te",
+"say": "ఎనిమిది నెలలు",
+"kind": "months",
+"months": 8
+},
+{
+"l": "te",
+"say": "పద్దెనిమిది నెలలు",
+"kind": "months",
+"months": 18
+},
+{
+"l": "te",
+"say": "ఏడు నెలలు",
+"kind": "months",
+"months": 7
+},
+{
+"l": "te",
+"say": "ఇరవై నెలలు",
+"kind": "months",
+"months": 20
+},
+{
+"l": "rom",
+"say": "padi nelalu",
+"kind": "months",
+"months": 10
+},
+{
+"l": "rom",
+"say": "aaru nelalu",
+"kind": "months",
+"months": 6
+},
+{
+"l": "rom",
+"say": "pannendu nelalu",
+"kind": "months",
+"months": 12
+},
+{
+"l": "rom",
+"say": "iravai nelalu",
+"kind": "months",
+"months": 20
+},
+{
+"l": "rom",
+"say": "oka samvatsaram",
+"kind": "months",
+"months": 12
+},
+{
+"l": "hi",
+"say": "das mahine",
+"kind": "months",
+"months": 10
+},
+{
+"l": "hi",
+"say": "छह महीने",
+"kind": "months",
+"months": 6
+},
+{
+"l": "hi",
+"say": "बारह महीने",
+"kind": "months",
+"months": 12
+},
+{
+"l": "hi",
+"say": "एक साल",
+"kind": "months",
+"months": 12
+},
+{
+"l": "en",
+"say": "ten months",
+"kind": "months",
+"months": 10
+},
+{
+"l": "en",
+"say": "six months",
+"kind": "months",
+"months": 6
+},
+{
+"l": "en",
+"say": "one year",
+"kind": "months",
+"months": 12
+},
+{
+"l": "en",
+"say": "twelve months",
+"kind": "months",
+"months": 12
+},
+{
+"l": "en",
+"say": "five months",
+"kind": "months",
+"months": 5
+},
+{
+"l": "en",
+"say": "2 years",
+"kind": "months",
+"months": 24
+},
+{
+"l": "te",
+"say": "రూపాయి వడ్డీ",
+"kind": "rate",
+"rate": 0.01
+},
+{
+"l": "te",
+"say": "రెండు రూపాయల వడ్డీ",
+"kind": "rate",
+"rate": 0.02
+},
+{
+"l": "te",
+"say": "రూపాయిన్నర వడ్డీ",
+"kind": "rate",
+"rate": 0.015
+},
+{
+"l": "te",
+"say": "మూడు రూపాయల వడ్డీ",
+"kind": "rate",
+"rate": 0.03
+},
+{
+"l": "te",
+"say": "వడ్డీ రెండు శాతం",
+"kind": "rate",
+"rate": 0.02
+},
+{
+"l": "te",
+"say": "వడ్డీ ఒక శాతం",
+"kind": "rate",
+"rate": 0.01
+},
+{
+"l": "te",
+"say": "వడ్డీ ఒకటిన్నర శాతం",
+"kind": "rate",
+"rate": 0.015
+},
+{
+"l": "rom",
+"say": "rupaayi vaddi",
+"kind": "rate",
+"rate": 0.01
+},
+{
+"l": "rom",
+"say": "rendu rupayala vaddi",
+"kind": "rate",
+"rate": 0.02
+},
+{
+"l": "rom",
+"say": "rupayinnara vaddi",
+"kind": "rate",
+"rate": 0.015
+},
+{
+"l": "rom",
+"say": "vaddi mudu rupayalu",
+"kind": "rate",
+"rate": 0.03
+},
+{
+"l": "hi",
+"say": "ek rupaye byaaj",
+"kind": "rate",
+"rate": 0.01
+},
+{
+"l": "hi",
+"say": "दो रुपये ब्याज",
+"kind": "rate",
+"rate": 0.02
+},
+{
+"l": "en",
+"say": "one rupee interest",
+"kind": "rate",
+"rate": 0.01
+},
+{
+"l": "en",
+"say": "interest two percent",
+"kind": "rate",
+"rate": 0.02
+},
+{
+"l": "en",
+"say": "2 percent",
+"kind": "rate",
+"rate": 0.02
+},
+{
+"l": "en",
+"say": "1.5 percent",
+"kind": "rate",
+"rate": 0.015
+},
+{
+"l": "en",
+"say": "2%",
+"kind": "rate",
+"rate": 0.02
+}
+]

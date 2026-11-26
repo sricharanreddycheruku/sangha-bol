@@ -1,0 +1,846 @@
+[
+{
+"l": "te",
+"say": "మీటింగ్ మొదలు పెట్టు",
+"cmd": "start"
+},
+{
+"l": "te",
+"say": "మీటింగ్ మొదలుపెట్టు",
+"cmd": "start"
+},
+{
+"l": "te",
+"say": "మీటింగ్ స్టార్ట్",
+"cmd": "start"
+},
+{
+"l": "te",
+"say": "మొదలు పెట్టండి",
+"cmd": "start"
+},
+{
+"l": "te",
+"say": "మీటింగ్ మొదలెట్టు",
+"cmd": "start"
+},
+{
+"l": "te",
+"say": "మొదలు పెడదాం",
+"cmd": "start"
+},
+{
+"l": "rom",
+"say": "meeting modalu pettu",
+"cmd": "start"
+},
+{
+"l": "rom",
+"say": "meeting start",
+"cmd": "start"
+},
+{
+"l": "en",
+"say": "start meeting",
+"cmd": "start"
+},
+{
+"l": "en",
+"say": "begin meeting",
+"cmd": "start"
+},
+{
+"l": "hi",
+"say": "meeting shuru karo",
+"cmd": "start"
+},
+{
+"l": "hi",
+"say": "मीटिंग शुरू करो",
+"cmd": "start"
+},
+{
+"l": "te",
+"say": "మీటింగ్ ముగింపు",
+"cmd": "close"
+},
+{
+"l": "te",
+"say": "మీటింగ్ ముగించండి",
+"cmd": "close"
+},
+{
+"l": "te",
+"say": "మీటింగ్ ముగిద్దాం",
+"cmd": "close"
+},
+{
+"l": "te",
+"say": "మీటింగ్ క్లోజ్",
+"cmd": "close"
+},
+{
+"l": "te",
+"say": "మీటింగ్ అయిపోయింది",
+"cmd": "close"
+},
+{
+"l": "te",
+"say": "ముగింపు",
+"cmd": "close"
+},
+{
+"l": "rom",
+"say": "meeting mugimpu",
+"cmd": "close"
+},
+{
+"l": "rom",
+"say": "meeting mugiddam",
+"cmd": "close"
+},
+{
+"l": "en",
+"say": "close meeting",
+"cmd": "close"
+},
+{
+"l": "en",
+"say": "end meeting",
+"cmd": "close"
+},
+{
+"l": "hi",
+"say": "meeting khatam karo",
+"cmd": "close"
+},
+{
+"l": "hi",
+"say": "मीटिंग खत्म करो",
+"cmd": "close"
+},
+{
+"l": "te",
+"say": "ఉన్నాను",
+"cmd": "present"
+},
+{
+"l": "te",
+"say": "ఉన్నా",
+"cmd": "present"
+},
+{
+"l": "te",
+"say": "ఉన్నానండి",
+"cmd": "present"
+},
+{
+"l": "te",
+"say": "నేను ఉన్నాను",
+"cmd": "present"
+},
+{
+"l": "te",
+"say": "హాజరు",
+"cmd": "present"
+},
+{
+"l": "te",
+"say": "వచ్చాను",
+"cmd": "present"
+},
+{
+"l": "te",
+"say": "ఇక్కడ ఉన్నాను",
+"cmd": "present"
+},
+{
+"l": "te",
+"say": "ఉన్నాను అమ్మా",
+"cmd": "present"
+},
+{
+"l": "te",
+"say": "లక్ష్మి గారు ఉన్నారు",
+"cmd": "present"
+},
+{
+"l": "rom",
+"say": "unnanu",
+"cmd": "present"
+},
+{
+"l": "rom",
+"say": "unnaanu",
+"cmd": "present"
+},
+{
+"l": "rom",
+"say": "unna",
+"cmd": "present"
+},
+{
+"l": "rom",
+"say": "nenu unnanu",
+"cmd": "present"
+},
+{
+"l": "rom",
+"say": "hajaru",
+"cmd": "present"
+},
+{
+"l": "rom",
+"say": "unnanandi",
+"cmd": "present"
+},
+{
+"l": "hi",
+"say": "haazir",
+"cmd": "present"
+},
+{
+"l": "hi",
+"say": "हाज़िर",
+"cmd": "present"
+},
+{
+"l": "hi",
+"say": "मैं हाज़िर हूँ",
+"cmd": "present"
+},
+{
+"l": "en",
+"say": "present",
+"cmd": "present"
+},
+{
+"l": "en",
+"say": "present madam",
+"cmd": "present"
+},
+{
+"l": "en",
+"say": "here",
+"cmd": "present"
+},
+{
+"l": "te",
+"say": "రాలేదు",
+"cmd": "absent"
+},
+{
+"l": "te",
+"say": "రాలేదండి",
+"cmd": "absent"
+},
+{
+"l": "te",
+"say": "రాలే",
+"cmd": "absent"
+},
+{
+"l": "te",
+"say": "రాలేదు అమ్మా",
+"cmd": "absent"
+},
+{
+"l": "te",
+"say": "లేరు",
+"cmd": "absent"
+},
+{
+"l": "te",
+"say": "ఆమె రాలేదు",
+"cmd": "absent"
+},
+{
+"l": "te",
+"say": "తను రాలేదు",
+"cmd": "absent"
+},
+{
+"l": "rom",
+"say": "raaledu",
+"cmd": "absent"
+},
+{
+"l": "rom",
+"say": "raledu",
+"cmd": "absent"
+},
+{
+"l": "rom",
+"say": "raaledandi",
+"cmd": "absent"
+},
+{
+"l": "rom",
+"say": "leru",
+"cmd": "absent"
+},
+{
+"l": "hi",
+"say": "gairhaazir",
+"cmd": "absent"
+},
+{
+"l": "hi",
+"say": "गैरहाज़िर",
+"cmd": "absent"
+},
+{
+"l": "hi",
+"say": "नहीं आई",
+"cmd": "absent"
+},
+{
+"l": "en",
+"say": "absent",
+"cmd": "absent"
+},
+{
+"l": "te",
+"say": "సరే",
+"cmd": "yes"
+},
+{
+"l": "te",
+"say": "సరేనండి",
+"cmd": "yes"
+},
+{
+"l": "te",
+"say": "అవును",
+"cmd": "yes"
+},
+{
+"l": "te",
+"say": "అవునండి",
+"cmd": "yes"
+},
+{
+"l": "te",
+"say": "అలాగే",
+"cmd": "yes"
+},
+{
+"l": "te",
+"say": "ఓకే",
+"cmd": "yes"
+},
+{
+"l": "rom",
+"say": "sare",
+"cmd": "yes"
+},
+{
+"l": "rom",
+"say": "avunu",
+"cmd": "yes"
+},
+{
+"l": "rom",
+"say": "alage",
+"cmd": "yes"
+},
+{
+"l": "hi",
+"say": "haan",
+"cmd": "yes"
+},
+{
+"l": "hi",
+"say": "हाँ",
+"cmd": "yes"
+},
+{
+"l": "hi",
+"say": "हां",
+"cmd": "yes"
+},
+{
+"l": "hi",
+"say": "ठीक है",
+"cmd": "yes"
+},
+{
+"l": "hi",
+"say": "theek hai",
+"cmd": "yes"
+},
+{
+"l": "en",
+"say": "yes",
+"cmd": "yes"
+},
+{
+"l": "en",
+"say": "ok",
+"cmd": "yes"
+},
+{
+"l": "en",
+"say": "okay",
+"cmd": "yes"
+},
+{
+"l": "te",
+"say": "కాదు",
+"cmd": "no"
+},
+{
+"l": "te",
+"say": "కాదండి",
+"cmd": "no"
+},
+{
+"l": "rom",
+"say": "kaadu",
+"cmd": "no"
+},
+{
+"l": "rom",
+"say": "kadu",
+"cmd": "no"
+},
+{
+"l": "hi",
+"say": "nahi",
+"cmd": "no"
+},
+{
+"l": "hi",
+"say": "नहीं",
+"cmd": "no"
+},
+{
+"l": "hi",
+"say": "galat",
+"cmd": "no"
+},
+{
+"l": "en",
+"say": "no",
+"cmd": "no"
+},
+{
+"l": "te",
+"say": "మళ్ళీ చెప్పు",
+"cmd": "repeat"
+},
+{
+"l": "te",
+"say": "మళ్లీ చెప్పండి",
+"cmd": "repeat"
+},
+{
+"l": "te",
+"say": "ఇంకోసారి చెప్పు",
+"cmd": "repeat"
+},
+{
+"l": "rom",
+"say": "malli cheppu",
+"cmd": "repeat"
+},
+{
+"l": "hi",
+"say": "phir se bolo",
+"cmd": "repeat"
+},
+{
+"l": "en",
+"say": "repeat",
+"cmd": "repeat"
+},
+{
+"l": "en",
+"say": "say again",
+"cmd": "repeat"
+},
+{
+"l": "te",
+"say": "తర్వాతి",
+"cmd": "next"
+},
+{
+"l": "te",
+"say": "తర్వాత",
+"cmd": "next"
+},
+{
+"l": "te",
+"say": "తరువాత",
+"cmd": "next"
+},
+{
+"l": "te",
+"say": "నెక్స్ట్",
+"cmd": "next"
+},
+{
+"l": "rom",
+"say": "tarvati",
+"cmd": "next"
+},
+{
+"l": "rom",
+"say": "tarvata",
+"cmd": "next"
+},
+{
+"l": "en",
+"say": "next",
+"cmd": "next"
+},
+{
+"l": "hi",
+"say": "अगला",
+"cmd": "next"
+},
+{
+"l": "hi",
+"say": "agla",
+"cmd": "next"
+},
+{
+"l": "te",
+"say": "నా బ్యాలెన్స్ ఎంత",
+"cmd": "balance"
+},
+{
+"l": "te",
+"say": "నా బ్యాలెన్స్ చెప్పు",
+"cmd": "balance"
+},
+{
+"l": "te",
+"say": "బ్యాలెన్స్ ఎంత ఉంది",
+"cmd": "balance"
+},
+{
+"l": "te",
+"say": "నా బ్యాలెన్సు ఎంత",
+"cmd": "balance"
+},
+{
+"l": "rom",
+"say": "naa balance entha",
+"cmd": "balance"
+},
+{
+"l": "rom",
+"say": "naa balance cheppu",
+"cmd": "balance"
+},
+{
+"l": "hi",
+"say": "mera balance kitna hai",
+"cmd": "balance"
+},
+{
+"l": "hi",
+"say": "मेरा बैलेंस कितना है",
+"cmd": "balance"
+},
+{
+"l": "en",
+"say": "my balance",
+"cmd": "balance"
+},
+{
+"l": "en",
+"say": "what is my balance",
+"cmd": "balance"
+},
+{
+"l": "te",
+"say": "ఇవ్వండి",
+"cmd": "given"
+},
+{
+"l": "te",
+"say": "ఇద్దాం",
+"cmd": "given"
+},
+{
+"l": "rom",
+"say": "ivvandi",
+"cmd": "given"
+},
+{
+"l": "rom",
+"say": "iddam",
+"cmd": "given"
+},
+{
+"l": "en",
+"say": "give",
+"cmd": "given"
+},
+{
+"l": "hi",
+"say": "de do",
+"cmd": "given"
+},
+{
+"l": "hi",
+"say": "दे दो",
+"cmd": "given"
+},
+{
+"l": "te",
+"say": "వద్దు",
+"cmd": "refuse"
+},
+{
+"l": "te",
+"say": "ఇవ్వద్దు",
+"cmd": "refuse"
+},
+{
+"l": "rom",
+"say": "vaddu",
+"cmd": "refuse"
+},
+{
+"l": "hi",
+"say": "mat do",
+"cmd": "refuse"
+},
+{
+"l": "hi",
+"say": "मत दो",
+"cmd": "refuse"
+},
+{
+"l": "te",
+"say": "వచ్చే నెల",
+"cmd": "nextmonth"
+},
+{
+"l": "rom",
+"say": "vachhe nela",
+"cmd": "nextmonth"
+},
+{
+"l": "en",
+"say": "next month",
+"cmd": "nextmonth"
+},
+{
+"l": "hi",
+"say": "agle mahine",
+"cmd": "nextmonth"
+},
+{
+"l": "hi",
+"say": "अगले महीने",
+"cmd": "nextmonth"
+},
+{
+"l": "te",
+"say": "ఫైల్ పంపు",
+"cmd": "sendfile"
+},
+{
+"l": "te",
+"say": "ఫైల్ పంపండి",
+"cmd": "sendfile"
+},
+{
+"l": "rom",
+"say": "file pampu",
+"cmd": "sendfile"
+},
+{
+"l": "en",
+"say": "send file",
+"cmd": "sendfile"
+},
+{
+"l": "hi",
+"say": "file bhejo",
+"cmd": "sendfile"
+},
+{
+"l": "hi",
+"say": "फ़ाइल भेजो",
+"cmd": "sendfile"
+},
+{
+"l": "te",
+"say": "లక్ష్మి పాస్బుక్",
+"cmd": "passbook"
+},
+{
+"l": "te",
+"say": "పాస్ బుక్",
+"cmd": "passbook"
+},
+{
+"l": "te",
+"say": "లక్ష్మి పాస్‌బుక్",
+"cmd": "passbook"
+},
+{
+"l": "en",
+"say": "passbook",
+"cmd": "passbook"
+},
+{
+"l": "en",
+"say": "Lakshmi passbook",
+"cmd": "passbook"
+},
+{
+"l": "hi",
+"say": "पासबुक",
+"cmd": "passbook"
+},
+{
+"l": "te",
+"say": "పొదుపు వంద",
+"not": [
+"start",
+"close",
+"yes",
+"no",
+"absent",
+"present"
+]
+},
+{
+"l": "rom",
+"say": "vaddi",
+"not": [
+"refuse"
+]
+},
+{
+"l": "rom",
+"say": "vaddu",
+"not": [
+"yes"
+]
+},
+{
+"l": "te",
+"say": "నాకు పది వేల అప్పు కావాలి",
+"not": [
+"start",
+"close",
+"yes",
+"present"
+]
+},
+{
+"l": "te",
+"say": "పొదుపు వంద వాయిదా వెయ్యి",
+"not": [
+"no",
+"absent",
+"balance"
+]
+},
+{
+"l": "rom",
+"say": "podupu vanda",
+"not": [
+"start",
+"close"
+]
+},
+{
+"l": "te",
+"say": "రాలేదు",
+"not": [
+"present"
+]
+},
+{
+"l": "te",
+"say": "ఉన్నాను",
+"not": [
+"absent"
+]
+},
+{
+"l": "te",
+"say": "మీటింగ్ ముగింపు",
+"not": [
+"start"
+]
+},
+{
+"l": "te",
+"say": "మీటింగ్ మొదలు పెట్టు",
+"not": [
+"close"
+]
+},
+{
+"l": "en",
+"say": "savings 100",
+"not": [
+"yes",
+"no",
+"next"
+]
+},
+{
+"l": "te",
+"say": "ఆగు",
+"cmd": "pause"
+},
+{
+"l": "te",
+"say": "ఆపు",
+"cmd": "pause"
+},
+{
+"l": "rom",
+"say": "aagu",
+"cmd": "pause"
+},
+{
+"l": "rom",
+"say": "aapu",
+"cmd": "pause"
+},
+{
+"l": "hi",
+"say": "ruko",
+"cmd": "pause"
+},
+{
+"l": "hi",
+"say": "रुक जाओ",
+"cmd": "pause"
+},
+{
+"l": "en",
+"say": "wait",
+"cmd": "pause"
+},
+{
+"l": "en",
+"say": "stop",
+"cmd": "pause"
+},
+{
+"l": "te",
+"say": "అప్పు కావాలి",
+"not": [
+"pause"
+]
+},
+{
+"l": "en",
+"say": "start meeting",
+"not": [
+"pause"
+]
+}
+]

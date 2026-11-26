@@ -1,0 +1,1298 @@
+[
+{
+"set": "numbers",
+"l": "te",
+"say": "యాబై",
+"n": 50
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "నలబై",
+"n": 40
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "డెబ్బయి",
+"n": 70
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "ఎనబై",
+"n": 80
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "తొంబై",
+"n": 90
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "ముప్పయి",
+"n": 30
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "ఇరవయి",
+"n": 20
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "అయిదు",
+"n": 5
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "అయిదు వందలు",
+"n": 500
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "వేయి",
+"n": 1000
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "రెండు వేయి",
+"n": 2000
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "rendu vandala yaabai",
+"n": 250
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "padi velu",
+"n": 10000
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "vandha",
+"n": 100
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "aidhu vandalu",
+"n": 500
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "veyi",
+"n": 1000
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "debai",
+"n": 70
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "yabai",
+"n": 50
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "moodu vela",
+"n": 3000
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "రెండువందల యాభై",
+"n": 250
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "నూటయాభై",
+"n": 150
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "రెండువేలఐదువందలు",
+"n": 2500
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "పదిహేనువందలు",
+"n": 1500
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "ఇరవైఐదు",
+"n": 25
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "మూడువేలు",
+"n": 3000
+},
+{
+"set": "numbers",
+"l": "te",
+"say": "ఐదువేలు",
+"n": 5000
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "rendu vandala yabhai",
+"n": 250
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "rendu vela aidu vandalu",
+"n": 2500
+},
+{
+"set": "numbers",
+"l": "rom",
+"say": "padihenu vandalu",
+"n": 1500
+},
+{
+"set": "numbers",
+"l": "en",
+"say": "two fifty",
+"n": 250
+},
+{
+"set": "numbers",
+"l": "en",
+"say": "five fifty",
+"n": 550
+},
+{
+"set": "numbers",
+"l": "en",
+"say": "one fifty",
+"n": 150
+},
+{
+"set": "numbers",
+"l": "en",
+"say": "one twenty five",
+"n": 125
+},
+{
+"set": "numbers",
+"l": "en",
+"say": "three hundred fifty",
+"n": 350
+},
+{
+"set": "numbers",
+"l": "en",
+"say": "seven fifty",
+"n": 750
+},
+{
+"set": "numbers",
+"l": "hi",
+"say": "पैंतीस",
+"n": 35
+},
+{
+"set": "numbers",
+"l": "hi",
+"say": "पैंतालीस",
+"n": 45
+},
+{
+"set": "numbers",
+"l": "hi",
+"say": "पैंसठ",
+"n": 65
+},
+{
+"set": "numbers",
+"l": "hi",
+"say": "पंचानवे",
+"n": 95
+},
+{
+"set": "numbers",
+"l": "hi",
+"say": "तीन सौ पचास",
+"n": 350
+},
+{
+"set": "numbers",
+"l": "hi",
+"say": "एक हज़ार पाँच सौ",
+"n": 1500
+},
+{
+"set": "numbers",
+"l": "hi",
+"say": "दो हज़ार",
+"n": 2000
+},
+{
+"set": "numbers",
+"l": "hi",
+"say": "बीस हज़ार",
+"n": 20000
+},
+{
+"set": "numbers",
+"l": "hi",
+"say": "सवा सौ",
+"n": 125
+},
+{
+"set": "turns",
+"l": "en",
+"say": "100 savings 1000 instalment 70 interest",
+"fields": {
+"savings": 100,
+"instalment": 1000,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "en",
+"say": "hundred savings thousand instalment",
+"fields": {
+"savings": 100,
+"instalment": 1000
+}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "వంద పొదుపు వెయ్యి వాయిదా డెబ్బై వడ్డీ",
+"fields": {
+"savings": 100,
+"instalment": 1000,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "hi",
+"say": "सौ बचत हज़ार किस्त सत्तर ब्याज",
+"fields": {
+"savings": 100,
+"instalment": 1000,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "వంద రూపాయలు పొదుపు రెండు వందలు వాయిదా",
+"fields": {
+"savings": 100,
+"instalment": 200
+}
+},
+{
+"set": "turns",
+"l": "en",
+"say": "savings of 100 and interest of 70",
+"fields": {
+"savings": 100,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "పొదుపు వంద వడ్డి డెబ్బై",
+"fields": {
+"savings": 100,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "పొదుపు వంద వడ్డీకి డెబ్బై",
+"fields": {
+"savings": 100,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "rom",
+"say": "podupu vanda vayida veyyi vaddi debai",
+"fields": {
+"savings": 100,
+"instalment": 1000,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "rom",
+"say": "podupu vandha vaidha veyi vaddhi debbai",
+"fields": {
+"savings": 100,
+"instalment": 1000,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "rom",
+"say": "poduppu vanda vaayida veyyi",
+"fields": {
+"savings": 100,
+"instalment": 1000
+}
+},
+{
+"set": "turns",
+"l": "hi",
+"say": "bachat sau kist hazaar byaj sattar",
+"fields": {
+"savings": 100,
+"instalment": 1000,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "en",
+"say": "saving 100 instalment 1000 intrest 70",
+"fields": {
+"savings": 100,
+"instalment": 1000,
+"interest": 70
+}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "అమ్మా ఇవాళ పొదుపు వంద మేడమ్",
+"fields": {
+"savings": 100
+}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "నమస్కారం అండి పొదుపు రెండు వందలు వడ్డీ యాభై",
+"fields": {
+"savings": 200,
+"interest": 50
+}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "నాకు ఇంకా కొంచెం టైమ్ కావాలి",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "ఇప్పుడు ఏమిటి చెప్పండి మేడమ్",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "ఇదిగో నేను మీకు చెప్తున్నాను",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "అక్కడ ఎవరు ఉన్నారు",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "rom",
+"say": "nenu meeku cheptunnanu madam",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "rom",
+"say": "idigo ippudu cheppandi",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "hi",
+"say": "मैडम आज मैं देर से आई",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "en",
+"say": "please wait a moment madam",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "te",
+"say": "రెండు వందలు కాదు వంద",
+"fields": {},
+"corrections": [
+{
+"from": 200,
+"to": 100
+}
+]
+},
+{
+"set": "turns",
+"l": "rom",
+"say": "vaayida veyyi kaadu aidu vandalu",
+"fields": {},
+"corrections": [
+{
+"from": 1000,
+"to": 500,
+"field": "instalment"
+}
+]
+},
+{
+"set": "turns",
+"l": "te",
+"say": "పొదుపు వంద కాదు రెండు వందలు వాయిదా వెయ్యి",
+"fields": {
+"instalment": 1000
+},
+"corrections": [
+{
+"from": 100,
+"to": 200,
+"field": "savings"
+}
+]
+},
+{
+"set": "turns",
+"l": "en",
+"say": "interest 70 no 80",
+"fields": {},
+"corrections": [
+{
+"from": 70,
+"to": 80,
+"field": "interest"
+}
+]
+},
+{
+"set": "turns",
+"l": "hi",
+"say": "byaaj sattar nahi assi",
+"fields": {},
+"corrections": [
+{
+"from": 70,
+"to": 80,
+"field": "interest"
+}
+]
+},
+{
+"set": "commands",
+"l": "en",
+"say": "start the meeting",
+"cmd": "start"
+},
+{
+"set": "commands",
+"l": "en",
+"say": "close the meeting",
+"cmd": "close"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "ఇప్పుడు మీటింగ్ మొదలుపెడదాం",
+"cmd": "start"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "మీటింగ్ స్టార్ట్ చేయండి",
+"cmd": "start"
+},
+{
+"set": "commands",
+"l": "hi",
+"say": "चलो मीटिंग शुरू करें",
+"cmd": "start"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "హా ఉన్నాను సార్",
+"cmd": "present"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "ఇవాళ రాలేదండి",
+"cmd": "absent"
+},
+{
+"set": "commands",
+"l": "rom",
+"say": "ila raaledu madam",
+"cmd": "absent"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "అవును సరే",
+"cmd": "yes"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "కాదండి వద్దు",
+"cmd": "no"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "నా బ్యాలెన్స్ ఎంత ఉందో చెప్పండి",
+"cmd": "balance"
+},
+{
+"set": "commands",
+"l": "hi",
+"say": "mera balance batao",
+"cmd": "balance"
+},
+{
+"set": "commands",
+"l": "rom",
+"say": "balance entha undi",
+"cmd": "balance"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "లక్ష్మి గారి పాస్ బుక్",
+"cmd": "passbook"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "తర్వాత వాళ్ళు",
+"cmd": "next"
+},
+{
+"set": "commands",
+"l": "te",
+"say": "వచ్చే నెల ఇద్దాం",
+"cmd": "nextmonth"
+},
+{
+"set": "loans",
+"l": "te",
+"say": "నాకు పది వేలు అప్పు కావాలి మేకల కోసం",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"set": "loans",
+"l": "te",
+"say": "నాకు ఇరవై వేలు కావాలి పది నెలలు",
+"kind": "loan",
+"amount": 20000,
+"purpose": "",
+"months": 10
+},
+{
+"set": "loans",
+"l": "te",
+"say": "పది వేలు అప్పు కావాలి పెళ్లి కోసం పన్నెండు నెలలు",
+"kind": "loan",
+"amount": 10000,
+"purpose": "wedding",
+"months": 12
+},
+{
+"set": "loans",
+"l": "te",
+"say": "నాకు పదివేలు కావాలి గేదెల కోసం",
+"kind": "loan",
+"amount": 10000,
+"purpose": "buffalo"
+},
+{
+"set": "loans",
+"l": "rom",
+"say": "naaku padi velu kavali mekala kosam",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats"
+},
+{
+"set": "loans",
+"l": "rom",
+"say": "naaku padihenu velu appu kavali padi nelalu",
+"kind": "loan",
+"amount": 15000,
+"purpose": "",
+"months": 10
+},
+{
+"set": "loans",
+"l": "rom",
+"say": "naaku appu kavali iravai velu chaduvu kosam",
+"kind": "loan",
+"amount": 20000,
+"purpose": "education"
+},
+{
+"set": "loans",
+"l": "en",
+"say": "I need 10000 for goats for six months",
+"kind": "loan",
+"amount": 10000,
+"purpose": "goats",
+"months": 6
+},
+{
+"set": "loans",
+"l": "en",
+"say": "I want a loan of 25000 for buffalo",
+"kind": "loan",
+"amount": 25000,
+"purpose": "buffalo"
+},
+{
+"set": "loans",
+"l": "hi",
+"say": "mujhe bees hazaar chahiye shaadi ke liye",
+"kind": "loan",
+"amount": 20000,
+"purpose": "wedding"
+},
+{
+"set": "loans",
+"l": "hi",
+"say": "मुझे पचास हज़ार का कर्ज़ चाहिए खेती के लिए",
+"kind": "loan",
+"amount": 50000,
+"purpose": "farming"
+},
+{
+"set": "names",
+"l": "name",
+"say": "శ్యామల",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Shyamala"
+},
+{
+"set": "names",
+"l": "name",
+"say": "విజయ",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Vijaya"
+},
+{
+"set": "names",
+"l": "name",
+"say": "భాగ్యలక్ష్మి",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Bhagyalakshmi"
+},
+{
+"set": "names",
+"l": "name",
+"say": "రాజేశ్వరి",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Rajeswari"
+},
+{
+"set": "names",
+"l": "name",
+"say": "నాగమణి",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Nagamani"
+},
+{
+"set": "names",
+"l": "name",
+"say": "ఎల్లమ్మ",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Yellamma"
+},
+{
+"set": "names",
+"l": "name",
+"say": "దుర్గమ్మ",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Durgamma"
+},
+{
+"set": "names",
+"l": "name",
+"say": "రాములమ్మ",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Ramulamma"
+},
+{
+"set": "names",
+"l": "name",
+"say": "సునీత",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Sunitha"
+},
+{
+"set": "names",
+"l": "name",
+"say": "పార్వతి",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Parvathi"
+},
+{
+"set": "names",
+"l": "name",
+"say": "జ్యోతి",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Jyothi"
+},
+{
+"set": "names",
+"l": "name",
+"say": "భారతి",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Bharathi"
+},
+{
+"set": "names",
+"l": "name",
+"say": "స్వప్న",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Swapna"
+},
+{
+"set": "names",
+"l": "name",
+"say": "అరుణ",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Aruna"
+},
+{
+"set": "names",
+"l": "name",
+"say": "మంగమ్మ",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Mangamma"
+},
+{
+"set": "names",
+"l": "name",
+"say": "శ్రీదేవి",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Sridevi"
+},
+{
+"set": "names",
+"l": "name",
+"say": "Rajeshwari",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Rajeswari"
+},
+{
+"set": "names",
+"l": "name",
+"say": "Jyoti",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Jyothi"
+},
+{
+"set": "names",
+"l": "name",
+"say": "Bharati",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Bharathi"
+},
+{
+"set": "names",
+"l": "name",
+"say": "Sunita akka",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Sunitha"
+},
+{
+"set": "names",
+"l": "name",
+"say": "Durgamma garu",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Durgamma"
+},
+{
+"set": "names",
+"l": "name",
+"say": "Yellamma amma",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Yellamma"
+},
+{
+"set": "names",
+"l": "name",
+"say": "Sridevi garu passbook",
+"names": [
+"Shyamala",
+"Vijaya",
+"Bhagyalakshmi",
+"Rajeswari",
+"Nagamani",
+"Yellamma",
+"Durgamma",
+"Ramulamma",
+"Sunitha",
+"Parvathi",
+"Jyothi",
+"Bharathi",
+"Swapna",
+"Aruna",
+"Mangamma",
+"Sridevi"
+],
+"best": "Sridevi"
+},
+{
+"set": "names",
+"l": "name",
+"say": "Lakshmi",
+"names": [
+"Lakshmi Devi",
+"Lakshmi Bai",
+"Padma"
+],
+"best": null,
+"ambiguous": [
+"Lakshmi Devi",
+"Lakshmi Bai"
+]
+},
+{
+"set": "names",
+"l": "name",
+"say": "Lakshmi Devi",
+"names": [
+"Lakshmi Devi",
+"Lakshmi Bai",
+"Padma"
+],
+"best": "Lakshmi Devi"
+},
+{
+"set": "names",
+"l": "name",
+"say": "Venkamma",
+"names": [
+"Venkayamma",
+"Venkamma",
+"Padma"
+],
+"best": "Venkamma"
+}
+]
