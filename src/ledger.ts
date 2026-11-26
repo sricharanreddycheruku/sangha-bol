@@ -1,0 +1,171 @@
+// Plain ledger rules. Code, not a model, decides money.
+export type Lang = 'te' | 'hi' | 'en';
+export type Mode = 'voice' | 'keypad';
+
+export interface MemberDef {
+  id: string; name: string; code: string;
+  openingSavings: number; openingLoan: number; instalment: number;
+}
+export interface Group {
+  name: string; lang: Lang; savingsAmount: number; rate: number; absenceFine: number;
+  members: MemberDef[];
+}
+export interface MemberState { savingsTotal: number; loanOutstanding: number; instalment: number }
+
+export interface TurnValues { savings: number; principal: number; interest: number; fine: number }
+export type EntryType = 'start' | 'attendance' | 'turn' | 'loan' | 'close';
+
+export interface Entry {
+  id: string; seq: number; meetingId: string; time: string; type: EntryType;
+  member: string | null; values: Record<string, unknown>;
+  alternatives: string[]; chosenText: string; mode: Mode;
+  corrects: string | null;
+  prevHash: string; hash: string;
+}
+
+export interface Expected { savings: number; instalment: number; interest: number; fine: number }
+
+export const round10 = (n: number) => Math.round(n / 10) * 10;
+
+export function expectedFor(g: Group, m: MemberState): Expected {
+  return {
+    savings: g.savingsAmount,
+    interest: Math.round(m.loanOutstanding * g.rate),
+    instalment: Math.min(m.instalment, m.loanOutstanding),
+    fine: 0,
+  };
+}
+
+export type Flag = 'savings_short' | 'instalment_short' | 'instalment_missed' | 'interest_off_rate' | 'absent_unpaid' | 'typed' | 'out_of_range';
+
+export function flagsFor(exp: Expected, v: TurnValues): Flag[] {
+  const f: Flag[] = [];
+  if (v.savings < exp.savings) f.push('savings_short');
+  if (exp.instalment > 0 && v.principal === 0) f.push('instalment_missed');
+  else if (v.principal < exp.instalment) f.push('instalment_short');
+  if (v.interest !== exp.interest) f.push('interest_off_rate');
+  return f;
+}
+
+/** Over 10x expected is out of range (red number, confirm). */
+export function outOfRange(value: number, expected: number): boolean {
+  return expected > 0 && value > expected * 10;
+}
+
+export function commitTurn(m: MemberState, v: TurnValues): MemberState {
+  return { ...m, savingsTotal: m.savingsTotal + v.savings, loanOutstanding: m.loanOutstanding - v.principal };
+}
+
+export function giveLoan(m: MemberState, amount: number, months: number): MemberState {
+  return { ...m, loanOutstanding: m.loanOutstanding + amount, instalment: round10(amount / months) };
+}
+
+export interface Totals {
+  present: number; savings: number; principal: number; interest: number; fines: number; loansGiven: number; cash: number;
+}
+
+export function cashToDeposit(t: Omit<Totals, 'cash' | 'present'>): number {
+  return t.savings + t.principal + t.interest + t.fines - t.loansGiven;
+}
+
+/** Negative cash to deposit means the group withdraws that much from the bank. */
+export const cashView = (n: number) => ({ withdraw: n < 0, amount: Math.abs(n) });
+
+/** All four amounts exactly as due (the leader says only "sare"). */
+export const dueValues = (e: Expected): TurnValues => ({ savings: e.savings, principal: e.instalment, interest: e.interest, fine: e.fine });
+
+/** Entries that count: a correction replaces the entry it points to; both stay in the log. */
+export function effective(log: Entry[]): Entry[] {
+  const replaced = new Set(log.map((e) => e.corrects).filter(Boolean) as string[]);
+  return log.filter((e) => !replaced.has(e.id));
+}
+
+export interface MeetingView {
+  id: string; date: string; locked: boolean;
+  attendance: Record<string, 'present' | 'absent'>;
+  turns: Record<string, Entry>;
+  loans: Entry[];
+  totals: Totals;
+}
+
+/** Replay the whole log from opening balances. */
+export function replay(g: Group, log: Entry[]) {
+  const members: Record<string, MemberState> = {};
+  for (const m of g.members) members[m.id] = { savingsTotal: m.openingSavings, loanOutstanding: m.openingLoan, instalment: m.instalment };
+  const eff = new Set(effective(log).map((e) => e.id));
+  const byId = new Map(log.map((e) => [e.id, e]));
+  const meetings: MeetingView[] = [];
+  const mv = (id: string) => meetings.find((x) => x.id === id)!;
+
+  for (const e of log) {
+    if (e.type === 'start') {
+      meetings.push({ id: e.meetingId, date: String(e.values.date), locked: false, attendance: {}, turns: {}, loans: [], totals: zero() });
+      continue;
+    }
+    const M = mv(e.meetingId);
+    if (!M) continue;
+    if (e.type === 'attendance' && e.member) M.attendance[e.member] = e.values.status as 'present' | 'absent';
+    if (e.type === 'turn' && e.member) {
+      let st = members[e.member];
+      if (e.corrects) {
+        const old = byId.get(e.corrects);
+        if (old) st = undoTurn(st, old.values as unknown as TurnValues);
+      }
+      members[e.member] = commitTurn(st, e.values as unknown as TurnValues);
+      if (eff.has(e.id)) M.turns[e.member] = e;
+    }
+    if (e.type === 'loan' && e.member && e.values.decision === 'given') {
+      members[e.member] = giveLoan(members[e.member], Number(e.values.amount), Number(e.values.months));
+      M.loans.push(e);
+    } else if (e.type === 'loan') M.loans.push(e);
+    if (e.type === 'close') M.locked = true;
+  }
+  for (const M of meetings) M.totals = totalsOf(M);
+  return { members, meetings };
+}
+
+function undoTurn(m: MemberState, v: TurnValues): MemberState {
+  return { ...m, savingsTotal: m.savingsTotal - v.savings, loanOutstanding: m.loanOutstanding + v.principal };
+}
+
+const zero = (): Totals => ({ present: 0, savings: 0, principal: 0, interest: 0, fines: 0, loansGiven: 0, cash: 0 });
+
+export function totalsOf(M: Pick<MeetingView, 'attendance' | 'turns' | 'loans'>): Totals {
+  const t = zero();
+  t.present = Object.values(M.attendance).filter((s) => s === 'present').length;
+  for (const e of Object.values(M.turns)) {
+    const v = e.values as unknown as TurnValues;
+    t.savings += v.savings; t.principal += v.principal; t.interest += v.interest; t.fines += v.fine;
+  }
+  for (const e of M.loans) if (e.values.decision === 'given') t.loansGiven += Number(e.values.amount);
+  t.cash = cashToDeposit(t);
+  return t;
+}
+
+/** Absent members with no payment this meeting. */
+export function absentUnpaid(M: MeetingView): string[] {
+  return Object.entries(M.attendance).filter(([id, s]) => s === 'absent' && !M.turns[id]).map(([id]) => id);
+}
+
+const esc = (s: unknown) => {
+  const t = String(s ?? '');
+  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+
+/** One CSV row per member for LokOS entry. */
+export function toCSV(g: Group, M: MeetingView, chainOk: boolean): string {
+  const head = ['group', 'date', 'member', 'member code', 'attendance', 'savings', 'principal', 'interest', 'fine', 'new loan', 'purpose', 'flags'];
+  const rows = [head.join(',')];
+  const unpaid = new Set(absentUnpaid(M));
+  for (const m of g.members) {
+    const t = M.turns[m.id];
+    const v = (t?.values ?? {}) as Partial<TurnValues> & { flags?: string[] };
+    const loan = M.loans.find((l) => l.member === m.id && l.values.decision === 'given');
+    const flags = [...(v.flags ?? [])];
+    if (unpaid.has(m.id)) flags.push('absent_unpaid');
+    if (!chainOk) flags.push('records_changed');
+    rows.push([g.name, M.date, m.name, m.code, M.attendance[m.id] ?? '', v.savings ?? 0, v.principal ?? 0, v.interest ?? 0, v.fine ?? 0,
+      loan ? loan.values.amount : 0, loan ? loan.values.purpose : '', flags.join(' ')].map(esc).join(','));
+  }
+  return rows.join('\n') + '\n';
+}
