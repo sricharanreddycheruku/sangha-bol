@@ -1,0 +1,87 @@
+import type { Lang } from '../ledger';
+import { ABOUT_FACTS as F } from '../about';
+
+export interface AboutSection { head: string; body: string[]; unchecked?: boolean }
+
+const n = F.corpus, f = F.corpusFloor, k = F.tamperTests;
+
+export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = {
+  te: {
+    title: 'ఈ యాప్ గురించి, మీ డేటా గురించి',
+    sections: [
+      { head: 'మీ డేటా ఎక్కడ ఉంటుంది', body: [
+        'మీ గ్రూప్, సభ్యులు, మీటింగ్ రికార్డులు, సెట్టింగ్స్ ఈ ఫోన్ బ్రౌజర్‌లోనే (IndexedDB) సేవ్ అవుతాయి.',
+        'మా సర్వర్‌లో ఏమీ సేవ్ కాదు. సర్వర్ యాప్ ఫైళ్లను మాత్రమే పంపిస్తుంది.'] },
+      { head: 'ఫోన్ నుంచి బయటకు వెళ్లేవి', body: [
+        'మైక్ వాడినప్పుడు మీ బ్రౌజర్ మీ గొంతు ఆడియోను తన ఆన్‌లైన్ స్పీచ్ సర్వీస్‌కు (Chrome లో Google ది) పంపి, అక్షరాలుగా మారుస్తుంది. ఆ సర్వీస్ మా చేతిలో లేదు.',
+        'చదివి వినిపించడానికి ఫోన్‌లో ఉన్న సొంత గొంతునే వాడతాం.',
+        'అకౌంట్లు లేవు, కీలు లేవు, అనలిటిక్స్ లేదు. యాప్ తన సొంత ఫైళ్లు తప్ప వేరే నెట్‌వర్క్ కాల్స్ చేయదు.'] },
+      { head: 'ఇంటర్నెట్ లేకుండా', body: [
+        'ఒకసారి యాప్ లోడ్ అయ్యాక కీప్యాడ్, పుస్తకాలు, రిపోర్టులు, రసీదు చెక్ ఇంటర్నెట్ లేకుండా పనిచేస్తాయి.',
+        'మాట ద్వారా చెప్పడానికి ఇంటర్నెట్ కావాలి.'] },
+      { head: 'మేము ఎలా చెక్ చేశాం', body: [
+        `తెలుగు, హిందీ, ఇంగ్లీష్‌లో ${n} వాక్యాల జాబితాను (టైప్ చేసిన పాఠం, నిజమైన గొంతు కాదు) ఆటోమేటిక్ టెస్టులు యాప్ పార్సర్‌తో నడుపుతాయి. ${f}% కంటే తక్కువ అర్థమైతే టెస్ట్ ఫెయిల్ అవుతుంది.`,
+        `${k} ట్యాంపర్ టెస్టులు సేవ్ అయిన ఎంట్రీలను మార్చి లేదా తీసివేసి, చైన్ చెక్ లేదా రసీదు చెక్ పట్టుకుంటుందో చూస్తాయి.`,
+        'రికార్డులు హాష్ చైన్‌తో కలిసి ఉంటాయి, కాబట్టి మధ్యలో మార్పు లేదా తొలగింపు తెలిసిపోతుంది. చివరి ఎంట్రీలను కత్తిరిస్తే చైన్ పట్టుకోదు; సభ్యురాలు తన రసీదు చెక్ చేసినప్పుడే తెలుస్తుంది.',
+        'ప్రతి మీటింగ్ మొదలైనప్పుడు గ్రూప్ వివరాల (పేర్లు, మొదటి నిల్వలు, వడ్డీ రేటు, జరిమానా) వేలిముద్ర కూడా సేవ్ అవుతుంది. ఆ తర్వాత గ్రూప్ వివరాలు మార్చినా, '
+          + 'లేదా అలాంటి బ్యాకప్ ఫైల్ మార్చినా, హెచ్చరిక వస్తుంది. పాత వెర్షన్‌లో చేసిన పుస్తకాలకు ఈ వేలిముద్ర ఉండదు, వాటిలో గ్రూప్ వివరాలకు రక్షణ లేదు. అన్ని హాష్‌లను '
+          + 'మళ్లీ లెక్కించి మార్చేవారిని సభ్యుల రసీదులే పట్టిస్తాయి.'] },
+      { head: 'ఇంకా చెక్ చేయనివి', unchecked: true, body: [
+        'నిజమైన స్వయం సహాయక సంఘం సభ్యులు దీన్ని వాడడం',
+        'శబ్దంగా ఉన్న గదిలో, నిజమైన ఫోన్లలో మాట గుర్తింపు కచ్చితత్వం',
+        'తక్కువ ధర ఫోన్లలో వేగం'] },
+    ],
+  },
+  hi: {
+    title: 'इस ऐप और आपके डेटा के बारे में',
+    sections: [
+      { head: 'आपका डेटा कहां रहता है', body: [
+        'आपका ग्रुप, सदस्य, बैठक के रिकॉर्ड और सेटिंग इसी फोन के ब्राउज़र (IndexedDB) में सेव होते हैं।',
+        'हमारे सर्वर पर कुछ सेव नहीं होता। सर्वर सिर्फ ऐप की फाइलें भेजता है।'] },
+      { head: 'फोन से बाहर क्या जाता है', body: [
+        'माइक इस्तेमाल करने पर आपका ब्राउज़र आपकी आवाज़ का ऑडियो अपनी ऑनलाइन स्पीच सर्विस (Chrome में Google की) को भेजता है, जो उसे शब्दों में बदलती है। उस सर्विस पर हमारा कंट्रोल नहीं है।',
+        'बोलकर सुनाने के लिए फोन में लगी अपनी आवाज़ ही चलती है।',
+        'कोई अकाउंट, कुंजी या एनालिटिक्स नहीं है। ऐप अपनी फाइलें मंगाने के अलावा कोई नेटवर्क कॉल नहीं करता।'] },
+      { head: 'बिना इंटरनेट', body: [
+        'ऐप एक बार खुल जाने के बाद कीपैड, बही, रिपोर्ट और रसीद जांच बिना इंटरनेट चलते हैं।',
+        'बोलकर बताने के लिए इंटरनेट चाहिए।'] },
+      { head: 'हम कैसे जांचते हैं', body: [
+        `तेलुगु, हिंदी और अंग्रेज़ी के ${n} वाक्यों की सूची (टाइप किया हुआ पाठ, असली आवाज़ नहीं) ऑटोमैटिक टेस्ट ऐप के पार्सर से चलाते हैं। ${f}% से कम समझ आए तो टेस्ट फेल हो जाता है।`,
+        `${k} टैंपर टेस्ट सेव की गई एंट्री बदलते या हटाते हैं और देखते हैं कि चेन जांच या रसीद जांच उसे पकड़ती है या नहीं।`,
+        'रिकॉर्ड हैश चेन से जुड़े हैं, इसलिए बीच में बदलाव या हटाना पकड़ में आता है। आखिरी एंट्री काट देने को चेन नहीं पकड़ती; वह तब पता चलता है जब कोई सदस्य अपनी रसीद जांचती है।',
+        'हर बैठक शुरू होते समय समूह के विवरण (नाम, शुरुआती बचत और कर्ज़, ब्याज दर, जुर्माना) की एक पहचान भी सेव होती है। उसके बाद समूह का विवरण या ऐसी बैकअप फ़ाइल '
+          + 'बदलने पर चेतावनी आती है। पुराने संस्करण की बही में यह पहचान नहीं है, उनमें समूह का विवरण सुरक्षित नहीं है। सारे हैश दोबारा बनाकर बदलने वाले को सदस्यों '
+          + 'की रसीदें ही पकड़ती हैं।'] },
+      { head: 'जो अभी जांचा नहीं गया', unchecked: true, body: [
+        'असली स्वयं सहायता समूह की सदस्यों का इसे इस्तेमाल करना',
+        'शोर वाले कमरे में, असली फोन पर बोली पहचानने की सटीकता',
+        'सस्ते फोन पर रफ्तार'] },
+    ],
+  },
+  en: {
+    title: 'About this app and your data',
+    sections: [
+      { head: 'Where your data is', body: [
+        "Your group, members, meeting records and settings are saved in this phone's browser storage (IndexedDB).",
+        'Nothing is saved on our server. The server only sends the app files.'] },
+      { head: 'What leaves the phone', body: [
+        "When you use the mic, your browser sends the audio to its online speech service (Google's, in Chrome) to turn it into text. We do not control that service.",
+        "Reading back to you uses the voice already installed on the phone.",
+        'There are no accounts, no keys and no analytics. The app makes no network calls of its own except to load its own files.'] },
+      { head: 'What works without internet', body: [
+        'Once the app has loaded, the keypad, the books, the reports and the receipt check work without internet.',
+        'Speaking to the app needs internet.'] },
+      { head: 'How we check it', body: [
+        `Automated tests run a list of ${n} Telugu, Hindi and English phrases (typed text, not real voices) through the app's parser. The test fails if fewer than ${f}% are understood.`,
+        `${k} tamper tests change or remove saved entries and check that the chain check or the receipt check catches it.`,
+        'Records are linked in a hash chain, so a change or removal in the middle is detected. Cutting entries off the end is not caught by the chain; it shows only when a member checks her receipt.',
+        'Each meeting also saves a fingerprint of the group setup (names, opening balances, rate, fine). If the saved setup, or a backup file made after a meeting, '
+          + 'is edited afterwards, the warning shows. Books made by an older version have no fingerprint, so their group setup is not covered. Someone who edits the '
+          + 'setup and re-hashes every entry is caught only by member receipts.'] },
+      { head: 'Not checked yet', unchecked: true, body: [
+        'Use by real self-help group members',
+        'Voice accuracy on real phones in noisy rooms',
+        'Speed on low-end phones'] },
+    ],
+  },
+};
