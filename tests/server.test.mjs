@@ -26,4 +26,9 @@ describe('static server', () => {
     expect(child.exitCode).toBeNull();
     expect(await raw('/')).toMatch(/^HTTP\/1.1 (200|404)/);
   });
+  it('/healthz answers 200 ok without a build', async () => {
+    const out = await raw('/healthz');
+    expect(out).toMatch(/^HTTP\/1.1 200/);
+    expect(out.split('\r\n\r\n')[1]).toContain('ok');
+  });
 });

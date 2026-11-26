@@ -37,6 +37,11 @@ createServer(async (req, res) => {
     res.end('Bad request');
     return;
   }
+  if (path === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : 'ok');
+    return;
+  }
   let hit = await load(path);
   if (hit === 'bad') {
     res.writeHead(400, { 'Content-Type': 'text/plain' });
