@@ -2,10 +2,12 @@
 // PUT /api/sync/<groupId> {token, code, backup} stores books; GET uses the token and X-Group-Code header.
 // The link token and the separate group code are stored only as hashes.
 // A PUT is kept only when its hash chain holds and it extends the stored books; otherwise 409 with the stored copy.
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+const hashCode = promisify(scrypt);
 
 const GENESIS = '0'.repeat(64);
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -49,7 +51,8 @@ function canonical(v) {
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => typeof v === 'string';
-const money = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const money = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER;
+const rate = (v) => money(v) && v < 1;
 const safeId = (v) => str(v) && v.length > 0 && v.length <= 128 && !(v in Object.prototype);
 
 // Bound nesting before canonicalisation, and never accept object keys dangerous to a browser replay.
@@ -70,7 +73,7 @@ function safeShape(value) {
 
 function goodGroup(g) {
   if (!isObj(g) || !str(g.name) || !['te', 'hi', 'en'].includes(g.lang)
-    || !['savingsAmount', 'rate', 'absenceFine'].every((k) => money(g[k])) || !Array.isArray(g.members) || g.members.length > 200) return false;
+    || !['savingsAmount', 'absenceFine'].every((k) => money(g[k])) || !rate(g.rate) || !Array.isArray(g.members) || g.members.length > 200) return false;
   const ids = new Set();
   return g.members.every((m) => {
     if (!isObj(m) || !safeId(m.id) || ids.has(m.id) || !str(m.name) || !str(m.code)
@@ -83,8 +86,10 @@ function goodValues(e, members) {
   const v = e.values;
   if (e.member !== null && !members.has(e.member)) return false;
   if (['turn', 'loan', 'attendance'].includes(e.type) && e.member === null) return false;
-  if (e.type === 'turn') return ['savings', 'principal', 'interest', 'fine'].every((k) => money(v[k])) && (v.applied === undefined || money(v.applied));
-  if (e.type === 'loan') return money(v.amount) && v.amount > 0 && money(v.months) && v.months >= 1 && (v.rate === undefined || (money(v.rate) && v.rate < 1));
+  if (e.type === 'turn') return ['savings', 'principal', 'interest', 'fine'].every((k) => money(v[k]))
+    && (v.applied === undefined || (money(v.applied) && v.applied <= v.principal));
+  if (e.type === 'loan') return money(v.amount) && v.amount > 0 && Number.isSafeInteger(v.months) && v.months >= 1
+    && ['given', 'refused', 'next_month'].includes(v.decision) && str(v.purpose) && (v.rate === undefined || rate(v.rate));
   if (e.type === 'attendance') return ['present', 'absent', 'unmarked'].includes(v.status);
   if (e.type === 'start') return str(v.date);
   return true;
@@ -102,14 +107,15 @@ export function verifyBackup(b) {
   const members = new Set(b.group.members.map((m) => m.id));
   if (!b.log.every((e, i) => goodEntry(e, i) && goodValues(e, members))) return false;
   let prev = GENESIS;
-  const ids = new Map(), meetings = new Set();
+  const ids = new Map(), meetings = new Set(), corrected = new Set();
   for (const e of b.log) {
     if (ids.has(e.id)) return false;
     if (e.type === 'start') { if (meetings.has(e.meetingId)) return false; meetings.add(e.meetingId); }
     else if (!meetings.has(e.meetingId)) return false;
     if (e.corrects !== null) {
       const old = ids.get(e.corrects);
-      if (!old || old.type !== e.type || old.member !== e.member || old.meetingId !== e.meetingId) return false;
+      if (!old || e.type !== 'turn' || old.type !== e.type || old.member !== e.member || old.meetingId !== e.meetingId || corrected.has(e.corrects)) return false;
+      corrected.add(e.corrects);
     }
     const { hash, prevHash, ...body } = e;
     if (prevHash !== prev || sha(prevHash + canonical(body)) !== hash) return false;
@@ -143,13 +149,17 @@ export function makeSync(opts = {}) {
     const t = now();
     if (hits.size > 5000) for (const [k, h] of hits) if (h.reset < t) hits.delete(k);
     let h = hits.get(ip);
-    if (!h || h.reset < t) { h = { n: 0, reset: t + 60000 }; hits.set(ip, h); }
+    if (!h || h.reset <= t) { h = { n: 0, reset: t + 60000 }; hits.set(ip, h); }
     return ++h.n > perMinute;
   };
 
   const file = (id) => join(dir, id + '.json');
   const load = async (id) => {
-    try { return JSON.parse(await readFile(file(id), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+    try {
+      const rec = JSON.parse(await readFile(file(id), 'utf8'));
+      if (!isObj(rec) || !isObj(rec.backup) || !str(rec.tokenHash) || !/^[0-9a-f]{64}$/.test(rec.tokenHash)) throw new Error('invalid stored group');
+      return rec;
+    } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
   };
   const save = async (id, rec) => {
     await mkdir(dir, { recursive: true });
@@ -171,24 +181,25 @@ export function makeSync(opts = {}) {
     const a = Buffer.from(sha(token), 'hex'), b = Buffer.from(rec.tokenHash, 'hex');
     return a.length === b.length && timingSafeEqual(a, b);
   };
-  const authorize = (id, rec, token, code) => {
+  const authorize = (id, rec, token, code) => locked('auth:' + id, async () => {
     const t = now(), attempt = failures.get(id);
     if (failures.size > 5000) for (const [key, f] of failures) if (f.reset <= t) failures.delete(key);
     if (attempt && attempt.reset > t && attempt.n >= 5) throw new HttpError(429, 'code attempts exceeded');
     const valid = tokenOk(rec, token) && str(code) && CODE.test(code) && str(rec.codeSalt) && str(rec.codeHash)
-      && timingSafeEqual(scryptSync(code, rec.codeSalt, 32), Buffer.from(rec.codeHash, 'hex'));
+      && /^[0-9a-f]{64}$/.test(rec.codeHash)
+      && timingSafeEqual(await hashCode(code, rec.codeSalt, 32), Buffer.from(rec.codeHash, 'hex'));
     if (!valid) {
       const f = attempt && attempt.reset > t ? attempt : { n: 0, reset: t + 60000 };
       f.n++; failures.set(id, f);
       throw new HttpError(403, 'wrong group code');
     }
-  };
+  });
   const copy = (rec) => ({ backup: rec.backup, count: rec.backup.log.length, head: headOf(rec.backup.log) });
 
   const get = async (id, url, req) => {
     const rec = await load(id);
     if (!rec) throw new HttpError(404, 'no such group');
-    authorize(id, rec, url.searchParams.get('token'), req.headers['x-group-code']);
+    await authorize(id, rec, url.searchParams.get('token'), req.headers['x-group-code']);
     const c = copy(rec);
     return url.searchParams.get('have') === c.head ? { count: c.count, head: c.head } : c;
   };
@@ -209,13 +220,12 @@ export function makeSync(opts = {}) {
         if (!str(body.code) || !CODE.test(body.code)) throw new HttpError(400, 'group code needs 4 to 6 digits');
         const codeSalt = randomBytes(16).toString('hex');
         // Reserve capacity before the asynchronous write; release it on failure.
-        if (groups.size >= maxGroups) throw new HttpError(507, 'server full');
         groups.add(id + '.json');
-        try { await save(id, { tokenHash: sha(body.token), codeSalt, codeHash: scryptSync(body.code, codeSalt, 32).toString('hex'), backup, updated: new Date(now()).toISOString() }); }
+        try { await save(id, { tokenHash: sha(body.token), codeSalt, codeHash: (await hashCode(body.code, codeSalt, 32)).toString('hex'), backup, updated: new Date(now()).toISOString() }); }
         catch (e) { groups.delete(id + '.json'); throw e; }
         return { count: backup.log.length, head: headOf(backup.log) };
       }
-      authorize(id, rec, body.token, body.code);
+      await authorize(id, rec, body.token, body.code);
       const { lang: _a, ...oldGroup } = rec.backup.group;
       const { lang: _b, ...newGroup } = backup.group;
       if (canonical(oldGroup) !== canonical(newGroup)) throw new HttpError(422, 'group setup changed');

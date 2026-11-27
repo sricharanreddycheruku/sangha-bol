@@ -220,4 +220,56 @@ describe('sync server', () => {
       expect(statuses).toEqual([404, 404, 429]);
     } finally { await new Promise((r) => s.close(r)); rmSync(isolated, { recursive: true, force: true }); }
   });
+
+  it('serializes simultaneous code guesses and accepts a valid code after the minute expires', async () => {
+    const isolated = mkdtempSync(join(tmpdir(), 'sync-code-limit-')); let clock = 1000;
+    const sync = makeSync({ dir: isolated, now: () => clock });
+    const s = createServer((req, res) => sync(req, res, new URL(req.url, 'http://x').pathname));
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    const u = `http://127.0.0.1:${s.address().port}/api/sync/parallel1`;
+    try {
+      expect((await fetch(u, { method: 'PUT', body: JSON.stringify({ token: TOKEN, code: CODE, backup: { group, log: [] } }) })).status).toBe(200);
+      const results = await Promise.all(Array.from({ length: 12 }, () => fetch(u + '?token=' + TOKEN, { headers: { 'X-Group-Code': '999999' } })));
+      expect(results.filter((r) => r.status === 403)).toHaveLength(5);
+      expect(results.filter((r) => r.status === 429)).toHaveLength(7);
+      clock += 60000;
+      expect((await fetch(u + '?token=' + TOKEN, { headers: { 'X-Group-Code': CODE } })).status).toBe(200);
+    } finally { await new Promise((r) => s.close(r)); rmSync(isolated, { recursive: true, force: true }); }
+  });
+
+  it('rejects unsafe money and principal reduction above the cash actually paid', async () => {
+    const [start, turn] = await books(2), { seq, hash, prevHash, ...body } = turn;
+    for (const values of [{ ...turn.values, savings: 1e100 }, { ...turn.values, applied: 1 }, { ...turn.values, principal: 50, applied: 51 }]) {
+      const log = [start, await seal([start], { ...body, values })];
+      expect((await put('money0001', { token: TOKEN, backup: { group, log } })).status).toBe(422);
+    }
+    expect((await put('money0002', { token: TOKEN, backup: { group: { ...group, rate: 2 }, log: [] } })).status).toBe(422);
+  });
+
+  it('checks loan decisions, purposes and whole months even with a valid hash chain', async () => {
+    const log = await books(1);
+    const loan = { id: 'loan1', meetingId: 'm', time: 't', type: 'loan', member: 'a', values: { amount: 1000, months: 10, decision: 'given', purpose: 'goats', rate: 0.02 }, alternatives: [], chosenText: '', mode: 'voice', corrects: null };
+    expect(verifyBackup({ group, log: [...log, await seal(log, loan)] })).toBe(true);
+    for (const change of [{ decision: 'steal' }, { months: 1.5 }, { purpose: {} }, { rate: 1 }, { amount: 1e100 }]) {
+      const bad = [...log, await seal(log, { ...loan, values: { ...loan.values, ...change } })];
+      expect((await put('loanbad01', { token: TOKEN, backup: { group, log: bad } })).status).toBe(422);
+    }
+  });
+
+  it('requires corrections to form a chain instead of undoing the same turn twice', async () => {
+    const log = await books(2), { seq, hash, prevHash, ...turn } = log[1];
+    const first = await seal(log, { ...turn, id: 'correct1', corrects: turn.id }); log.push(first);
+    const second = await seal(log, { ...turn, id: 'correct2', corrects: turn.id });
+    expect(verifyBackup({ group, log: [...log, second] })).toBe(false);
+    const good = await seal(log, { ...turn, id: 'correct2', corrects: first.id });
+    expect(verifyBackup({ group, log: [...log, good] })).toBe(true);
+  });
+
+  it('does not treat valid JSON with an invalid stored shape as a free group slot', async () => {
+    for (const [i, contents] of ['null', '[]', 'false', '{"backup":{}}'].entries()) {
+      const id = 'broken00' + i; writeFileSync(join(dir, id + '.json'), contents);
+      expect((await put(id, { token: TOKEN, backup: { group, log: [] } })).status).toBe(500);
+      expect(readFileSync(join(dir, id + '.json'), 'utf8')).toBe(contents);
+    }
+  });
 });
