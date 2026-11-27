@@ -200,6 +200,12 @@ In `tests/receipts.test.ts`:
 - `6` receipt tests: code format and stability, typed-back normalization (`O` for `0`, missing dash), one code per paying member, valid code match, unknown code, and corrected turn redirect.
 - Additional tamper tests in `tests/ledger.test.ts` (2 chain tests) and `tests/reports.test.ts` (2 tampered backup restore tests).
 
+Other built-in integrity guards:
+- `cleanCode` in `src/reports/receipts.ts` also normalizes `I` and `L` to `1` alongside `O` to `0` when verifying a typed-back receipt code.
+- `tamperOne` (the `Edit one saved amount by hand` test tool in Settings) modifies the last saved `turn` entry in IndexedDB (such as `Bhavani` at the end of a full `?play` meeting).
+- `csvCell` in `src/ledger.ts` escapes leading `=`, `+`, `-`, `@`, tab, and carriage return characters with a leading `'` so CSV exports do not trigger spreadsheet formula injection.
+- `sync.mjs` verifies the SHA-256 hash chain and group setup fingerprint on every sync `PUT`.
+
 Not covered: someone with physical access to the phone can delete the entire IndexedDB database. Exported CSVs, JSON backups, and written receipt codes are the off-device copies that survive.
 
 ## What it depends on
@@ -273,6 +279,7 @@ Full test commands, held-out splits, synthetic audio results, and headless brows
     api.mjs             optional Sarvam and Gemini proxy
     sync.mjs            optional room sync store
     tests/              27 Vitest files, phrase corpus, held-out sets, e2e scripts
+    scripts/            tester-stats.ts and voice-clips.mjs (records fixed Sarvam prompts)
     docs/               EVAL.md, DEMO.md, FACTS.md, USER_TEST.md, BUILD_LOG.md, WISPR_FLOW.md, deck.pdf, shots/
 
 ## Licence

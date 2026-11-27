@@ -41,19 +41,19 @@ Target setup for recording: open `http://localhost:8080` in Chrome at phone widt
 
 - **Click / Action:**
   1. On **Saraswathi** (`సభ్యురాలు 1/10`), type or say `sare`. Read-back fills everything due (`పొదుపు ₹100`). Tap `✓ సరే, సేవ్ (Yes, save)` or say `sare`. It saves and moves to **Lakshmi**.
-  2. On **Lakshmi** (`సభ్యురాలు 2/10`), type or say `podupu vanda, vaayida veyyi, vaddi debbai`. Point at the green `విన్నది (heard)` tags on Savings, Instalment, Interest and the grey `రావాల్సింది (due)` tag on Fine, plus `📉 మిగిలిన అప్పు: ₹7,000 -> ₹6,000`.
-  3. Speak a correction: type or say `vanda kaadu, rendu vandalu`. Savings updates to `₹200` (with `రావాల్సింది ₹100` shown underneath) and the dark read-back card updates (`Lakshmi గారు, పొదుపు 200... సరేనా?`). Confirm with `✓ సరే, సేవ్ (Yes, save)` or `sare`.
-  4. On **Padma** (`సభ్యురాలు 3/10`), type or say `podupu yabhai, vaayida 500, vaddi 50`. Point out the amber Savings chip (`▼ తక్కువ / less`) and read-back shortfall warning (`పొదుపు 50 తక్కువ / Savings 50 short`). Tap `✓ సరే, సేవ్ (Yes, save)`.
-  5. Tap `⌨ కీప్యాడ్ (Keypad)` at the top right briefly to show the large numeric keypad, then tap `🎤 మాట (Voice)` (or step through the remaining turns with `✓ అన్నీ రావాల్సినంత (All as due)` + `✓ సరే, సేవ్ (Yes, save)`, or use the top stepper / `ముందుకు →` to jump to **🏦 అప్పులు (Loans)**).
+  2. On **Lakshmi** (`సభ్యురాలు 2/10`), type or say `podupu vanda, vaayida veyyi, vaddi debbai`. Point at the green `విన్నది (heard)` tags on Savings, Instalment, Interest and the grey `రావాల్సింది (due)` tag on Fine, plus `📉 మిగిలిన అప్పు: ₹7,000 -> ₹6,000`. Tap `✓ సరే, సేవ్ (Yes, save)` (saves the `₹100` entry and moves to Padma).
+  3. To show an append-only correction in the audit log, tap `← వెనక్కి (Back)` to return to Lakshmi (now marked `✓ అయిపోయింది / Already done`), type or say `vanda kaadu, rendu vandalu`, and confirm with `✓ సరే, సేవ్ (Yes, save)`. (In `?play`, the correction happens before save; correcting after save adds a second entry pointing to the first, leaving the original `₹100` line struck through in her Passbook.)
+  4. Now back on **Padma** (`సభ్యురాలు 3/10`), type or say `podupu yabhai, vaayida 500, vaddi 50`. Point out the amber Savings chip (`▼ తక్కువ / less`) and read-back shortfall warning (`పొదుపు 50 తక్కువ / Savings 50 short`). Tap `✓ సరే, సేవ్ (Yes, save)`.
+  5. Tap `⌨ కీప్యాడ్ (Keypad)` at the top right briefly to show the large numeric keypad, then tap `🎤 మాట (Voice)` (or step through the remaining turns with `✓ అన్నీ రావాల్సినంత (All as due)` + `✓ సరే, సేవ్ (Yes, save)`, or tap `🏦` in the top stepper to jump to **🏦 అప్పులు (Loans)**).
   6. On **🏦 అప్పు అడగండి (Loan request)**, tap **Venkayamma** (or say `Venkayamma`). Type or say `naaku padi vela appu kavali, mekala kosam`, then `padi nelalu`, then `ivvandi` (or tap `✓ ఇవ్వండి / Give`). Tap `✓ సరే, సేవ్ చేయి (Confirm and save)`. Then tap `🔒 మీటింగ్ ముగింపు ▶ (Close meeting)` at the bottom.
 - **On screen:** Each turn is checked against deterministic ledger rules, read back before saving, and Venkayamma's Rs 10,000 goat loan is recorded with computed monthly instalment (Rs 1,000) and loan-left preview.
 - **Say:**
-  "On each turn, saying 'sare' fills what is due, or a member states her amounts. If she changes savings from 100 to 200, 'vanda kaadu, rendu vandalu' corrects it, and the old line stays in the log. When Padma pays 50 instead of 100, the chip turns amber and the phone announces 'Savings 50 short' before saving. Money maths is plain tested code, never an LLM. Next we record Venkayamma's Rs 10,000 loan for goats over 10 months."
+  "On each turn, saying 'sare' fills what is due, or a member states her amounts. If we need to fix an already saved entry, 'vanda kaadu, rendu vandalu' adds a new correction entry instead of overwriting, so the old 100 line stays in the log. When Padma pays 50 instead of 100, the chip turns amber and the phone announces 'Savings 50 short' before saving. Money maths is plain tested code, never an LLM. Next we record Venkayamma's Rs 10,000 loan for goats over 10 months."
 
 ### 1:35 to 2:00 | Step 4: Close meeting, cash to withdraw, and member receipts
 
 - **Click / Action:**
-  1. On **🔒 మీటింగ్ ముగింపు (Close meeting)**, point at the gold cash card `🏧 బ్యాంకు నుంచి తీసుకోవాల్సింది (Cash to withdraw)` showing `₹4,850` (or the meeting's computed cash total if skipped earlier) with no minus sign, and the breakdown (`హాజరు / Present`, `పొదుపు / Savings`, `అసలు / Principal`, `వడ్డీ / Interest`, `జరిమానాలు / Fines`, `ఇచ్చిన అప్పులు / Loans given`).
+  1. On **🔒 మీటింగ్ ముగింపు (Close meeting)**, point at the gold cash card `🏧 బ్యాంకు నుంచి తీసుకోవాల్సింది (Cash to withdraw)` showing `₹4,850` if all 10 turns ran (or the meeting's computed withdrawal total if turns 4 to 10 were skipped) with no minus sign, and the breakdown (`హాజరు / Present`, `పొదుపు / Savings`, `అసలు / Principal`, `వడ్డీ / Interest`, `జరిమానాలు / Fines`, `ఇచ్చిన అప్పులు / Loans given`).
   2. Scroll slightly to show **🧾 సభ్యుల రసీదులు (Member receipts)** (6-character codes like `7K2-9QF`) and the `📈 ఈ మీటింగ్ ఎలా జరిగింది (How this meeting went)` card.
   3. Tap `🔒 సరే, లాక్ చేయండి (Yes, lock)` (or say `sare`).
 - **On screen:** Meeting locks and opens **📒 రికార్డులు (Records)** with minutes, cash box, and export buttons (`⬇ ఫోన్‌లో దాచు (CSV) / Download CSV`, `📤 ఫైల్ పంపండి (CSV) / Send file (CSV)`, `💾 పూర్తి బ్యాకప్ (JSON) / JSON backup`).
@@ -63,11 +63,11 @@ Target setup for recording: open `http://localhost:8080` in Chrome at phone widt
 ### 2:00 to 2:30 | Receipt check and tamper detection
 
 - **Click / Action:**
-  1. On **📒 రికార్డులు (Records)**, under **📗 పాస్‌బుక్ (Passbook)** tap **Lakshmi** to show her struck-through corrected line and receipt code, then tap `← రికార్డులు (Records)`.
-  2. Tap **Bhavani**, note her **🧾 చివరి రసీదు (Latest receipt)** code, and tap `← రికార్డులు (Records)`.
-  3. Under **🧾 నా రసీదు చూడండి (Check my receipt)**, type Bhavani's code and tap `చూడండి (check)`. Point out the green match note (`✔ సరిపోయింది ... రికార్డులు మారలేదు / Match ... Records are intact`).
-  4. Tap `← హోమ్ (Home)`, open `⚙ సెట్టింగ్స్ (Settings)`, scroll to `🧪 డెమో, సహాయం (Demo and help)`, tick `డెమో సాధనాలు చూపించు (Show demo tools)`, and tap `సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)`.
-  5. Point out the red banner `⚠ మీటింగ్ బయట రికార్డులు మారాయి (Records changed outside a meeting)`. Return to `📒 రికార్డులు (Records)` and tap `చూడండి (check)` on Bhavani's code again.
+  1. On **📒 రికార్డులు (Records)**, under **📗 పాస్‌బుక్ (Passbook)** tap **Lakshmi** to show her struck-through `100` entry above the `200` entry and her latest receipt code, then tap `← రికార్డులు (Records)`.
+  2. Tap the last member who paid (**Padma** if you jumped from Padma to Loans, or **Bhavani** if all 10 turns ran), note her **🧾 చివరి రసీదు (Latest receipt)** code, and tap `← రికార్డులు (Records)`.
+  3. Under **🧾 నా రసీదు చూడండి (Check my receipt)**, type that code and tap `చూడండి (check)`. Point out the green match note (`✔ సరిపోయింది ... రికార్డులు మారలేదు / Match ... Records are intact`).
+  4. Tap `← హోమ్ (Home)`, open `⚙ సెట్టింగ్స్ (Settings)`, scroll to `🧪 డెమో, సహాయం (Demo and help)`, tick `డెమో సాధనాలు చూపించు (Show demo tools)`, and tap `సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)` (this edits the last saved turn in the log).
+  5. Point out the red banner `⚠ మీటింగ్ బయట రికార్డులు మారాయి (Records changed outside a meeting)`. Return to `📒 రికార్డులు (Records)` and tap `చూడండి (check)` on that same receipt code again.
 - **On screen:** Red warning box: `⚠ ఈ నమోదును మీటింగ్ తర్వాత మార్చారు. ఈ రికార్డును నమ్మవద్దు (This entry was changed after the meeting. Do not trust this record)`.
 - **Say:**
   "Every entry chains its SHA-256 hash to the previous one, and every meeting start hashes the group setup. A member can verify her paper code in Records anytime. If someone alters a saved figure outside a meeting, the red tamper banner fires across the app and the member's receipt check fails."

@@ -21,6 +21,16 @@ instead of typing them. The app itself does not run on Wispr Flow.
   and Telugu/English at `1366 x 768` (0 horizontal overflow, 0 page errors),
   9-phrase `?speechtest` with manual override, two-device live sync on `server.mjs`,
   and tampered vs valid JSON backup restore in Reports.
+- **Live `DEMO.md` dry run and accuracy fixes.** Ran the full `docs/DEMO.md`
+  click-by-click walkthrough in headless Chrome against `server.mjs` and caught
+  two script mismatches: correcting Lakshmi before saving leaves a single entry,
+  whereas saving `100` first, clicking Back, and then speaking `vanda kaadu, rendu vandalu`
+  produces the struck-through row in Passbook; and the Settings tamper test edits
+  the last saved turn in IndexedDB (`Padma` when turns `4-10` are skipped via
+  stepper jump, or `Bhavani` after a full `?play` meeting). Updated `docs/DEMO.md`,
+  documented `cleanCode` normalization, CSV formula escaping, `tamperOne` target,
+  `sync.mjs` chain verification, and `scripts/` in `README.md`, and re-verified
+  the walkthrough with 0 page errors.
 
 ## 27 Nov 2026
 
