@@ -21,7 +21,7 @@ import { Shell, Empty, HttpsNote } from './app/ui';
 import { backStep, fwdStep } from './app/back';
 import { getKV, localDate } from './app/prefs';
 import { startSync, joinFromCode, disableSync, syncIssue, type Engine } from './sync';
-import { SyncChip, SYNC_TEXT } from './app/SyncPanel';
+import { SyncChip, SyncReview, SYNC_TEXT } from './app/SyncPanel';
 import { str } from './screens/strings';
 import Setup from './screens/Setup';
 import Home from './screens/Home';
@@ -468,6 +468,7 @@ function Main() {
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
       {thinking && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>⏳ {AI_TEXT.thinking[lang]}</div>}
       {!MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
+      <SyncReview lang={lang} />
       {screen === 'home' && <Home ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} settings={settings}
         onInstall={installEv ? async () => { installEv.prompt(); await installEv.userChoice?.catch(() => {}); setInstallEv(null); } : undefined}
         onTamper={async () => {

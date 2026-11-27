@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seal, verifyChain } from '../src/chain';
 import { type Entry, replay } from '../src/ledger';
 import { sampleGroup } from '../src/sample';
-import { adoptBooks, appendLog, loadAll, putKV, replaceAll } from '../src/store';
-import { disableSync, startSync, syncStatus, type Engine } from '../src/sync';
+import { adoptBooks, appendLog, delKV, loadAll, putKV, replaceAll } from '../src/store';
+import { disableSync, dismissSyncNote, startSync, syncNote, syncStatus, type Engine } from '../src/sync';
 
 const group = sampleGroup(), cfg = { groupId: 'engine001', token: 'engine_token_123456789', code: '654321' };
 const vals = (savings: number) => ({ savings, principal: 0, interest: 0, fine: 0 });
@@ -20,7 +20,7 @@ const head = (log: Entry[]) => log.at(-1)!.hash;
 const response = (log: Entry[]) => Response.json({ backup: { group, log }, head: head(log), count: log.length });
 const deferred = <T,>() => { let resolve!: (value: T) => void; const promise = new Promise<T>((r) => { resolve = r; }); return { promise, resolve }; };
 let engine: Engine | undefined;
-afterEach(async () => { engine?.stop(); engine = undefined; vi.unstubAllGlobals(); await disableSync(); });
+afterEach(async () => { engine?.stop(); engine = undefined; vi.unstubAllGlobals(); await disableSync(); await delKV('syncReview:' + cfg.groupId); await delKV('syncChecked:' + cfg.groupId); });
 const run = () => { engine = startSync({ run: (fn) => fn(), reload: async () => {}, paused: () => false }); return engine; };
 
 describe('sync request races', () => {
@@ -92,5 +92,36 @@ describe('sync request races', () => {
     await putKV('group', group); await putKV('sync', { ...cfg, groupId: 'other0001' });
     expect(await adoptBooks(group, remote, head(base), { group, sync: cfg })).toBe(false);
     expect((await loadAll()).log).toEqual(base);
+  });
+
+  it('keeps a merge notice across restart and offline failure until explicitly checked on this device', async () => {
+    const base = await initial();
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ head: head(base), count: base.length, review: head(base) })));
+    run(); await vi.waitFor(() => expect(syncNote()).toBe(true)); engine!.stop();
+    await disableSync(); await putKV('sync', cfg);
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    run(); await vi.waitFor(() => expect(syncStatus()).toBe('offline')); expect(syncNote()).toBe(true);
+    await dismissSyncNote(); expect(syncNote()).toBe(false); engine!.stop();
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ head: head(base), count: base.length, review: head(base) })));
+    run(); await vi.waitFor(() => expect(syncStatus()).toBe('synced')); expect(syncNote()).toBe(false);
+  });
+
+  it('checking one merge does not acknowledge a later merge', async () => {
+    const base = await initial(); let remote = base;
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ backup: { group, log: remote }, head: head(remote), count: remote.length, review: head(remote) })));
+    const e = run(); await vi.waitFor(() => expect(syncNote()).toBe(true));
+    await dismissSyncNote(); expect(syncNote()).toBe(false);
+    remote = [...base, await entry(base, 'turn', 'm1', vals(100))];
+    e.nudge(); await vi.waitFor(() => expect(syncNote()).toBe(true), { timeout: 3000 });
+    await vi.waitFor(() => expect(syncStatus()).toBe('synced'));
+    expect((await loadAll()).log).toEqual(remote);
+  });
+
+  it('shows a permanent server rejection instead of calling it a network outage', async () => {
+    const base = await initial(), mine = [...base, await entry(base, 'turn', 'm1', vals(100))]; await replaceAll(group, mine);
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => init?.method === 'PUT'
+      ? Response.json({ error: 'books do not verify' }, { status: 422 }) : response(base)));
+    run(); await vi.waitFor(() => expect(syncStatus()).toBe('rejected'));
+    expect((await loadAll()).log).toEqual(mine);
   });
 });

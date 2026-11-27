@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Lang } from '../ledger';
-import { disableSync, enableSync, getSync, joinLink, onSyncStatus, syncIssue, syncNote, syncStatus, type SyncCfg } from '../sync';
+import { disableSync, dismissSyncNote, enableSync, getSync, joinLink, onSyncStatus, syncIssue, syncNote, syncStatus, type SyncCfg } from '../sync';
 
 export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   title: { te: 'మరో ఫోన్ / ల్యాప్‌టాప్‌లో వాడండి', hi: 'दूसरे फ़ोन / लैपटॉप पर चलाएँ', en: 'Use on another device' },
@@ -14,6 +14,9 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   localChanged: { te: 'లింక్ తెరుచుకునేలోపు ఈ ఫోన్‌లో లెక్కలు మారాయి. వాటిని మార్చలేదు. లెక్కలు చూసి లింక్ మళ్ళీ తెరవండి.', hi: 'लिंक खुलने के दौरान इस फ़ोन पर खाते में बदलाव हुआ। उसे बदला नहीं गया। खाता देखकर लिंक फिर खोलें।', en: 'The local books changed while joining. They were kept. Review them and open the link again.' },
   storage: { te: 'ఫోన్‌లో చోటు లేదు. సింక్ వివరాలు సేవ్ కాలేదు. పుస్తకం బ్యాకప్ తీసుకుని, చోటు ఖాళీ చేసి మళ్ళీ ప్రయత్నించండి.', hi: 'फ़ोन में जगह नहीं है। सिंक की जानकारी सेव नहीं हुई। खाते का बैकअप लें, जगह खाली करके फिर कोशिश करें।', en: 'Device storage is full. Sync was not saved. Back up your books, free some space and try again.' },
   saveFailed: { te: 'ఈ ఫోన్‌లో సింక్ వివరాలు సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి.', hi: 'इस फ़ोन पर सिंक की जानकारी सेव नहीं हुई। फिर कोशिश करें।', en: 'Sync settings could not be saved on this device. Please try again.' },
+  rejected: { te: 'సర్వర్ ఈ పుస్తకాన్ని సేవ్ చేయలేకపోయింది. ఈ ఫోన్‌లో లెక్కలు ఉన్నాయి. బ్యాకప్ తీసుకుని రికార్డులు సరిచూడండి.', hi: 'सर्वर यह खाता सेव नहीं कर सका। खाता इस फ़ोन पर है। बैकअप लेकर रिकॉर्ड जाँचें।', en: 'The server could not save these books. They remain on this device. Back up and check the records.' },
+  checked: { te: 'సరిచూశాం', hi: 'जाँच लिया', en: 'I checked the records' },
+  attention: { te: 'సింక్ సరిచూడండి', hi: 'सिंक जाँचें', en: 'Check sync' },
   on: { te: 'ఆన్ చేయండి', hi: 'चालू करें', en: 'Turn on' },
   off: { te: 'ఆపండి', hi: 'बंद करें', en: 'Turn off' },
   copy: { te: 'లింక్ కాపీ', hi: 'लिंक कॉपी करें', en: 'Copy link' },
@@ -22,7 +25,7 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   synced: { te: 'సింక్ అయింది', hi: 'सिंक हो गया', en: 'Synced' },
   syncing: { te: 'సింక్ అవుతోంది…', hi: 'सिंक हो रहा है…', en: 'Syncing…' },
   offline: { te: 'నెట్ లేదు, తర్వాత పంపుతుంది', hi: 'नेट नहीं, बाद में भेजेगा', en: 'Offline, will send later' },
-  note: { te: 'రెండు ఫోన్లలో రాసిన లెక్కలు కలిపాం. ఒకే సభ్యురాలికి రెండు లెక్కలు ఉంటే చివరిది సవరణగా ఉంచాం. రికార్డుల్లో చూసి సరిచూసుకోండి.', hi: 'दोनों फ़ोन की एंट्री जोड़ दी गई हैं। एक सदस्य की दो एंट्री हों तो आखिरी को सुधार माना है। रिकॉर्ड में जाँच लें।', en: 'Both devices\' entries are kept. Concurrent turns for one member use the last as a correction. Review the records, including any entries received after closing.' },
+  note: { te: 'నెట్ లేనప్పుడు రెండు ఫోన్లలో రాసిన లెక్కలు కలిపాం. ఒకే సభ్యురాలికి రెండు లెక్కలు ఉంటే చివరిది సవరణ. రికార్డులు సరిచూడండి. సింక్ తర్వాత రసీదు కోడ్‌లు మళ్ళీ రాసుకోండి.', hi: 'ऑफ़लाइन लिखी दोनों फ़ोन की एंट्री जुड़ गई हैं। एक सदस्य की दो बारी हों तो आखिरी सुधार है। रिकॉर्ड जाँचें और सिंक के बाद रसीद कोड फिर लिख लें।', en: 'Offline entries were merged. Concurrent turns for one member use the last as a correction. Check the records, including entries received after closing, and copy receipt codes again after sync.' },
   joinFail: { te: 'ఈ లింక్ నుండి పుస్తకం తేలేకపోయాం.', hi: 'इस लिंक से खाता नहीं खुल सका।', en: 'Could not open the books from this link.' },
   joinAsk: { te: 'లింక్ పుస్తకం ఈ పరికరంలోని పుస్తకం స్థానంలో వస్తుంది. సరేనా?', hi: 'लिंक वाला खाता इस डिवाइस के खाते की जगह ले लेगा। ठीक है?', en: 'The books from the link will replace the books on this device. OK?' },
 };
@@ -72,18 +75,25 @@ export function SyncPanel({ lang }: { lang: Lang }) {
   );
 }
 
-/** Small status line while sync is on; tap it to clear the note. */
+/** Small status line. Longer review text lives in the page so it never covers navigation. */
 export function SyncChip({ lang }: { lang: Lang }) {
   const st = useSyncExternalStore(onSyncStatus, syncStatus);
   const note = useSyncExternalStore(onSyncStatus, syncNote);
-  const [hide, setHide] = useState(false);
-  useEffect(() => setHide(false), [note]);
   if (st === 'off') return null;
-  const icon = st === 'synced' ? '✓' : st === 'syncing' ? '↻' : '⚠';
+  const problem = !['synced', 'syncing', 'offline'].includes(st);
+  const icon = note ? '⚠' : st === 'synced' ? '✓' : st === 'syncing' ? '↻' : '⚠';
   return (
-    <div className={'syncchip ' + st + (st !== 'synced' && st !== 'syncing' ? ' offline' : '')} role="status" aria-label={SYNC_TEXT[st][lang]} title={SYNC_TEXT[st][lang]} onClick={() => setHide(true)}>
-      {icon} <span className="sct">{SYNC_TEXT[st][lang]}</span>
-      {note && !hide && <div>{SYNC_TEXT.note[lang]}</div>}
+    <div className={'syncchip ' + st + (note || (st !== 'synced' && st !== 'syncing') ? ' offline' : '')} role="status" aria-label={(note ? SYNC_TEXT.attention[lang] + '. ' : '') + SYNC_TEXT[st][lang]} title={SYNC_TEXT[st][lang]}>
+      {icon} <span className="sct">{SYNC_TEXT[problem ? 'attention' : st][lang]}</span>
+      {problem && <div>{SYNC_TEXT[st][lang]}</div>}
     </div>
   );
+}
+
+export function SyncReview({ lang }: { lang: Lang }) {
+  const note = useSyncExternalStore(onSyncStatus, syncNote);
+  const st = useSyncExternalStore(onSyncStatus, syncStatus);
+  if (!note || st === 'off') return null;
+  return <div className="note warn" role="status">⚠ {SYNC_TEXT.note[lang]}
+    <button className="mini" onClick={dismissSyncNote}>{SYNC_TEXT.checked[lang]}</button></div>;
 }

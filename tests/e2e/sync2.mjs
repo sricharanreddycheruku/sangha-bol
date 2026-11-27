@@ -128,6 +128,10 @@ try {
   await phone.reload(); await laptop.reload();
   await phone.locator('.syncchip.synced').waitFor(); await laptop.locator('.syncchip.synced').waitFor();
   check((await turns(phone)).length === 4 && (await turns(laptop)).length === 4, 'server restart and browser reload preserve all entries');
+  for (const p of [phone, laptop]) await p.getByRole('button', { name: 'I checked the records', exact: true }).waitFor();
+  check(true, 'offline merge review notice reaches both devices and survives restart');
+  await shot(phone, 'sync-review-notice-360');
+  for (const p of [phone, laptop]) await p.getByRole('button', { name: 'I checked the records', exact: true }).click();
   for (const p of [phone, laptop]) await p.locator('.stepper button', { hasText: 'Close' }).click();
   const totalPhone = await phone.locator('.totals').innerText(), totalLaptop = await laptop.locator('.totals').innerText();
   check(totalPhone === totalLaptop && /1,000/.test(totalPhone), 'both screens show savings 1,000 and identical meeting totals');

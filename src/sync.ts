@@ -7,7 +7,7 @@ import { getKV } from './app/prefs';
 import { parseBackup } from './reports/restore';
 
 export interface SyncCfg { groupId: string; token: string; code?: string }
-export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'needsServer' | 'wrongCode' | 'codeLimit';
+export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'needsServer' | 'wrongCode' | 'codeLimit' | 'storage' | 'rejected';
 interface Books { group: Group; log: Entry[] }
 
 const KEY = 'sync';
@@ -22,10 +22,10 @@ function randomId(bytes: number): string {
 export const getSync = () => getKV<SyncCfg>(KEY);
 export const joinCode = (c: SyncCfg) => `${c.groupId}.${c.token}`;
 export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}?join=${joinCode(c)}`;
-export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer' | 'localChanged' | 'storage' | 'saveFailed';
+export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer' | 'localChanged' | 'storage' | 'saveFailed' | 'rejected';
 let issue: SyncIssue = 'fail';
 export const syncIssue = () => issue;
-const responseIssue = (r: Response): SyncIssue => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : 'fail';
+const responseIssue = (r: Response): SyncIssue => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : [413, 422, 507].includes(r.status) ? 'rejected' : 'fail';
 const timeout = (signal?: AbortSignal) => signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000);
 async function hasServer(signal?: AbortSignal): Promise<boolean> {
   const r = await fetch('/api/sync/status', { cache: 'no-store', signal: timeout(signal) });
@@ -44,17 +44,37 @@ export const syncStatus = () => status;
 export const syncNote = () => note;
 export function onSyncStatus(f: () => void): () => void { subs.add(f); return () => { subs.delete(f); }; }
 
-async function put(c: SyncCfg, b: Books, signal?: AbortSignal): Promise<Response> {
-  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.token, code: c.code, backup: { group: b.group, log: b.log } }), signal: timeout(signal) });
+const reviewKey = (c: SyncCfg) => 'syncReview:' + c.groupId;
+const checkedKey = (c: SyncCfg) => 'syncChecked:' + c.groupId;
+async function reviewPending(c: SyncCfg, remote?: unknown): Promise<boolean> {
+  if (remote !== undefined && remote !== null && (typeof remote !== 'string' || !/^[0-9a-f]{64}$/.test(remote))) throw new Error('bad review marker');
+  let last = await getKV<string>(reviewKey(c));
+  if (typeof remote === 'string' && remote !== last) { await putKV(reviewKey(c), remote); last = remote; }
+  return !!last && last !== await getKV<string>(checkedKey(c));
 }
 
-async function confirms(r: Response, books: Books): Promise<boolean> {
+/** A review acknowledgement belongs to this device and this particular merge, never a future one. */
+export async function dismissSyncNote(): Promise<void> {
+  const c = await getSync(); if (!c) return;
+  try {
+    const last = await getKV<string>(reviewKey(c));
+    if (last) await putKV(checkedKey(c), last);
+    if (JSON.stringify(await getSync()) === JSON.stringify(c)) setStatus(status, await reviewPending(c));
+  } catch { setStatus('storage'); }
+}
+
+async function put(c: SyncCfg, b: Books, signal?: AbortSignal, review = false): Promise<Response> {
+  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.token, code: c.code, review, backup: { group: b.group, log: b.log } }), signal: timeout(signal) });
+}
+
+async function confirms(r: Response, books: Books, onReview?: (marker: unknown) => Promise<void>): Promise<boolean> {
   if (!r.headers.get('content-type')?.includes('application/json')) return false;
   const j = await r.json();
-  return j.head === headOf(books.log) && j.count === books.log.length;
+  if (j.head !== headOf(books.log) || j.count !== books.log.length) return false;
+  await onReview?.(j.review); return true;
 }
 
-const errorStatus = (r: Response): SyncStatus => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : 'offline';
+const errorStatus = (r: Response): SyncStatus => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : [413, 422, 507].includes(r.status) ? 'rejected' : 'offline';
 
 /** Turns sync on for this phone's books. Resolves false when the server could not take them. */
 export async function enableSync(): Promise<SyncCfg | null> {
@@ -138,6 +158,10 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
     const current = await loadAll();
     if (await active(c)) setStatus(headOf(current.log) === head ? 'synced' : 'syncing');
   };
+  const review = async (c: SyncCfg, marker?: unknown) => {
+    const pending = await reviewPending(c, marker);
+    if (await active(c)) setStatus(status, pending);
+  };
 
   const adopt = (c: SyncCfg, local: Books, books: Books) => o.run(async () => {
     if (!(await active(c))) return;
@@ -148,15 +172,14 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
   const settle = async (c: SyncCfg, local: Books, server: Books) => {
     const p = await plan(local, server);
     if (!(await active(c))) return;
-    if (p.lost) setStatus(status, true);
     if (p.act === 'adopt') { await adopt(c, local, p.books!); await acknowledge(c, headOf(p.books!.log)); return; }
     if (p.act === 'same') { await acknowledge(c, headOf(local.log)); return; }
     const send = p.books ?? local;
-    const r = await put(c, send, controller.signal);
+    const r = await put(c, send, controller.signal, !!p.books);
     if (!(await active(c))) return;
     if (r.status === 409) return; // the other device pushed first; the next round merges again
     if (!r.ok) { setStatus(errorStatus(r)); return; }
-    if (!(await confirms(r, send))) { setStatus('offline'); return; }
+    if (!(await confirms(r, send, (marker) => review(c, marker)))) { setStatus('offline'); return; }
     if (!(await active(c))) return;
     if (p.books) await adopt(c, local, p.books);
     await acknowledge(c, headOf(send.log));
@@ -169,6 +192,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
     try {
       c = await getSync();
       if (!c) { setStatus('off', false); return; }
+      await review(c);
       const d = await loadAll();
       if (!d.group) return;
       const local = { group: d.group, log: d.log };
@@ -179,17 +203,18 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
         if (!(await active(c))) return;
         setStatus('syncing'); const p = await put(c, local, controller.signal);
         if (!(await active(c))) return;
-        if (p.ok && await confirms(p, local)) await acknowledge(c, headOf(local.log)); else setStatus(errorStatus(p));
+        if (p.ok && await confirms(p, local, (marker) => review(c!, marker))) await acknowledge(c, headOf(local.log)); else setStatus(errorStatus(p));
         return;
       }
       if (!r.ok) { setStatus(errorStatus(r)); return; }
       if (!r.headers.get('content-type')?.includes('application/json')) { setStatus('needsServer'); return; }
       const j = await r.json();
+      await review(c, j.review);
       if (j.head === headOf(d.log) && j.count === d.log.length) { await acknowledge(c, j.head); return; }
       setStatus('syncing');
       const server = await parseBackup(JSON.stringify(j.backup));
       await settle(c, local, server);
-    } catch { if (c && await active(c).catch(() => false)) setStatus('offline'); } finally { busy = false; }
+    } catch (e) { if (c && await active(c).catch(() => false)) setStatus(e instanceof StorageFullError ? 'storage' : 'offline'); } finally { busy = false; }
   };
 
   const every = setInterval(tick, 2000);

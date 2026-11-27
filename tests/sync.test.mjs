@@ -272,4 +272,16 @@ describe('sync server', () => {
       expect(readFileSync(join(dir, id + '.json'), 'utf8')).toBe(contents);
     }
   });
+
+  it('stores a merge review marker and sends it even when the client already has the same head', async () => {
+    const log = await books(4), id = 'review001';
+    await put(id, { token: TOKEN, backup: { group, log: log.slice(0, 2) } });
+    const r = await put(id, { token: TOKEN, review: true, backup: { group, log: log.slice(0, 3) } });
+    expect((await r.json()).review).toBe(log[2].hash);
+    expect((await (await get(id, TOKEN, log[2].hash)).json()).review).toBe(log[2].hash);
+    await put(id, { token: TOKEN, review: false, backup: { group, log } });
+    expect((await (await get(id, TOKEN)).json()).review).toBe(log[2].hash);
+    expect(JSON.parse(readFileSync(join(dir, id + '.json'), 'utf8')).reviewHead).toBe(log[2].hash);
+    expect((await put(id, { token: TOKEN, review: 'checked', backup: { group, log } })).status).toBe(400);
+  });
 });

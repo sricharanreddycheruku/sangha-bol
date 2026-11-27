@@ -194,20 +194,22 @@ export function makeSync(opts = {}) {
       throw new HttpError(403, 'wrong group code');
     }
   });
-  const copy = (rec) => ({ backup: rec.backup, count: rec.backup.log.length, head: headOf(rec.backup.log) });
+  const receipt = (rec) => ({ count: rec.backup.log.length, head: headOf(rec.backup.log), review: rec.reviewHead ?? null });
+  const copy = (rec) => ({ backup: rec.backup, ...receipt(rec) });
 
   const get = async (id, url, req) => {
     const rec = await load(id);
     if (!rec) throw new HttpError(404, 'no such group');
     await authorize(id, rec, url.searchParams.get('token'), req.headers['x-group-code']);
     const c = copy(rec);
-    return url.searchParams.get('have') === c.head ? { count: c.count, head: c.head } : c;
+    return url.searchParams.get('have') === c.head ? receipt(rec) : c;
   };
 
   const put = async (id, req) => {
     let body;
     try { body = JSON.parse((await readBody(req, maxBytes)).toString('utf8')); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, 'bad json'); }
     if (!isObj(body) || !str(body.token) || !TOKEN.test(body.token)) throw new HttpError(400, 'bad token');
+    if (body.review !== undefined && typeof body.review !== 'boolean') throw new HttpError(400, 'bad review flag');
     if (!verifyBackup(body.backup)) throw new HttpError(422, 'books do not verify');
     const backup = { group: body.backup.group, log: body.backup.log };
     return locked(id, async () => {
@@ -223,7 +225,7 @@ export function makeSync(opts = {}) {
         groups.add(id + '.json');
         try { await save(id, { tokenHash: sha(body.token), codeSalt, codeHash: (await hashCode(body.code, codeSalt, 32)).toString('hex'), backup, updated: new Date(now()).toISOString() }); }
         catch (e) { groups.delete(id + '.json'); throw e; }
-        return { count: backup.log.length, head: headOf(backup.log) };
+        return { count: backup.log.length, head: headOf(backup.log), review: null };
       }
       await authorize(id, rec, body.token, body.code);
       const { lang: _a, ...oldGroup } = rec.backup.group;
@@ -232,8 +234,9 @@ export function makeSync(opts = {}) {
       const old = rec.backup.log;
       const grows = backup.log.length >= old.length && (old.length === 0 || backup.log[old.length - 1].hash === headOf(old));
       if (!grows) throw new HttpError(409, 'pull first', copy(rec));
-      await save(id, { ...rec, backup, updated: new Date(now()).toISOString() });
-      return { count: backup.log.length, head: headOf(backup.log) };
+      const next = { ...rec, backup, updated: new Date(now()).toISOString(), reviewHead: body.review ? headOf(backup.log) : rec.reviewHead ?? null };
+      await save(id, next);
+      return receipt(next);
     });
   };
 
