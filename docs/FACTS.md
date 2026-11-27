@@ -62,7 +62,7 @@ None of these is a result from real users. No real SHG member has used the app y
 |---|---|
 | 394 tests in 27 files | `npx vitest run`, 27 Nov 2026 |
 | AI backup on 30 typed sentences the parser missed: 19 rescued, 0 of 51 parser hits changed | `tests/ai_live/results.txt`, 27 Nov 2026 |
-| 726 corpus phrases, 726 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 27 Nov 2026 |
+| 760 corpus phrases, 760 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 27 Nov 2026 |
 | Held-out set 2 (125 typed phrases, frozen before any parser change): 112 of 125 (89.6%) first run, 117 of 125 (93.6%) after one parser round, 122 of 125 (97.6%) after the audio test parser round (not blind: the audio phrases came from this set) | `docs/EVAL.md`, "Held-out set 2" |
 | Same set, the 121 phrases in no other set: 109 of 121 (90.1%) first run, 113 of 121 (93.4%) after | `docs/EVAL.md`, "Held-out set 2" |
 | Held-out set 1: 75.3% first run (67 of 89), now dev data because 51 of 181 phrases overlap the corpus | `docs/EVAL.md`, "Held-out set 1" |

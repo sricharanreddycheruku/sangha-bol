@@ -8,6 +8,24 @@ instead of typing them. The app itself does not run on Wispr Flow.
 
 ## 27 Nov 2026
 
+**Late evening**
+
+- **UI polish and accessibility pass (`ui-polish`).** Audited all screens in `te`,
+  `hi` and `en` at `360x780` and `1366x768` in headless Chromium: fixed sticky nav
+  overlap, brought all interactive controls to 48 px minimum height (from 248
+  sub-48 px controls before to 0 after across 53 audited states), restored visible
+  focus rings, kept keyboard focus on the next primary action across async
+  saves, and added full keyboard inputs in Setup.
+- **Reports, Passbook and Telugu wording.** Added at-a-glance meeting totals,
+  short/unpaid member list and next-meeting loan dues in Reports; moved the
+  member receipt code, next-due box and one-tap "Check this receipt" action to
+  the top of Passbook and Records; unified spoken village Telugu terms across
+  screens.
+- **Docs and fresh screenshots.** Updated `README.md`, `docs/EVAL.md`,
+  `docs/FACTS.md`, `docs/DEMO.md` (with the 3-minute script) to match the
+  current counts (394 tests, 760 corpus phrases), added headings-only
+  `docs/WISPR_FLOW.md`, and re-captured `docs/shots/*.png` from the built app.
+
 **Evening**
 
 - **Did you mean 500?** When a heard savings or instalment amount is 10, 100 or

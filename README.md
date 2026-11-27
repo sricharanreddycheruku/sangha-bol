@@ -1,33 +1,18 @@
 # Sangha Bol
 
-A women's self-help group (SHG) keeps its books by speaking: the secretary
-talks, the app writes the ledger, reads every line back to the circle and locks
-the record when the meeting ends. Telugu first, with Hindi and English.
+A Telugu-first voice bookkeeping PWA for a women's self-help group (SHG) monthly meeting: roll call, savings, loan repayments, new loans and closing cash.
 
-Example: on Lakshmi's turn she says "పొదుపు వంద, వాయిదా వెయ్యి, వడ్డీ డెబ్బై"
-(podupu vanda, vaayida veyyi, vaddi debbai). The app fills savings 100,
-instalment 1,000 and interest 70 on her line, checks them against what she owes,
-reads them back ("Lakshmi garu, podupu 100, vaayida 1,000, vaddi 70. Sarena?")
-and saves the line when she says "sare".
+| | | |
+|:-:|:-:|:-:|
+| <img src="docs/shots/home.png" width="180" alt="Home"> | <img src="docs/shots/turn.png" width="180" alt="Turn"> | <img src="docs/shots/reports.png" width="180" alt="Reports"> |
+| Home: start meeting, 4 steps, chain status | Turn: read-back, loan left, Yes / No | Reports: meeting totals, short payers, loan book |
 
-## For judges
+**Run it:** `docker compose up` (or `docker compose up --build`), then open http://localhost:8080.
 
-| What | Where |
-|---|---|
-| Demo video | VIDEO_LINK_HERE |
-| Live app | LIVE_LINK_HERE |
-| Code | https://github.com/sricharanreddycheruku/sangha-bol |
-| Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
-| Run it | `docker compose up --build`, then open http://localhost:8080 |
-| Accuracy and checks | [docs/EVAL.md](docs/EVAL.md) |
-| Field notes (tests with Telugu speakers, not yet run) | [docs/USER_TEST.md](docs/USER_TEST.md) |
-| Test numbers | The app measures each test meeting itself: the "How this meeting went" card on the Close screen and in Reports shows minutes, % by voice, keypad, typed and corrections. Share sends one plain line |
-| 90-second click path | [docs/DEMO.md](docs/DEMO.md) |
-| Every outside number and its source | [docs/FACTS.md](docs/FACTS.md) |
-| Real use numbers | `docs/usage.json` is written on tester day by `scripts/tester-stats.ts` from tester backups; plan and results in [docs/USER_TEST.md](docs/USER_TEST.md). NOT VERIFIED YET until tester day |
-| Build log | [docs/BUILD_LOG.md](docs/BUILD_LOG.md) |
+- **Works without keys:** full voice meeting (browser speech recognition and voice in Chrome/Edge), local rules parser, keypad and typed box, IndexedDB books, SHA-256 hash chain, receipts, LokOS CSV, JSON backup/restore and Reports.
+- **Needs keys (optional on server):** `SARVAM_API_KEY` switches mic and read-back to Sarvam (`saaras:v4`, `bulbul:v3`) and enables AI backup; `GEMINI_API_KEY` tries Gemini (`gemini-2.5-flash`) first when the rules parser misses.
 
-### Try it by speaking
+### Five phrases to try in Telugu
 
 Open a meeting and say these (taken from `tests/corpus/`, all parse):
 
@@ -38,6 +23,28 @@ Open a meeting and say these (taken from `tests/corpus/`, all parse):
 | నాకు పది వేలు అప్పు కావాలి, మేకల కోసం | naaku padi velu appu kaavaali, mekala kosam | I need a loan of 10,000, for goats |
 | నా బ్యాలెన్స్ ఎంత | naa balance entha | what is my balance |
 | ఆగు | aagu | pause |
+
+**Honest limits:** voice recognition needs a network connection (we do not claim offline Telugu recognition). Real-phone speech accuracy and real SHG member use are **NOT VERIFIED YET**.
+
+## For judges
+
+| What | Where |
+|---|---|
+| Demo video | VIDEO_LINK_HERE |
+| Live app | LIVE_LINK_HERE |
+| Code | https://github.com/sricharanreddycheruku/sangha-bol |
+| Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
+| Run it | `docker compose up`, then open http://localhost:8080 |
+| Accuracy and checks | [docs/EVAL.md](docs/EVAL.md) |
+| Field notes (tests with Telugu speakers, not yet run) | [docs/USER_TEST.md](docs/USER_TEST.md) |
+| Test numbers | The app measures each test meeting itself: the "How this meeting went" card on the Close screen and in Reports shows minutes, % by voice, keypad, typed and corrections. Share sends one plain line |
+| 3-minute click path and script | [docs/DEMO.md](docs/DEMO.md) |
+| Every outside number and its source | [docs/FACTS.md](docs/FACTS.md) |
+| Real use numbers | `docs/usage.json` is written on tester day by `scripts/tester-stats.ts` from tester backups; plan and results in [docs/USER_TEST.md](docs/USER_TEST.md). NOT VERIFIED YET until tester day |
+| Build log | [docs/BUILD_LOG.md](docs/BUILD_LOG.md) |
+| Wispr Flow notes | [docs/WISPR_FLOW.md](docs/WISPR_FLOW.md) |
+
+Example: on Lakshmi's turn she says "పొదుపు వంద, వాయిదా వెయ్యి, వడ్డీ డెబ్బై" (podupu vanda, vaayida veyyi, vaddi debbai). The app fills savings 100, instalment 1,000 and interest 70 on her line, checks them against what she owes, reads them back ("Lakshmi garu, podupu 100, vaayida 1,000, vaddi 70. Sarena?") and saves the line when she says "sare".
 
 ### What is real
 
@@ -123,16 +130,14 @@ sample members (not real people). Full steps with button labels are in
    sample state, and `?screen=` links replace the books in that browser, so use
    a fresh profile for them.
 
-## Screenshots
+## More screenshots
 
-Phone size (412 x 915), Telugu, sample group.
+Three key screens are at the top. Phone size (412 x 915), sample group.
 
 | | | |
 |:-:|:-:|:-:|
-| <img src="docs/shots/home.png" width="180" alt="Home"> | <img src="docs/shots/turn.png" width="180" alt="Turn"> | <img src="docs/shots/close.png" width="180" alt="Close"> |
-| Home: start a meeting, chain status | Turn: heard and due tags, read-back, loan left, Yes / No | Close: member receipt codes |
-| <img src="docs/shots/records-receipt.png" width="180" alt="Records receipt check"> | <img src="docs/shots/reports.png" width="180" alt="Reports"> | <img src="docs/shots/about.png" width="180" alt="About"> |
-| Records: a good receipt check | Reports: group health, loan book | About and data (English) |
+| <img src="docs/shots/close.png" width="180" alt="Close"> | <img src="docs/shots/records-receipt.png" width="180" alt="Records receipt check"> | <img src="docs/shots/about.png" width="180" alt="About"> |
+| Close: member receipt codes | Records: receipt check flow | About and data (English) |
 
 ## What it does
 
@@ -402,7 +407,7 @@ Sarvam voice (optional): `SARVAM_API_KEY=your_key PORT=8080 node server.mjs`.
     npm test
 
 Vitest, 394 tests in 27 files (27 Nov 2026): the receipts and tamper
-cases above, the parser, the 726-phrase corpus, the speech-test logic, the
+cases above, the parser, the 760-phrase corpus, the speech-test logic, the
 read-back text, the ledger maths, the reports and the static server. Numbers and
 the exact re-run commands are in [docs/EVAL.md](docs/EVAL.md).
 Browser check of the first visit: `PLAYWRIGHT_CORE=<path to playwright-core> CHROME=<path to chrome> node tests/e2e/firstvisit.mjs`.
@@ -446,7 +451,7 @@ major version upgrades, left for after this round.
   first run; 96.9% right and 0 wrong after fixes tuned on that set. Not SHG
   members, not phone mics.
   The first held-out set (181 phrases, first run 75.3%) is now dev data because
-  51 of its phrases also occur in the corpus. The 726-phrase corpus is a
+  51 of its phrases also occur in the corpus. The 760-phrase corpus is a
   regression guard, not an accuracy score. See [docs/EVAL.md](docs/EVAL.md).
 - One device holds the group. There is no sync between phones.
 - To change the members or rates, make a new group (Settings > New group).

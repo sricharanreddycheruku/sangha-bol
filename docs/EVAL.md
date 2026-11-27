@@ -18,7 +18,7 @@ below uses synthetic voices). No real SHG member has used the app yet.
 |---|---|---|
 | All tests | 394 tests in 27 files (measured 27 Nov, after the AI backup round) | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 19 rescued; 51 it got right: 0 changed | `tests/ai_live/`, section "AI backup (live)" |
-| Phrase corpus (parser on typed text) | 726 of 726 understood (100.0%) | `tests/corpus.test.ts` |
+| Phrase corpus (parser on typed text) | 760 of 760 understood (100.0%) | `tests/corpus.test.ts` |
 | Tamper tests | 9 (all caught) | `tests/receipts.test.ts`, block "tamper tests" |
 | Receipt tests | 6 | `tests/receipts.test.ts` |
 | Money logic tests | 8 (plus 2 meeting-replay tests) | `tests/ledger.test.ts` |
@@ -34,15 +34,15 @@ the score drops under 95%. Every miss is printed.
 | Set | Phrases | Understood |
 |---|---|---|
 | numbers (words and digits, Telugu, Hindi, English) | 175 | 175 |
-| turns (savings, instalment, interest, corrections) | 118 | 118 |
+| turns (savings, instalment, interest, corrections) | 134 | 134 |
 | commands (start, present, absent, pause, yes, close and so on) | 165 | 165 |
-| loans (amount, purpose, months, rate) | 94 | 94 |
+| loans (amount, purpose, months, rate) | 112 | 112 |
 | names (spoken name to member, sound-alikes) | 49 | 49 |
 | noisy variants (numbers 44, turns 28, commands 16, loans 11, names 26) | 125 | 125 |
-| **Total** | **726** | **726 (100.0%)** |
+| **Total** | **760** | **760 (100.0%)** |
 
-By language of the phrase: Telugu script 276 of 276, Telugu in English letters
-136 of 136, Hindi 122 of 122, English 105 of 105, mixed 12 of 12, names 75 of 75.
+By language of the phrase: Telugu script 304 of 304, Telugu in English letters
+136 of 136, Hindi 127 of 127, English 106 of 106, mixed 12 of 12, names 75 of 75.
 
 What this means and what it does not:
 
@@ -62,7 +62,7 @@ overlaps what the parser was built on. We keep it as dev and regression data. Th
 honest accuracy numbers are in "Held-out set 2" below. The first-run score of this
 set (75.3% on the test half) is kept here as history.
 
-The 726-phrase corpus above was written next to the parser, so a high score there
+The 760-phrase corpus above was written next to the parser, so a high score there
 proves little. To check for that, a second set was written first, before any parser
 fix in this round, and kept separate so the corpus number keeps its meaning.
 
@@ -310,7 +310,7 @@ Node 20 or newer.
     npx tsc --noEmit                       # type check
     npm run build                          # production build
 
-The corpus line looks like `corpus accuracy 726/726 = 100.0%`, followed by the
+The corpus line looks like `corpus accuracy 760/760 = 100.0%`, followed by the
 count per set and per language.
 
 Real-user results go in [USER_TEST.md](USER_TEST.md). It is empty until someone
