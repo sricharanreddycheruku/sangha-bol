@@ -70,15 +70,16 @@ export async function replaceAll(group: Group, log: Entry[], clearDemo = false) 
 }
 
 /** Sync: take the books from another device in one transaction, keeping this device's place in the meeting. */
-export async function adoptBooks(group: Group, log: Entry[], expectedHead?: string): Promise<boolean> {
+export async function adoptBooks(group: Group, log: Entry[], expectedHead?: string, expected?: { group: Group; sync: unknown }): Promise<boolean> {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
-  const logs = tx.objectStore('log');
-  const last = await logs.openCursor(null, 'prev');
-  if (expectedHead !== undefined && (last?.value.hash ?? '0'.repeat(64)) !== expectedHead) {
+  const logs = tx.objectStore('log'), kv = tx.objectStore('kv');
+  const [last, currentGroup, currentSync] = await Promise.all([logs.openCursor(null, 'prev'), kv.get('group'), kv.get('sync')]);
+  if ((expectedHead !== undefined && (last?.value.hash ?? '0'.repeat(64)) !== expectedHead)
+    || (expected && (JSON.stringify(currentGroup) !== JSON.stringify(expected.group) || JSON.stringify(currentSync) !== JSON.stringify(expected.sync)))) {
     await tx.done;
     return false;
   }
-  await guard(Promise.all([logs.clear(), ...log.map((e) => logs.add(e)), tx.objectStore('kv').put(group, 'group'), tx.done]));
+  await guard(Promise.all([logs.clear(), ...log.map((e) => logs.add(e)), kv.put(group, 'group'), tx.done]));
   tell();
   return true;
 }

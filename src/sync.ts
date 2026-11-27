@@ -26,8 +26,9 @@ export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer';
 let issue: SyncIssue = 'fail';
 export const syncIssue = () => issue;
 const responseIssue = (r: Response): SyncIssue => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : 'fail';
-async function hasServer(): Promise<boolean> {
-  const r = await fetch('/api/sync/status', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+const timeout = (signal?: AbortSignal) => signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000);
+async function hasServer(signal?: AbortSignal): Promise<boolean> {
+  const r = await fetch('/api/sync/status', { cache: 'no-store', signal: timeout(signal) });
   const j = r.ok && r.headers.get('content-type')?.includes('application/json') ? await r.json() : null;
   if (j?.sync === true && j.protocol === 2) return true;
   issue = 'needsServer';
@@ -43,8 +44,14 @@ export const syncStatus = () => status;
 export const syncNote = () => note;
 export function onSyncStatus(f: () => void): () => void { subs.add(f); return () => { subs.delete(f); }; }
 
-async function put(c: SyncCfg, b: Books): Promise<Response> {
-  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.token, code: c.code, backup: { group: b.group, log: b.log } }), signal: AbortSignal.timeout(10000) });
+async function put(c: SyncCfg, b: Books, signal?: AbortSignal): Promise<Response> {
+  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.token, code: c.code, backup: { group: b.group, log: b.log } }), signal: timeout(signal) });
+}
+
+async function confirms(r: Response, books: Books): Promise<boolean> {
+  if (!r.headers.get('content-type')?.includes('application/json')) return false;
+  const j = await r.json();
+  return j.head === headOf(books.log) && j.count === books.log.length;
 }
 
 const errorStatus = (r: Response): SyncStatus => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : 'offline';
@@ -59,7 +66,7 @@ export async function enableSync(): Promise<SyncCfg | null> {
     if (!(await hasServer())) return null;
     const r = await put(c, { group: d.group, log: d.log });
     if (!r.ok) { issue = responseIssue(r); return null; }
-    if (!r.headers.get('content-type')?.includes('application/json') || (await r.json()).head !== headOf(d.log)) { issue = 'needsServer'; return null; }
+    if (!(await confirms(r, { group: d.group, log: d.log }))) { issue = 'needsServer'; return null; }
   } catch { return null; }
   await putKV(KEY, c);
   setStatus('synced', false);
@@ -122,62 +129,74 @@ export interface Engine { nudge(): void; stop(): void }
  */
 export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; reload(): Promise<void>; paused(): boolean }): Engine {
   let busy = false, stopped = false, timer: ReturnType<typeof setTimeout> | null = null;
-  const active = async (c: SyncCfg) => !stopped && !o.paused() && JSON.stringify(await getSync()) === JSON.stringify(c);
+  const controller = new AbortController();
+  const active = async (c: SyncCfg) => {
+    const current = await getSync();
+    return !stopped && !o.paused() && JSON.stringify(current) === JSON.stringify(c);
+  };
+  const acknowledge = async (c: SyncCfg, head: string) => {
+    const current = await loadAll();
+    if (await active(c)) setStatus(headOf(current.log) === head ? 'synced' : 'syncing');
+  };
 
-  const adopt = (c: SyncCfg, base: string, books: Books) => o.run(async () => {
+  const adopt = (c: SyncCfg, local: Books, books: Books) => o.run(async () => {
     if (!(await active(c))) return;
-    if (!(await adoptBooks(books.group, books.log, base))) return;
+    if (!(await adoptBooks(books.group, books.log, headOf(local.log), { group: local.group, sync: c }))) return;
     await o.reload();
   });
 
   const settle = async (c: SyncCfg, local: Books, server: Books) => {
     const p = await plan(local, server);
-    if (p.lost) setStatus(status, true);
     if (!(await active(c))) return;
-    if (p.act === 'adopt') { await adopt(c, headOf(local.log), p.books!); setStatus('synced'); return; }
-    if (p.act === 'same') { setStatus('synced'); return; }
+    if (p.lost) setStatus(status, true);
+    if (p.act === 'adopt') { await adopt(c, local, p.books!); await acknowledge(c, headOf(p.books!.log)); return; }
+    if (p.act === 'same') { await acknowledge(c, headOf(local.log)); return; }
     const send = p.books ?? local;
-    const r = await put(c, send);
+    const r = await put(c, send, controller.signal);
+    if (!(await active(c))) return;
     if (r.status === 409) return; // the other device pushed first; the next round merges again
     if (!r.ok) { setStatus(errorStatus(r)); return; }
-    if (!r.headers.get('content-type')?.includes('application/json')) { setStatus('needsServer'); return; }
+    if (!(await confirms(r, send))) { setStatus('offline'); return; }
     if (!(await active(c))) return;
-    if (p.books) await adopt(c, headOf(local.log), p.books);
-    setStatus('synced');
+    if (p.books) await adopt(c, local, p.books);
+    await acknowledge(c, headOf(send.log));
   };
 
   const tick = async () => {
     if (busy || stopped || o.paused()) return;
     busy = true;
+    let c: SyncCfg | undefined;
     try {
-      const c = await getSync();
+      c = await getSync();
       if (!c) { setStatus('off', false); return; }
       const d = await loadAll();
       if (!d.group) return;
       const local = { group: d.group, log: d.log };
-      const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code ?? '' }, signal: AbortSignal.timeout(10000) });
+      const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code ?? '' }, signal: timeout(controller.signal) });
       if (!(await active(c))) return;
       if (r.status === 404) {
-        if (!(await hasServer())) { setStatus('needsServer'); return; }
+        if (!(await hasServer(controller.signal))) { if (await active(c)) setStatus('needsServer'); return; }
         if (!(await active(c))) return;
-        setStatus('syncing'); const p = await put(c, local);
-        if (await active(c)) setStatus(p.ok ? 'synced' : errorStatus(p)); return;
+        setStatus('syncing'); const p = await put(c, local, controller.signal);
+        if (!(await active(c))) return;
+        if (p.ok && await confirms(p, local)) await acknowledge(c, headOf(local.log)); else setStatus(errorStatus(p));
+        return;
       }
       if (!r.ok) { setStatus(errorStatus(r)); return; }
       if (!r.headers.get('content-type')?.includes('application/json')) { setStatus('needsServer'); return; }
       const j = await r.json();
-      if (j.head === headOf(d.log)) { setStatus('synced'); return; }
+      if (j.head === headOf(d.log) && j.count === d.log.length) { await acknowledge(c, j.head); return; }
       setStatus('syncing');
       const server = await parseBackup(JSON.stringify(j.backup));
       await settle(c, local, server);
-    } catch { if (!stopped) setStatus('offline'); } finally { busy = false; }
+    } catch { if (c && await active(c).catch(() => false)) setStatus('offline'); } finally { busy = false; }
   };
 
   const every = setInterval(tick, 2000);
   tick();
   return {
-    nudge() { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; tick(); }, 500); },
-    stop() { stopped = true; clearInterval(every); if (timer) clearTimeout(timer); },
+    nudge() { if (status === 'synced') setStatus('syncing'); if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; tick(); }, 500); },
+    stop() { stopped = true; controller.abort(); clearInterval(every); if (timer) clearTimeout(timer); },
   };
 }
 
