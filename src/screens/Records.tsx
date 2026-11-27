@@ -70,7 +70,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
 
   if (pb) {
     return (
-      <Passbook ctx={ctx} meetings={meetings} id={pb} onBack={() => setPb(null)} onSelect={(id) => setPb(id)}
+      <Passbook ctx={ctx} meetings={meetings} id={pb} chainOk={chainOk} onBack={() => setPb(null)} onSelect={(id) => setPb(id)}
         onCheckReceipt={(c) => { setPb(null); runReceiptCheck(c); }} />
     );
   }

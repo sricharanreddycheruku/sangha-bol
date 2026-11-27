@@ -9,8 +9,8 @@ import { str } from './strings';
 import { receiptLine, waLink, openWa } from '../reports/minutes';
 
 /** One member: savings total, loan left, next due and every meeting's entries. */
-export default function Passbook({ ctx, meetings, id, onBack, onSelect, onCheckReceipt }: {
-  ctx: Ctx; meetings: MeetingView[]; id: string; onBack(): void;
+export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, onSelect, onCheckReceipt }: {
+  ctx: Ctx; meetings: MeetingView[]; id: string; chainOk?: boolean; onBack(): void;
   onSelect?(id: string): void; onCheckReceipt?(code: string): void;
 }) {
   const { group, lang, members, log } = ctx;
@@ -77,6 +77,7 @@ export default function Passbook({ ctx, meetings, id, onBack, onSelect, onCheckR
         )}
       </div>
       <h1><span aria-hidden="true">📗</span> {t('passbook', lang)}</h1>
+      <div className="muted pbgroup">{group.name}</div>
       <div className="bigname">{m.name}</div>
       <div className="grid2">
         <div className="card"><div className="lbl">💰 {t('savingsTotal', lang)}</div><div className="num xl">₹{inr(s.savingsTotal)}</div></div>
@@ -144,6 +145,9 @@ export default function Passbook({ ctx, meetings, id, onBack, onSelect, onCheckR
         </div>
       )}
       {log.some((e) => e.member === m.id && e.type === 'turn' && e.corrects) && <div className="muted">✎ {t('corrected', lang)}</div>}
+      <div className="printonly pbfoot">
+        {group.name} · {m.name} · {rt(chainOk ? 'chainOk' : 'chainBad', lang)}
+      </div>
     </section>
   );
 }

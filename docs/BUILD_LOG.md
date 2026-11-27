@@ -10,7 +10,7 @@ instead of typing them. The app itself does not run on Wispr Flow.
 
 **Night**
 
-- **Competitor-informed UI and docs pass.** Reviewed public SHG tools and open-source ledgers: added responsive mobile Loan Book cards (no horizontal scroll at 360 px), visual repayment progress bar and a 5-point Panchasutra readiness card computed from real ledger state in Reports; added a Passbook member jump switcher and printable `@media print` styles (without table column clipping) for Passbook/Reports; fixed laptop Turn scroll clipping behind the sticky nav bar, improved disabled primary button contrast, capped Easy-read zoom on narrow phones, refined Telugu stamp wording in `aboutText.ts`, added quick savings/rate preset chips in Setup, and aligned `README.md` sync notes and comparison table with `docs/DEMO.md`.
+- **Competitor-informed UI and docs pass.** Reviewed public SHG tools and open-source ledgers: added responsive mobile Loan Book cards (no horizontal scroll at 360 px), visual repayment progress bar and a 5-point Panchasutra readiness card computed from real ledger state in Reports; added a Passbook member jump switcher, group-name subtitle, print verification footer and printable `@media print` styles (without table column clipping) for Passbook/Reports; fixed laptop Turn scroll clipping behind the sticky nav bar, improved disabled primary button contrast, capped Easy-read zoom on narrow phones, refined Telugu stamp wording in `aboutText.ts`, added quick savings/rate preset chips in Setup, and aligned `README.md` sync notes and comparison table with `docs/DEMO.md`.
 
 **Late evening**
 

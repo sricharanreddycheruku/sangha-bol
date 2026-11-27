@@ -325,6 +325,8 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .rcbig { font-size: 28px; margin: 4px 0; }
 .rccheckbtn { flex: 1; min-height: var(--tap); margin: 0; padding: 8px 12px; font-size: 17px; }
 .pbnav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pbgroup { text-align: center; font-weight: 700; margin: -4px 0 2px; }
+.printonly { display: none; }
 .pbsel { width: auto; min-width: 120px; max-width: 210px; font-size: 16px; font-weight: 700; padding: 8px 10px; min-height: var(--tap); border: 2px solid var(--line2); border-radius: var(--r); background: var(--card); }
 .setupnum::-webkit-outer-spin-button, .setupnum::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .setupnum[type="number"] { -moz-appearance: textfield; appearance: textfield; }
@@ -332,6 +334,7 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .presetchips .mini { flex: 1 0 auto; min-width: var(--tap); text-align: center; }
 @media print {
   .topstick, .now, .navrow, .sampleban, .banner, .dock, .sim, .innav, .pbnav, .noprint { display: none !important; }
+  .printonly { display: block !important; margin-top: 12px; padding-top: 8px; border-top: 1px solid #888; font-size: 11pt; }
   .app, main { max-width: none; padding: 0; margin: 0; }
   .app:has(.dock) main { padding-bottom: 0; }
   .rp-scroll { overflow: visible !important; }
