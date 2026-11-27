@@ -4,6 +4,7 @@ import { ABOUT } from '../src/screens/aboutText';
 
 // The About screen quotes numbers; they must match the files they describe.
 const corpusFiles = import.meta.glob('./corpus/*.json', { eager: true, import: 'default' }) as Record<string, unknown[]>;
+const held2 = import.meta.glob('./heldout2/heldout2.json', { eager: true, import: 'default' }) as Record<string, unknown[]>;
 const sources = import.meta.glob('./*.test.ts', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 const raw = (path: string) => sources[path];
 
@@ -11,6 +12,9 @@ describe('About screen numbers', () => {
   it('corpus size is the number of phrases in tests/corpus', () => {
     const total = Object.values(corpusFiles).reduce((n: number, list) => n + list.length, 0);
     expect(ABOUT_FACTS.corpus).toBe(total);
+  });
+  it('held-out 2 size is the number of phrases in tests/heldout2', () => {
+    expect(Object.values(held2)[0]).toHaveLength(ABOUT_FACTS.heldout2.total);
   });
   it('tamper test count is the number of tests in the tamper block', () => {
     const src = raw('./receipts.test.ts');
@@ -28,6 +32,8 @@ describe('About screen numbers', () => {
     for (const l of ['te', 'hi', 'en'] as const) {
       const text = ABOUT[l].sections.flatMap((s) => s.body).join(' ');
       expect(text).toContain(String(ABOUT_FACTS.corpus));
+      expect(text).toContain(`${ABOUT_FACTS.heldout2.first}/${ABOUT_FACTS.heldout2.total}`);
+      expect(text).toContain(`${ABOUT_FACTS.heldout2.after}/${ABOUT_FACTS.heldout2.total}`);
       expect(ABOUT[l].sections).toHaveLength(ABOUT.en.sections.length);
       expect(ABOUT[l].sections.filter((s) => s.unchecked)).toHaveLength(1);
     }

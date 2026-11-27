@@ -26,14 +26,16 @@ member the app marks present who did not answer.
 note what you said and what the app did. Your name is not published. You can
 stop at any time." Consent given: yes / no.
 
-| Tester (acting as secretary, friend/family, Telugu speaker) | Phone and Chrome version | Consent | Finished unaided? (y/n) | Phrases said | Heard (what the app showed) | Saved right? (y/n) | Fixed how (re-say, keypad, typed) | Where stuck | Used keypad or typed box? |
-|---|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | | |
-| | | | | | | | | | |
-| | | | | | | | | | |
-| | | | | | | | | | |
-| | | | | | | | | | |
-| | | | | | | | | | |
+| Tester (acting as secretary, friend/family, Telugu speaker) | Phone and Chrome version | Consent | Finished unaided? (y/n) | Phrases said | Heard (what the app showed) | Saved right? (y/n) | Fixed how (re-say, keypad, typed) | Where stuck | Used keypad or typed box? | Minutes | % by voice | Corrections |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | | | | |
+| | | | | | | | | | | | | |
+| | | | | | | | | | | | | |
+| | | | | | | | | | | | | |
+| | | | | | | | | | | | | |
+| | | | | | | | | | | | | |
+
+Minutes, % by voice and corrections are copied from the app's "How this meeting went" card (Close screen or Reports). The card counts each entry as voice, keypad or typed box, so no one has to tally by hand. Share sends the same numbers as one line.
 
 ## Test 2: real SHG meetings on video
 

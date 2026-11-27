@@ -4,6 +4,8 @@ import { ABOUT_FACTS as F } from '../about';
 export interface AboutSection { head: string; body: string[]; unchecked?: boolean }
 
 const n = F.corpus, f = F.corpusFloor, k = F.tamperTests;
+const h = F.heldout2;
+const pct = (x: number) => (Math.round(x / h.total * 1000) / 10).toFixed(1);
 
 export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = {
   te: {
@@ -14,13 +16,14 @@ export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = 
         'మా సర్వర్‌లో ఏమీ సేవ్ కాదు. సర్వర్ యాప్ ఫైళ్లను మాత్రమే పంపిస్తుంది.'] },
       { head: 'ఫోన్ నుంచి బయటకు వెళ్లేవి', body: [
         'మైక్ వాడినప్పుడు మీ బ్రౌజర్ మీ గొంతు ఆడియోను తన ఆన్‌లైన్ స్పీచ్ సర్వీస్‌కు (Chrome లో Google ది) పంపి, అక్షరాలుగా మారుస్తుంది. ఆ సర్వీస్ మా చేతిలో లేదు.',
-        'చదివి వినిపించడానికి ఫోన్‌లో ఉన్న సొంత గొంతునే వాడతాం.',
+        'చదివి వినిపించడానికి ఆ భాషకు బ్రౌజర్ ఇచ్చే గొంతును వాడతాం.',
         'అకౌంట్లు లేవు, కీలు లేవు, అనలిటిక్స్ లేదు. యాప్ తన సొంత ఫైళ్లు తప్ప వేరే నెట్‌వర్క్ కాల్స్ చేయదు.'] },
       { head: 'ఇంటర్నెట్ లేకుండా', body: [
         'ఒకసారి యాప్ లోడ్ అయ్యాక కీప్యాడ్, పుస్తకాలు, రిపోర్టులు, రసీదు చెక్ ఇంటర్నెట్ లేకుండా పనిచేస్తాయి.',
         'మాట ద్వారా చెప్పడానికి ఇంటర్నెట్ కావాలి.'] },
       { head: 'మేము ఎలా చెక్ చేశాం', body: [
         `తెలుగు, హిందీ, ఇంగ్లీష్‌లో ${n} వాక్యాల జాబితాను (టైప్ చేసిన పాఠం, నిజమైన గొంతు కాదు) ఆటోమేటిక్ టెస్టులు యాప్ పార్సర్‌తో నడుపుతాయి. ${f}% కంటే తక్కువ అర్థమైతే టెస్ట్ ఫెయిల్ అవుతుంది.`,
+        `రెండవ పరీక్ష జాబితాలో ${h.total} వాక్యాలు పార్సర్ మార్పుల ముందే రాసి లాక్ చేశాం: మొదటి సారి ${h.first}/${h.total} (${pct(h.first)}%), ఒక పార్సర్ మార్పు తర్వాత ${h.after}/${h.total} (${pct(h.after)}%). ఇవి కూడా టైప్ చేసిన పాఠమే, నిజమైన గొంతు కాదు. ఇంకా తప్పులు ఉన్నాయి. మొదటి 181 వాక్యాల జాబితా ఇప్పుడు డెవ్ డేటా; అది కార్పస్‌తో కలుస్తుంది కాబట్టి దాన్ని కొత్తది అనం.`,
         `${k} ట్యాంపర్ టెస్టులు సేవ్ అయిన ఎంట్రీలను మార్చి లేదా తీసివేసి, చైన్ చెక్ లేదా రసీదు చెక్ పట్టుకుంటుందో చూస్తాయి.`,
         'రికార్డులు హాష్ చైన్‌తో కలిసి ఉంటాయి, కాబట్టి మధ్యలో మార్పు లేదా తొలగింపు తెలిసిపోతుంది. చివరి ఎంట్రీలను కత్తిరిస్తే చైన్ పట్టుకోదు; సభ్యురాలు తన రసీదు చెక్ చేసినప్పుడే తెలుస్తుంది.',
         'ప్రతి మీటింగ్ మొదలైనప్పుడు గ్రూప్ వివరాల (పేర్లు, మొదటి నిల్వలు, వడ్డీ రేటు, జరిమానా) వేలిముద్ర కూడా సేవ్ అవుతుంది. ఆ తర్వాత గ్రూప్ వివరాలు మార్చినా, '
@@ -40,13 +43,14 @@ export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = 
         'हमारे सर्वर पर कुछ सेव नहीं होता। सर्वर सिर्फ ऐप की फाइलें भेजता है।'] },
       { head: 'फोन से बाहर क्या जाता है', body: [
         'माइक इस्तेमाल करने पर आपका ब्राउज़र आपकी आवाज़ का ऑडियो अपनी ऑनलाइन स्पीच सर्विस (Chrome में Google की) को भेजता है, जो उसे शब्दों में बदलती है। उस सर्विस पर हमारा कंट्रोल नहीं है।',
-        'बोलकर सुनाने के लिए फोन में लगी अपनी आवाज़ ही चलती है।',
+        'बोलकर सुनाने के लिए उस भाषा की ब्राउज़र की आवाज़ चलती है।',
         'कोई अकाउंट, कुंजी या एनालिटिक्स नहीं है। ऐप अपनी फाइलें मंगाने के अलावा कोई नेटवर्क कॉल नहीं करता।'] },
       { head: 'बिना इंटरनेट', body: [
         'ऐप एक बार खुल जाने के बाद कीपैड, बही, रिपोर्ट और रसीद जांच बिना इंटरनेट चलते हैं।',
         'बोलकर बताने के लिए इंटरनेट चाहिए।'] },
       { head: 'हम कैसे जांचते हैं', body: [
         `तेलुगु, हिंदी और अंग्रेज़ी के ${n} वाक्यों की सूची (टाइप किया हुआ पाठ, असली आवाज़ नहीं) ऑटोमैटिक टेस्ट ऐप के पार्सर से चलाते हैं। ${f}% से कम समझ आए तो टेस्ट फेल हो जाता है।`,
+        `दूसरी परीक्षा सूची के ${h.total} वाक्य पार्सर बदलने से पहले लिखकर लॉक किए: पहली बार ${h.first}/${h.total} (${pct(h.first)}%), एक पार्सर बदलाव के बाद ${h.after}/${h.total} (${pct(h.after)}%)। ये भी टाइप किया पाठ हैं, असली आवाज़ नहीं। कुछ गलतियां बाकी हैं। पहली 181 वाक्यों की सूची अब डेव डेटा है; वह कॉर्पस से मिलती है, इसलिए उसे नई नहीं कहते।`,
         `${k} टैंपर टेस्ट सेव की गई एंट्री बदलते या हटाते हैं और देखते हैं कि चेन जांच या रसीद जांच उसे पकड़ती है या नहीं।`,
         'रिकॉर्ड हैश चेन से जुड़े हैं, इसलिए बीच में बदलाव या हटाना पकड़ में आता है। आखिरी एंट्री काट देने को चेन नहीं पकड़ती; वह तब पता चलता है जब कोई सदस्य अपनी रसीद जांचती है।',
         'हर बैठक शुरू होते समय समूह के विवरण (नाम, शुरुआती बचत और कर्ज़, ब्याज दर, जुर्माना) की एक पहचान भी सेव होती है। उसके बाद समूह का विवरण या ऐसी बैकअप फ़ाइल '
@@ -66,13 +70,14 @@ export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = 
         'Nothing is saved on our server. The server only sends the app files.'] },
       { head: 'What leaves the phone', body: [
         "When you use the mic, your browser sends the audio to its online speech service (Google's, in Chrome) to turn it into text. We do not control that service.",
-        "Reading back to you uses the voice already installed on the phone.",
+        "Reading back uses the browser's voice for the language.",
         'There are no accounts, no keys and no analytics. The app makes no network calls of its own except to load its own files.'] },
       { head: 'What works without internet', body: [
         'Once the app has loaded, the keypad, the books, the reports and the receipt check work without internet.',
         'Speaking to the app needs internet.'] },
       { head: 'How we check it', body: [
         `Automated tests run a list of ${n} Telugu, Hindi and English phrases (typed text, not real voices) through the app's parser. The test fails if fewer than ${f}% are understood.`,
+        `A second list of ${h.total} phrases was written before any parser change and locked: ${h.first}/${h.total} (${pct(h.first)}%) on the first run, ${h.after}/${h.total} (${pct(h.after)}%) after one parser round. Also typed text, not real voices, and some misses remain. The earlier list of 181 phrases is now dev data; it overlaps the corpus, so we no longer call it unseen.`,
         `${k} tamper tests change or remove saved entries and check that the chain check or the receipt check catches it.`,
         'Records are linked in a hash chain, so a change or removal in the middle is detected. Cutting entries off the end is not caught by the chain; it shows only when a member checks her receipt.',
         'Each meeting also saves a fingerprint of the group setup (names, opening balances, rate, fine). If the saved setup, or a backup file made after a meeting, '

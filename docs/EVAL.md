@@ -15,7 +15,7 @@ and we have not measured that part. No real SHG member has used the app yet.
 
 | Check | Result | Source |
 |---|---|---|
-| All tests | 196 passed, 0 failed, 13 files (measured 27 Nov, after hands-free and review fixes) | `npx vitest run` |
+| All tests | 243 passed, 0 failed, 20 files (measured 27 Nov, after the review fixes) | `npx vitest run` |
 | Phrase corpus (parser on typed text) | 658 of 658 understood (100.0%) | `tests/corpus.test.ts` |
 | Tamper tests | 9 (all caught) | `tests/receipts.test.ts`, block "tamper tests" |
 | Receipt tests | 6 | `tests/receipts.test.ts` |
@@ -51,7 +51,13 @@ What this means and what it does not:
 - A real recogniser may return different words, drop words or hear a different
   language. That is the open row in the table below.
 
-## Held-out set
+## Held-out set 1 (now dev data)
+
+This set is no longer called unseen. Its fixes went into the parser and its misses
+were seen, and 51 of its 181 phrases also occur literally in the corpus, so it
+overlaps what the parser was built on. We keep it as dev and regression data. The
+honest accuracy numbers are in "Held-out set 2" below. The first-run score of this
+set (75.3% on the test half) is kept here as history.
 
 The 658-phrase corpus above was written next to the parser, so a high score there
 proves little. To check for that, a second set was written first, before any parser
@@ -96,6 +102,37 @@ accuracy score, because the test-half misses were seen before the fixes.
 - "vanda vanda" is scored as 100: a repeated hundred is a stutter or a recogniser echo, and nobody says ten thousand that way.
 - The set is small and typed. The real test is the speech test with real speakers below.
 
+## Held-out set 2
+
+**How it was written.** 125 phrases in `tests/heldout2/heldout2.json`, written by a
+separate pass before any parser change in this round, then frozen by checksum
+(sha256 `b0e184578d3015921e829dc29aa5d335ef2f7ec91f0e191c79685949f195c30d`). The
+parser author did not read it. It is typed text (Telugu script 44, romanised Telugu
+34, Hindi 26, English 18, digits 3), not microphone audio. It is never used to tune
+the parser. `HELDOUT_SHOW=1 npx vitest run tests/heldout2.test.ts` lists the misses.
+
+| Run | All 125 | The 121 phrases that appear in no other set |
+|---|---|---|
+| First run, before any parser change | 112 of 125 (89.6%) | 109 of 121 (90.1%) |
+| After one parser round | 117 of 125 (93.6%) | 113 of 121 (93.4%) |
+
+Four phrases also occur in the corpus, held-out set 1 or dev set 3, which is why the
+121 line is the cleaner one. Misses still left: "kantu" (కంతు) is not known as an
+instalment (4 phrases), "iravai yedu" (27), "vacchindi akka", the Hindi "आई नहीं है"
+and the romanised "dobara boliye". The set stays frozen so the number stays honest.
+This is still typed text. Accuracy on real Telugu voices on real phones is NOT
+VERIFIED YET.
+
+## Dev set 3
+
+`tests/dev3/dev3.json`, 248 phrases (numbers, turns, commands, loans, months, rates,
+names in Telugu, romanised Telugu, Hindi and English), written from meaning before
+the parser round and used to fix it. Dev data, not an accuracy claim.
+
+| Set | Before the parser round | After |
+|---|---|---|
+| Dev set 3 (248 phrases) | 232 of 248 (93.5%) | 247 of 248 (99.6%) |
+
 ## Tamper and receipt checks
 
 "Tamper test" means one test inside the `tamper tests` block of
@@ -129,7 +166,7 @@ one device stops that.
 
 ## Money logic
 
-`tests/ledger.test.ts` has 13 tests: 5 on the money rules (a worked example with
+`tests/ledger.test.ts` has 14 tests: 5 on the money rules (a worked example with
 exact numbers, a short payment flag, a missed instalment, instalment rounding to
 Rs 10, an out-of-range amount), 3 on cash to deposit (a negative result shows as
 "withdraw" with no minus sign, in the screen and in the spoken totals; "sare"
@@ -139,14 +176,16 @@ adds 13 tests on the loan book, group health, minutes, sharing and restore.
 
 ## Other tests
 
+`npx vitest run` on 27 Nov 2026: 243 tests in 20 files, all passing. The files below, plus auto 6, books 16, robust 4, samples 5, scale 5, setupfmt 3, trial 7, turnlogic 7 and heldout2 1.
+
 | File | Tests | Covers |
 |---|---|---|
-| `tests/parser.test.ts` | 45 | numbers, joined number words, turns, corrections, commands, loans, member names |
+| `tests/parser.test.ts` | 62 | numbers, joined number words, turns, corrections, commands, loans, member names |
 | `tests/hints.test.ts` | 27 | every example phrase shown in the app, in all three languages |
-| `tests/speech.test.ts` | 22 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
-| `tests/speechtest.test.ts` | 13 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
-| `tests/about.test.ts` | 4 | the numbers on the About screen match the corpus, the tamper block and the 95% floor |
-| `tests/server.test.mjs` | 2 | bad URL gets 400, `/healthz` answers ok |
+| `tests/speech.test.ts` | 31 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
+| `tests/speechtest.test.ts` | 14 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
+| `tests/about.test.ts` | 5 | the numbers on the About screen match the corpus, the held-out 2 file, the tamper block and the 95% floor |
+| `tests/server.test.mjs` | 3 | bad URL gets 400, `/healthz` answers ok |
 | `tests/corpus.test.ts` | 2 | the corpus above |
 | `tests/heldout.test.ts` | 2 | the held-out set below, dev half and test half |
 
@@ -186,7 +225,7 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 196 tests
+    npx vitest run                         # all 243 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain

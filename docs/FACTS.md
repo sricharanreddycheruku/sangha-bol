@@ -27,7 +27,7 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Fact | Source | Date |
 |---|---|---|
-| Only 15% of SHGs, about 6 lakh groups, have good records. The data underneath is from 2006 | MicroSave, "SHGs Should Balance or Break", https://dev.microsave.net/wp-content/uploads/2019/07/SHGs_Should_Balance_or_Break.pdf | Jul 2018 |
+| Only 15% of SHGs, about 6 lakh groups, have good records (2006 data; the MicroSave paper of 2018 repeats it) | MicroSave, "SHGs Should Balance or Break", https://dev.microsave.net/wp-content/uploads/2019/07/SHGs_Should_Balance_or_Break.pdf | Jul 2018 |
 | "Few SHGs try to balance their books, and even fewer have provisions for audits" | Same MicroSave paper | Jul 2018 |
 | "Up-to-date books of accounts" is one of the five Panchasutras banks look for | RBI Master Circular DAY-NRLM, RBI/2025-26/02, para 7.3.1, https://www.rbi.org.in/Scripts/BS_ViewMasCirculardetails.aspx?id=12806 | 1 Apr 2025 |
 | Books should be written during the meeting so members who cannot read can trust them | NABARD handbook (link above) | c. 2002 |
@@ -43,7 +43,6 @@ None of these is a result from real users. No real SHG member has used the app y
 |---|---|---|
 | Chrome speech recognition offers Telugu (te-IN), Hindi (hi-IN) and English (en-IN) | Google Chrome speech demo page, https://www.google.com/intl/en/chrome/demos/speech.html | checked 23 Nov 2026 |
 | By default, browser speech recognition sends audio to a web service, so it needs a network | MDN, https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition | 16 Nov 2026 |
-| On-device speech recognition shipped for desktop Chrome 135 only. Android is not included. No Telugu pack is confirmed | Chromium blink-dev "Intent to Ship: On-device Web Speech API", https://groups.google.com/a/chromium.org/g/blink-dev/c/VNOok2dbmHM | 7 Jan 2025 |
 | SabhaSaar (meeting audio to minutes): 92,376 gram panchayats by 3 Dec 2025, more than 1 lakh by Jan 2026 | PIB, https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/dec/doc20251217734901.pdf and https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/apr/doc2026424855701.pdf | Dec 2025, Apr 2026 |
 | Other tools: SHG Sahayak (typed; voice is future work), Smart Bachat (English, no voice), LokOS and the AP app (no meeting entry by voice) | Devpost https://devpost.com/software/shg-sahayak-the-ai-accountant-for-self-help-groups; App Store https://apps.apple.com/us/app/-/id6753871541; PIB; Bizz Buzz | 2025 to 2026 |
 
@@ -60,9 +59,12 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 196 tests in 13 files | `npx vitest run`, 27 Nov 2026 |
+| 243 tests in 20 files | `npx vitest run`, 27 Nov 2026 |
 | 658 corpus phrases, 658 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 27 Nov 2026 |
-| 75.3% held-out first run (67 of 89 typed phrases) | `docs/EVAL.md`, held-out table |
+| Held-out set 2 (125 typed phrases, frozen before any parser change): 112 of 125 (89.6%) first run, 117 of 125 (93.6%) after one parser round | `docs/EVAL.md`, "Held-out set 2" |
+| Same set, the 121 phrases in no other set: 109 of 121 (90.1%) first run, 113 of 121 (93.4%) after | `docs/EVAL.md`, "Held-out set 2" |
+| Held-out set 1: 75.3% first run (67 of 89), now dev data because 51 of 181 phrases overlap the corpus | `docs/EVAL.md`, "Held-out set 1" |
+| Dev set 3 (248 phrases): 93.5% first run, 99.6% after fixes. Dev data | `docs/EVAL.md`, "Dev set 3" |
 | 9 tamper tests, 6 receipt tests | `tests/receipts.test.ts` (the "tamper tests" block) |
 
 See [EVAL.md](EVAL.md) for what these measure and what they do not.

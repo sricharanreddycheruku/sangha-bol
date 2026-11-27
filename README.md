@@ -14,6 +14,7 @@ that cannot be changed quietly. Telugu first, with Hindi and English.
 | Run it | `docker compose up --build`, then open http://localhost:8080 |
 | Accuracy and checks | [docs/EVAL.md](docs/EVAL.md) |
 | Field notes (tests with Telugu speakers, not yet run) | [docs/USER_TEST.md](docs/USER_TEST.md) |
+| Test numbers | The app measures each test meeting itself: the "How this meeting went" card on the Close screen and in Reports shows minutes, % by voice, keypad, typed and corrections. Share sends one plain line |
 | 90-second click path | [docs/DEMO.md](docs/DEMO.md) |
 | Every outside number and its source | [docs/FACTS.md](docs/FACTS.md) |
 
@@ -38,12 +39,13 @@ sample members (not real people). Full steps with button labels are in
 
 1. Open the app. Tap **English** at the top if you do not read Telugu.
 2. Tap **Settings > Demo tools > Play sample meeting** (or open
-   `http://localhost:8080/?play`). About a minute, no microphone and no sound:
+   `http://localhost:8080/?play&lang=en`). About a minute, no microphone and no sound:
    roll call, turns with a short-payment read-back and a spoken correction, a
    loan to Venkayamma, close with a cash withdrawal of Rs 4,850, then Records.
-   Do not tap the bar yet: the purple "Demo playing" bar turns green ("Sample
-   meeting done ... tap to go back to your books") at the end, and tapping it
-   puts your own books back.
+   Do not tap the bar until step 8: the purple "Demo playing" bar turns green
+   ("Sample meeting done ... tap to go back to your books") at the end, and
+   tapping it puts your own books back. Steps 3 to 7 need the sample still
+   loaded.
 3. In **Records**, tap **Bhavani** under Passbook and copy her "Latest receipt"
    code. Go back, type it under **Check my receipt** and press **check**. It
    matches.
@@ -51,13 +53,21 @@ sample members (not real people). Full steps with button labels are in
    the last saved turn (Bhavani's) behind the app's back. The red banner
    "Records changed outside a meeting" shows on every screen. Check her code
    again: "This entry was changed after the meeting. Do not trust this record."
-5. Home > Settings > **Reports** (or `?screen=reports`): group health, loan
-   book, meeting minutes, restore from backup.
+5. Home > Settings > **Reports**: group health, the loan book with Venkayamma's
+   loan from the sample meeting, meeting minutes, restore from backup.
 6. Home > Settings > **Speech test** (or `?speechtest`, which opens it in typed
    mode): 9 phrases, the app marks each one understood or not.
-7. Home > Settings > **About, data** (or `?screen=about`): where the data is
-   kept, what leaves the phone, how it was checked (the corpus and tamper
-   numbers come from the real tests) and a box of what is not checked yet.
+7. Home > Settings > **About, data**: where the data is kept, what leaves the
+   phone, how it was checked (the corpus, tamper and held-out numbers come from
+   the real tests) and a box of what is not checked yet.
+8. Tap the green bar. Your own books are back.
+9. **Try my microphone.** Open the ordinary live link from the table above (no
+   `?play`, `?sim`, `?screen=` or `?say=`) in Chrome or Edge on a phone or laptop
+   with a microphone and a network, allow the mic, tap Talk and say "meeting
+   modalu pettu". This is the only step that uses real speech recognition. The
+   `?play`, `?sim`, `?say=` and `?screen=` links use simulated speech and a
+   sample state, and `?screen=` links replace the books in that browser, so use
+   a fresh profile for them.
 
 ## Screenshots
 
@@ -86,16 +96,19 @@ One core flow: run the monthly meeting by voice.
 - **Heard or due.** After something is said, each amount carries a small tag:
   "heard" (green, the member said it) or "due" (grey outline, filled from the
   amount due). The tags show while a turn is being entered, not on saved turns.
-- **Hands-free.** In roll call and turns the mic opens by itself after each name
-  call or read-back has finished speaking, so the secretary does not tap before
-  every phrase. "sare" on a saved turn moves to the next member. It never listens
+- **Hands-free.** Only on roll call and member turns the mic opens by itself
+  after each name call or read-back has finished speaking, so the secretary does
+  not tap before every phrase. The loan decision and the close step need a tap
+  on Talk, then a spoken answer. "sare" on a saved turn moves to the next member. It never listens
   while the app is speaking. After 2 misses or silent tries, or a mic error, it
   pauses for that member and starts again at the next one. Once the keypad or
   typed box is used it stays off until Talk is tapped. Settings has a Hands-free
   switch (on by default). The mic waits 2.5 s of silence before it
   stops, so a slow speaker is not cut off. Real-phone use: NOT VERIFIED YET.
-- **Pause.** Say "aagu" (also "stop", "ruko", "ఆగు") and the app stops reading
-  and listening. Nothing is saved and no amount changes.
+- **Stop the read-back.** While the phone is reading aloud the mic is closed, so
+  it cannot hear you. A visible Stop button next to the read-back on a turn cuts
+  the voice. While the mic is open, saying "aagu" (also "stop", "ruko", "ఆగు")
+  pauses the turn. Nothing is saved and no amount changes.
 - **Timing strip.** Under the read-back a strip shows three steps with the time
   each took: Listening, Understanding, Speaking. The times are measured on the
   device in the browser. In our headless tests the speech is simulated, so the
@@ -151,7 +164,7 @@ the demo tools. The language switch (te / hi / en) is at the top of Home.
 
 ## Try the words
 
-Tap Talk once (hands-free then keeps listening), say the phrase, or type the same words in the box at
+Tap Talk once (on roll call and turns, hands-free then keeps listening), say the phrase, or type the same words in the box at
 the bottom. Both go through the same parser. Telugu script works, and so do
 digits ("podupu 100 vaayida 1000").
 
@@ -244,7 +257,7 @@ are the copies that survive.
 | Part | What it needs | Cost |
 |---|---|---|
 | Speech in (te-IN, hi-IN, en-IN) | The Web Speech API in Chrome or Edge. By default the browser sends the audio to its recognition service, so Telugu recognition needs a network connection. We do not claim offline Telugu recognition. | Rs 0, no key |
-| Speech out | The phone's own `speechSynthesis` voices. Many phones have no Telugu voice. | Rs 0 |
+| Speech out | The browser's `speechSynthesis` voice for the language. Many phones have no Telugu voice. | Rs 0 |
 | Microphone | The page must be on `https` or `localhost`, and the member must allow the mic. | Rs 0 |
 | Keypad and typed box | Nothing. Works fully offline. | Rs 0 |
 | Records | IndexedDB on the phone only. No server database, no account. | Rs 0 |
@@ -257,7 +270,8 @@ are the copies that survive.
 |---|---|
 | No signal, or the speech service is unreachable | An amber banner, the app switches to the keypad and the typed box, nothing is lost. When the signal returns the banner clears. |
 | The phone is offline | An amber "No internet. Records are safe on this phone" badge. Everything except voice input keeps working. A CSV send waits and is offered again when the signal comes back. |
-| Microphone blocked, or the page is on plain `http` | Banner, keypad and typed box. The same parser reads typed words. |
+| Microphone blocked | Banner, keypad and typed box. The same parser reads typed words. |
+| The page is on plain `http` at an address other than `localhost` | The app does not open the keypad. It shows a message in all three languages asking for an `https` address or `localhost`, because the record lock (SHA-256) is not available there. |
 | Browser has no speech recognition (for example Firefox) | Banner, keypad and typed box from the start. |
 | No voice for the group's language | A banner offers the Hindi or English voice (the choice is remembered). The read-back is always printed on screen as text, with the amounts in large numbers. |
 | The words are not understood | The app says "again" and asks once more. After two misses the keypad opens. The typed box is always there. |
@@ -304,12 +318,16 @@ defaults to 8080. The compose file restarts the container if it stops and checks
 
     npm test
 
-Vitest, 196 tests in 13 files at the time of writing: the receipts and tamper
+Vitest, 243 tests in 20 files (27 Nov 2026): the receipts and tamper
 cases above, the parser, the 658-phrase corpus, the speech-test logic, the
 read-back text, the ledger maths, the reports and the static server. Numbers and
 the exact re-run commands are in [docs/EVAL.md](docs/EVAL.md).
 `.github/workflows/ci.yml` runs `npm ci`, `npx tsc --noEmit`, `npx vitest run`,
 `npm run build` and `docker build` on every push to main and every pull request.
+`server.mjs` sends `X-Content-Type-Options: nosniff` and a Content-Security-Policy.
+`npm audit --omit=dev` finds 0 issues. The 5 that `npm audit` reports are in the
+dev server and test runner (vite 5, vitest 2), which never ship; fixing them needs
+major version upgrades, left for after this round.
 
 ## Layout
 
@@ -333,8 +351,14 @@ the exact re-run commands are in [docs/EVAL.md](docs/EVAL.md).
 - Browser speech recognition for Telugu is good but not perfect, which is why
   the app reads everything back and keeps the typed box.
 - No real SHG member has used it yet. The accuracy numbers are from typed
-  phrases written by the team, not from real voices. See
-  [docs/EVAL.md](docs/EVAL.md).
+  phrases written by the team, not from real voices. Held-out set 2 (125 phrases
+  written before any parser change and frozen by checksum) scored 112 of 125
+  (89.6%) on the first run and 117 of 125 (93.6%) after one parser round; on the
+  121 phrases that appear in no other set, 90.1% and then 93.4%. Misses left:
+  "kantu" is not known as an instalment, and some Hindi and romanised commands.
+  The first held-out set (181 phrases, first run 75.3%) is now dev data because
+  51 of its phrases also occur in the corpus. The 658-phrase corpus is a
+  regression guard, not an accuracy score. See [docs/EVAL.md](docs/EVAL.md).
 - One device holds the group. There is no sync between phones.
 - To change the members or rates, make a new group (Settings > New group).
   That starts an empty record. Editing one member of an existing group is not

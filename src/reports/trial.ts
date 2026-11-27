@@ -1,0 +1,82 @@
+import { replay, type Entry, type Group, type Lang } from '../ledger';
+import { rt } from './strings';
+
+export interface MeetingStats {
+  /** 1 for the first meeting in the log */
+  number: number;
+  sample: boolean;
+  closed: boolean;
+  /** start entry to the close entry, or to the last entry when the meeting is not closed */
+  minutes: number;
+  members: number;
+  present: number;
+  turnsSaved: number;
+  /** attendance, turn and loan entries of the meeting (start and close are not counted) */
+  entries: number;
+  voice: number;
+  keypad: number;
+  typed: number;
+  /** share of entries made by voice, 0 to 100 */
+  voicePct: number;
+  /** entries that correct an earlier entry */
+  corrections: number;
+  /** entries where the saved text was not the first thing the phone heard */
+  secondGuess: number;
+  /** median seconds between one saved member turn and the next; null with fewer than two turns */
+  medianSecs: number | null;
+}
+
+const ms = (e: Entry) => new Date(e.time).getTime();
+
+function median(a: number[]): number | null {
+  if (!a.length) return null;
+  const s = [...a].sort((x, y) => x - y);
+  const h = s.length >> 1;
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+}
+
+/** How one meeting went, worked out from its log entries only. null when the meeting is not in the log. */
+export function meetingStats(group: Group, log: Entry[], meetingId: string): MeetingStats | null {
+  const starts = log.filter((e) => e.type === 'start');
+  const start = starts.find((e) => e.meetingId === meetingId);
+  if (!start) return null;
+  const mine = log.filter((e) => e.meetingId === meetingId);
+  const close = mine.find((e) => e.type === 'close');
+  const end = close ?? mine[mine.length - 1];
+  const acts = mine.filter((e) => e.type === 'attendance' || e.type === 'turn' || e.type === 'loan');
+  const isText = (e: Entry) => e.values.via === 'text';
+  const keypad = acts.filter((e) => e.mode === 'keypad').length;
+  const typed = acts.filter((e) => e.mode !== 'keypad' && isText(e)).length;
+  const voice = acts.length - keypad - typed;
+  const turns = mine.filter((e) => e.type === 'turn' && !e.corrects);
+  const gaps = turns.slice(1).map((e, i) => (ms(e) - ms(turns[i])) / 1000);
+  const M = replay(group, log).meetings.find((x) => x.id === meetingId);
+  return {
+    number: starts.indexOf(start) + 1,
+    sample: !!group.sample,
+    closed: !!close,
+    minutes: Math.max(0, Math.round((ms(end) - ms(start)) / 60000)),
+    members: group.members.length,
+    present: M ? Object.values(M.attendance).filter((s) => s === 'present').length : 0,
+    turnsSaved: M ? Object.keys(M.turns).length : 0,
+    entries: acts.length,
+    voice, keypad, typed,
+    voicePct: acts.length ? Math.round((voice / acts.length) * 100) : 0,
+    corrections: acts.filter((e) => e.corrects != null).length,
+    secondGuess: acts.filter((e) => e.alternatives.length > 0 && e.chosenText !== e.alternatives[0]).length,
+    medianSecs: (() => { const m = median(gaps); return m === null ? null : Math.round(m); })(),
+  };
+}
+
+/** One plain line a tester can paste into a chat. */
+export function trialLine(s: MeetingStats, lang: Lang): string {
+  const n = (k: Parameters<typeof rt>[0], v: number) => `${v} ${rt(k, lang)}`;
+  const parts = [
+    n('tMin', s.minutes), n('tMembers', s.members), n('tPresent', s.present), n('tEntries', s.entries),
+    `${s.voicePct}% ${rt('tByVoice', lang)}`, n('tKeypad', s.keypad), n('tTyped', s.typed),
+    n(s.corrections === 1 ? 'tCorrection' : 'tCorrections', s.corrections),
+  ];
+  if (s.medianSecs !== null) parts.push(`${rt('tMedian', lang)} ${s.medianSecs} ${rt('tSecPer', lang)}`);
+  const sample = s.sample ? ` (${rt('tSample', lang)})` : '';
+  return `${rt('tMeeting', lang)} ${s.number}${sample}: ${parts.join(', ')}`;
+}
