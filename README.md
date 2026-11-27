@@ -349,7 +349,7 @@ are the copies that survive.
 | The words are not understood | The app says "again" and asks once more. After two misses the keypad opens. The typed box is always there. |
 | Phone storage is full | A red banner asks you to send the file now. |
 
-What is not built: no sync between phones, no bank or LokOS link.
+What is not built: no direct bank or LokOS API push (export is LokOS-ready CSV). Live sync between two devices is off by default and checked in two-browser tests only (real phones: NOT VERIFIED YET).
 
 ## Languages, privacy and money rules
 
@@ -443,9 +443,11 @@ major version upgrades, left for after this round.
     src/reports/    loan book, group health, minutes, backup restore, receipts
     src/speechtest/ speech-test phrases, verdicts, CSV
     src/app/play.ts the sample meeting script
-    server.mjs      static server for the container (also serves /healthz)
+    server.mjs      static server and API proxy for the container (also serves /healthz)
+    api.mjs         optional Sarvam and Gemini proxy routes
+    sync.mjs        optional live link sync across two devices
     tests/          Vitest tests and the phrase corpus
-    docs/           EVAL.md, DEMO.md, FACTS.md, deck.pdf, shots/
+    docs/           EVAL.md, DEMO.md, FACTS.md, WISPR_FLOW.md, USER_TEST.md, BUILD_LOG.md, deck.pdf, shots/
 
 ## Limits
 
@@ -465,7 +467,7 @@ major version upgrades, left for after this round.
   The first held-out set (181 phrases, first run 75.3%) is now dev data because
   51 of its phrases also occur in the corpus. The 760-phrase corpus is a
   regression guard, not an accuracy score. See [docs/EVAL.md](docs/EVAL.md).
-- One device holds the group. There is no sync between phones.
+- By default one device holds the group. Optional two-device sync ("Use on another device") is off at first and verified in browser tests only (real phones: NOT VERIFIED YET).
 - To change the members or rates, make a new group (Settings > New group).
   That starts an empty record. Editing one member of an existing group is not
   built.
