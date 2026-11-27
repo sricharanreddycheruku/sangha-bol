@@ -140,3 +140,18 @@ describe('tamper tests', () => {
     for (const bad of [t, l, c]) expect((await verifyChain(bad)).ok).toBe(false);
   });
 });
+
+describe('receipt wording after tamper', () => {
+  it('drops the intact sentence when the chain is broken elsewhere', async () => {
+    const { receiptKey, str } = await import('../src/screens/strings');
+    expect(receiptKey(true)).toBe('receiptOk');
+    expect(receiptKey(false)).toBe('receiptMatch');
+    for (const l of ['te', 'hi', 'en'] as const) {
+      const v = { name: 'X', date: 'd', s: 1, p: 2, i: 3, f: 4 };
+      expect(str('receiptMatch', l, v)).toContain('₹1');
+    }
+    expect(str('receiptMatch', 'en', {})).not.toMatch(/intact/i);
+    expect(str('receiptMatch', 'te', {})).not.toContain('మారలేదు');
+    expect(str('receiptMatch', 'hi', {})).not.toContain('बदले नहीं');
+  });
+});

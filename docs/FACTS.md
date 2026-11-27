@@ -20,6 +20,8 @@ None of these is a result from real users. No real SHG member has used the app y
 | 57.5% of rural AP women have a mobile phone they use themselves (64.1% for all AP) | NFHS-6 (2023-24) state fact sheets, IIPS, copy at https://telugu.oneindia.com/downloads/2026/5/nationalfamilyhealthsurveynfhs-62023-2024factsheets.pdf | May 2026 |
 | 64.1% of rural AP women aged 6 and over have ever attended school | Same NFHS-6 fact sheets | May 2026 |
 | 42.5% of rural AP women aged 15 to 49 have 10 or more years of schooling | Same NFHS-6 fact sheets | May 2026 |
+| 48.9% of AP women had a mobile phone they use themselves in NFHS-5, against 64.1% in NFHS-6 | Same NFHS-6 fact sheets (NFHS-5 column) | May 2026 |
+| 5.62 lakh village organisations (VOs) and 4.09 lakh CRPs on LokOS | Same PIB factsheet, https://pib.gov.in/FactsheetDetails.aspx?Id=150688 | 4 Jul 2026 |
 
 ## The problem
 
@@ -58,8 +60,9 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 173 tests in 12 files | `npx vitest run`, 27 Nov 2026 |
+| 196 tests in 13 files | `npx vitest run`, 27 Nov 2026 |
 | 658 corpus phrases, 658 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 27 Nov 2026 |
+| 75.3% held-out first run (67 of 89 typed phrases) | `docs/EVAL.md`, held-out table |
 | 9 tamper tests, 6 receipt tests | `tests/receipts.test.ts` (the "tamper tests" block) |
 
 See [EVAL.md](EVAL.md) for what these measure and what they do not.

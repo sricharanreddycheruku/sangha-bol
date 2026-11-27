@@ -15,7 +15,7 @@ and we have not measured that part. No real SHG member has used the app yet.
 
 | Check | Result | Source |
 |---|---|---|
-| All tests | 173 passed, 0 failed, 12 files (measured 03:40 IST, 27 Nov) | `npx vitest run` |
+| All tests | 196 passed, 0 failed, 13 files (measured 27 Nov, after hands-free and review fixes) | `npx vitest run` |
 | Phrase corpus (parser on typed text) | 658 of 658 understood (100.0%) | `tests/corpus.test.ts` |
 | Tamper tests | 9 (all caught) | `tests/receipts.test.ts`, block "tamper tests" |
 | Receipt tests | 6 | `tests/receipts.test.ts` |
@@ -186,7 +186,7 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 173 tests
+    npx vitest run                         # all 196 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain
@@ -195,3 +195,6 @@ Node 20 or newer.
 
 The corpus line looks like `corpus accuracy 658/658 = 100.0%`, followed by the
 count per set and per language.
+
+Real-user results go in [USER_TEST.md](USER_TEST.md). It is empty until someone
+runs a meeting.

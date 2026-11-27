@@ -13,6 +13,7 @@ that cannot be changed quietly. Telugu first, with Hindi and English.
 | Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
 | Run it | `docker compose up --build`, then open http://localhost:8080 |
 | Accuracy and checks | [docs/EVAL.md](docs/EVAL.md) |
+| Field notes (tests with Telugu speakers, not yet run) | [docs/USER_TEST.md](docs/USER_TEST.md) |
 | 90-second click path | [docs/DEMO.md](docs/DEMO.md) |
 | Every outside number and its source | [docs/FACTS.md](docs/FACTS.md) |
 
@@ -40,7 +41,9 @@ sample members (not real people). Full steps with button labels are in
    `http://localhost:8080/?play`). About a minute, no microphone and no sound:
    roll call, turns with a short-payment read-back and a spoken correction, a
    loan to Venkayamma, close with a cash withdrawal of Rs 4,850, then Records.
-   Do not tap the purple "Demo playing" bar yet, it puts your own books back.
+   Do not tap the bar yet: the purple "Demo playing" bar turns green ("Sample
+   meeting done ... tap to go back to your books") at the end, and tapping it
+   puts your own books back.
 3. In **Records**, tap **Bhavani** under Passbook and copy her "Latest receipt"
    code. Go back, type it under **Check my receipt** and press **check**. It
    matches.
@@ -83,6 +86,14 @@ One core flow: run the monthly meeting by voice.
 - **Heard or due.** After something is said, each amount carries a small tag:
   "heard" (green, the member said it) or "due" (grey outline, filled from the
   amount due). The tags show while a turn is being entered, not on saved turns.
+- **Hands-free.** In roll call and turns the mic opens by itself after each name
+  call or read-back has finished speaking, so the secretary does not tap before
+  every phrase. "sare" on a saved turn moves to the next member. It never listens
+  while the app is speaking. After 2 misses or silent tries, or a mic error, it
+  pauses for that member and starts again at the next one. Once the keypad or
+  typed box is used it stays off until Talk is tapped. Settings has a Hands-free
+  switch (on by default). The mic waits 2.5 s of silence before it
+  stops, so a slow speaker is not cut off. Real-phone use: NOT VERIFIED YET.
 - **Pause.** Say "aagu" (also "stop", "ruko", "ఆగు") and the app stops reading
   and listening. Nothing is saved and no amount changes.
 - **Timing strip.** Under the read-back a strip shows three steps with the time
@@ -128,7 +139,7 @@ Around that flow:
   your own group (it asks first).
 - **Play sample meeting** (Home > Settings > Demo tools, `?play`): the whole
   meeting above on the sample group, silent, with no microphone. Your own books
-  are set aside while it plays and put back when you tap the bar, or the next
+  are set aside while it plays and put back when you tap the green bar, or the next
   time the app opens if the page was closed in the middle.
 - **Easy-read mode** (Settings): bigger text, high contrast, an icon beside each
   amount.
@@ -140,7 +151,7 @@ the demo tools. The language switch (te / hi / en) is at the top of Home.
 
 ## Try the words
 
-Tap the talk button and say the phrase, or type the same words in the box at
+Tap Talk once (hands-free then keeps listening), say the phrase, or type the same words in the box at
 the bottom. Both go through the same parser. Telugu script works, and so do
 digits ("podupu 100 vaayida 1000").
 
@@ -163,7 +174,8 @@ digits ("podupu 100 vaayida 1000").
 | Export (Records) | file pampu | file bhejo | send file |
 
 A turn is: "sare" (fills the amounts due), "sare" (saves), "tarvati" (next
-member). Open `?error=network` to see the no-signal banner and keypad.
+member). Open `?error=network` to see the no-signal banner and keypad. Add
+`?lang=en` (or `te`, `hi`) to any link to pick the language.
 `?say=sare||sare` plays typed phrases in order. `?screen=home`, `?screen=turn`,
 `?screen=close` and so on jump to a sample state; they replace the books in that
 browser, so use a fresh profile.
@@ -285,13 +297,14 @@ Then open http://localhost:8080. For development use `npm run dev`.
 With Docker, `docker compose up --build` builds in two stages (Node builds the
 app, a small Node image serves `dist/`). The server listens on `$PORT` and
 defaults to 8080. The compose file restarts the container if it stops and checks
-`/healthz`, which answers `ok` while the server is up.
+`/healthz`, which answers `ok` while the server is up. Port 8080 busy?
+`PORT=9090 docker compose up --build`.
 
 ## Tests
 
     npm test
 
-Vitest, 173 tests in 12 files at the time of writing: the receipts and tamper
+Vitest, 196 tests in 13 files at the time of writing: the receipts and tamper
 cases above, the parser, the 658-phrase corpus, the speech-test logic, the
 read-back text, the ledger maths, the reports and the static server. Numbers and
 the exact re-run commands are in [docs/EVAL.md](docs/EVAL.md).

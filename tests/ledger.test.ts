@@ -123,3 +123,17 @@ describe('hash chain', () => {
     expect((await verifyChain([log[0], ...log.slice(2)])).ok).toBe(false);
   });
 });
+
+describe('outstanding loan warning', () => {
+  it('Lakshmi in the sample still owes, so the loan screen warns', async () => {
+    const { sampleGroup } = await import('../src/sample');
+    const { str } = await import('../src/screens/strings');
+    const { owedOf, replay } = await import('../src/ledger');
+    const g = sampleGroup();
+    const id = g.members.find((m) => m.name === 'Lakshmi')!.id;
+    const owed = owedOf(replay(g, []).members[id]);
+    expect(owed).toBe(7000);
+    for (const l of ['te', 'hi', 'en'] as const) expect(str('loanOwes', l, { name: 'Lakshmi', x: owed.toLocaleString('en-IN') })).toContain('7,000');
+    expect(str('loanOwes', 'en', { name: 'Lakshmi', x: '7,000' })).toBe('Lakshmi already owes ₹7,000');
+  });
+});

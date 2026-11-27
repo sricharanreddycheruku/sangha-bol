@@ -4,10 +4,12 @@
 .rp .rp-track i { display: block; height: 100%; background: var(--green); }
 .rp .rp-risk { margin-top: 10px; }
 .rp .rp-risk.bad { border-color: var(--red); background: var(--red2); }
-.rp .rp-loans { font-size: 15px; }
+.rp .rp-loans { font-size: 14px; table-layout: auto; }
+.rp .rp-loans td, .rp .rp-loans th { padding: 6px 3px; }
 .rp .rp-loans td, .rp .rp-loans th { vertical-align: top; }
 .rp .rp-loans small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
-.rp .rp-loans td:nth-child(n+2), .rp .rp-loans th:nth-child(n+2) { text-align: right; white-space: nowrap; }
+.rp .rp-loans td:nth-child(n+2), .rp .rp-loans th:nth-child(n+2) { text-align: right; white-space: nowrap; font-size: 13px; }
+.rp .rp-loans th:nth-child(n+2) { white-space: normal; font-size: 12px; padding-left: 6px; }
 .rp .rp-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--green2); color: var(--green); font-size: 12px; font-style: normal; font-weight: 700; }
 .rp .rp-bad { color: var(--red); font-weight: 800; }
 .rp .rp-text { white-space: pre-wrap; font-size: 16px; }
