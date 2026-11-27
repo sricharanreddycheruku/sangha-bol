@@ -22,6 +22,8 @@ export function joinFinals(results: string[][]): string[] {
 
 const IDLE_CAP_MS = 8000;
 const HARD_MAX_MS = 30000;
+/** Quiet after the last words before the session ends; long enough for a slow speaker to pause between fields. */
+export const SILENCE_MS = 2500;
 
 /** Tap-to-talk recogniser. Simulated input goes through the same handler. */
 class SpeechIn {
@@ -49,9 +51,10 @@ class SpeechIn {
     r.interimResults = true;
     r.continuous = true;
     let finals: string[] = [];
-    const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(() => r.stop(), 1500); };
+    const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(() => r.stop(), SILENCE_MS); };
     let capTimer = () => {};
     r.onresult = (ev: any) => {
+      if (this.rec !== r) return;
       silence();
       capTimer();
       const done: string[][] = [];
@@ -64,10 +67,12 @@ class SpeechIn {
       finals = joinFinals(done);
     };
     r.onerror = (ev: any) => {
+      if (this.rec !== r) return;
       const map: Record<string, SpeechError> = { network: 'network', 'not-allowed': 'not-allowed', 'service-not-allowed': 'not-allowed', 'audio-capture': 'not-allowed', 'language-not-supported': 'unsupported', 'no-speech': 'no-speech' };
       this.fail(map[ev.error] ?? 'other');
     };
     r.onend = () => {
+      if (this.rec !== r) return;
       const l2 = this.l;
       this.cleanup();
       if (!l2) return;
@@ -122,19 +127,47 @@ export function voiceLang(lang: Lang): Lang {
 /** A little slower than normal speech, so a member can follow numbers. */
 export const SPEECH_RATE = 0.8;
 
-/** Speak in the chosen language; fall back to Hindi or English voice. Amounts are said as words. Returns the language used. */
-export function speak(texts: Record<Lang, string>, lang: Lang, useLang?: Lang, onStart?: () => void): Lang | null {
+let utterSeq = 0;
+
+/** True when nothing is being spoken or waiting to be spoken. */
+export function speechIdle(): boolean {
   const synth = window.speechSynthesis;
-  if (!synth) return null;
+  return !synth || (!synth.speaking && !synth.pending);
+}
+
+/**
+ * Speak in the chosen language; fall back to Hindi or English voice. Amounts are said as words. Returns the language used.
+ * onEnd runs once when this utterance finishes, or right away if there is nothing to speak with; an utterance replaced by a later one never calls it.
+ */
+export function speak(texts: Record<Lang, string>, lang: Lang, useLang?: Lang, onStart?: () => void, onEnd?: () => void): Lang | null {
+  const synth = window.speechSynthesis;
+  const seq = ++utterSeq;
+  const end = onEnd ? () => { if (seq === utterSeq) onEnd(); } : undefined;
+  if (!synth) { if (end) setTimeout(end, 0); return null; }
   const voices = synth.getVoices();
   const use = useLang ?? voiceLang(lang);
   synth.cancel();
-  const u = new SpeechSynthesisUtterance(spoken(texts[use], use));
+  const text = spoken(texts[use], use);
+  const u = new SpeechSynthesisUtterance(text);
   u.lang = LOCALE[use];
   const v = pickVoice(voices, use);
   if (v) u.voice = v;
   u.rate = SPEECH_RATE;
   if (onStart) u.onstart = onStart;
+  if (end) {
+    // some phones never report the end (voice list not loaded yet): after a time estimated from the text,
+    // keep checking while the phone still says it is speaking, and end once by 20 s at the latest
+    let fired = false;
+    const once = () => { if (!fired) { fired = true; end(); } };
+    u.onend = once; u.onerror = once;
+    const deadline = Date.now() + 20000;
+    const check = () => {
+      if (fired || seq !== utterSeq) return;
+      if (!speechIdle() && Date.now() < deadline) { setTimeout(check, 400); return; }
+      once();
+    };
+    setTimeout(check, Math.min(600 + 90 * text.length, 20000));
+  }
   synth.speak(u);
   return use;
 }

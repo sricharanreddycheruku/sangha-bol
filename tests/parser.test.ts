@@ -255,3 +255,15 @@ describe('review fixes', () => {
     for (const w of ['Kamalamma', 'కమలమ్మ', 'Sunitha', 'Lalitha', 'Anjali']) expect(matchName(w, names).best).toBeNull();
   });
 });
+
+describe('amount and months in one sentence', () => {
+  const cases: [string, number, number][] = [
+    ['loan 20000 12 months', 20000, 12],
+    ['I need a loan of 20000 for 12 months', 20000, 12],
+    ['naaku padi vela appu kavali padi nelalu', 10000, 10],
+    ['నాకు పది వేలు అప్పు కావాలి పది నెలలు', 10000, 10],
+    ['నాకు ఇరవై వేలు అప్పు కావాలి పన్నెండు నెలలు', 20000, 12],
+    ['मुझे बीस हज़ार लोन चाहिए बारह महीने', 20000, 12],
+  ];
+  for (const [say, amount, months] of cases) it(say, () => expect(parseLoanRequest(say)).toMatchObject({ amount, months }));
+});

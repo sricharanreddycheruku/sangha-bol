@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn } from '../src/speech';
+import { joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS } from '../src/speech';
 import { amountWords, spoken } from '../src/speechtest/numwords';
 import { say, shortfalls } from '../src/i18n';
 
@@ -177,5 +177,117 @@ describe('listening cap', () => {
     expect(rec.stop).not.toHaveBeenCalled();
     for (let t = 0; t < 3; t++) { heard(); vi.advanceTimersByTime(1000); }
     expect(rec.stop).toHaveBeenCalled();
+  });
+
+  it('waits 2.5 seconds of quiet after the last words', () => {
+    expect(SILENCE_MS).toBe(2500);
+    setup();
+    heard();
+    vi.advanceTimersByTime(2400);
+    expect(rec.stop).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(200);
+    expect(rec.stop).toHaveBeenCalled();
+  });
+
+  it('ignores events from a recogniser that was already stopped', () => {
+    const onResult = vi.fn();
+    vi.useFakeTimers();
+    class Rec { stop = vi.fn(); abort = vi.fn(); start = vi.fn(); constructor() { rec = this; } }
+    vi.stubGlobal('window', { webkitSpeechRecognition: Rec, setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), speechSynthesis: undefined });
+    speechIn.start('te', { onResult, onError() {}, onEnd() {} });
+    const old = rec;
+    speechIn.stop();
+    old.onresult({ results: [Object.assign([{ transcript: 'sare' }], { isFinal: true })] });
+    old.onend();
+    expect(onResult).not.toHaveBeenCalled();
+  });
+});
+
+describe('speech end hook', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const texts = { te: 'a', hi: 'a', en: 'a' };
+  const stub = (voices: { lang: string }[]) => {
+    const made: any[] = [];
+    const synth = { getVoices: () => voices, cancel: vi.fn(), speak: (u: any) => made.push(u), speaking: false, pending: false };
+    vi.stubGlobal('window', { speechSynthesis: synth });
+    vi.stubGlobal('SpeechSynthesisUtterance', class { lang = ''; rate = 1; constructor(public text: string) {} });
+    return { made, synth };
+  };
+
+  it('calls onEnd when the utterance finishes, not before', () => {
+    const { made } = stub([{ lang: 'en-US' }]);
+    const end = vi.fn();
+    speak(texts, 'en', undefined, undefined, end);
+    expect(end).not.toHaveBeenCalled();
+    made[0].onend();
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('an utterance replaced by a later one never calls its onEnd', () => {
+    const { made } = stub([{ lang: 'en-US' }]);
+    const first = vi.fn(); const second = vi.fn();
+    speak(texts, 'en', undefined, undefined, first);
+    speak(texts, 'en', undefined, undefined, second);
+    made[0].onerror({ error: 'interrupted' });
+    expect(first).not.toHaveBeenCalled();
+    made[1].onend();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no voice list it still waits for the utterance, then ends once by the timer', () => {
+    vi.useFakeTimers();
+    const { made } = stub([]);
+    const end = vi.fn();
+    speak(texts, 'en', undefined, undefined, end);
+    vi.advanceTimersByTime(5);
+    expect(end).not.toHaveBeenCalled();
+    expect(typeof made[0].onend).toBe('function');
+    vi.advanceTimersByTime(1000);
+    expect(end).toHaveBeenCalledTimes(1);
+    made[0].onend();
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('a slow voice still speaking past the estimate is not cut short by the timer', () => {
+    vi.useFakeTimers();
+    const { made, synth } = stub([{ lang: 'en-US' }]);
+    const end = vi.fn();
+    speak(texts, 'en', undefined, undefined, end);
+    synth.speaking = true;
+    vi.advanceTimersByTime(3000);
+    expect(end).not.toHaveBeenCalled();
+    synth.speaking = false;
+    made[0].onend();
+    expect(end).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(25000);
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('if the phone never stops saying it is speaking, the timer ends once by 20 s', () => {
+    vi.useFakeTimers();
+    const { synth } = stub([]);
+    const end = vi.fn();
+    speak(texts, 'en', undefined, undefined, end);
+    synth.speaking = true;
+    vi.advanceTimersByTime(19000);
+    expect(end).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2000);
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('without any speech synthesis it ends right away', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', {});
+    const end = vi.fn();
+    speak(texts, 'en', undefined, undefined, end);
+    vi.advanceTimersByTime(5);
+    expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('idle means nothing speaking or queued', () => {
+    const { synth } = stub([{ lang: 'en-US' }]);
+    expect(speechIdle()).toBe(true);
+    synth.speaking = true;
+    expect(speechIdle()).toBe(false);
   });
 });
