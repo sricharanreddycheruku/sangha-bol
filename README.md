@@ -22,7 +22,7 @@ that cannot be changed quietly. Telugu first, with Hindi and English.
 
     docker compose up --build
 
-Open http://localhost:8080. No keys, no accounts, no setup. Without Docker
+Open http://localhost:8080. No keys needed, no accounts, no setup (the Sarvam voice is optional, see below). Without Docker
 (Node 20 or newer):
 
     npm ci && npm run build && PORT=8080 node server.mjs
@@ -38,7 +38,7 @@ sample members (not real people). Full steps with button labels are in
 [docs/DEMO.md](docs/DEMO.md).
 
 1. Open the app. Tap **English** at the top if you do not read Telugu.
-2. Tap **Settings > Demo tools > Play sample meeting** (or open
+2. Tap **Settings > Demo and help > Play sample meeting** (or open
    `http://localhost:8080/?play&lang=en`). About a minute, no microphone and no sound:
    roll call, turns with a short-payment read-back and a spoken correction, a
    loan to Venkayamma, close with a cash withdrawal of Rs 4,850, then Records.
@@ -49,7 +49,7 @@ sample members (not real people). Full steps with button labels are in
 3. In **Records**, tap **Bhavani** under Passbook and copy her "Latest receipt"
    code. Go back, type it under **Check my receipt** and press **check**. It
    matches.
-4. Home > **Settings > Demo tools > Edit one saved amount by hand**. This edits
+4. Home > **Settings > Demo and help**, tick **Show demo tools**, then **Edit one saved amount by hand**. This edits
    the last saved turn (Bhavani's) behind the app's back. The red banner
    "Records changed outside a meeting" shows on every screen. Check her code
    again: "This entry was changed after the meeting. Do not trust this record."
@@ -150,7 +150,7 @@ Around that flow:
 - **Sample-data banner.** While the sample group is loaded, a purple note at the
   top of every screen says "Sample group, not real data" with a button to start
   your own group (it asks first).
-- **Play sample meeting** (Home > Settings > Demo tools, `?play`): the whole
+- **Play sample meeting** (Home > Settings > Demo and help, `?play`): the whole
   meeting above on the sample group, silent, with no microphone. Your own books
   are set aside while it plays and put back when you tap the green bar, or the next
   time the app opens if the page was closed in the middle.
@@ -223,7 +223,7 @@ Check it yourself:
 2. Records > "Check my receipt": type the code (capitals or not, with or
    without the dash) and press the check button. The app shows the member, the
    date, her amounts and whether the records are intact.
-3. Home > Settings > Demo tools > "Edit one saved amount by hand" changes one
+3. Home > Settings > Demo and help, with "Show demo tools" ticked, then "Edit one saved amount by hand" changes one
    saved amount (the last turn) behind the app's back. Check that member's code
    again: the app says the entry was changed after the meeting. Earlier members'
    codes still match but carry a warning that the records changed elsewhere.
@@ -256,12 +256,12 @@ are the copies that survive.
 
 | Part | What it needs | Cost |
 |---|---|---|
-| Speech in (te-IN, hi-IN, en-IN) | The Web Speech API in Chrome or Edge. By default the browser sends the audio to its recognition service, so Telugu recognition needs a network connection. We do not claim offline Telugu recognition. | Rs 0, no key |
-| Speech out | The browser's `speechSynthesis` voice for the language. Many phones have no Telugu voice. | Rs 0 |
+| Speech in (te-IN, hi-IN, en-IN) | The Web Speech API in Chrome or Edge. By default the browser sends the audio to its recognition service, so Telugu recognition needs a network connection. We do not claim offline Telugu recognition. Optional: with `SARVAM_API_KEY` set on the server, the mic records and our server sends the audio to Sarvam Saaras (also online). | Rs 0, no key; Sarvam is paid per use |
+| Speech out | The browser's `speechSynthesis` voice for the language. Many phones have no Telugu voice. Optional: with the server key, the read-back is a Sarvam Bulbul voice; without it, recorded clips of the fixed prompts are used if `public/voice/` has them. | Rs 0; Sarvam optional |
 | Microphone | The page must be on `https` or `localhost`, and the member must allow the mic. | Rs 0 |
 | Keypad and typed box | Nothing. Works fully offline. | Rs 0 |
 | Records | IndexedDB on the phone only. No server database, no account. | Rs 0 |
-| Understanding the words | A plain parser in the page. No server-side AI, no API key. | Rs 0 |
+| Understanding the words | A plain parser in the page. Optional: with the server key, a sentence the parser cannot read on a member's turn is sent once to the Sarvam chat model; see below. | Rs 0 without the key |
 | Opening the app with no signal | The service worker keeps the page after the first visit. | Rs 0 |
 
 ## If it stops working
@@ -272,7 +272,8 @@ are the copies that survive.
 | The phone is offline | An amber "No internet. Records are safe on this phone" badge. Everything except voice input keeps working. A CSV send waits and is offered again when the signal comes back. |
 | Microphone blocked | Banner, keypad and typed box. The same parser reads typed words. |
 | The page is on plain `http` at an address other than `localhost` | The app does not open the keypad. It shows a message in all three languages asking for an `https` address or `localhost`, because the record lock (SHA-256) is not available there. |
-| Browser has no speech recognition (for example Firefox) | Banner, keypad and typed box from the start. |
+| Browser has no speech recognition (for example Firefox), or it hears Telugu or Hindi as English letters (seen on Edge) | Banner, keypad and typed box. The English-letter words are never parsed as money. With the Sarvam key on the server the mic uses Sarvam instead, in the app's language. |
+| Sarvam is set up but fails or is slow | That read-back or listen falls back to the browser voice or recogniser at once, and Sarvam is skipped for a minute. |
 | No voice for the group's language | A banner offers the Hindi or English voice (the choice is remembered). The read-back is always printed on screen as text, with the amounts in large numbers. |
 | The words are not understood | The app says "again" and asks once more. After two misses the keypad opens. The typed box is always there. |
 | Phone storage is full | A red banner asks you to send the file now. |
@@ -282,15 +283,32 @@ What is not built: no sync between phones, no bank or LokOS link.
 ## Languages, privacy and money rules
 
 - **Speech in:** the browser's Web Speech API (`te-IN`, `hi-IN`, `en-IN`).
-  Recognition works best in Chrome or Edge; Chrome on Android is the target.
+  Recognition works best in Chrome; Chrome on Android is the target.
 - **Speech out:** the browser's `speechSynthesis`, with a Hindi or English voice
   if the device has no Telugu voice.
 - **Understanding:** a plain parser in `src/parser.ts`. One word table covers
   Telugu script, Telugu typed in English letters, Hindi and English. The same
-  words always give the same result. No AI service is called.
+  words always give the same result. Without the Sarvam key no AI service is called.
+- **Optional Sarvam voice:** set `SARVAM_API_KEY` on the server (a Render
+  environment variable, or `SARVAM_API_KEY=... node server.mjs`). The key stays
+  on the server; the page calls `/api/tts`, `/api/stt` and `/api/parse` on its own
+  server, which add the key and call Sarvam. Read-back uses Bulbul v3 (voice
+  `priya` by default, others in Settings), the mic uses Saaras v4 in the app's
+  language, with member names sent as key terms. Without the key the app uses the
+  browser voice and works fully, and `docker compose up` needs no key.
+- **AI backup:** only when the parser finds no amount, command or correction in
+  a turn sentence, the text, the four field names and the member list go to the
+  Sarvam chat model with a strict JSON instruction. The server and the page both
+  check the answer (known fields only, whole rupees 0 to 200000, names from the
+  list), and the page keeps an amount only if that number is in what was said
+  and a name only if the name matcher finds her in it. The result is read back
+  and waits for "yes" like any other sentence; the saved entry is marked
+  `via: "ai"`. Money is never saved from AI output without that step.
 - **Privacy:** all data stays on the device in IndexedDB. There is no server
-  database, no account, no key and no network call for the data. The only
-  server is a tiny static file server.
+  database and no account. Without the Sarvam key the only server is a tiny
+  static file server. With it, spoken audio, read-back text and unread turn
+  sentences (with member names) pass through our server to Sarvam; the server
+  keeps none of it and logs none of it.
 - **Money rules** (`src/ledger.ts`): monthly interest = loan still owed x
   monthly rate (1 percent in the sample group), rounded to the nearest rupee.
   A new loan's monthly instalment = amount / months, rounded to Rs 10, and never
@@ -314,12 +332,16 @@ defaults to 8080. The compose file restarts the container if it stops and checks
 `/healthz`, which answers `ok` while the server is up. Port 8080 busy?
 `PORT=9090 docker compose up --build`.
 
+Sarvam voice (optional): `SARVAM_API_KEY=your_key PORT=8080 node server.mjs`.
+`/api/caps` then answers `{"sarvam":true}`. Recorded clips of the fixed prompts:
+`SARVAM_API_KEY=your_key node scripts/voice-clips.mjs` writes `public/voice/`.
+
 ## Tests
 
     npm test
 
-Vitest, 243 tests in 20 files (27 Nov 2026): the receipts and tamper
-cases above, the parser, the 658-phrase corpus, the speech-test logic, the
+Vitest, 313 tests in 23 files (27 Nov 2026): the receipts and tamper
+cases above, the parser, the 705-phrase corpus, the speech-test logic, the
 read-back text, the ledger maths, the reports and the static server. Numbers and
 the exact re-run commands are in [docs/EVAL.md](docs/EVAL.md).
 `.github/workflows/ci.yml` runs `npm ci`, `npx tsc --noEmit`, `npx vitest run`,
@@ -357,7 +379,7 @@ major version upgrades, left for after this round.
   121 phrases that appear in no other set, 90.1% and then 93.4%. Misses left:
   "kantu" is not known as an instalment, and some Hindi and romanised commands.
   The first held-out set (181 phrases, first run 75.3%) is now dev data because
-  51 of its phrases also occur in the corpus. The 658-phrase corpus is a
+  51 of its phrases also occur in the corpus. The 705-phrase corpus is a
   regression guard, not an accuracy score. See [docs/EVAL.md](docs/EVAL.md).
 - One device holds the group. There is no sync between phones.
 - To change the members or rates, make a new group (Settings > New group).
