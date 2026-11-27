@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry, Group } from '../src/ledger';
-import { meetingStats, trialLine } from '../src/reports/trial';
+import { meetingStats, summarizeTrials, trialLine } from '../src/reports/trial';
 
 const g: Group = {
   name: 'Test', lang: 'en', savingsAmount: 100, rate: 0.01, absenceFine: 0,
@@ -71,5 +71,30 @@ describe('trialLine', () => {
   it('marks the sample group', () => {
     const s = meetingStats({ ...g, sample: true }, build(), 'm2')!;
     expect(trialLine(s, 'en').startsWith('Meeting 2 (sample): ')).toBe(true);
+  });
+});
+
+describe('summarizeTrials', () => {
+  const closed = () => [...build(), e('m2', 300, { type: 'close', values: {} })];
+  it('is all zero for no backups', () => {
+    expect(summarizeTrials([])).toEqual({
+      backups: 0, meetings: 0, skipped: [], minutes: 0, entries: 0, voice: 0, keypad: 0, typed: 0,
+      voicePct: 0, corrections: 0, secondGuess: 0, medianSecs: null, rows: [],
+    });
+  });
+  it('skips the sample group and unclosed meetings, with the reason', () => {
+    const s = summarizeTrials([{ group: { ...g, sample: true }, log: closed() }, { group: g, log: closed() }]);
+    expect(s.skipped).toEqual([
+      { backup: 1, number: 1, reason: 'sample' }, { backup: 1, number: 2, reason: 'sample' },
+      { backup: 2, number: 1, reason: 'unclosed' },
+    ]);
+    expect(s.rows.map((r) => [r.backup, r.number])).toEqual([[2, 2]]);
+  });
+  it('adds up the counted meetings and takes the median over all turns', () => {
+    const s = summarizeTrials([{ group: g, log: closed() }, { group: g, log: closed() }]);
+    expect(s).toMatchObject({
+      backups: 2, meetings: 2, minutes: 10, entries: 16, voice: 8, keypad: 4, typed: 4, voicePct: 50,
+      corrections: 2, secondGuess: 2, medianSecs: 45,
+    });
   });
 });

@@ -35,6 +35,12 @@ function median(a: number[]): number | null {
   return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
 }
 
+/** Seconds between one saved member turn and the next, for the entries of one meeting. */
+function turnGaps(mine: Entry[]): number[] {
+  const turns = mine.filter((e) => e.type === 'turn' && !e.corrects);
+  return turns.slice(1).map((e, i) => (ms(e) - ms(turns[i])) / 1000);
+}
+
 /** How one meeting went, worked out from its log entries only. null when the meeting is not in the log. */
 export function meetingStats(group: Group, log: Entry[], meetingId: string): MeetingStats | null {
   const starts = log.filter((e) => e.type === 'start');
@@ -48,8 +54,7 @@ export function meetingStats(group: Group, log: Entry[], meetingId: string): Mee
   const keypad = acts.filter((e) => e.mode === 'keypad').length;
   const typed = acts.filter((e) => e.mode !== 'keypad' && isText(e)).length;
   const voice = acts.length - keypad - typed;
-  const turns = mine.filter((e) => e.type === 'turn' && !e.corrects);
-  const gaps = turns.slice(1).map((e, i) => (ms(e) - ms(turns[i])) / 1000);
+  const gaps = turnGaps(mine);
   const M = replay(group, log).meetings.find((x) => x.id === meetingId);
   return {
     number: starts.indexOf(start) + 1,
@@ -79,4 +84,73 @@ export function trialLine(s: MeetingStats, lang: Lang): string {
   if (s.medianSecs !== null) parts.push(`${rt('tMedian', lang)} ${s.medianSecs} ${rt('tSecPer', lang)}`);
   const sample = s.sample ? ` (${rt('tSample', lang)})` : '';
   return `${rt('tMeeting', lang)} ${s.number}${sample}: ${parts.join(', ')}`;
+}
+
+export interface TrialRow extends MeetingStats {
+  /** 1 for the first backup passed in */
+  backup: number;
+}
+
+export interface TrialSkip {
+  backup: number;
+  number: number;
+  reason: 'sample' | 'unclosed';
+}
+
+export interface TrialSummary {
+  backups: number;
+  meetings: number;
+  skipped: TrialSkip[];
+  minutes: number;
+  entries: number;
+  voice: number;
+  keypad: number;
+  typed: number;
+  voicePct: number;
+  corrections: number;
+  secondGuess: number;
+  /** median over every turn gap of every counted meeting; null with no gaps */
+  medianSecs: number | null;
+  rows: TrialRow[];
+}
+
+/**
+ * Adds up the closed, non-sample meetings of several backups (each already read by parseBackup).
+ * Meetings that are left out are listed in skipped with the reason, never dropped silently.
+ */
+export function summarizeTrials(backups: { group: Group; log: Entry[] }[]): TrialSummary {
+  const rows: TrialRow[] = [];
+  const skipped: TrialSkip[] = [];
+  const gaps: number[] = [];
+  backups.forEach(({ group, log }, i) => {
+    for (const start of log.filter((e) => e.type === 'start')) {
+      const s = meetingStats(group, log, start.meetingId)!;
+      if (s.sample || !s.closed) {
+        skipped.push({ backup: i + 1, number: s.number, reason: s.sample ? 'sample' : 'unclosed' });
+        continue;
+      }
+      rows.push({ backup: i + 1, ...s });
+      gaps.push(...turnGaps(log.filter((e) => e.meetingId === start.meetingId)));
+    }
+  });
+  const sum = (k: 'minutes' | 'entries' | 'voice' | 'keypad' | 'typed' | 'corrections' | 'secondGuess') =>
+    rows.reduce((a, r) => a + r[k], 0);
+  const entries = sum('entries');
+  const voice = sum('voice');
+  const m = median(gaps);
+  return {
+    backups: backups.length,
+    meetings: rows.length,
+    skipped,
+    minutes: sum('minutes'),
+    entries,
+    voice,
+    keypad: sum('keypad'),
+    typed: sum('typed'),
+    voicePct: entries ? Math.round((voice / entries) * 100) : 0,
+    corrections: sum('corrections'),
+    secondGuess: sum('secondGuess'),
+    medianSecs: m === null ? null : Math.round(m),
+    rows,
+  };
 }
