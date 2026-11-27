@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeSync, verifyBackup } from '../sync.mjs';
@@ -114,5 +115,104 @@ describe('sync server', () => {
     expect((await put('private04', { token: TOKEN, backup: { group, log: [] } })).status).toBe(200);
     for (let i = 0; i < 5; i++) expect((await get('private04', TOKEN, '', '999999')).status).toBe(403);
     expect((await get('private04', TOKEN, '', '999999')).status).toBe(429);
+  });
+
+  it('rejects malformed and deeply nested JSON without breaking later requests', async () => {
+    for (const body of ['{', 'null', '[]', '{"token":4}', '{"__proto__":{"admin":true}}']) {
+      const r = await fetch(base + 'hostile01', { method: 'PUT', body });
+      expect(r.status).toBe(400);
+    }
+    let nested = {};
+    for (let i = 0; i < 40; i++) nested = { child: nested };
+    expect((await put('hostile01', { token: TOKEN, backup: { group, log: [], nested } })).status).toBe(422);
+    expect((await get('group0001', TOKEN)).status).toBe(200);
+  });
+
+  it('responds 413 to a chunked oversized body without resetting the connection', async () => {
+    const status = await new Promise((done, fail) => {
+      const req = request(base + 'hostile02', { method: 'PUT', headers: { 'Transfer-Encoding': 'chunked' } }, (r) => { r.resume(); r.on('end', () => done(r.statusCode)); });
+      req.on('error', fail);
+      req.write('x'.repeat(40 * 1024)); req.end('x'.repeat(40 * 1024));
+    });
+    expect(status).toBe(413);
+  });
+
+  it('rejects hostile values, duplicate ids and unknown members even when correctly hashed', async () => {
+    const start = (await books(1))[0];
+    const turn = (await books(2))[1];
+    for (const change of [{ member: 'stranger' }, { id: start.id }, { values: { ...turn.values, savings: -1 } }, { mode: 'delete' }, { corrects: 'missing' }]) {
+      // Use only the entry body when sealing, as the app does.
+      const { seq, hash, prevHash, ...body } = { ...turn, ...change };
+      const log = [start, await seal([start], body)];
+      expect((await put('hostile03', { token: TOKEN, backup: { group, log } })).status).toBe(422);
+    }
+    const poisoned = { ...group, members: [{ ...group.members[0], id: '__proto__' }] };
+    expect((await put('hostile03', { token: TOKEN, backup: { group: poisoned, log: [] } })).status).toBe(422);
+    expect((await put('hostile03', { token: TOKEN, backup: { group: { ...group, members: [...group.members, ...group.members] }, log: [] } })).status).toBe(422);
+  });
+
+  it('never changes group setup underneath an existing group, including empty books', async () => {
+    expect((await put('setup0001', { token: TOKEN, backup: { group, log: [] } })).status).toBe(200);
+    expect((await put('setup0001', { token: TOKEN, backup: { group: { ...group, name: 'Changed' }, log: [] } })).status).toBe(422);
+    expect((await put('setup0001', { token: TOKEN, backup: { group: { ...group, lang: 'hi' }, log: [] } })).status).toBe(200);
+  });
+
+  it('serializes simultaneous forks, so only one can replace a common prefix', async () => {
+    const log = await books(2);
+    const { seq, hash, prevHash, ...body } = log[1];
+    const fork = [log[0], await seal([log[0]], { ...body, id: 'fork', values: { ...body.values, savings: 200 } })];
+    await put('racing001', { token: TOKEN, backup: { group, log: log.slice(0, 1) } });
+    const responses = await Promise.all([log, fork].map((l) => put('racing001', { token: TOKEN, backup: { group, log: l } })));
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+    const stored = (await (await get('racing001', TOKEN)).json()).backup;
+    expect(verifyBackup(stored)).toBe(true);
+    expect(stored.log).toHaveLength(2);
+  });
+
+  it('keeps books and hashed credentials across a server restart, including a large log', async () => {
+    const log = await books(3000);
+    const largeDir = mkdtempSync(join(tmpdir(), 'sync-large-'));
+    let s;
+    const open = async () => {
+      const sync = makeSync({ dir: largeDir });
+      s = createServer((req, res) => sync(req, res, new URL(req.url, 'http://x').pathname));
+      await new Promise((r) => s.listen(0, '127.0.0.1', r));
+      return `http://127.0.0.1:${s.address().port}/api/sync/large0001`;
+    };
+    try {
+      let u = await open();
+      const payload = JSON.stringify({ token: TOKEN, code: CODE, backup: { group, log } });
+      expect((await fetch(u, { method: 'PUT', body: payload })).status).toBe(200);
+      await new Promise((r) => s.close(r));
+      u = await open();
+      const r = await fetch(u + '?token=' + TOKEN, { headers: { 'X-Group-Code': CODE } });
+      const data = await r.json();
+      expect(data.count).toBe(3000);
+      expect(data.backup.log).toEqual(log);
+      expect(verifyBackup(data.backup)).toBe(true);
+      expect((await fetch(u + '?token=' + TOKEN, { headers: { 'X-Group-Code': '000000' } })).status).toBe(403);
+      expect((await fetch(u, { method: 'PUT', body: payload })).status).toBe(200);
+    } finally { if (s?.listening) await new Promise((r) => s.close(r)); rmSync(largeDir, { recursive: true, force: true }); }
+  }, 20000);
+
+  it('does not overwrite an unreadable stored record as a new group', async () => {
+    writeFileSync(join(dir, 'corrupt01.json'), '{');
+    expect((await put('corrupt01', { token: TOKEN, backup: { group, log: [] } })).status).toBe(500);
+    expect(readFileSync(join(dir, 'corrupt01.json'), 'utf8')).toBe('{');
+  });
+
+  it('bounds concurrent new groups and ignores forged forwarding headers for rate limits', async () => {
+    const isolated = mkdtempSync(join(tmpdir(), 'sync-limits-'));
+    const sync = makeSync({ dir: isolated, maxGroups: 1, perMinute: 4 });
+    const s = createServer((req, res) => sync(req, res, new URL(req.url, 'http://x').pathname));
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    const u = `http://127.0.0.1:${s.address().port}/api/sync/`;
+    try {
+      const responses = await Promise.all(['capacity1', 'capacity2'].map((id) => fetch(u + id, { method: 'PUT', body: JSON.stringify({ token: TOKEN, code: CODE, backup: { group, log: [] } }) })));
+      expect(responses.map((r) => r.status).sort()).toEqual([200, 507]);
+      const statuses = [];
+      for (let i = 0; i < 3; i++) statuses.push((await fetch(u + 'capacity3', { headers: { 'X-Forwarded-For': `10.0.0.${i}` } })).status);
+      expect(statuses).toEqual([404, 404, 429]);
+    } finally { await new Promise((r) => s.close(r)); rmSync(isolated, { recursive: true, force: true }); }
   });
 });

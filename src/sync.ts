@@ -1,6 +1,6 @@
 // Live sync of one group's books with other devices through the app's own server (sync.mjs).
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
-import { GENESIS, seal } from './chain';
+import { GENESIS, groupDigest, seal, verifyBooks } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
 import { loadAll, putKV, delKV, adoptBooks } from './store';
 import { getKV } from './app/prefs';
@@ -58,9 +58,12 @@ export async function disableSync() { await delKV(KEY); setStatus('off', false);
 
 /**
  * What to do with the server's copy. Pure, so it is tested without a server.
- * same: nothing. push: the server is behind, send ours. adopt: take theirs (lost: some of our entries were set aside).
+ * Entries keep their ids across resealing, so retrying an offline suffix never counts it twice.
+ * Concurrent turns for one member are linked as corrections, with a review notice on the chip.
  */
 export async function plan(local: Books, server: Books): Promise<{ act: 'same' | 'push' | 'adopt'; books?: Books; lost?: boolean }> {
+  if (!(await verifyBooks(local.group, local.log)).ok || !(await verifyBooks(server.group, server.log)).ok
+    || await groupDigest(local.group) !== await groupDigest(server.group)) throw new Error('books do not verify');
   const a = local.log, b = server.log;
   let k = 0;
   while (k < a.length && k < b.length && a[k].hash === b[k].hash) k++;
@@ -68,19 +71,35 @@ export async function plan(local: Books, server: Books): Promise<{ act: 'same' |
   if (k === b.length) return { act: 'push' };
   const group = { ...server.group, lang: local.group.lang };
   if (k === a.length) return { act: 'adopt', books: { group, log: b } };
-  // both sides added entries: put ours after theirs when they do not touch the same thing
-  const theirs = b.slice(k), ours = a.slice(k);
+  const ours = a.slice(k);
   const closed = new Set(b.filter((e) => e.type === 'close').map((e) => e.meetingId));
-  const clash = (e: Entry) => e.type === 'start' || closed.has(e.meetingId)
-    || theirs.some((t) => (t.type === e.type && t.member === e.member && t.meetingId === e.meetingId) || (e.corrects !== null && t.corrects === e.corrects));
-  if (ours.some(clash)) return { act: 'adopt', books: { group, log: b }, lost: true };
   const log = b.slice();
+  const ids = new Map(b.map((e) => [e.id, e]));
+  const turns = new Map(b.filter((e) => e.type === 'turn').map((e) => [`${e.meetingId}/${e.member}`, e]));
+  let review = false;
   for (const e of ours) {
+    const existing = ids.get(e.id);
+    if (existing) {
+      // A resealed copy may have gained a correction link, but its recorded values must still agree.
+      if (JSON.stringify([existing.meetingId, existing.type, existing.member, existing.values, existing.time])
+        !== JSON.stringify([e.meetingId, e.type, e.member, e.values, e.time])) throw new Error('entry id collision');
+      continue;
+    }
     const { hash: _h, prevHash: _p, seq: _s, ...body } = e;
-    log.push(await seal(log, body));
+    const previous = turns.get(`${e.meetingId}/${e.member}`);
+    if (e.type === 'turn' && previous && body.corrects !== previous.id) {
+      body.corrects = previous.id;
+      review = true;
+    }
+    if (closed.has(e.meetingId)) review = true;
+    // A repeated start for the same meeting cannot reset the replay's meeting view.
+    if (e.type === 'start' && log.some((t) => t.type === 'start' && t.meetingId === e.meetingId)) throw new Error('meeting id collision');
+    const added = await seal(log, body);
+    log.push(added); ids.set(e.id, added);
+    if (e.type === 'turn') turns.set(`${e.meetingId}/${e.member}`, added);
   }
-  try { replay(group, log); } catch { return { act: 'adopt', books: { group, log: b }, lost: true }; }
-  return { act: 'push', books: { group, log } };
+  replay(group, log);
+  return { act: log.length === b.length ? 'adopt' : 'push', books: { group, log }, lost: review };
 }
 
 export interface Engine { nudge(): void; stop(): void }
@@ -90,53 +109,56 @@ export interface Engine { nudge(): void; stop(): void }
  * run: runs a change in the app's save queue. reload: re-reads the books after they were replaced. paused: sample meeting on.
  */
 export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; reload(): Promise<void>; paused(): boolean }): Engine {
-  let busy = false, timer: ReturnType<typeof setTimeout> | null = null;
+  let busy = false, stopped = false, timer: ReturnType<typeof setTimeout> | null = null;
+  const active = async (c: SyncCfg) => !stopped && !o.paused() && JSON.stringify(await getSync()) === JSON.stringify(c);
 
-  const adopt = (base: string, books: Books) => o.run(async () => {
-    const d = await loadAll();
-    if (headOf(d.log) !== base) return; // something was saved meanwhile; the next round sees it
-    await adoptBooks(books.group, books.log);
+  const adopt = (c: SyncCfg, base: string, books: Books) => o.run(async () => {
+    if (!(await active(c))) return;
+    if (!(await adoptBooks(books.group, books.log, base))) return;
     await o.reload();
   });
 
   const settle = async (c: SyncCfg, local: Books, server: Books) => {
     const p = await plan(local, server);
     if (p.lost) setStatus(status, true);
-    if (p.act === 'adopt') { await adopt(headOf(local.log), p.books!); setStatus('synced'); return; }
+    if (!(await active(c))) return;
+    if (p.act === 'adopt') { await adopt(c, headOf(local.log), p.books!); setStatus('synced'); return; }
     if (p.act === 'same') { setStatus('synced'); return; }
     const send = p.books ?? local;
     const r = await put(c, send);
     if (r.status === 409) return; // the other device pushed first; the next round merges again
     if (!r.ok) { setStatus('offline'); return; }
-    if (p.books) await adopt(headOf(local.log), p.books);
+    if (!(await active(c))) return;
+    if (p.books) await adopt(c, headOf(local.log), p.books);
     setStatus('synced');
   };
 
   const tick = async () => {
-    if (busy || o.paused()) return;
-    const c = await getSync();
-    if (!c) { setStatus('off', false); return; }
+    if (busy || stopped || o.paused()) return;
     busy = true;
     try {
+      const c = await getSync();
+      if (!c) { setStatus('off', false); return; }
       const d = await loadAll();
       if (!d.group) return;
       const local = { group: d.group, log: d.log };
       const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code ?? '' } });
-      if (r.status === 404) { setStatus('syncing'); const p = await put(c, local); setStatus(p.ok ? 'synced' : 'offline'); return; }
+      if (!(await active(c))) return;
+      if (r.status === 404) { setStatus('syncing'); const p = await put(c, local); if (await active(c)) setStatus(p.ok ? 'synced' : 'offline'); return; }
       if (!r.ok) { setStatus('offline'); return; }
       const j = await r.json();
       if (j.head === headOf(d.log)) { setStatus('synced'); return; }
       setStatus('syncing');
       const server = await parseBackup(JSON.stringify(j.backup));
       await settle(c, local, server);
-    } catch { setStatus('offline'); } finally { busy = false; }
+    } catch { if (!stopped) setStatus('offline'); } finally { busy = false; }
   };
 
   const every = setInterval(tick, 2000);
   tick();
   return {
     nudge() { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; tick(); }, 500); },
-    stop() { clearInterval(every); if (timer) clearTimeout(timer); },
+    stop() { stopped = true; clearInterval(every); if (timer) clearTimeout(timer); },
   };
 }
 

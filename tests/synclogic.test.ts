@@ -1,6 +1,8 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { seal, verifyChain } from '../src/chain';
-import type { Entry } from '../src/ledger';
+import { replay, type Entry } from '../src/ledger';
+import { adoptBooks, appendLog, loadAll, replaceAll } from '../src/store';
 import { sampleGroup } from '../src/sample';
 import { plan, readCode } from '../src/sync';
 
@@ -46,21 +48,71 @@ describe('sync plan', async () => {
     expect((await verifyChain(p.books!.log)).ok).toBe(true);
   });
 
-  it('both wrote the same member: keep the server copy and say so', async () => {
-    const theirs = await grow(base, body('turn', a.id, { savings: 100 }));
-    const mine = await grow(base, body('turn', a.id, { savings: 300 }));
+  it('both wrote the same member: keep both as a correction and ask for review', async () => {
+    const theirs = await grow(base, body('turn', a.id, { savings: 100, principal: 0, interest: 0, fine: 0 }));
+    const mine = await grow(base, body('turn', a.id, { savings: 300, principal: 0, interest: 0, fine: 0 }));
     const p = await plan({ group: g, log: mine }, { group: g, log: theirs });
-    expect(p.act).toBe('adopt');
+    expect(p.act).toBe('push');
     expect(p.lost).toBe(true);
-    expect(p.books!.log).toBe(theirs);
+    expect(p.books!.log.slice(0, theirs.length)).toEqual(theirs);
+    expect(p.books!.log.at(-1)!.id).toBe(mine.at(-1)!.id);
+    expect(p.books!.log.at(-1)!.corrects).toBe(theirs.at(-1)!.id);
+    expect(replay(g, p.books!.log).meetings[0].totals.savings).toBe(300);
+    expect(replay(g, p.books!.log).members[a.id].savingsTotal).toBe(a.openingSavings + 300);
+    expect((await verifyChain(p.books!.log)).ok).toBe(true);
   });
 
-  it('meeting closed on the other device: ours is not added after the close', async () => {
+  it('meeting closed on the other device: preserve the offline entry and ask for review', async () => {
     const theirs = await grow(base, body('close', null));
     const mine = await grow(base, body('turn', b.id, { savings: 200 }));
     const p = await plan({ group: g, log: mine }, { group: g, log: theirs });
-    expect(p.act).toBe('adopt');
+    expect(p.act).toBe('push');
     expect(p.lost).toBe(true);
+    expect(p.books!.log.slice(0, theirs.length)).toEqual(theirs);
+    expect(p.books!.log.at(-1)!.id).toBe(mine.at(-1)!.id);
+    expect((await verifyChain(p.books!.log)).ok).toBe(true);
+  });
+
+  it('retrying a resealed offline suffix keeps every id exactly once', async () => {
+    const mine = await grow(base, body('turn', a.id, { savings: 100 }));
+    const theirs = await grow(base, body('turn', b.id, { savings: 200 }));
+    const merged = (await plan({ group: g, log: mine }, { group: g, log: theirs })).books!;
+    const retry = await plan({ group: g, log: mine }, merged);
+    expect(retry.act).toBe('adopt');
+    expect(retry.books!.log).toEqual(merged.log);
+    const extra = await grow(mine, body('attendance', a.id, { status: 'absent' }));
+    const again = (await plan({ group: g, log: extra }, merged)).books!;
+    expect(again.log).toHaveLength(base.length + 3);
+    expect(new Set(again.log.map((e) => e.id)).size).toBe(again.log.length);
+    expect((await verifyChain(again.log)).ok).toBe(true);
+  });
+
+  it('concurrent corrections undo the latest effective amount once', async () => {
+    const vals = (savings: number) => ({ savings, principal: 0, interest: 0, fine: 0 });
+    const saved = await grow(base, body('turn', a.id, vals(100)));
+    const mine = await grow(saved, body('turn', a.id, vals(200), saved.at(-1)!.id));
+    const theirs = await grow(saved, body('turn', a.id, vals(300), saved.at(-1)!.id));
+    const merged = (await plan({ group: g, log: mine }, { group: g, log: theirs })).books!;
+    expect(merged.log).toHaveLength(saved.length + 2);
+    expect(replay(g, merged.log).members[a.id].savingsTotal).toBe(a.openingSavings + 200);
+    expect(replay(g, merged.log).meetings[0].totals.savings).toBe(200);
+    expect((await verifyChain(merged.log)).ok).toBe(true);
+  });
+
+  it('refuses to reseal tampered entries or to mix different group setups', async () => {
+    const mine = await grow(base, body('turn', a.id, { savings: 100 }));
+    mine.at(-1)!.values.savings = 900;
+    await expect(plan({ group: g, log: mine }, { group: g, log: base })).rejects.toThrow();
+    await expect(plan({ group: { ...g, rate: 0.5 }, log: base }, { group: g, log: base })).rejects.toThrow();
+  });
+
+  it('does not overwrite a save made by another tab during sync adoption', async () => {
+    await replaceAll(g, base);
+    const newer = (await grow(base, body('attendance', a.id, { status: 'absent' }))).at(-1)!;
+    await appendLog(newer);
+    expect(await adoptBooks(g, base, base.at(-1)!.hash)).toBe(false);
+    expect((await loadAll()).log.at(-1)!.id).toBe(newer.id);
+    expect(await adoptBooks(g, base, newer.hash)).toBe(true);
   });
 });
 

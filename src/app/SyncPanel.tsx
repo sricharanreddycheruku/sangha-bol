@@ -19,7 +19,7 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   synced: { te: 'సింక్ అయింది', hi: 'सिंक हो गया', en: 'Synced' },
   syncing: { te: 'సింక్ అవుతోంది…', hi: 'सिंक हो रहा है…', en: 'Syncing…' },
   offline: { te: 'నెట్ లేదు, తర్వాత పంపుతుంది', hi: 'नेट नहीं, बाद में भेजेगा', en: 'Offline, will send later' },
-  note: { te: 'మరో పరికరం నుండి అప్‌డేట్ అయింది. మీ చివరి ఎంట్రీ ఉంచలేదు, మళ్ళీ చెప్పండి.', hi: 'दूसरे डिवाइस से अपडेट हुआ। आपकी पिछली एंट्री नहीं रखी गई, फिर से बोलें।', en: 'Updated from the other device. Your last entry was not kept; please say it again.' },
+  note: { te: 'రెండు ఫోన్లలో రాసిన లెక్కలు కలిపాం. ఒకే సభ్యురాలికి రెండు లెక్కలు ఉంటే చివరిది సవరణగా ఉంచాం. రికార్డుల్లో చూసి సరిచూసుకోండి.', hi: 'दोनों फ़ोन की एंट्री जोड़ दी गई हैं। एक सदस्य की दो एंट्री हों तो आखिरी को सुधार माना है। रिकॉर्ड में जाँच लें।', en: 'Both devices\' entries are kept. Concurrent turns for one member use the last as a correction. Review the records, including any entries received after closing.' },
   joinFail: { te: 'ఈ లింక్ నుండి పుస్తకం తేలేకపోయాం.', hi: 'इस लिंक से खाता नहीं खुल सका।', en: 'Could not open the books from this link.' },
   joinAsk: { te: 'లింక్ పుస్తకం ఈ పరికరంలోని పుస్తకం స్థానంలో వస్తుంది. సరేనా?', hi: 'लिंक वाला खाता इस डिवाइस के खाते की जगह ले लेगा। ठीक है?', en: 'The books from the link will replace the books on this device. OK?' },
 };
