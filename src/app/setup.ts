@@ -1,4 +1,4 @@
-import { knownWord, normalise, parseUtterance } from '../parser';
+import { knownWord, normalise, parseNumber, parseUtterance, splitRate } from '../parser';
 import { isRollWord } from '../rollcall';
 import { goodGroup } from '../validate';
 import type { Group } from '../ledger';
@@ -35,9 +35,19 @@ export function splitNames(text: string): string[] {
 
 /** "savings 100 interest 1 percent": the savings amount and the monthly rate named in one sentence. */
 export function setupFields(text: string): { savings?: number; rate?: number } {
-  const p = parseUtterance(text);
+  const r = splitRate(text);
+  const p = parseUtterance(r.rest);
   const out: { savings?: number; rate?: number } = {};
   if (p.fields.savings) out.savings = p.fields.savings;
-  if (p.fields.interest) out.rate = p.fields.interest / 100;
+  if (r.rate !== null) out.rate = r.rate;
   return out;
+}
+
+/** Answer on the rate mic: a rate sentence, or a bare number up to 5 ("rendu", "1.5"). */
+export function rateAnswer(text: string): number | null {
+  // the mic asked for the rate, so "rupayi pavala" is read as if "vaddi" came first
+  const r = splitRate(text).rate ?? splitRate('vaddi ' + text).rate;
+  if (r !== null) return r;
+  const n = parseNumber(text);
+  return n !== null && n > 0 && n <= 5 ? Math.round(n * 100) / 10000 : null;
 }

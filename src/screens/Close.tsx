@@ -9,8 +9,9 @@ import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import TrialCard from '../reports/TrialCard';
+import { minutes, shortMinutes, waLink, openWa } from '../reports/minutes';
 
-export default function Close({ ctx }: { ctx: Ctx }) {
+export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
   const { meeting, lang, group } = ctx;
   const x = meeting!.totals;
   useEffect(() => { ctx.speakT(say.totals(x)); }, []);
@@ -49,6 +50,7 @@ export default function Close({ ctx }: { ctx: Ctx }) {
         <div className="totals">{rows.map(([i, k, v, money]) => <div key={k} className="trow"><span>{i} {t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
         {unpaid.length > 0 && <div className="flags">⚠ {t('absent', lang)}: {unpaid.join(', ')}</div>}
         <div className="readback">🔊 {say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
+        <button className="secondary" onClick={() => openWa(waLink([minutes(group, meeting!, lang, chainOk), shortMinutes(group, meeting!, lang, chainOk)]))}>💬 {str('whatsapp', lang)}</button>
         {pick.length > 0 && (
           <div role="group" aria-label={str('whichOne', lang)}>
             <div className="readback">❓ {str('whichOne', lang)}</div>

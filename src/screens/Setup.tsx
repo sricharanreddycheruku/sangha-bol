@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Group, Lang } from '../ledger';
-import { chooseAlternative, hasCmd, parseNumber, parseRate } from '../parser';
+import { chooseAlternative, hasCmd, parseNumber } from '../parser';
 import { speak } from '../speech';
 import { t, inr, quoted } from '../i18n';
 import { sampleGroup } from '../sample';
 import type { Ctx } from '../app/ctx';
-import { fmtPct, setupOk, moneyText, splitNames, setupFields } from '../app/setup';
+import { fmtPct, setupOk, moneyText, splitNames, setupFields, rateAnswer } from '../app/setup';
 import { Dock } from '../app/ui';
 import { str } from './strings';
 
@@ -36,7 +36,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
       setTarget('name'); return;
     }
     if (tg === 'savings') { const n = parseNumber(best); if (n) setSavings(n); setTarget('name'); return; }
-    if (tg === 'rate') { const r = parseRate(best); if (r) setRate(r); setTarget('name'); return; }
+    if (tg === 'rate') { const r = rateAnswer(best); if (r) setRate(r); setTarget('name'); return; }
     if (hasCmd(alts[0] ?? '', 'yes') && heard.length) { addMembers(heard); return; }
     const a = alts[0] ?? '';
     const names = splitNames(a);

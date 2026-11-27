@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
-import type { Lang, MeetingView } from '../ledger';
+import { expectedFor, owedOf, type Lang, type MeetingView } from '../ledger';
 import { hasCmd, matchName, parseSynonymLines } from '../parser';
-import { t, say, cashLine, quoted } from '../i18n';
+import { t, say, cashLine, quoted, hint } from '../i18n';
 import type { Settings } from '../store';
 import type { Ctx } from '../app/ctx';
-import { Dock, Empty } from '../app/ui';
+import { Dock } from '../app/ui';
 import { useDev, setDev } from '../app/ctx';
 import { listVoices, getVoiceChoice, setVoiceChoice, onVoicesChanged, voicePath, micPath } from '../speech';
 import { VOICE_PATH_TEXT, onCaps } from '../sarvam';
-import { getKV } from '../app/prefs';
-import { putKV } from '../store';
 import { rt } from '../reports/strings';
 import { str } from './strings';
+import { stepPhrases } from '../app/samples';
+import { SyncPanel } from '../app/SyncPanel';
 
 export default function Home({ ctx, meetings, chainOk, covered, settings, onInstall, onStart, onSettings, onLang, onTamper, onReset, onPlay }: {
   ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; settings: Settings; onInstall?(): void; onStart(): void; onSettings(s: Settings): void; onLang(l: Lang): void;
@@ -31,15 +31,12 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   useEffect(() => onCaps(() => setVt((n) => n + 1)), []);
   useEffect(() => setVoice(getVoiceChoice(lang) ?? 'auto'), [lang]);
   const voices = listVoices(lang);
-  // the 3 tips show on the first visit only; ?tips=1 shows them again
-  useEffect(() => {
-    getKV<boolean>('tips').then((seen) => {
-      // on a short screen the open tips push Start meeting under the dock, so they wait for the ? button
-      if ((!seen && innerHeight >= 760) || new URLSearchParams(location.search).has('tips')) { setTips(true); putKV('tips', true); }
-    });
-  }, []);
+  // the tips wait behind the ? button so Start meeting stays in view; ?tips opens them
+  useEffect(() => { if (new URLSearchParams(location.search).has('tips')) setTips(true); }, []);
+  const [miss, setMiss] = useState('');
   const onResult = (alts: string[]) => {
     const a = alts.join(' ');
+    setMiss('');
     if (hasCmd(a, 'start')) onStart();
     else if (hasCmd(a, 'balance') || hasCmd(a, 'passbook')) {
       // "naa balance entha" alone asks who; a name opens that member
@@ -51,10 +48,14 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         ctx.speakT({ te: t('whichOne', 'te') + ' ' + q.te, hi: t('whichOne', 'hi') + ' ' + q.hi, en: t('whichOne', 'en') + ' ' + q.en });
       } else ctx.openPassbook(r.best ? group.members.find((m) => m.name === r.best)!.id : null);
     }
-    else ctx.speakT(say.again());
+    else { setMiss(str('notUnderstood', lang, { said: alts[0] ?? '' })); ctx.speakT(say.again()); }
   };
   const resume = () => ctx.go(ctx.session?.step === 'turns' ? 'turn' : ctx.session?.step === 'loans' ? 'loan' : ctx.session?.step === 'close' ? 'close' : 'rollcall');
   const past = meetings.filter((m) => m.locked).reverse();
+  // the turn example uses a member who has a loan, so it shows all three amounts
+  const loanee = group.members.find((x) => ctx.members[x.id] && owedOf(ctx.members[x.id]) > 0);
+  const ph = stepPhrases(lang, loanee ? expectedFor(group, ctx.members[loanee.id]) : undefined, group.members[0]?.name);
+  const tryIt = (x: string) => { ctx.stopMic(); ctx.runSim(x); };
   return (
     <section className="screen two home">
       <div className="pane">
@@ -62,8 +63,12 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
           onClick={() => onLang(x)}>{{ te: 'తెలుగు', hi: 'हिंदी', en: 'English' }[x]}</button>)}
           <button className="pill help" aria-expanded={tips} aria-label={str('help', lang)} onClick={() => setTips(!tips)}>?</button></div>
         <h1 className="gname">{group.name}</h1>
-        <div className={'chain ' + (chainOk ? 'ok' : 'bad')}>{chainOk ? '🔒 ' + (!covered && ctx.log.some((e) => e.type === 'start') ? str('booksOpenNot', lang) : t('chainOk', lang)) : '⚠ ' + t('banTampered', lang)} · {ctx.log.length}</div>
-        <div className="vstat" role="status">🎤 {str(micPath() === 'sarvam' ? 'micSarvam' : 'micBrowser', lang)} · 🔊 {VOICE_PATH_TEXT[voicePath(lang)][lang]}</div>
+        <div className={'chain ' + (chainOk ? 'ok' : 'bad')}>{chainOk ? '🔒 ' + (!covered && ctx.log.some((e) => e.type === 'start') ? str('booksOpenNot', lang) : t('chainOk', lang)) : '⚠ ' + t('banTampered', lang)}
+          {ctx.log.length > 0 && ' · ' + (ctx.log.length === 1 ? str('entry1', lang) : str('entries', lang, { n: ctx.log.length }))}</div>
+        <div className="whatfor">
+          <p>{str('whatFor', lang)}</p>
+          <ol className="steps4" aria-label={str('stepsTitle', lang)}>{(['stRoll', 'stTurns', 'stLoans', 'stClose'] as const).map((k, i) => <li key={k}><b>{i + 1}</b>{str(k, lang)}</li>)}</ol>
+        </div>
         {tips && (
           <div className="tips" role="note">
             <b>💡 {str('tipsTitle', lang)}</b>
@@ -72,6 +77,8 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
           </div>
         )}
         <button className="primary huge" data-start onClick={meeting ? resume : onStart}>▶ {t(meeting ? 'resume' : 'start', lang)}</button>
+        {onPlay && group.sample && !meeting && <button className="mini sample" onClick={onPlay}>▶ {str('demoPlay', lang)}</button>}
+        {miss && <div className="note warn" role="alert">⚠ {miss}</div>}
         {which.length > 0 && (
           <div className="card" role="group" aria-label={t('whichOne', lang)}>
             <div className="lbl">❓ {t('whichOne', lang)}</div>
@@ -86,8 +93,10 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         <button className="secondary" aria-expanded={showSet} onClick={() => setShowSet(!showSet)}>⚙ {t('settings', lang)}</button>
         {showSet && (
           <div className="card settings">
+            <div className="vstat" role="status">🎤 {str(micPath() === 'sarvam' ? 'micSarvam' : 'micBrowser', lang)} · 🔊 {VOICE_PATH_TEXT[voicePath(lang)][lang]}</div>
             <h3>👥 {str('groupSet', lang)}</h3>
             <button className="secondary" onClick={() => ctx.go('setup')}>➕ {t('newGroup', lang)}</button>
+            <SyncPanel lang={lang} />
             <label className="check"><input type="checkbox" checked={ctx.easy} onChange={(e) => ctx.setEasy(e.target.checked)} /> 👁 {str('easyRead', lang)}</label>
             <label className="check"><input type="checkbox" checked={ctx.hands} onChange={(e) => ctx.setHands(e.target.checked)} /> 🎤 {t('handsFree', lang)}</label>
             <label htmlFor="vpick">🔊 {str('voicePick', lang)}</label>
@@ -125,8 +134,16 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         )}
       </div>
       <aside className="side always">
-        <h2>📒 {t('past', lang)}</h2>
-        {past.length === 0 && <Empty icon="📒" text={str('emptyPast', lang)} />}
+        <h2>🗣 {str('sayTitle', lang)}</h2>
+        <div className="muted">{str('sayTap', lang)}</div>
+        <div className="saylist">
+          <button className="sayrow go" onClick={meeting ? resume : () => tryIt(hint('start', lang))}><span>▶ {t(meeting ? 'resume' : 'start', lang)}</span><b>“{hint('start', lang)}”</b></button>
+          <div className="sayrow"><span>👥 {str('stRoll', lang)}</span><b>“{ph.roll}”</b></div>
+          <div className="sayrow"><span>💰 {str('stTurns', lang)}</span><b>“{ph.turn}”</b></div>
+          <div className="sayrow"><span>🏦 {str('stLoans', lang)}</span><b>“{ph.loan}”</b></div>
+          <button className="sayrow go" onClick={() => tryIt(ph.balance)}><span>❓ {t('balance', lang)}</span><b>“{ph.balance}”</b></button>
+        </div>
+        {past.length > 0 && <h2>📒 {t('past', lang)}</h2>}
         {past.map((m) => (
           <button key={m.id} className="listrow" onClick={() => ctx.openRecords(m.id)}>
             <span>{m.date}</span><span>👥 {m.totals.present}</span><span className="numsm">{cashLine(m.totals.cash, lang)}</span>

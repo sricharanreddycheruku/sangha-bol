@@ -11,7 +11,7 @@ import { rt } from '../reports/strings';
 import '../reports/reports.css';
 import TrialCard from '../reports/TrialCard';
 
-const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिन्दी'], ['en', 'English']];
+const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिंदी'], ['en', 'English']];
 
 export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings: MeetingView[]; onBack(): void }) {
   const { group, log, lang } = ctx;

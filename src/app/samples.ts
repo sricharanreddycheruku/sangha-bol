@@ -69,3 +69,9 @@ export function examples(lang: Lang, step: SampleStep, exp?: Expected, names: st
   })();
   return [...new Set(out)].slice(0, 8);
 }
+
+/** One phrase for each step, for the "What to say" card on the home screen; exp is a member with a loan. */
+export function stepPhrases(lang: Lang, exp?: Expected, name = '') {
+  const x = X[lang];
+  return { roll: x.all, turn: samplePhrase(lang, 'turn-idle', 0, exp), loan: W[lang].ask, balance: `${name} ${x.balance}`.trim() };
+}

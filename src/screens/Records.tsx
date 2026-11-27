@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type MeetingView, toCSV, cashView } from '../ledger';
 import { hasCmd, matchName } from '../parser';
 import { t, say, inr, quoted } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
-import { Dock, Empty } from '../app/ui';
+import { Dock, Empty, showAboveDock } from '../app/ui';
 import Passbook from './Passbook';
+import { SyncPanel } from '../app/SyncPanel';
 import { minutes } from '../reports/minutes';
 import { checkReceipt, receiptCode, type ReceiptResult } from '../reports/receipts';
 import { str, receiptKey } from './strings';
@@ -18,6 +19,9 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   const M = meetings.find((m) => m.id === sel);
   const [code, setCode] = useState('');
   const [rc, setRc] = useState<ReceiptResult | null>(null);
+  // the result sits low in the right column (laptop) or under the dock (phone): bring it into view
+  const rcRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (rc && rcRef.current) { rcRef.current.scrollIntoView({ block: 'center' }); showAboveDock(rcRef.current); } }, [rc]);
   const nameOf = (id: string | null) => group.members.find((m) => m.id === id)?.name ?? '';
 
   const readPb = (id: string) => { const m = group.members.find((x) => x.id === id)!; const s = members[id]; ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding)); };
@@ -75,15 +79,16 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
       </div>
       <aside className="side always">
         {msg && <div className="note">{msg}</div>}
+        <SyncPanel lang={lang} />
         <h2>📗 {t('passbook', lang)}</h2>
         <div className="namegrid">{group.members.map((m) => <button key={m.id} className="pill" onClick={() => setPb(m.id)}>{m.name}</button>)}</div>
         <h2>🧾 {str('receiptTitle', lang)}</h2>
         <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); setRc(await checkReceipt(log, code)); }}>
           <input aria-label="receipt code" placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
-            onChange={(e) => { setCode(e.target.value); setRc(null); }} />
+            onFocus={(e) => e.target.scrollIntoView({ block: 'center' })} onChange={(e) => { setCode(e.target.value); setRc(null); }} />
           <button className="mini">{str('checkIt', lang)}</button>
         </form>
-        {rc && <ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} />}
+        {rc && <div ref={rcRef}><ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} /></div>}
       </aside>
       <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('passbook', lang)} />
     </section>
