@@ -645,5 +645,43 @@
 "Anasuya"
 ],
 "best": null
+},
+{
+"l": "name",
+"say": "వెంకాయమ్మగారు",
+"names": [
+"Venkayamma",
+"Vijaya",
+"Swapna"
+],
+"best": "Venkayamma"
+},
+{
+"l": "name",
+"say": "ఈశ్వరమ్మగారు",
+"names": [
+"Eswaramma",
+"Swapna",
+"Rani"
+],
+"best": "Eswaramma"
+},
+{
+"l": "name",
+"say": "పద్మ",
+"names": [
+"Padma",
+"Padmavathi"
+],
+"best": "Padma"
+},
+{
+"l": "name",
+"say": "సునీత",
+"names": [
+"Sujatha",
+"Sunitha"
+],
+"best": "Sunitha"
 }
 ]

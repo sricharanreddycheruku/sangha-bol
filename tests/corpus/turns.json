@@ -758,5 +758,141 @@
 "cmds": [
 "balance"
 ]
+},
+{
+"l": "en",
+"say": "Lakshmi savings 100, loan repayment 500, interest 50",
+"fields": {
+"savings": 100,
+"instalment": 500,
+"interest": 50
+}
+},
+{
+"l": "en",
+"say": "savings 100 loan repayment 500 interest 50",
+"fields": {
+"savings": 100,
+"instalment": 500,
+"interest": 50
+}
+},
+{
+"l": "en",
+"say": "Padma savings 200 loan installment 1000 interest 70 fine 10",
+"fields": {
+"savings": 200,
+"instalment": 1000,
+"interest": 70,
+"fine": 10
+}
+},
+{
+"l": "te",
+"say": "లక్ష్మి పొదుపు 100 అప్పు వాయిదా 500 వడ్డీ 50",
+"fields": {
+"savings": 100,
+"instalment": 500,
+"interest": 50
+}
+},
+{
+"l": "te",
+"say": "పొదుపు వంద లోన్ రీపేమెంట్ ఐదు వందలు వడ్డీ యాభై",
+"fields": {
+"savings": 100,
+"instalment": 500,
+"interest": 50
+}
+},
+{
+"l": "rom",
+"say": "Lakshmi podupu 100 appu vayida 500 vaddi 50",
+"fields": {
+"savings": 100,
+"instalment": 500,
+"interest": 50
+}
+},
+{
+"l": "hi",
+"say": "लक्ष्मी बचत 100 लोन किस्त 500 ब्याज 50",
+"fields": {
+"savings": 100,
+"instalment": 500,
+"interest": 50
+}
+},
+{
+"l": "hi",
+"say": "बचत सौ कर्ज़ की किस्त पाँच सौ ब्याज पचास",
+"fields": {
+"savings": 100,
+"instalment": 500,
+"interest": 50
+}
+},
+{
+"l": "en",
+"say": "savings 100 interest 1 percent",
+"fields": {
+"savings": 100,
+"interest": 1
+}
+},
+{
+"l": "te",
+"say": "పొదుపు 100 వడ్డీ 1 శాతం",
+"fields": {
+"savings": 100,
+"interest": 1
+}
+},
+{
+"l": "hi",
+"say": "बचत 100 ब्याज 1 प्रतिशत",
+"fields": {
+"savings": 100,
+"interest": 1
+}
+},
+{
+"l": "te",
+"say": "పొదుపు వంద ఆయిదా వెయ్యి",
+"fields": {
+"savings": 100,
+"instalment": 1000
+}
+},
+{
+"l": "te",
+"say": "ఆయిదా 500",
+"fields": {
+"instalment": 500
+}
+},
+{
+"l": "te",
+"say": "వాయిదా500 పొదుపు100",
+"fields": {
+"instalment": 500,
+"savings": 100
+}
+},
+{
+"l": "te",
+"say": "పొదుపు పాతిక వాయిదా వెయ్యిన్నర",
+"fields": {
+"savings": 25,
+"instalment": 1500
+}
+},
+{
+"l": "hi",
+"say": "बचत सौ, किस्त ढाई हज़ार",
+"fields": {
+"savings": 100,
+"instalment": 2500
+}
 }
 ]

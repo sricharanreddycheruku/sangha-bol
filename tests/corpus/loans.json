@@ -581,5 +581,33 @@
 "say": "2%",
 "kind": "rate",
 "rate": 0.02
+},
+{
+"l": "hi",
+"say": "दो हज़ार पढ़ाई के लिए",
+"kind": "loan",
+"amount": 2000,
+"purpose": "education"
+},
+{
+"l": "hi",
+"say": "पढ़ाई के लिए दो हज़ार चाहिए",
+"kind": "loan",
+"amount": 2000,
+"purpose": "education"
+},
+{
+"l": "hi",
+"say": "मुझे पाँच हज़ार दवाई के लिए चाहिए",
+"kind": "loan",
+"amount": 5000,
+"purpose": "medical"
+},
+{
+"l": "hi",
+"say": "तीन हज़ार का लोन बच्चों की पढ़ाई के लिए",
+"kind": "loan",
+"amount": 3000,
+"purpose": "education"
 }
 ]

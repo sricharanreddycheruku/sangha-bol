@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseAlternative, hasCmd, matchName, parseLoanRequest, parseMonths, parseNumber, parseRate, parseUtterance } from '../src/parser';
+import { chooseAlternative, hasCmd, matchName, parseLoanRequest, parseLoanSentence, parseMonths, setMemberNames, parseNumber, parseRate, parseUtterance } from '../src/parser';
 
 describe('numbers', () => {
   it('compressed speech', () => {
@@ -363,5 +363,39 @@ describe('review fixes', () => {
     expect(p.corrections).toEqual([{ from: 20, to: 30, field: 'interest' }]);
     expect(parseUtterance('100 kaadu 200').corrections).toEqual([{ from: 100, to: 200 }]);
     expect(parseUtterance('999 kaadu 200').corrections).toEqual([{ from: 999, to: 200 }]);
+  });
+});
+
+describe('loan in one sentence', () => {
+  const names = ['Saraswathi', 'Lakshmi', 'Padma', 'Ramanamma', 'Venkayamma', 'Sujatha', 'Kavitha', 'Anjamma', 'Rani', 'Mary', 'Fathima', 'Bhavani'];
+  const cases: [string, string | null, number | null, string, number?][] = [
+    ['Padma wants a loan of 10000 for a buffalo', 'Padma', 10000, 'buffalo'],
+    ['సరస్వతికి పది వేలు అప్పు గేదె కోసం', 'Saraswathi', 10000, 'buffalo'],
+    ['సరస్వతి గారికి అప్పు', 'Saraswathi', null, ''],
+    ['सरस्वती को दस हज़ार का लोन भैंस के लिए', 'Saraswathi', 10000, 'buffalo'],
+    ['Saraswathi 5000 for school fees 5 months', 'Saraswathi', 5000, 'education', 5],
+    ['రానికి ఐదు వేలు అప్పు', 'Rani', 5000, ''],
+    ['Bhavani ko 8000 ka loan 10 mahine', 'Bhavani', 8000, '', 10],
+    ['పది వేలు గేదె కోసం', null, 10000, 'buffalo'],
+  ];
+  for (const [say, name, amount, purpose, months] of cases) {
+    it(say, () => {
+      setMemberNames(names);
+      const r = parseLoanSentence(say, names);
+      expect([r.name, r.amount, r.purpose, r.months]).toEqual([name, amount, purpose, months]);
+    });
+  }
+  it('a bare amount offers no member as a close name', () => {
+    expect(parseLoanSentence('పది వేలు', names).close).toEqual([]);
+    expect(parseLoanSentence('అప్పు కావాలి', names).close).toEqual([]);
+  });
+  it('a name said badly still offers the close names', () => {
+    expect(parseLoanSentence('Padmavathi', names).close).toContain('Padma');
+  });
+  it('a member name is never read as a number', () => {
+    setMemberNames(names);
+    expect(parseUtterance('Bhavani savings 100').fields).toEqual({ savings: 100 });
+    expect(parseUtterance('భవాని పొదుపు వంద').fields).toEqual({ savings: 100 });
+    setMemberNames([]);
   });
 });
