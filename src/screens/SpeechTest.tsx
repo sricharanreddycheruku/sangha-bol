@@ -24,6 +24,8 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
   const [live, setLive] = useState('');
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<SpeechError | null>(null);
+  // listens used for this phrase: a phrase that took more than one is not a first-try success
+  const attempts = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => speechIn.stop(), []);
@@ -35,17 +37,20 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
 
   const listen = () => {
     const no = step + 1;
+    attempts.current += 1;
+    const tries = attempts.current;
     setProblem(null); setLive(''); setTyped(''); setListening(true);
     const t0 = performance.now();
     speechIn.start('te', {
-      onResult: (alts) => put(evaluate(no, alts, performance.now() - t0)),
+      // typed answers have no listening or understanding time to report
+      onResult: (alts) => put(evaluate(no, alts, SIM ? null : performance.now() - t0, tries)),
       onError: (e) => setProblem(e),
       onInterim: setLive,
       onEnd: () => { setListening(false); setLive(''); },
     });
   };
 
-  const go = (n: number) => { speechIn.stop(); setListening(false); setProblem(null); setStep(n); };
+  const go = (n: number) => { attempts.current = 0; speechIn.stop(); setListening(false); setProblem(null); setStep(n); };
   const csv = () => toCsv(results, meta());
   const fileName = () => `speech-test-${(who.tester || 'tester').toLowerCase().replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 10)}.csv`;
   const download = () => {
@@ -81,6 +86,7 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
         {back}
         <h1>{tx('resultsTitle')}</h1>
         <p className="st-tally" data-testid="tally">{tx('tally', { ok: t.ok, n: t.tried })}</p>
+        <p className="st-note" data-testid="tally-detail">{str('afterCheck', lang)}: {t.final}/{t.tried} · {str('triesNote', lang)}: {t.retried} · {str('overridesN', lang)}: {t.overrides}</p>
         <ul className="st-list">
           {results.map((r) => r && (
             <li key={r.no} className={understood(r) ? 'st-ok' : 'st-miss'}>
@@ -132,7 +138,7 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
               <p>{tx(ERROR_TEXT[problem])}</p>
               <div className="st-row">
                 <button className="st-main" onClick={listen}>{tx('retry')}</button>
-                <button className="st-second" onClick={() => { put(unheard(p.no, problem)); setProblem(null); }}>{tx('countMiss')}</button>
+                <button className="st-second" onClick={() => { put(unheard(p.no, problem, attempts.current)); setProblem(null); }}>{tx('countMiss')}</button>
               </div>
             </div>
           )}

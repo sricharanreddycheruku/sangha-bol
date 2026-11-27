@@ -1,0 +1,2405 @@
+[
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "రెండు వందల యాభై",
+  "n": 250
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "rendu vandala yabhai",
+  "n": 250
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "veyyi aidu vandalu",
+  "n": 1500
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "veyyi aidondalu",
+  "n": 1500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "1.5 thousand",
+  "n": 1500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "2.5 thousand",
+  "n": 2500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "one and a half thousand",
+  "n": 1500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "ten thousand",
+  "n": 10000
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "పది వేలు",
+  "n": 10000
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "ఇరవై వేల ఐదు వందలు",
+  "n": 20500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "one lakh",
+  "n": 100000
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "ఒక లక్ష",
+  "n": 100000
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "oka laksha iravai veyyi",
+  "n": 120000
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "dedh lakh",
+  "n": 150000
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "dhai sau",
+  "n": 250
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "sava sau",
+  "n": 125
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "साढ़े तीन सौ",
+  "n": 350
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "teen hazaar paanch sau",
+  "n": 3500
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "पांच सौ",
+  "n": 500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "100 rupees",
+  "n": 100
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "₹500",
+  "n": 500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "Rs. 1,200",
+  "n": 1200
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "1200",
+  "n": 1200
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "500 రూపాయలు",
+  "n": 500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "two thousand five hundred",
+  "n": 2500
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "వెయ్యి రూపాయలు",
+  "n": 1000
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "రెండు వేల ఐదు వందలు",
+  "n": 2500
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "మూడు వేల ఐదొందలు",
+  "n": 3500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "four fifty",
+  "n": 450
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "ఐదు వందలు ఐదు వందలు",
+  "n": 500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "1000 1000",
+  "n": 1000
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "ఇరవై ఇరవై",
+  "n": 20
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "rendu vandalu rendu vandalu",
+  "n": 200
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "2 వేల 500",
+  "n": 2500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "5 hundred",
+  "n": 500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "2 thousand 5 hundred",
+  "n": 2500
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "10 వేలు",
+  "n": 10000
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "1 lakh",
+  "n": 100000
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "2 lakh 50 thousand",
+  "n": 250000
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "రెండున్నర వేలు",
+  "n": 2500
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "okatinnara veyyi",
+  "n": 1500
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "aidunnara veyyi",
+  "n": 5500
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "साढ़े पांच सौ",
+  "n": 550
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "పదిహేను వందలు",
+  "n": 1500
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "ఇరవై ఐదు",
+  "n": 25
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "pachchis",
+  "n": 25
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "తొంభై తొమ్మిది",
+  "n": 99
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "padi vela ainooru",
+  "n": 10500
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "oka veyyi",
+  "n": 1000
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "veyyi rendu vandalu",
+  "n": 1200
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "రెండు వేల",
+  "n": 2000
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "dedh hazaar",
+  "n": 1500
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "teen sau pachaas",
+  "n": 350
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "nine hundred",
+  "n": 900
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "one thousand two hundred fifty",
+  "n": 1250
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "twelve hundred",
+  "n": 1200
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "five fifty",
+  "n": 550
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "fifteen hundred",
+  "n": 1500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "thousand",
+  "n": 1000
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "hundred",
+  "n": 100
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "ఎనిమిది వందల యాభై",
+  "n": 850
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "umm five hundred",
+  "n": 500
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "ee nela veyyi",
+  "n": 1000
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "do hazaar paanch sau",
+  "n": 2500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "three thousand",
+  "n": 3000
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "moodu vela aidu vandalu",
+  "n": 3500
+ },
+ {
+  "kind": "number",
+  "l": "te",
+  "say": "ఐదు వేలు",
+  "n": 5000
+ },
+ {
+  "kind": "number",
+  "l": "rom",
+  "say": "padi veyyi",
+  "n": 10000
+ },
+ {
+  "kind": "number",
+  "l": "hi",
+  "say": "ek lakh",
+  "n": 100000
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "2,500",
+  "n": 2500
+ },
+ {
+  "kind": "number",
+  "l": "en",
+  "say": "rupees two fifty only",
+  "n": 250
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "savings 100 instalment 1000 interest 70",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు వంద వాయిదా ఐదు వందలు వడ్డీ యాభై",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "rom",
+  "say": "podupu vanda vaidha rendu vandalu vaddi iravai",
+  "fields": {
+   "savings": 100,
+   "instalment": 200,
+   "interest": 20
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "savings 100 fine 20",
+  "fields": {
+   "savings": 100,
+   "fine": 20
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "fine twenty rupees savings hundred",
+  "fields": {
+   "savings": 100,
+   "fine": 20
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "rom",
+  "say": "jarimana iravai podupu vanda",
+  "fields": {
+   "savings": 100,
+   "fine": 20
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "hi",
+  "say": "bachat sau kisht paanch sau byaj pachaas",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "savings hundred instalment fifteen hundred interest sixty",
+  "fields": {
+   "savings": 100,
+   "instalment": 1500,
+   "interest": 60
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "100 savings 500 instalment 50 interest",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "savings 100, no, 200",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "kind": "turn",
+  "l": "rom",
+  "say": "savings vanda kaadu rendu vandalu",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "kind": "turn",
+  "l": "hi",
+  "say": "savings 100 nahi 150",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 150
+   }
+  ]
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "savings 100 instalment 500 no 600",
+  "fields": {
+   "savings": 100
+  },
+  "corrections": [
+   {
+    "from": 500,
+    "to": 600
+   }
+  ]
+ },
+ {
+  "kind": "turn",
+  "l": "rom",
+  "say": "vaddi debbai kaadu enabhai podupu vanda",
+  "fields": {
+   "savings": 100
+  },
+  "corrections": [
+   {
+    "from": 70,
+    "to": 80
+   }
+  ]
+ },
+ {
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు వంద వాయిదా వెయ్యి జరిమానా ఇరవై వడ్డీ డెబ్బై",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "fine": 20,
+   "interest": 70
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "she paid savings 100 and loan instalment 1000 and interest 70",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "okay so savings hundred rupees, instalment one thousand",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  },
+  "cmds": [
+   "yes"
+  ]
+ },
+ {
+  "kind": "turn",
+  "l": "hi",
+  "say": "bachat sau rupaye aur kisht ek hazaar",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "hi",
+  "say": "बचत सौ किस्त पांच सौ ब्याज पचास",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "rom",
+  "say": "podupu vanda vayida veyyi vaddi debbai ante",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "savings 100 savings 100",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "instalment two thousand five hundred interest one fifty",
+  "fields": {
+   "instalment": 2500,
+   "interest": 150
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా రెండు వేల ఐదు వందలు వడ్డీ నూట యాభై",
+  "fields": {
+   "instalment": 2500,
+   "interest": 150
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "savings 100 and fine 50",
+  "fields": {
+   "savings": 100,
+   "fine": 50
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "savings nil instalment 500",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు వంద వాయిదా లేదు",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "",
+  "fields": {}
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "hundred",
+  "fields": {
+   "savings": 100
+  },
+  "asked": "savings"
+ },
+ {
+  "kind": "turn",
+  "l": "te",
+  "say": "ఇరవై",
+  "fields": {
+   "fine": 20
+  },
+  "asked": "fine"
+ },
+ {
+  "kind": "turn",
+  "l": "hi",
+  "say": "sattar",
+  "fields": {
+   "interest": 70
+  },
+  "asked": "interest"
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "five hundred rupees",
+  "fields": {
+   "instalment": 500
+  },
+  "asked": "instalment"
+ },
+ {
+  "kind": "turn",
+  "l": "te",
+  "say": "అయిదు వందలు కాదు వెయ్యి",
+  "fields": {},
+  "asked": "instalment",
+  "corrections": [
+   {
+    "from": 500,
+    "to": 1000
+   }
+  ]
+ },
+ {
+  "kind": "turn",
+  "l": "rom",
+  "say": "umm, veyyi",
+  "fields": {
+   "instalment": 1000
+  },
+  "asked": "instalment"
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "100 and 500",
+  "fields": {}
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "the savings is one hundred and the interest is seventy",
+  "fields": {
+   "savings": 100,
+   "interest": 70
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "en",
+  "say": "loan instalment 1,000 savings 100",
+  "fields": {
+   "instalment": 1000,
+   "savings": 100
+  }
+ },
+ {
+  "kind": "turn",
+  "l": "rom",
+  "say": "vaddi yabhai instalment aidondalu",
+  "fields": {
+   "interest": 50,
+   "instalment": 500
+  }
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "అవును అండి",
+  "cmd": "yes"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "haan ji",
+  "cmd": "yes"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "yes correct",
+  "cmd": "yes"
+ },
+ {
+  "kind": "cmd",
+  "l": "rom",
+  "say": "sare",
+  "cmd": "yes",
+  "not": [
+   "no"
+  ]
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "కాదు",
+  "cmd": "no"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "nahi nahi",
+  "cmd": "no"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "no that is wrong",
+  "cmd": "no"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "galat hai",
+  "cmd": "no"
+ },
+ {
+  "kind": "cmd",
+  "l": "rom",
+  "say": "malli cheppandi",
+  "cmd": "repeat"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "once more please",
+  "cmd": "repeat"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "फिर से बोलिए",
+  "cmd": "repeat"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఇంకోసారి చెప్పండి",
+  "cmd": "repeat"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "say that again",
+  "cmd": "repeat"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "next",
+  "cmd": "next"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "తర్వాత ఎవరు",
+  "cmd": "next"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "agla",
+  "cmd": "next"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "next member please",
+  "cmd": "next"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "wait",
+  "cmd": "pause"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఆగండి",
+  "cmd": "pause"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఆగు",
+  "cmd": "pause"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "ruko ek minute",
+  "cmd": "pause"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "hold on",
+  "cmd": "pause"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఒక్క నిమిషం ఆగండి",
+  "cmd": "pause"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "pause",
+  "cmd": "pause"
+ },
+ {
+  "kind": "cmd",
+  "l": "rom",
+  "say": "meeting close cheyyi",
+  "cmd": "close"
+ },
+ {
+  "kind": "cmd",
+  "l": "rom",
+  "say": "meeting ayipoyindi",
+  "cmd": "close"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "close the meeting",
+  "cmd": "close"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "మీటింగ్ ముగించండి",
+  "cmd": "close"
+ },
+ {
+  "kind": "cmd",
+  "l": "rom",
+  "say": "meeting mugisindi",
+  "cmd": "close"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "meeting khatam karo",
+  "cmd": "close"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "రాలేదు",
+  "cmd": "absent"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "she did not come",
+  "cmd": "absent"
+ },
+ {
+  "kind": "cmd",
+  "l": "rom",
+  "say": "aavida raaledu",
+  "cmd": "absent"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "aaj nahi aayi",
+  "cmd": "absent"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "absent",
+  "cmd": "absent"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఈ రోజు రాలేదండి",
+  "cmd": "absent"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఉన్నాను",
+  "cmd": "present"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "here madam",
+  "cmd": "present"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "haazir hoon",
+  "cmd": "present"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "she is not present",
+  "cmd": "absent",
+  "not": [
+   "present"
+  ]
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "not here",
+  "cmd": "absent",
+  "not": [
+   "present"
+  ]
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "present",
+  "cmd": "present",
+  "not": [
+   "absent"
+  ]
+ },
+ {
+  "kind": "cmd",
+  "l": "rom",
+  "say": "unnanu amma",
+  "cmd": "present",
+  "not": [
+   "absent"
+  ]
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "yes",
+  "cmd": "yes",
+  "not": [
+   "no"
+  ]
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "no",
+  "cmd": "no",
+  "not": [
+   "yes"
+  ]
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "haan haan theek hai",
+  "cmd": "yes",
+  "not": [
+   "no"
+  ]
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "మీటింగ్ మొదలు పెట్టండి",
+  "cmd": "start"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "start the meeting",
+  "cmd": "start"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "meeting shuru karo",
+  "cmd": "start"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "balance",
+  "cmd": "balance"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "నా బ్యాలెన్స్ ఎంత",
+  "cmd": "balance"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "what is my balance",
+  "cmd": "balance"
+ },
+ {
+  "kind": "cmd",
+  "l": "en",
+  "say": "passbook",
+  "cmd": "passbook"
+ },
+ {
+  "kind": "cmd",
+  "l": "rom",
+  "say": "vaddu",
+  "cmd": "refuse"
+ },
+ {
+  "kind": "cmd",
+  "l": "te",
+  "say": "వద్దు",
+  "cmd": "refuse"
+ },
+ {
+  "kind": "cmd",
+  "l": "hi",
+  "say": "abhi nahi",
+  "cmd": "no"
+ },
+ {
+  "kind": "loan",
+  "l": "rom",
+  "say": "naaku padi vela appu kavali, mekala kosam",
+  "amount": 10000,
+  "purpose": "goats"
+ },
+ {
+  "kind": "loan",
+  "l": "en",
+  "say": "I need 20000 for buffalo for 10 months",
+  "amount": 20000,
+  "purpose": "buffalo",
+  "months": 10
+ },
+ {
+  "kind": "loan",
+  "l": "en",
+  "say": "loan 5000 for 6 months",
+  "amount": 5000,
+  "purpose": "",
+  "months": 6
+ },
+ {
+  "kind": "loan",
+  "l": "te",
+  "say": "ఇరవై వేలు అప్పు కావాలి గేదెల కోసం పది నెలలకు",
+  "amount": 20000,
+  "purpose": "buffalo",
+  "months": 10
+ },
+ {
+  "kind": "loan",
+  "l": "rom",
+  "say": "naaku 15 veyyi loan kavali, chaduvu kosam, aaru nelalu",
+  "amount": 15000,
+  "purpose": "education",
+  "months": 6
+ },
+ {
+  "kind": "loan",
+  "l": "en",
+  "say": "50000 for one year",
+  "amount": 50000,
+  "purpose": "",
+  "months": 12
+ },
+ {
+  "kind": "loan",
+  "l": "hi",
+  "say": "दस हज़ार लोन चाहिए शादी के लिए बारह महीने",
+  "amount": 10000,
+  "purpose": "wedding",
+  "months": 12
+ },
+ {
+  "kind": "loan",
+  "l": "en",
+  "say": "I want a loan of two lakh for farming",
+  "amount": 200000,
+  "purpose": "farming"
+ },
+ {
+  "kind": "loan",
+  "l": "te",
+  "say": "ఐదు వేలు అప్పు పెళ్లి కోసం ఎనిమిది నెలలు",
+  "amount": 5000,
+  "purpose": "wedding",
+  "months": 8
+ },
+ {
+  "kind": "loan",
+  "l": "rom",
+  "say": "naaku veyyi rupayalu kavali",
+  "amount": 1000,
+  "purpose": ""
+ },
+ {
+  "kind": "loan",
+  "l": "en",
+  "say": "I need 12000 rupees for medical for 12 months",
+  "amount": 12000,
+  "purpose": "medical",
+  "months": 12
+ },
+ {
+  "kind": "loan",
+  "l": "hi",
+  "say": "paanch hazaar karz chahiye dukaan ke liye",
+  "amount": 5000,
+  "purpose": "business"
+ },
+ {
+  "kind": "loan",
+  "l": "te",
+  "say": "నాకు ముప్పై వేలు లోన్ కావాలి రెండు సంవత్సరాలు",
+  "amount": 30000,
+  "purpose": "",
+  "months": 24
+ },
+ {
+  "kind": "loan",
+  "l": "en",
+  "say": "loan of 8000 for goats for 8 months",
+  "amount": 8000,
+  "purpose": "goats",
+  "months": 8
+ },
+ {
+  "kind": "months",
+  "l": "te",
+  "say": "ఆరు నెలలు",
+  "months": 6
+ },
+ {
+  "kind": "months",
+  "l": "en",
+  "say": "one year",
+  "months": 12
+ },
+ {
+  "kind": "months",
+  "l": "te",
+  "say": "రెండు సంవత్సరాలు",
+  "months": 24
+ },
+ {
+  "kind": "months",
+  "l": "rom",
+  "say": "aaru masalu",
+  "months": 6
+ },
+ {
+  "kind": "months",
+  "l": "hi",
+  "say": "डेढ़ साल",
+  "months": 18
+ },
+ {
+  "kind": "months",
+  "l": "hi",
+  "say": "ek saal",
+  "months": 12
+ },
+ {
+  "kind": "months",
+  "l": "en",
+  "say": "18 months",
+  "months": 18
+ },
+ {
+  "kind": "months",
+  "l": "en",
+  "say": "twelve months",
+  "months": 12
+ },
+ {
+  "kind": "months",
+  "l": "te",
+  "say": "పది నెలలు",
+  "months": 10
+ },
+ {
+  "kind": "months",
+  "l": "en",
+  "say": "for six months please",
+  "months": 6
+ },
+ {
+  "kind": "rate",
+  "l": "en",
+  "say": "1.5 percent",
+  "rate": 0.015
+ },
+ {
+  "kind": "rate",
+  "l": "te",
+  "say": "రెండు శాతం",
+  "rate": 0.02
+ },
+ {
+  "kind": "rate",
+  "l": "te",
+  "say": "రూపాయి వడ్డీ",
+  "rate": 0.01
+ },
+ {
+  "kind": "rate",
+  "l": "te",
+  "say": "ఒకటిన్నర రూపాయల వడ్డీ",
+  "rate": 0.015
+ },
+ {
+  "kind": "rate",
+  "l": "hi",
+  "say": "dedh percent",
+  "rate": 0.015
+ },
+ {
+  "kind": "rate",
+  "l": "en",
+  "say": "two percent per month",
+  "rate": 0.02
+ },
+ {
+  "kind": "rate",
+  "l": "en",
+  "say": "interest 2 percent",
+  "rate": 0.02
+ },
+ {
+  "kind": "rate",
+  "l": "rom",
+  "say": "rendu rupayala vaddi",
+  "rate": 0.02
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Laxmi",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Lakshmi"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Lakshmi garu",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Lakshmi"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "లక్ష్మి గారు",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Lakshmi"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "लक्ष्मी",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Lakshmi"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Saraswati",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Saraswathi"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Sarasvathi",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Saraswathi"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "సరస్వతి",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Saraswathi"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "सरस्वती",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Saraswathi"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Padmaa",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Padma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "పద్మ",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Padma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "पद्मा",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Padma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Ramanamma garu",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Ramanamma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "రమణమ్మ",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Ramanamma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Venkamma",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Venkayamma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "వెంకయ్యమ్మ",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Venkayamma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Sujata",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Sujatha"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "సుజాత",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Sujatha"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "सुजाता",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Sujatha"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Kavita",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Kavitha"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "కవిత",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Kavitha"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "कविता",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Kavitha"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "అంజమ్మ",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Anjamma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Anjamma akka",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Anjamma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "రాణి",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Rani"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Mary madam",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Mary"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "మేరీ",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Mary"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Fatima",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Fathima"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "ఫాతిమా",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Fathima"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Bavani",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Bhavani"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "భవానీ",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Bhavani"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Lakshmi amma",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Lakshmi"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "next Padma",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": "Padma"
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Sunitha",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Geetha",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Parvathi",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Durga",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Meena",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Shanti",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Radha",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Anasuya",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Kavya",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Lalitha",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Padmavathi",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Jyothi",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Swathi",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Pushpa",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Saroja",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "సునీత",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "గీత",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "दुर्गा",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Vijaya",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ },
+ {
+  "kind": "name",
+  "l": "name",
+  "say": "Ramadevi",
+  "names": [
+   "Saraswathi",
+   "Lakshmi",
+   "Padma",
+   "Ramanamma",
+   "Venkayamma",
+   "Sujatha",
+   "Kavitha",
+   "Anjamma",
+   "Rani",
+   "Mary",
+   "Fathima",
+   "Bhavani"
+  ],
+  "best": null
+ }
+]

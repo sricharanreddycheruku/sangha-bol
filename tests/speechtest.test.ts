@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PHRASES } from '../src/speechtest/phrases';
-import { evaluate, override, tally, toCsv, understood, unheard, type Meta } from '../src/speechtest/results';
+import { evaluate, firstTry, override, tally, toCsv, understood, unheard, type Meta } from '../src/speechtest/results';
 
 const meta: Meta = { tester: 'Anitha', phone: 'Redmi 9, "old"', chrome: true, sim: false, at: '2025-11-27T10:00:00.000Z' };
 
@@ -62,11 +62,15 @@ describe('judging a result', () => {
   it('an override that agrees with the parser leaves no override', () => {
     expect(override(evaluate(4, ['సరే']), true).manual).toBeNull();
   });
-  it('tally counts final verdicts and lists the misses', () => {
-    const rs = [evaluate(1, ['మీటింగ్ మొదలు పెట్టు']), evaluate(2, ['రాలేదు']), override(evaluate(3, ['రాలే']), true), unheard(4, 'no-speech')];
+  it('the headline counts first tries by the parser; overrides and retries are reported apart', () => {
+    const rs = [evaluate(1, ['మీటింగ్ మొదలు పెట్టు']), evaluate(2, ['రాలేదు']), override(evaluate(3, ['రాలే']), true), unheard(4, 'no-speech'), evaluate(1, ['మీటింగ్ మొదలు పెట్టు'], null, 2)];
     const t = tally(rs);
-    expect(t).toMatchObject({ tried: 4, ok: 2 });
+    expect(t).toMatchObject({ tried: 5, ok: 2, final: 3, overrides: 0, retried: 1 });
     expect(t.misses.map((m) => m.no)).toEqual([2, 4]);
+  });
+  it('a phrase that needed a second listen is not a first-try success', () => {
+    expect(firstTry(evaluate(1, ['మీటింగ్ మొదలు పెట్టు'], null, 1))).toBe(true);
+    expect(firstTry(evaluate(1, ['మీటింగ్ మొదలు పెట్టు'], null, 2))).toBe(false);
   });
   it('phrases not yet tried are not counted', () => {
     const rs: any[] = []; rs[2] = evaluate(3, ['రాలేదు']);
@@ -82,23 +86,23 @@ describe('csv export', () => {
     const lines = csv.trim().split('\r\n');
     expect(lines).toHaveLength(3);
     expect(lines[0].replace('﻿', '')).toBe('tester,phone,chrome,phrase_no,phrase,understood_first_try,'
-      + 'heard,other_guesses,auto_check,manual_override,worked_on_other_guess,listen_ms,understand_ms,error,mode,time');
+      + 'heard,other_guesses,auto_check,manual_override,worked_on_other_guess,tries,listen_ms,understand_ms,error,mode,time');
     expect(lines[1]).toContain('Anitha,"Redmi 9, ""old""",yes,1,మీటింగ్ మొదలు పెట్టు,yes,మీటింగ్ మొదలు పెట్టు');
-    expect(lines[2]).toContain(',4,సరే,no,,,no,');
+    expect(lines[2]).toContain(',4,సరే,no,,,no,,no,1,,,no-speech');
     expect(lines[2]).toContain('no-speech,voice,2025-11-27T10:00:00.000Z');
   });
   it('writes listening and understanding milliseconds, empty when not measured', () => {
     const timed = { ...evaluate(2, ['ఉన్నాను'], 1234.6), understandMs: 0.25 };
     const rs: any[] = [timed, evaluate(3, ['రాలేదు'])];
     const [, a, b] = toCsv(rs, meta).trim().split('\r\n');
-    expect(a).toContain(',no,1235,0.3,,voice,');
-    expect(b).toContain(',no,,,,voice,');
+    expect(a).toContain(',no,1,1235,0.3,,voice,');
+    expect(b).toContain(',no,1,,,,voice,');
     expect(evaluate(2, ['ఉన్నాను'], 10).understandMs).toBeGreaterThanOrEqual(0);
     expect(evaluate(2, ['ఉన్నాను']).listenMs).toBeNull();
   });
   it('guesses and overrides are written out', () => {
     const r = override(evaluate(3, ['ఉన్నాను', 'రాలేదు']), true);
     const row = toCsv([undefined, undefined, r], { ...meta, sim: true }).trim().split('\r\n')[1];
-    expect(row).toContain('ఉన్నాను,రాలేదు,no,yes,yes,,,,typed');
+    expect(row).toContain('ఉన్నాను,రాలేదు,no,yes,yes,1,,,,typed');
   });
 });
