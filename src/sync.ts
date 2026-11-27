@@ -7,7 +7,7 @@ import { getKV } from './app/prefs';
 import { parseBackup, restoreBackup } from './reports/restore';
 
 export interface SyncCfg { groupId: string; token: string; code?: string }
-export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline';
+export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'needsServer' | 'wrongCode' | 'codeLimit';
 interface Books { group: Group; log: Entry[] }
 
 const KEY = 'sync';
@@ -26,6 +26,13 @@ export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer';
 let issue: SyncIssue = 'fail';
 export const syncIssue = () => issue;
 const responseIssue = (r: Response): SyncIssue => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : 'fail';
+async function hasServer(): Promise<boolean> {
+  const r = await fetch('/api/sync/status', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const j = r.ok && r.headers.get('content-type')?.includes('application/json') ? await r.json() : null;
+  if (j?.sync === true && j.protocol === 2) return true;
+  issue = 'needsServer';
+  return false;
+}
 
 // status for the chip, plus a short note when this device's last change was set aside
 let status: SyncStatus = 'off';
@@ -37,17 +44,22 @@ export const syncNote = () => note;
 export function onSyncStatus(f: () => void): () => void { subs.add(f); return () => { subs.delete(f); }; }
 
 async function put(c: SyncCfg, b: Books): Promise<Response> {
-  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.token, code: c.code, backup: { group: b.group, log: b.log } }) });
+  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.token, code: c.code, backup: { group: b.group, log: b.log } }), signal: AbortSignal.timeout(10000) });
 }
+
+const errorStatus = (r: Response): SyncStatus => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : 'offline';
 
 /** Turns sync on for this phone's books. Resolves false when the server could not take them. */
 export async function enableSync(): Promise<SyncCfg | null> {
+  issue = 'fail';
   const d = await loadAll();
   if (!d.group) return null;
   const c = { groupId: randomId(9), token: randomId(16), code: String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0') };
   try {
+    if (!(await hasServer())) return null;
     const r = await put(c, { group: d.group, log: d.log });
-    if (!r.ok) return null;
+    if (!r.ok) { issue = responseIssue(r); return null; }
+    if (!r.headers.get('content-type')?.includes('application/json') || (await r.json()).head !== headOf(d.log)) { issue = 'needsServer'; return null; }
   } catch { return null; }
   await putKV(KEY, c);
   setStatus('synced', false);
@@ -127,7 +139,8 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
     const send = p.books ?? local;
     const r = await put(c, send);
     if (r.status === 409) return; // the other device pushed first; the next round merges again
-    if (!r.ok) { setStatus('offline'); return; }
+    if (!r.ok) { setStatus(errorStatus(r)); return; }
+    if (!r.headers.get('content-type')?.includes('application/json')) { setStatus('needsServer'); return; }
     if (!(await active(c))) return;
     if (p.books) await adopt(c, headOf(local.log), p.books);
     setStatus('synced');
@@ -142,10 +155,16 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
       const d = await loadAll();
       if (!d.group) return;
       const local = { group: d.group, log: d.log };
-      const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code ?? '' } });
+      const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code ?? '' }, signal: AbortSignal.timeout(10000) });
       if (!(await active(c))) return;
-      if (r.status === 404) { setStatus('syncing'); const p = await put(c, local); if (await active(c)) setStatus(p.ok ? 'synced' : 'offline'); return; }
-      if (!r.ok) { setStatus('offline'); return; }
+      if (r.status === 404) {
+        if (!(await hasServer())) { setStatus('needsServer'); return; }
+        if (!(await active(c))) return;
+        setStatus('syncing'); const p = await put(c, local);
+        if (await active(c)) setStatus(p.ok ? 'synced' : errorStatus(p)); return;
+      }
+      if (!r.ok) { setStatus(errorStatus(r)); return; }
+      if (!r.headers.get('content-type')?.includes('application/json')) { setStatus('needsServer'); return; }
       const j = await r.json();
       if (j.head === headOf(d.log)) { setStatus('synced'); return; }
       setStatus('syncing');
@@ -177,7 +196,8 @@ export async function joinFromCode(code: string, lang?: Lang, groupCode = ''): P
   c.code = groupCode.trim();
   let books: Books;
   try {
-    const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code } });
+    if (!(await hasServer())) return false;
+    const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code }, signal: AbortSignal.timeout(10000) });
     if (!r.ok) { issue = responseIssue(r); return false; }
     books = await parseBackup(JSON.stringify((await r.json()).backup));
   } catch { return false; }

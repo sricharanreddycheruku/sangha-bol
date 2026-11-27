@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Lang } from '../ledger';
-import { disableSync, enableSync, getSync, joinLink, onSyncStatus, syncNote, syncStatus, type SyncCfg } from '../sync';
+import { disableSync, enableSync, getSync, joinLink, onSyncStatus, syncIssue, syncNote, syncStatus, type SyncCfg } from '../sync';
 
 export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   title: { te: 'మరో ఫోన్ / ల్యాప్‌టాప్‌లో వాడండి', hi: 'दूसरे फ़ोन / लैपटॉप पर चलाएँ', en: 'Use on another device' },
@@ -35,7 +35,7 @@ export function SyncPanel({ lang }: { lang: Lang }) {
     setBusy(true); setMsg('');
     const c = await enableSync();
     setBusy(false);
-    if (c) setCfg(c); else setMsg(s('fail'));
+    if (c) setCfg(c); else setMsg(s(syncIssue()));
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(joinLink(cfg!)); setMsg(s('copied')); } catch { setMsg(''); }
@@ -73,7 +73,7 @@ export function SyncChip({ lang }: { lang: Lang }) {
   if (st === 'off') return null;
   const icon = st === 'synced' ? '✓' : st === 'syncing' ? '↻' : '⚠';
   return (
-    <div className={'syncchip ' + st} role="status" onClick={() => setHide(true)}>
+    <div className={'syncchip ' + st + (st !== 'synced' && st !== 'syncing' ? ' offline' : '')} role="status" aria-label={SYNC_TEXT[st][lang]} title={SYNC_TEXT[st][lang]} onClick={() => setHide(true)}>
       {icon} <span className="sct">{SYNC_TEXT[st][lang]}</span>
       {note && !hide && <div>{SYNC_TEXT.note[lang]}</div>}
     </div>

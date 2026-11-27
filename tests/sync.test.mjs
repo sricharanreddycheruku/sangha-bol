@@ -33,6 +33,11 @@ const put = (id, body) => fetch(base + id, { method: 'PUT', body: JSON.stringify
 const get = (id, token, have = '', code = CODE) => fetch(`${base}${id}?token=${token}${have ? '&have=' + have : ''}`, { headers: { 'X-Group-Code': code } });
 
 describe('sync server', () => {
+  it('identifies server sync support without credentials or any books', async () => {
+    const r = await fetch(base + 'status');
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ sync: true, protocol: 2 });
+  });
   it('creates a group and gives the books back to the right token only', async () => {
     const log = await books(2);
     const r = await put('group0001', { token: TOKEN, backup: { group, log } });

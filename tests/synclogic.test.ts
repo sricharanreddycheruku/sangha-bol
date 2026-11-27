@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { seal, verifyChain } from '../src/chain';
 import { replay, type Entry } from '../src/ledger';
 import { adoptBooks, appendLog, loadAll, replaceAll } from '../src/store';
 import { sampleGroup } from '../src/sample';
-import { plan, readCode } from '../src/sync';
+import { disableSync, enableSync, getSync, joinFromCode, joinLink, plan, readCode, startSync, syncIssue } from '../src/sync';
 
 const g = sampleGroup();
 const [a, b] = g.members;
@@ -122,5 +122,52 @@ describe('join code', () => {
     expect(readCode(`${c.groupId}.${c.token}`)).toEqual(c);
     expect(readCode(`https://x.example/?join=${c.groupId}.${c.token}`)).toEqual(c);
     expect(readCode('nonsense')).toBeNull();
+  });
+
+  it('never puts the separate group code into the shared link', () => {
+    vi.stubGlobal('location', { origin: 'https://example.test', pathname: '/' });
+    try {
+      const link = joinLink({ groupId: 'group12345', token: 'token0123456789abcdef', code: '987654' });
+      expect(link).toBe('https://example.test/?join=group12345.token0123456789abcdef');
+      expect(link).not.toContain('987654');
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
+
+describe('optional sync', () => {
+  it('does not make any sync request until explicitly enabled', async () => {
+    await disableSync();
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
+    const e = startSync({ run: (fn) => fn(), reload: async () => {}, paused: () => false });
+    try { await new Promise((r) => setTimeout(r, 50)); expect(fetch).not.toHaveBeenCalled(); }
+    finally { e.stop(); vi.unstubAllGlobals(); }
+  });
+
+  it.each([404, 200])('recognizes a static host responding %s without enabling sync or replacing local books', async (status) => {
+    await disableSync(); await replaceAll(g, []);
+    const fetch = vi.fn(async (_url: string) => new Response('<html>app</html>', { status, headers: { 'Content-Type': 'text/html' } }));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      expect(await enableSync()).toBeNull();
+      expect(syncIssue()).toBe('needsServer');
+      expect(await getSync()).toBeUndefined();
+      expect(await joinFromCode('group12345.token0123456789abcdef', 'en', '123456')).toBe(false);
+      expect(syncIssue()).toBe('needsServer');
+      expect((await loadAll()).group).toEqual(g);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls.every((args) => args[0] === '/api/sync/status')).toBe(true);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('gives a wrong-code message without changing local books', async () => {
+    await disableSync(); await replaceAll(g, []);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/sync/status'
+      ? Response.json({ sync: true, protocol: 2 }) : Response.json({ error: 'wrong group code' }, { status: 403 })));
+    try {
+      expect(await joinFromCode('group12345.token0123456789abcdef', 'hi', '111111')).toBe(false);
+      expect(syncIssue()).toBe('wrongCode');
+      expect(await getSync()).toBeUndefined();
+      expect((await loadAll()).group).toEqual(g);
+    } finally { vi.unstubAllGlobals(); }
   });
 });

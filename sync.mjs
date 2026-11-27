@@ -229,6 +229,7 @@ export function makeSync(opts = {}) {
 
   return async function handle(req, res, path) {
     if (!path.startsWith('/api/sync/')) return false;
+    if (path === '/api/sync/status' && req.method === 'GET') { send(res, 200, { sync: true, protocol: 2 }); return true; }
     const id = path.slice('/api/sync/'.length);
     try {
       if (!ID.test(id)) throw new HttpError(404, 'not found');
