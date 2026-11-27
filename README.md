@@ -25,6 +25,8 @@ Without Docker (Node 20 or newer):
 npm ci && npm run build && PORT=8080 node server.mjs
 ```
 
+`docker compose up` passes an optional `SARVAM_API_KEY` from your shell; to enable `GEMINI_API_KEY` as well, pass it with Node (`GEMINI_API_KEY=... PORT=8080 node server.mjs`) or `docker compose run -e GEMINI_API_KEY=... --service-ports app`.
+
 ## What works without keys and what needs them
 
 | Part | Without keys | With optional server keys |
@@ -168,7 +170,7 @@ Tap Talk once (or tap `⌨ Type` at the bottom to type into the same parser). Te
 | Roll call | unnanu / raaledu | haazir / gairhaazir | present / absent |
 | Turn: all as due | sare, then sare to save | haan, then haan | yes, then yes |
 | Turn: say amounts | podupu vanda, vaayida veyyi, vaddi debbai | bachat sau, kisht hazaar, byaaj sattar | savings 100 instalment 1000 interest 70 |
-| Correct one amount | vanda kaadu, rendu vandalu | | |
+| Correct one amount | vanda kaadu, rendu vandalu | galat, bachat 200 | not 100, 200 |
 | Balance | naa balance entha | mera balance kitna hai | my balance |
 | Next member | tarvati | agla | next |
 | Loans screen | appulu / tarvati | karz / agla | loans / next |

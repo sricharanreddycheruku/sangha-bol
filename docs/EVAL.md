@@ -277,6 +277,8 @@ one run. Real SHG use and real-phone accuracy are NOT VERIFIED YET.
 | iPhone and Safari | NOT VERIFIED YET. Chrome or Edge is the target. | Try the same path on an iPhone |
 | Sarvam voice (Bulbul read-back, Saaras recognition, AI backup) on real speakers | NOT VERIFIED YET. Only checked with a fake Sarvam in tests and headless runs. | Run the speech test on a phone with the server key set |
 | Telugu voice for the read-back on common phones | NOT VERIFIED YET. Many phones have none; the app falls back to Hindi or English and prints the numbers. | List the phones tried and whether a Telugu voice was present |
+| Live two-device sync on real phones | NOT VERIFIED YET. Checked only in headless two-browser tests on localhost. | Run a meeting across a real phone and a second phone or laptop on mobile networks |
+| Gemini AI backup live run | NOT MEASURED YET. Checked with a fake upstream in `tests/api.test.mjs`; live key check was rejected by Google. | Re-run `tests/ai_live/live.ts` against a server with a valid `GEMINI_API_KEY` |
 
 ## Speech test with real speakers
 
