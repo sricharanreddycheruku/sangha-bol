@@ -6,9 +6,10 @@ import { inr } from '../i18n';
 import { groupHealth } from '../reports/health';
 import { loanBook } from '../reports/loans';
 import { minutes, shareText } from '../reports/minutes';
-import { BackupError, parseBackup, restoreBackup } from '../reports/restore';
+import { BackupError, MAX_BACKUP_BYTES, parseBackup, restoreBackup } from '../reports/restore';
 import { rt } from '../reports/strings';
 import '../reports/reports.css';
+import TrialCard from '../reports/TrialCard';
 
 const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिन्दी'], ['en', 'English']];
 
@@ -38,6 +39,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const pick = async (f: File | undefined) => {
     setPending(null); setErr('');
     if (!f) return;
+    if (f.size > MAX_BACKUP_BYTES) { setErr(rt('errFile', lang)); if (fileRef.current) fileRef.current.value = ''; return; }
     try { setPending(await parseBackup(await f.text())); } catch (e) {
       if (e instanceof BackupError && e.kind === 'tamper') setErr(`${rt('errTamper', lang)} (${rt('errAt', lang)} ${e.brokenAt + 1})`);
       else if (e instanceof BackupError && e.kind === 'group') setErr(rt('errGroup', lang));
@@ -117,6 +119,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
             <button className="secondary" onClick={share}>📤 {rt('share', lang)}</button>
           </div>
           {note && <div className="note" role="status">{note}</div>}
+          <TrialCard ctx={ctx} meetingId={M.id} />
         </>
       )}
 

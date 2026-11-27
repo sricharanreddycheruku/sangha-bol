@@ -5,12 +5,12 @@ import { parseSynonymLines, setExtraSynonyms } from './parser';
 import { hasCmd } from './parser';
 import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError } from './speech';
 import { say } from './i18n';
-import { loadAll, putKV, delKV, appendLog, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
+import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo, saveBooks, restoreBooks } from './demo';
 import { PLAY_SCRIPT } from './app/play';
 import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
-import { Shell, Empty } from './app/ui';
+import { Shell, Empty, HttpsNote } from './app/ui';
 import { getKV, localDate } from './app/prefs';
 import { str } from './screens/strings';
 import Setup from './screens/Setup';
@@ -30,12 +30,25 @@ function safeReplay(g: Group, log: Entry[]): ReturnType<typeof replay> {
   try { return replay(g, log); } catch { return { members: {}, meetings: [] }; }
 }
 
+/** A write that did not reach the phone's storage; the screen has already shown why. */
+class SaveError extends Error {}
+const MEETING_SCREENS: Screen[] = ['rollcall', 'turn', 'loan', 'close'];
+
 export default function App() {
+  // crypto.subtle and randomUUID exist only on https or localhost
+  const secure = !!(globalThis.crypto?.subtle && globalThis.crypto.randomUUID);
+  return secure ? <Main /> : <HttpsNote />;
+}
+
+function Main() {
   const [ready, setReady] = useState(false);
   const [group, setGroup] = useState<Group | null>(null);
   const [log, setLog] = useState<Entry[]>([]);
   const logRef = useRef<Entry[]>([]);
-  const [chainOk, setChainOk] = useState(true);
+  const [chainOk, setChainOkS] = useState(true);
+  // false when the books have start entries without a group fingerprint (older books): opening balances are then not covered
+  const [covered, setCovered] = useState(true);
+  const setChainOk = setChainOkS;
   const [screen, setScreen] = useState<Screen>('setup');
   const [session, setSessionS] = useState<Session | null>(null);
   const [settings, setSettings] = useState<Settings>({ synonyms: '' });
@@ -50,6 +63,9 @@ export default function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [installEv, setInstallEv] = useState<any>(null);
   const talkRef = useRef<(() => void) | null>(null);
+  // true while the latest input came from the typed box (or a sample phrase), so new entries are marked via: 'text'
+  const viaText = useRef(false);
+  const typing = useRef(false);
   const queue = useRef(Promise.resolve<unknown>(null));
   const wake = useRef<any>(null);
   // set while the sample meeting is on screen: speech output stays silent
@@ -76,8 +92,11 @@ export default function App() {
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); window.removeEventListener('beforeinstallprompt', inst); };
   }, []);
 
-  const urlLang = LANGS.find((l) => l === params.get('lang'));
-  const lang: Lang = urlLang ?? group?.lang ?? 'te';
+  // ?lang= sets the language for this visit until a language is picked on the screen
+  const [uiLang, setUiLang] = useState<Lang | null>(LANGS.find((l) => l === params.get('lang')) ?? null);
+  const lang: Lang = uiLang ?? group?.lang ?? 'te';
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const [recSel, setRecSel] = useState<string | null>(null);
   const addBanner = (b: BannerKind) => setBanners((x) => (x.includes(b) ? x : [...x, b]));
 
   useEffect(() => {
@@ -85,8 +104,9 @@ export default function App() {
       await restoreBooks(); // a sample meeting that was cut short by a reload
       const wanted = params.get('screen') ?? (params.has('speechtest') ? 'speechtest' : null);
       const scr = SCREENS.find((s) => s === wanted) ?? null;
-      if (scr && scr !== 'speechtest') await seedDemo(scr);
       let d = await loadAll();
+      // a link only opens a screen; sample fixtures are written only when the phone holds no real group
+      if (scr && !['speechtest', 'setup', 'about'].includes(scr) && (!d.group || d.group.sample)) { await seedDemo(scr); d = await loadAll(); }
       // first visit: start with the sample group so the voice flow works at once
       if (!d.group && scr !== 'setup') { await replaceAll(sampleGroup(), []); d = await loadAll(); }
       const fb = (await getKV<Lang>('voiceFb')) ?? null; // before the group, so the no-voice banner is not shown for a saved choice
@@ -97,7 +117,7 @@ export default function App() {
       setEasyS(!!(await getKV<boolean>('easy')));
       setHandsS((await getKV<boolean>('handsfree')) !== false);
       setExtraSynonyms(parseSynonymLines(d.settings.synonyms));
-      setChainOk(d.group ? (await verifyBooks(d.group, d.log)).ok : true);
+      await checkBooks(d.group, d.log);
       const { meetings } = d.group ? safeReplay(d.group, d.log) : { meetings: [] };
       const open = meetings.find((m) => !m.locked);
       if (scr) setScreen(scr);
@@ -129,12 +149,27 @@ export default function App() {
 
   const chooseVoice = (l: Lang) => { setVoiceFb(l); putKV('voiceFb', l); setBanners((x) => x.filter((b) => b !== 'novoice')); };
 
-  const append: Ctx['append'] = (b) => {
+  const append: Ctx['append'] = (b0, next) => {
+    const b = viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
     const p = queue.current.then(async () => {
-      const e = await seal(logRef.current, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
-      logRef.current = [...logRef.current, e];
+      const before = logRef.current;
+      const e = await seal(before, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
+      logRef.current = [...before, e];
       setLog(logRef.current);
-      try { await appendLog(e); } catch (err) { if (err instanceof StorageFullError) { addBanner('storage'); speakT(say.exportNow()); } }
+      try {
+        if (next === undefined) await appendLog(e); else await appendEntryWithSession(e, next);
+        setBanners((x) => x.filter((k) => k !== 'saveFail'));
+        // a new meeting carries the group fingerprint, so the opening balances are covered from here on
+        if (e.type === 'start' && typeof e.values.groupHash === 'string') setCovered(true);
+        if (next !== undefined) { newMember(auto.current); setSessionS(next); }
+      } catch (err) {
+        // nothing was saved: take the entry back out, show why, and show what the phone really holds
+        logRef.current = before; setLog(before);
+        if (err instanceof StorageFullError) { addBanner('storage'); speakT(say.exportNow()); }
+        else { addBanner('saveFail'); speakT({ te: str('saveFail', 'te'), hi: str('saveFail', 'hi'), en: str('saveFail', 'en') }); }
+        await loadBooks().catch(() => {});
+        throw new SaveError('not saved');
+      }
       return e;
     });
     queue.current = p.catch(() => null);
@@ -151,9 +186,10 @@ export default function App() {
   const listen: Ctx['listen'] = (onResult, onFail) => {
     const a = auto.current;
     const isAuto = a.next; a.next = false;
+    if (!typing.current) viaText.current = false;
     if (!isAuto) tapped(a);
     // browser speech needs the network: go straight to the keypad when there is none
-    if (!SIM && !navigator.onLine && !demoRef.current) { onSpeechError('network'); return; }
+    if (!SIM && !navigator.onLine && !demoRef.current && !typing.current) { onSpeechError('network'); return; }
     setListening(true); setInterim('');
     const t0 = performance.now();
     let done = false;
@@ -198,12 +234,13 @@ export default function App() {
   const setSession = (s: Session | null) => { newMember(auto.current); setSessionS(s); s ? putKV('session', s) : delKV('session'); };
 
   const go = (s: Screen) => {
-    setScreen(s); setPbStart(null);
+    setScreen(s); setPbStart(null); setRecSel(null);
     if (s === 'rollcall' && 'wakeLock' in navigator) (navigator as any).wakeLock.request('screen').then((w: any) => (wake.current = w)).catch(() => {});
     if (s === 'records' || s === 'home') { wake.current?.release?.(); wake.current = null; }
   };
 
   const openPassbook = (id: string | null) => { setPbStart({ id }); setScreen('records'); };
+  const openRecords = (id: string) => { setRecSel(id); setScreen('records'); };
 
   // first error state from URL, so the banner shows without a mic
   useEffect(() => {
@@ -226,17 +263,41 @@ export default function App() {
   // typed text goes through the same handler as speech
   const runSim = (text: string) => {
     if (!text.trim()) return;
+    // typed text needs no mic and no network: it reaches the screen's handler even when speech is blocked or offline
+    typing.current = true;
+    const forced = speechIn.forcedError; speechIn.forcedError = null;
     if (!speechIn.listening) { setSimulated(true); talkRef.current?.(); setSimulated(SIM); }
+    speechIn.forcedError = forced;
+    typing.current = false;
+    viaText.current = true;
     if (!demoRef.current) byHand(auto.current); // typing takes over from hands-free
     setTimeout(() => speechIn.simulate(text), 0);
   };
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const checkBooks = async (g: Group | undefined, l: Entry[]) => {
+    const r = g ? await verifyBooks(g, l) : null;
+    setChainOkS(r ? r.ok : true); setCovered(r ? r.groupCovered : true);
+  };
   const loadBooks = async () => {
     const d = await loadAll();
-    setGroup(d.group ?? null); logRef.current = d.log; setLog(d.log); setSessionS(d.session ?? null);
-    setChainOk(d.group ? (await verifyBooks(d.group, d.log)).ok : true);
+    setGroup(d.group ?? null); logRef.current = d.log; setLog(d.log);
+    const open = d.group ? safeReplay(d.group, d.log).meetings.find((m) => !m.locked) : undefined;
+    setSessionS(d.session && open?.id === d.session.meetingId ? d.session : null);
+    if (!open) setScreen((s) => (MEETING_SCREENS.includes(s) ? 'home' : s));
+    await checkBooks(d.group, d.log);
   };
+  // another tab saved something: take its books so this tab does not write on old ones
+  useEffect(() => {
+    if (!ready) return;
+    const reload = () => { if (!demoRef.current) queue.current.then(loadBooks).catch(() => {}); };
+    const stop = onOtherTab(reload);
+    const vis = () => { if (document.visibilityState === 'visible' && typeof BroadcastChannel === 'undefined') reload(); };
+    document.addEventListener('visibilitychange', vis);
+    const quiet = (e: PromiseRejectionEvent) => { if (e.reason instanceof SaveError) e.preventDefault(); };
+    window.addEventListener('unhandledrejection', quiet);
+    return () => { stop(); document.removeEventListener('visibilitychange', vis); window.removeEventListener('unhandledrejection', quiet); };
+  }, [ready]);
 
   /** Play the scripted sample meeting on the sample group; the real books are put back when it is stopped. */
   const startDemo = async () => {
@@ -275,14 +336,17 @@ export default function App() {
     setTimeout(step, 400);
   }, [ready]);
 
+  // member= and say= apply to the first screen only; later screens and Next taps must not see them again
+  useEffect(() => { if (ready) { params.delete('member'); params.delete('say'); } }, [ready]);
+
   if (!ready) return <div className="app" />;
 
   if (!group || screen === 'setup') {
     return <Shell onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={setMode} simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
       <Setup lang={lang} talkRef={talkRef} listen={(r, f) => listen(r, f)} listening={listening}
-        canCancel={!!group} onCancel={() => setScreen('home')}
+        canCancel={!!group} onCancel={() => setScreen('home')} replacing={!!group && !group.sample && log.length > 0}
         onDone={async (g) => {
-          await replaceAll(g, []);
+          try { await replaceAll(g, []); } catch { addBanner('saveFail'); return; }
           setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true); setScreen('home');
         }} />
     </Shell>;
@@ -290,7 +354,7 @@ export default function App() {
 
   // while the sample plays or has just played, the demo bar already says it is sample data
   const onOwn = group.sample && demo === 'off' ? () => setScreen('setup') : undefined;
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, talkRef, speakT, session, setSession, interim, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart };
+  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, talkRef, speakT, session, setSession, interim, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart, openRecords, recSel, runSim };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>
@@ -302,33 +366,37 @@ export default function App() {
   return (
     <Shell top={demoBar} onOwn={onOwn} bare={screen === 'speechtest'} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={setMode}
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
-      {screen === 'home' && <Home ctx={ctx} meetings={meetings} chainOk={chainOk} settings={settings}
+      {screen === 'home' && <Home ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} settings={settings}
         onInstall={installEv ? async () => { installEv.prompt(); await installEv.userChoice?.catch(() => {}); setInstallEv(null); } : undefined}
         onTamper={async () => {
-          if (!(await tamperOne())) return false;
+          if (!group.sample || !(await tamperOne())) return false; // demo tool: sample data only
           const d = await loadAll();
-          logRef.current = d.log; setLog(d.log); setChainOk(d.group ? (await verifyBooks(d.group, d.log)).ok : true);
+          logRef.current = d.log; setLog(d.log); await checkBooks(d.group, d.log);
           return true;
         }}
         onReset={async () => {
+          if (!group.sample) return;
           const g = { ...sampleGroup(), lang };
           await replaceAll(g, []);
           setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true);
         }}
         onPlay={startDemo}
         onSettings={async (s) => { setSettings(s); await putKV('settings', s); setExtraSynonyms(parseSynonymLines(s.synonyms)); }}
-        onLang={async (l) => { const g = { ...group, lang: l }; setGroup(g); await putKV('group', g); }}
+        onLang={async (l) => { setUiLang(null); const g = { ...group, lang: l }; setGroup(g); await putKV('group', g); }}
         onStart={async () => {
           const id = crypto.randomUUID();
-          await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null });
-          setSession({ meetingId: id, step: 'rollcall', index: 0 }); go('rollcall');
+          try {
+            await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null },
+              { meetingId: id, step: 'rollcall', index: 0 });
+          } catch { return; } // the failure note is already on screen
+          go('rollcall');
         }} />}
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       {screen === 'turn' && meeting && <Turn ctx={ctx} />}
       {screen === 'loan' && meeting && <Loan ctx={ctx} />}
       {screen === 'close' && meeting && <Close ctx={ctx} />}
-      {screen === 'records' && <Records ctx={ctx} meetings={meetings} chainOk={chainOk} verify={async () => { const ok = (await verifyBooks(group, logRef.current)).ok;
-        setChainOk(ok); return ok; }} />}
+      {screen === 'records' && <Records ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} verify={async () => { const r = await verifyBooks(group, logRef.current);
+        setChainOk(r.ok); setCovered(r.groupCovered); return r.ok; }} />}
       {screen === 'reports' && <Reports ctx={ctx} meetings={meetings} onBack={() => go('home')} />}
       {screen === 'about' && <About ctx={ctx} onBack={() => go('home')} />}
       {screen === 'speechtest' && <SpeechTest ctx={ctx} meetings={meetings} onBack={() => go('home')} />}

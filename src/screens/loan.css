@@ -1,0 +1,9 @@
+/* member chips: three equal columns that never grow past the screen */
+.namegrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.namegrid .pill { min-width: 0; overflow-wrap: break-word; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.namegrid .pill { font-size: 15px; padding: 10px 2px; }
+/* roll call review: name on its own line, the two buttons side by side */
+.review { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
+.review b { grid-column: 1 / -1; font-size: 20px; }
+.review button.on { outline: 3px solid var(--ink, #222); }

@@ -19,7 +19,7 @@ export function Shell(p: {
   const [hideVoice, setHideVoice] = useState(false);
   const text: Record<BannerKind, string> = {
     network: '📶 ' + t('banNetwork', p.lang), mic: '🎤 ' + t('banMic', p.lang), unsupported: '🎤 ' + t('banUnsupported', p.lang),
-    storage: '💾 ' + t('banStorage', p.lang), novoice: '🔈 ' + t('banNoVoice', p.lang),
+    storage: '💾 ' + t('banStorage', p.lang), novoice: '🔈 ' + t('banNoVoice', p.lang), saveFail: '⚠ ' + str('saveFail', p.lang),
   };
   return (
     <div className="app">
@@ -40,7 +40,7 @@ export function Shell(p: {
       {!p.chainOk && <div className="banner red">⚠ {t('banTampered', p.lang)}{p.lang !== 'en' && <small>Records changed outside a meeting</small>}</div>}
       {p.offline && <div className="banner amber" role="status">📴 {str('offline', p.lang)}</div>}
       {p.banners.filter((b) => b !== 'novoice' || !hideVoice).map((b) => (
-        <div key={b} className={'banner ' + (b === 'storage' ? 'red' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
+        <div key={b} className={'banner ' + (b === 'storage' || b === 'saveFail' ? 'red' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
           {b === 'novoice' ? <span>{text[b]}</span> : text[b]}
           {b === 'novoice' && p.onVoice && (
             <div className="row">{(['hi', 'en'] as Lang[]).filter((l) => l !== p.lang).map((l) => <button key={l} className="mini" onClick={() => p.onVoice!(l)}>{t(l === 'hi'
@@ -56,23 +56,27 @@ export function Shell(p: {
       </div>}
       {!p.bare && <form className="sim" onSubmit={(e) => { e.preventDefault(); p.runSim(p.simText); p.setSimText(''); }}>
         <input aria-label="simulate speech" placeholder={'⌨ ' + t('typeBox', p.lang)} value={p.simText} onChange={(e) => p.setSimText(e.target.value)} />
-        <button>▶</button>
+        <button aria-label={t('typeBox', p.lang)}>▶</button>
       </form>}
     </div>
   );
 }
 
-export function TalkButton({ ctx, onTalk, label }: { ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim'>; onTalk(): void; label?: string }) {
+/** onSample adds a small "Try a sample" button under Talk; the screen decides which phrase it sends. */
+export function TalkButton({ ctx, onTalk, label, onSample }: { ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim'>; onTalk(): void; label?: string; onSample?(): void }) {
   ctx.talkRef.current = onTalk;
   return (
-    <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={onTalk} aria-live="polite">
-      <span className="mic">🎤</span>
-      <span>
-        {ctx.listening ? t('listening', ctx.lang) : label ?? t('talk', ctx.lang)}
-        {ctx.listening && <i className="wave"><b /><b /><b /><b /></i>}
-        {ctx.listening && ctx.interim && <small className="interim">{ctx.interim}</small>}
-      </span>
-    </button>
+    <>
+      <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={onTalk} aria-live="polite" aria-label={t('talk', ctx.lang) + (label ? ' ' + label : '')}>
+        <span className="mic">🎤</span>
+        <span>
+          {ctx.listening ? t('listening', ctx.lang) : label ?? t('talk', ctx.lang)}
+          {ctx.listening && <i className="wave"><b /><b /><b /><b /></i>}
+          {ctx.listening && ctx.interim && <small className="interim">{ctx.interim}</small>}
+        </span>
+      </button>
+      {onSample && <button className="mini sample" onClick={onSample}>✨ {str('trySample', ctx.lang)}</button>}
+    </>
   );
 }
 
@@ -89,13 +93,25 @@ export function Empty({ icon, text, action, onAction }: { icon: string; text: st
   );
 }
 
-export function Keypad({ value, onChange, onOk }: { value: string; onChange(v: string): void; onOk(): void }) {
+export function Keypad({ value, onChange, onOk, lang }: { value: string; onChange(v: string): void; onOk(): void; lang?: Lang }) {
+  // the screens do not pass the language; the page language follows the app language
+  const lg = lang ?? ((['te', 'hi', 'en'] as string[]).includes(document.documentElement.lang) ? document.documentElement.lang as Lang : 'en');
   return (
     <div className="keypad">
       <div className="kpval">₹ {value || '0'}</div>
       {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].map((k) => (
-        <button key={k} className={k === '✓' ? 'ok' : ''} onClick={() => (k === '⌫' ? onChange(value.slice(0, -1)) : k === '✓' ? onOk() : onChange((value + k).replace(/^0+/, '')))}>{k}</button>
+        <button key={k} className={k === '✓' ? 'ok' : ''} aria-label={k === '⌫' ? str('backspace', lg) : k === '✓' ? t('done', lg) : undefined} onClick={() => (k === '⌫' ? onChange(value.slice(0, -1)) : k === '✓' ? onOk() : onChange((value + k).replace(/^0+/, '')))}>{k}</button>
       ))}
     </div>
+  );
+}
+
+/** Shown instead of the app where the browser has no crypto.subtle (plain http on a non-localhost address). */
+export function HttpsNote() {
+  const langs: Lang[] = ['te', 'hi', 'en'];
+  return (
+    <div className="app"><main><section className="httpsnote" role="alert">
+      {langs.map((l) => <div key={l}><h1 lang={l}>{str('httpsTitle', l)}</h1><p lang={l}>{str('httpsBody', l)}</p></div>)}
+    </section></main></div>
   );
 }

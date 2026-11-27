@@ -9,13 +9,12 @@ import { minutes } from '../reports/minutes';
 import { checkReceipt, receiptCode, type ReceiptResult } from '../reports/receipts';
 import { str, receiptKey } from './strings';
 
-export default function Records({ ctx, meetings, chainOk, verify }: { ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; verify(): Promise<boolean> }) {
+export default function Records({ ctx, meetings, chainOk, covered, verify }: { ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; verify(): Promise<boolean> }) {
   const { group, lang, members, log } = ctx;
   const forced = params.get('member');
   const [pb, setPb] = useState<string | null>(ctx.pbStart?.id ?? (forced ? group.members.find((m) => m.name.toLowerCase() === forced.toLowerCase())?.id ?? null : null));
-  const [sel, setSel] = useState<string | null>(meetings.filter((m) => m.locked).at(-1)?.id ?? null);
+  const [sel, setSel] = useState<string | null>(ctx.recSel ?? meetings.filter((m) => m.locked).at(-1)?.id ?? null);
   const [msg, setMsg] = useState(ctx.pbStart && !ctx.pbStart.id ? str('whoBalance', ctx.lang) : '');
-  const [pending, setPending] = useState(false);
   const M = meetings.find((m) => m.id === sel);
   const [code, setCode] = useState('');
   const [rc, setRc] = useState<ReceiptResult | null>(null);
@@ -25,24 +24,22 @@ export default function Records({ ctx, meetings, chainOk, verify }: { ctx: Ctx; 
   useEffect(() => { if (ctx.pbStart?.id) readPb(ctx.pbStart.id); else if (ctx.pbStart) ctx.speakT({ te: str('whoBalance', 'te'), hi: str('whoBalance', 'hi'), en: str('whoBalance', 'en') }); }, []);
   const base = () => `${group.name.replace(/\s+/g, '_')}_${M!.date}`;
   const save = (f: File) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); URL.revokeObjectURL(a.href); };
-  // one file per tap, so the browser does not block a second download
+  // one file per tap, so the browser does not block a second download; saving to the phone needs no network
+  const csvFile = async () => new File([toCSV(group, M!, await verify())], base() + '.csv', { type: 'text/csv' });
+  const download = async () => { if (M) save(await csvFile()); };
   const share = async () => {
     if (!M) return;
-    const ok = await verify();
-    if (!navigator.onLine) { setPending(true); setMsg(t('pendingExport', lang)); return; }
-    const csv = new File([toCSV(group, M, ok)], base() + '.csv', { type: 'text/csv' });
+    const csv = await csvFile();
     try {
-      if (navigator.canShare?.({ files: [csv] })) { await navigator.share({ files: [csv], title: base() }); setPending(false); return; }
+      if (navigator.canShare?.({ files: [csv] })) { await navigator.share({ files: [csv], title: base() }); return; }
     } catch { /* cancelled */ }
     save(csv);
-    setPending(false);
   };
   const backup = async () => {
     if (!M) return;
     const ok = await verify();
     save(new File([JSON.stringify({ group, log, chainOk: ok }, null, 1)], base() + '.json', { type: 'application/json' }));
   };
-  useEffect(() => { const on = () => pending && setMsg('📶 ' + t('sendFile', lang)); window.addEventListener('online', on); return () => window.removeEventListener('online', on); }, [pending]);
 
   const onResult = (alts: string[]) => {
     const a = alts.join(' ');
@@ -67,7 +64,8 @@ export default function Records({ ctx, meetings, chainOk, verify }: { ctx: Ctx; 
           <h2>📝 {t('minutes', lang)}</h2>
           <p className="minutes">{minutes(group, M, lang, chainOk)}</p>
           {lang !== 'en' && <p className="minutes">{minutes(group, M, 'en', chainOk)}</p>}
-          <button className="primary" onClick={share}>📤 {t('sendFile', lang)} (CSV)</button>
+          <button className="primary" onClick={download}>⬇ {str('downloadCsv', lang)}</button>
+          <button className="secondary" onClick={share}>📤 {t('sendFile', lang)} (CSV)</button>
           <button className="secondary" onClick={backup}>💾 {t('jsonBackup', lang)}</button>
         </>
       )}
@@ -79,14 +77,14 @@ export default function Records({ ctx, meetings, chainOk, verify }: { ctx: Ctx; 
           onChange={(e) => { setCode(e.target.value); setRc(null); }} />
         <button className="mini">{str('checkIt', lang)}</button>
       </form>
-      {rc && <ReceiptNote r={rc} lang={lang} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} />}
+      {rc && <ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} />}
       <h2>📗 {t('passbook', lang)}</h2>
       <div className="namegrid">{group.members.map((m) => <button key={m.id} className="pill" onClick={() => setPb(m.id)}>{m.name}</button>)}</div>
     </section>
   );
 }
 
-function ReceiptNote({ r, lang, name }: { r: ReceiptResult; lang: Ctx['lang']; name: string }) {
+function ReceiptNote({ r, lang, name, openNot }: { r: ReceiptResult; lang: Ctx['lang']; name: string; openNot: boolean }) {
   if (r.status === 'unknown') return <div className="note bad" role="alert">❌ {str('receiptUnknown', lang)}</div>;
   if (r.status === 'changed') return <div className="note bad" role="alert">{str('receiptChanged', lang)}</div>;
   if (r.status === 'replaced') return <div className="note" role="status">↻ {str('receiptReplaced', lang, { name, date: r.date, code: receiptCode(r.by) })}</div>;
@@ -95,6 +93,7 @@ function ReceiptNote({ r, lang, name }: { r: ReceiptResult; lang: Ctx['lang']; n
     <div className={r.chainIntact ? 'note' : 'note warn'} role="status">
       {str(receiptKey(r.chainIntact), lang, { name, date: r.date, s: inr(v.savings), p: inr(v.principal), i: inr(v.interest), f: inr(v.fine) })}
       {!r.chainIntact && <div className="bad">{str('receiptElsewhere', lang)}</div>}
+      {r.chainIntact && openNot && <div className="muted">{str('receiptOpenNot', lang)}</div>}
     </div>
   );
 }

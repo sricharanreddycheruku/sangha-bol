@@ -71,6 +71,7 @@ input, textarea { font: inherit; }
 .cashbox .lbl { color: #dcedc8; margin: 0; }
 .listrow { display: flex; justify-content: space-between; width: 100%; background: #fff; border: 2px solid var(--line); padding: 12px; margin: 6px 0; font-size: 18px; }
 .listrow span:not(:last-child) { white-space: nowrap; }
+.listrow { column-gap: 8px; }
 .namegrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .namegrid .pill { font-size: 16px; padding: 10px 6px; }
 .mtable { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 16px; }
@@ -222,3 +223,22 @@ label.check input { width: 24px; height: 24px; }
 .turn .note, .turn .flags { margin: 4px 0; padding: 6px 10px; }
 .turn .muted { font-size: 14px; margin: 4px 0; }
 .turn .secondary, .turn .primary { padding: 10px; margin: 4px 0; font-size: 17px; }
+.mini.sample { display: block; margin: -4px auto 10px; padding: 6px 14px; font-size: 14px; }
+
+/* tap targets: 44 px high; the small banner buttons keep their look and get the hit area from ::after */
+.mini, .back, .pill, .modebar button, .sim input, .sim button { min-height: 44px; }
+.sim button { min-width: 44px; }
+.modebar { bottom: 56px; }
+.banner .mini, .sampleban .mini { position: relative; min-height: 0; }
+.banner .mini::after, .sampleban .mini::after { content: ''; position: absolute; inset: -12px -4px; }
+
+/* https note, passbook loan rows */
+.httpsnote { padding: 24px 16px; }
+.httpsnote h1 { font-size: 20px; margin: 16px 0 4px; }
+.httpsnote p { font-size: 16px; line-height: 1.5; margin: 0; }
+.mtable tr.loanrow td { background: var(--amber2); }
+/* banner and sample-note buttons are real 44 px targets, not just a larger hit area */
+.banner .mini, .sampleban .mini { min-height: 44px; min-width: 44px; }
+.banner .mini::after, .sampleban .mini::after { content: none; }
+/* narrow phones: two member chips per row so a whole name fits */
+@media (max-width: 380px) { .namegrid.namegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

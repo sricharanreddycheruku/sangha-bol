@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Lang, MeetingView } from '../ledger';
-import { hasCmd, matchName } from '../parser';
+import { hasCmd, matchName, parseSynonymLines } from '../parser';
 import { t, say, cashLine, quoted } from '../i18n';
 import type { Settings } from '../store';
 import type { Ctx } from '../app/ctx';
@@ -10,14 +10,15 @@ import { putKV } from '../store';
 import { rt } from '../reports/strings';
 import { str } from './strings';
 
-export default function Home({ ctx, meetings, chainOk, settings, onInstall, onStart, onSettings, onLang, onTamper, onReset, onPlay }: {
-  ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; settings: Settings; onInstall?(): void; onStart(): void; onSettings(s: Settings): void; onLang(l: Lang): void;
+export default function Home({ ctx, meetings, chainOk, covered, settings, onInstall, onStart, onSettings, onLang, onTamper, onReset, onPlay }: {
+  ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; settings: Settings; onInstall?(): void; onStart(): void; onSettings(s: Settings): void; onLang(l: Lang): void;
   onTamper(): Promise<boolean>; onReset(): Promise<void>; onPlay?(): void;
 }) {
   const { lang, group, meeting } = ctx;
   const [showSet, setShowSet] = useState(false);
   const [syn, setSyn] = useState(settings.synonyms);
   const [demoMsg, setDemoMsg] = useState('');
+  const [synMsg, setSynMsg] = useState('');
   const [which, setWhich] = useState<string[]>([]);
   const [tips, setTips] = useState(false);
   // the 3 tips show on the first visit only; ?tips=1 shows them again
@@ -46,7 +47,7 @@ export default function Home({ ctx, meetings, chainOk, settings, onInstall, onSt
       <div className="row langsw">{(['te', 'hi', 'en'] as Lang[]).map((x) => <button key={x} className={'pill' + (x === lang ? ' on' : '')}
         onClick={() => onLang(x)}>{{ te: 'తెలుగు', hi: 'हिंदी', en: 'English' }[x]}</button>)}</div>
       <h1 className="gname">{group.name}</h1>
-      <div className={'chain ' + (chainOk ? 'ok' : 'bad')}>{chainOk ? '🔒 ' + t('chainOk', lang) : '⚠ ' + t('banTampered', lang)} · {ctx.log.length}</div>
+      <div className={'chain ' + (chainOk ? 'ok' : 'bad')}>{chainOk ? '🔒 ' + (!covered && ctx.log.some((e) => e.type === 'start') ? str('booksOpenNot', lang) : t('chainOk', lang)) : '⚠ ' + t('banTampered', lang)} · {ctx.log.length}</div>
       {tips && (
         <div className="tips" role="note">
           <b>💡 {str('tipsTitle', lang)}</b>
@@ -68,7 +69,7 @@ export default function Home({ ctx, meetings, chainOk, settings, onInstall, onSt
       <h2>📒 {t('past', lang)}</h2>
       {meetings.filter((m) => m.locked).length === 0 && <Empty icon="📒" text={str('emptyPast', lang)} />}
       {meetings.filter((m) => m.locked).reverse().map((m) => (
-        <button key={m.id} className="listrow" onClick={() => ctx.go('records')}>
+        <button key={m.id} className="listrow" onClick={() => ctx.openRecords(m.id)}>
           <span>{m.date}</span><span>👥 {m.totals.present}</span><span className="numsm">{cashLine(m.totals.cash, lang)}</span>
         </button>
       ))}
@@ -83,13 +84,21 @@ export default function Home({ ctx, meetings, chainOk, settings, onInstall, onSt
           <label className="check"><input type="checkbox" checked={ctx.easy} onChange={(e) => ctx.setEasy(e.target.checked)} /> 👁 {str('easyRead', lang)}</label>
           <label className="check"><input type="checkbox" checked={ctx.hands} onChange={(e) => ctx.setHands(e.target.checked)} /> 🎤 {t('handsFree', lang)}</label>
           <label>{t('synonyms', lang)}</label>
-          <textarea rows={4} value={syn} onChange={(e) => setSyn(e.target.value)} placeholder={'lacchimi = Lakshmi\npodhupu = savings'} />
-          <button className="mini" onClick={() => onSettings({ synonyms: syn })}>{t('save', lang)}</button>
+          <textarea rows={4} value={syn} onChange={(e) => setSyn(e.target.value)} placeholder={'podhupu = savings\nvaddi = interest'} />
+          <button className="mini" onClick={() => {
+            onSettings({ synonyms: syn });
+            // a line whose right side is not a known meaning gives no rule: say which ones
+            const bad = syn.split('\n').filter((x) => x.trim() && !parseSynonymLines(x).length);
+            setSynMsg(bad.length ? str('synBad', lang) + ' ' + bad.join(', ') : str('synSaved', lang));
+          }}>{t('save', lang)}</button>
+          {synMsg && <div className="note" role="status">{synMsg}</div>}
           <label>{t('demoTools', lang)}</label>
-          <div className="row wrap">
-            <button className="mini" onClick={async () => setDemoMsg((await onTamper()) ? '' : t('tamperNone', lang))}>{t('tamper', lang)}</button>
-            <button className="mini" onClick={async () => { await onReset(); setDemoMsg(''); }}>{t('resetSample', lang)}</button>
-          </div>
+          {group.sample ? (
+            <div className="row wrap">
+              <button className="mini" onClick={async () => setDemoMsg((await onTamper()) ? '' : t('tamperNone', lang))}>{t('tamper', lang)}</button>
+              <button className="mini" onClick={async () => { await onReset(); setDemoMsg(''); }}>{t('resetSample', lang)}</button>
+            </div>
+          ) : <div className="note">{str('demoSampleOnly', lang)}</div>}
           <div className="row wrap">
             {onPlay && <button className="mini" onClick={onPlay}>▶ {str('demoPlay', lang)}</button>}
             <button className="mini" onClick={() => ctx.go('reports')}>📊 {str('reports', lang)}</button>

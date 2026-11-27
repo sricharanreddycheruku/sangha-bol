@@ -2,6 +2,7 @@ import type { Lang } from '../ledger';
 
 // UI text owned by the meeting screens (te / hi / en)
 const S = {
+  trySample: { te: 'నమూనా చూడండి', hi: 'नमूना आज़माएँ', en: 'Try a sample' },
   reports: { te: 'నివేదికలు', hi: 'रिपोर्ट', en: 'Reports' },
   speechTest: { te: 'మాట పరీక్ష', hi: 'बोली जांच', en: 'Speech test' },
   about: { te: 'గురించి, డేటా', hi: 'जानकारी, डेटा', en: 'About, data' },
@@ -29,8 +30,13 @@ const S = {
   easyRead: { te: 'సులభ పఠనం (పెద్ద అక్షరాలు)', hi: 'आसान पढ़ाई (बड़े अक्षर)', en: 'Easy read (big text)' },
   lessThan: { te: 'తక్కువ', hi: 'कम', en: 'less' },
   overpaid: { te: 'అప్పు కంటే ఎక్కువ', hi: 'कर्ज़ से ज़्यादा', en: 'more than owed' },
-  overpaidWarn: { te: 'మిగిలిన అప్పు {owed} మాత్రమే, {extra} ఎక్కువ. సరిచూడండి.', hi: 'बाकी कर्ज़ सिर्फ़ {owed} है, {extra} ज़्यादा है। जाँच लें।',
-    en: 'Only {owed} is owed, this is {extra} more. Please check.' },
+  overpaidWarn: { te: 'మిగిలిన అప్పు ₹{owed} మాత్రమే. ఇన్‌స్టాల్‌మెంట్ సరిచేయండి, ఇంకా సేవ్ కాలేదు.', hi: 'बाकी कर्ज़ सिर्फ़ ₹{owed} है। किस्त सुधारें, अभी सेव नहीं हुआ।',
+    en: 'Only ₹{owed} is owed. Fix the instalment; nothing is saved yet.' },
+  noLoanWarn: { te: 'ఈమెకు అప్పు లేదు. ఇన్‌స్టాల్‌మెంట్ 0 ఉండాలి, ఇంకా సేవ్ కాలేదు.', hi: 'इन पर कोई कर्ज़ नहीं है। किस्त 0 होनी चाहिए, अभी सेव नहीं हुआ।',
+    en: 'She has no loan. The instalment must be 0; nothing is saved yet.' },
+  loanPending: { te: 'అప్పు ఇంకా సేవ్ కాలేదు. నిర్ధారించండి, లేదా సేవ్ చేయకుండా వెళ్లడానికి మళ్లీ ముగించండి అనండి.', hi: 'कर्ज़ अभी सेव नहीं हुआ। पक्का करें, या बिना सेव किए जाने के लिए फिर से बंद करें कहें।',
+    en: 'The loan is not saved yet. Confirm it, or say close again to leave without saving it.' },
+  loanRefusedRow: { te: 'అప్పు ఇవ్వలేదు ₹{amt}, {months} నెలలు', hi: 'कर्ज़ नहीं दिया ₹{amt}, {months} महीने', en: 'Loan not given ₹{amt}, {months} months' },
   loanBad: { te: 'మొత్తం 0 కంటే ఎక్కువ, నెలలు కనీసం 1 ఉండాలి', hi: 'राशि 0 से ज़्यादा और महीने कम से कम 1 होने चाहिए', en: 'The amount must be above 0 and the months at least 1' },
   loanCancelled: { te: 'ఈ అప్పు అభ్యర్థన రద్దు అయింది', hi: 'यह कर्ज़ का अनुरोध रद्द हुआ', en: 'This loan request was cancelled' },
   checkIt: { te: 'చూడండి', hi: 'देखें', en: 'check' },
@@ -74,6 +80,47 @@ const S = {
     en: 'This entry was changed after the meeting. Do not trust this record.' },
   loanOwes: { te: '{name} ఇప్పటికే ₹{x} బాకీ ఉంది', hi: '{name} पर पहले से ₹{x} बकाया है', en: '{name} already owes ₹{x}' },
   receiptUnknown: { te: 'ఈ కోడ్ రికార్డుల్లో లేదు. కోడ్ మళ్లీ చూసి రాయండి.', hi: 'यह कोड रिकॉर्ड में नहीं है। कोड देखकर फिर लिखें।', en: 'This code is not in the records. Check it and try again.' },
+  stopSpeak: { te: 'ఆపు', hi: 'रोकें', en: 'Stop' },
+  whichOne: { te: 'ఏది సరైనది?', hi: 'कौन सा सही है?', en: 'Which one is right?' },
+  whichField: { te: '₹{from} ఏది? ఒకటి ఎంచుకోండి', hi: '₹{from} कौन सा है? एक चुनें', en: 'Which one is ₹{from}? Pick one' },
+  noMatch: { te: '₹{from} ఎక్కడా లేదు. ఏమీ మార్చలేదు', hi: '₹{from} कहीं नहीं है। कुछ नहीं बदला', en: 'No field has ₹{from}. Nothing was changed' },
+  loanConfirm: { te: '{name}: ₹{amt}, {months} నెలలు, {dec}. సరేనా?', hi: '{name}: ₹{amt}, {months} महीने, {dec}। ठीक है?', en: '{name}: ₹{amt}, {months} months, {dec}. Is that right?' },
+  confirmSave: { te: 'సరే, సేవ్ చేయి', hi: 'ठीक है, सेव करें', en: 'Confirm and save' },
+  changeIt: { te: 'మార్చు', hi: 'बदलें', en: 'Change' },
+  loanBlocked: { te: '{name} ఇంకా ₹{x} బాకీ ఉంది. ఒక్కొక్కరికి ఒక అప్పు మాత్రమే. ముందు బాకీ తీర్చాలి', hi: '{name} पर अभी ₹{x} बकाया है। एक सदस्य को एक ही कर्ज़। पहले बकाया चुकाएं',
+    en: '{name} still owes ₹{x}. One loan per member. The old loan must be cleared first' },
+  chooseOther: { te: 'వేరొకరిని ఎంచుకోండి', hi: 'किसी और को चुनें', en: 'Pick someone else' },
+  rollReview: { te: 'ఈ సభ్యుల హాజరు గుర్తించలేదు. ప్రతి ఒక్కరికి ఉన్నారా లేదా ఎంచుకోండి', hi: 'इन सदस्यों की हाज़िरी दर्ज नहीं हुई। हर एक के लिए हाज़िर या गैरहाज़िर चुनें',
+    en: 'These members are not marked. Choose present or absent for each' },
+  rollContinue: { te: 'కొనసాగించు', hi: 'आगे बढ़ें', en: 'Continue' },
+  saveFail: { te: 'సేవ్ కాలేదు. రికార్డు చేర్చలేదు. మళ్లీ ప్రయత్నించండి', hi: 'सेव नहीं हुआ। रिकॉर्ड नहीं जुड़ा। फिर कोशिश करें', en: 'Not saved. The entry was not recorded. Try again' },
+  httpsTitle: { te: 'ఈ పేజీని https లేదా localhost ద్వారా తెరవండి', hi: 'इस पेज को https या localhost से खोलें', en: 'Open this over https or localhost' },
+  httpsBody: { te: 'రికార్డులను భద్రపరిచే తాళం (హ్యాష్) ఈ చిరునామాలో పనిచేయదు. https చిరునామా లేదా localhost వాడండి.',
+    hi: 'रिकॉर्ड सुरक्षित करने वाला ताला (हैश) इस पते पर काम नहीं करता। https पता या localhost इस्तेमाल करें।',
+    en: 'The record lock (SHA-256) is not available on a plain http address. Use an https address or localhost.' },
+  demoSampleOnly: { te: 'డెమో సాధనాలు నమూనా గ్రూప్‌లో మాత్రమే పనిచేస్తాయి. మీ గ్రూప్ రికార్డులు ఇక్కడ మారవు', hi: 'डेमो टूल सिर्फ नमूना ग्रुप पर चलते हैं। आपके ग्रुप के रिकॉर्ड यहाँ नहीं बदलते',
+    en: 'Demo tools work on the sample group only. Your own records are never changed here' },
+  synBad: { te: 'ఈ వరుసలు సేవ్ కాలేదు (కుడి వైపు పొదుపు, వడ్డీ, అప్పు వంటి అర్థం ఉండాలి):', hi: 'ये पंक्तियाँ सेव नहीं हुईं (दाईं ओर बचत, ब्याज, कर्ज जैसा अर्थ चाहिए):',
+    en: 'These lines were not saved (the right side must be a meaning like savings, interest or loan):' },
+  synSaved: { te: 'పద జాబితా సేవ్ అయింది', hi: 'शब्द सूची सेव हुई', en: 'Synonym list saved' },
+  downloadCsv: { te: 'CSV డౌన్‌లోడ్', hi: 'CSV डाउनलोड', en: 'Download CSV' },
+  history: { te: 'అన్ని నమోదులు', hi: 'सभी प्रविष्टियाँ', en: 'All entries' },
+  loanGiven: { te: 'అప్పు ఇచ్చారు ₹{amt}, {months} నెలలు', hi: 'कर्ज़ दिया ₹{amt}, {months} महीने', en: 'Loan given ₹{amt}, {months} months' },
+  booksOpenNot: { te: 'రికార్డులు సురక్షితం; ప్రారంభ నిల్వలు తనిఖీలో లేవు (పాత రికార్డులు)', hi: 'रिकॉर्ड सुरक्षित; शुरुआती बैलेंस जाँच में शामिल नहीं (पुराने रिकॉर्ड)',
+    en: 'Records intact; opening balances are not covered (older books)' },
+  receiptOpenNot: { te: 'ఈ నమోదు సరిపోయింది; ప్రారంభ నిల్వలు తనిఖీలో లేవు', hi: 'यह प्रविष्टि मेल खाती है; शुरुआती बैलेंस जाँच में शामिल नहीं', en: 'Entry verified; opening balances not covered' },
+  replaceWarn: { te: 'ఇది ఈ ఫోన్‌లోని ప్రస్తుత రికార్డులన్నీ తొలగిస్తుంది. ముందు బ్యాకప్ తీసుకోండి. కొనసాగాలా?', hi: 'इससे इस फ़ोन के मौजूदा सभी रिकॉर्ड हट जाएंगे। पहले बैकअप लें। आगे बढ़ें?',
+    en: 'This removes all records now on this phone. Save a backup first. Continue?' },
+  replaceYes: { te: 'అవును, మార్చు', hi: 'हाँ, बदलें', en: 'Yes, replace' },
+  setupBad: { te: 'సంఖ్యలు సరిగా లేవు: తగ్గింపు (మైనస్) విలువలు వద్దు', hi: 'संख्याएँ सही नहीं: ऋण (माइनस) मान नहीं चलेंगे', en: 'Check the numbers: no negative values' },
+  backspace: { te: 'వెనక్కి తొలగించు', hi: 'पीछे मिटाएँ', en: 'Delete last digit' },
+  rateHint: { te: 'నెలకు %', hi: 'प्रति माह %', en: '% per month' },
+  hist: { te: 'తేదీ', hi: 'तारीख', en: 'Date' },
+  principalCol: { te: 'అసలు', hi: 'मूलधन', en: 'Principal' },
+  triesNote: { te: 'మళ్లీ ప్రయత్నాలు', hi: 'दोबारा कोशिशें', en: 'Retries' },
+  firstTry: { te: 'మొదటి ప్రయత్నంలో', hi: 'पहली कोशिश में', en: 'First try' },
+  afterCheck: { te: 'తనిఖీ తర్వాత', hi: 'जाँच के बाद', en: 'After your check' },
+  overridesN: { te: 'మార్చినవి', hi: 'बदले गए', en: 'Overridden' },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type StrKey = keyof typeof S;
@@ -85,3 +132,6 @@ export const str = (k: StrKey, l: Lang, v?: Record<string, string | number>) => 
   if (v) for (const [a, b] of Object.entries(v)) x = x.replace('{' + a + '}', String(b));
   return x;
 };
+
+/** The same string in all three languages, for speech. */
+export const strT = (k: StrKey, v?: Record<string, string | number>): Record<Lang, string> => ({ te: str(k, 'te', v), hi: str(k, 'hi', v), en: str(k, 'en', v) });

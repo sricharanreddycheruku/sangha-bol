@@ -21,7 +21,7 @@ export const PLAY_SCRIPT: PlayStep[] = [
   // the other six turns, filled fast
   ...Array.from({ length: 6 }, () => [s('sare', FAST), s('sare', FAST), s('tarvati', FAST)]).flat(),
   // loan to Venkayamma
-  s('appulu'), s('Venkayamma'), s('naaku padi vela appu kavali, mekala kosam', 2000), s('padi nelalu'), s('ivvandi', 1800), s('tarvati', 2500),
+  s('appulu'), s('Venkayamma'), s('naaku padi vela appu kavali, mekala kosam', 2000), s('padi nelalu'), s('ivvandi', 1800), s('sare', 1500), s('tarvati', 2500),
   // close: cash to withdraw, lock, then Records
   s('sare', 2500),
 ];
