@@ -1,0 +1,114 @@
+import { hasCmd, matchName, normalise, phon, transliterate } from './parser';
+
+/** Sound-alike key for a word in any script, so spellings of the same word compare equal. */
+const key = (w: string) => phon(/[a-z]/.test(w) ? w : transliterate(w));
+const keys = (list: string[]) => new Set(list.map(key));
+
+const ALL = keys(['all', 'everyone', 'everybody', 'andaru', 'andaruu', 'అందరూ', 'అందరు', 'అందరికీ', 'sab', 'सब', 'sabhi', 'सभी', 'saare', 'सारे']);
+const REST = keys(['rest', 'others', 'remaining', 'baaki', 'बाकी', 'बाक़ी', 'migatha', 'migathaa', 'మిగతా', 'మిగిలిన', 'migilina', 'baki']);
+const EXCEPT = keys(['except', 'excluding', 'without', 'tappa', 'తప్ప', 'tappaa', 'chhodkar', 'chodkar', 'छोड़कर', 'छोड़के', 'chhodke', 'chhod', 'छोड़', 'sivay', 'sivaay', 'सिवाय', 'सिवा']);
+const AND = keys(['and', 'aur', 'और', 'mariyu', 'మరియు', 'inka', 'ఇంకా', 'tatha', 'तथा']);
+// small words that carry no name: particles and honorific tails
+const FILLER = keys(['ko', 'को', 'ki', 'की', 'ni', 'ని', 'ku', 'కు', 'కి', 'than', 'other', 'else', 'the', 'is', 'are', 'was', 'were', 'ho', 'గారు', 'garu']);
+// "came" words that the shared command list does not carry
+const CAME = keys(['vachharu', 'vacharu', 'vachaaru', 'వచ్చారు', 'వచ్చాం', 'vachham', 'vachcharu', 'aaye', 'aae', 'आए', 'आये', 'aayi', 'आई', 'आईं', 'आयी', 'आयीं', 'aayin', 'aaya', 'आया', 'came', 'here', 'present',
+  // "baaki sab hain": in a roll call "is" or "are" means she is here
+  'hain', 'हैं', 'hai', 'है']);
+// "nahi aayi", "aaye nahi": a no next to a came word is absent
+const NOT = keys(['nahi', 'nahin', 'नहीं', 'नही', 'not', 'na', 'ना']);
+const NOT_CAME = keys(['raaledu', 'రాలేదు', 'రాలేరు', 'raaleru', 'absent', 'gairhaazir', 'गैरहाज़िर']);
+
+/** A roll call word ("all", "came", "except"), never part of a member's name. */
+export const isRollWord = (w: string) => [ALL, REST, EXCEPT, CAME, NOT_CAME].some((set) => set.has(key(w)));
+
+export type Status = 'present' | 'absent';
+export interface Member { id: string; name: string }
+export interface Bulk {
+  /** members to mark, by id; a member never appears in both lists */
+  present: string[];
+  absent: string[];
+  /** a name that could not be settled: ask which one, never guess */
+  ask: { heard: string; close: string[] } | null;
+}
+
+/**
+ * Many marks from one sentence: "all present", "all present except Lakshmi and Padma",
+ * "Lakshmi absent, rest present", "అందరూ వచ్చారు లక్ష్మి తప్ప". With named = true a sentence that only
+ * names members ("Padma absent") counts too. Returns null when the sentence is not a bulk mark.
+ * `chosen` settles a name the secretary picked, by the words heard.
+ */
+export function parseBulkRoll(text: string, members: Member[], opts: { named?: boolean; chosen?: Record<string, string> } = {}): Bulk | null {
+  const words: string[] = [];
+  for (const w of normalise(text).split(' ').filter(Boolean)) {
+    const prev = words[words.length - 1];
+    if (prev && ((NOT.has(key(prev)) && CAME.has(key(w))) || (CAME.has(key(prev)) && NOT.has(key(w))))) words[words.length - 1] = 'absent';
+    else words.push(w);
+  }
+  type Part = { t: 'all' | 'status' | 'except' | 'sep' | 'name'; w: string; s?: Status };
+  const parts: Part[] = words.map((w): Part => {
+    if (w === ',' || AND.has(key(w))) return { t: 'sep', w };
+    const k = key(w);
+    if (ALL.has(k) || REST.has(k)) return { t: 'all', w };
+    if (EXCEPT.has(k)) return { t: 'except', w };
+    // a word that sounds like a member's name is a name, even when it is close to a command word
+    const nm = matchName(w, members.map((m) => m.name));
+    if (nm.best || nm.ambiguous) return { t: 'name', w };
+    if (NOT_CAME.has(k) || hasCmd(w, 'absent')) return { t: 'status', w, s: 'absent' };
+    if (CAME.has(k) || hasCmd(w, 'present')) return { t: 'status', w, s: 'present' };
+    if (FILLER.has(k)) return { t: 'sep', w: ',' };
+    return { t: 'name', w };
+  });
+  const everyone = parts.some((p) => p.t === 'all');
+  if (!everyone && !opts.named) return null;
+  const statuses = parts.filter((p) => p.t === 'status').map((p) => p.s!);
+  if (!statuses.length) return null;
+  const namesIn = (ps: Part[]) => {
+    const out: string[] = [];
+    let cur: string[] = [];
+    for (const p of [...ps, { t: 'sep', w: ',' } as Part]) {
+      if (p.t === 'name') cur.push(p.w); else if (cur.length) { out.push(cur.join(' ')); cur = []; }
+    }
+    return out;
+  };
+
+  // who gets which status: [names heard, status], and the status for everyone not named
+  const named: [string, Status][] = [];
+  let rest: Status | null = null;
+  if (parts.some((p) => p.t === 'except')) {
+    // "all present except X": the named members get the other status
+    const main = statuses[0];
+    rest = main;
+    const other: Status = main === 'present' ? 'absent' : 'present';
+    for (const n of namesIn(parts)) named.push([n, other]);
+  } else {
+    // each status word closes the group before it: "Lakshmi absent, rest present"
+    let group: Part[] = [];
+    for (const p of parts) {
+      if (p.t !== 'status') { group.push(p); continue; }
+      if (group.some((g) => g.t === 'all')) rest = p.s!;
+      else for (const n of namesIn(group)) named.push([n, p.s!]);
+      group = [];
+    }
+    // "all, present" with the word order flipped, or "present everyone"
+    if (everyone && rest === null) rest = statuses[statuses.length - 1];
+    for (const n of namesIn(group)) named.push([n, statuses[statuses.length - 1]]);
+  }
+
+  const by = new Map<string, Status>();
+  let ask: Bulk['ask'] = null;
+  for (const [heard, st] of named) {
+    const pick = opts.chosen?.[heard];
+    const id = pick ? members.find((m) => m.name === pick)?.id : undefined;
+    if (id) { by.set(id, st); continue; }
+    const r = matchName(heard, members.map((m) => m.name));
+    const hit = !r.ambiguous && r.best ? members.find((m) => m.name === r.best) : undefined;
+    if (hit) by.set(hit.id, st);
+    else if (!ask) ask = { heard, close: r.close };
+  }
+  const present: string[] = [], absent: string[] = [];
+  for (const m of members) {
+    const st = by.get(m.id) ?? rest;
+    if (st === 'present') present.push(m.id); else if (st === 'absent') absent.push(m.id);
+  }
+  return { present, absent, ask };
+}
