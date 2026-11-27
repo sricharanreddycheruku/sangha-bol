@@ -141,7 +141,11 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
     if (!dactUsed.current) return;
     dactUsed.current = false;
     if (document.activeElement === document.body || (document.activeElement as HTMLElement | null)?.classList.contains('no')) {
-      dactRef.current?.querySelector<HTMLElement>('button.primary:not(:disabled), button.yes:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
+      const box = dactRef.current;
+      const target = box?.querySelector<HTMLElement>('button.primary:not(:disabled)')
+        ?? box?.querySelector<HTMLElement>('button.yes:not(:disabled)')
+        ?? box?.querySelector<HTMLElement>('button:not(:disabled)');
+      target?.focus({ preventScroll: true });
     }
   });
   if (onTalk) ctx.talkRef.current = onTalk;
