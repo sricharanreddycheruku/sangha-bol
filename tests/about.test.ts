@@ -34,6 +34,7 @@ describe('About screen numbers', () => {
       expect(text).toContain(String(ABOUT_FACTS.corpus));
       expect(text).toContain(`${ABOUT_FACTS.heldout2.first}/${ABOUT_FACTS.heldout2.total}`);
       expect(text).toContain(`${ABOUT_FACTS.heldout2.after}/${ABOUT_FACTS.heldout2.total}`);
+      expect(text).toContain(`${ABOUT_FACTS.heldout2.now}/${ABOUT_FACTS.heldout2.total}`);
       expect(ABOUT[l].sections).toHaveLength(ABOUT.en.sections.length);
       expect(ABOUT[l].sections.filter((s) => s.unchecked)).toHaveLength(1);
     }

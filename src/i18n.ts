@@ -12,7 +12,7 @@ const L = {
   fine: ['జరిమానా', 'जुर्माना', 'Fine'],
   loan: ['అప్పు', 'कर्ज़', 'Loan'],
   rate: ['వడ్డీ రేటు (నెలకు)', 'ब्याज दर (महीना)', 'Rate a month'],
-  absenceFine: ['గైర్హాజరు జరిమానా', 'गैरहाज़िरी जुर्माना', 'Absence fine'],
+  absenceFine: ['రాకపోతే జరిమానా', 'गैरहाज़िरी जुर्माना', 'Absence fine'],
   done: ['పూర్తి', 'पूरा', 'Done'],
   start: ['మీటింగ్ మొదలుపెట్టండి', 'मीटिंग शुरू करें', 'Start meeting'],
   resume: ['మీటింగ్ కొనసాగించండి', 'मीटिंग जारी रखें', 'Resume meeting'],
@@ -63,36 +63,36 @@ const L = {
   correct: ['సరిచేయండి', 'सुधारें', 'Correct it'],
   home: ['హోమ్', 'होम', 'Home'],
   sample: ['నమూనా సంఘం', 'नमूना समूह', 'Load sample group'],
-  synonyms: ['పద జాబితా (పదం = అర్థం)', 'शब्द सूची (शब्द = अर्थ)', 'Synonym list (word = meaning)'],
+  synonyms: ['మా మాటలు (మాట = అర్థం)', 'शब्द सूची (शब्द = अर्थ)', 'Synonym list (word = meaning)'],
   save: ['సేవ్', 'सेव', 'Save'],
   meeting: ['మీటింగ్', 'मीटिंग', 'Meeting'],
   withdraw: ['బ్యాంకు నుంచి తీసుకోవాల్సింది', 'बैंक से निकालने की नकद', 'Cash to withdraw'],
-  banNetwork: ['సిగ్నల్ లేదు: కీప్యాడ్ మోడ్', 'सिग्नल नहीं: कीपैड मोड', 'No signal: keypad mode'],
-  banMic: ['మైక్ బ్లాక్ అయింది: కీప్యాడ్ లేదా టైపింగ్ వాడండి', 'माइक बंद है: कीपैड या टाइपिंग इस्तेमाल करें', 'Microphone blocked: use the keypad or typing'],
-  banUnsupported: ['ఈ బ్రౌజర్ తెలుగు మాట వినలేదు. Chrome వాడండి లేదా సర్వం వాయిస్ ఆన్ చేయండి. కీప్యాడ్ ఇప్పుడే పనిచేస్తుంది',
+  banNetwork: ['సిగ్నల్ లేదు: కీప్యాడ్ వాడండి', 'सिग्नल नहीं: कीपैड मोड', 'No signal: keypad mode'],
+  banMic: ['మైక్ ఆగిపోయింది: కీప్యాడ్ లేదా టైప్ వాడండి', 'माइक बंद है: कीपैड या टाइपिंग इस्तेमाल करें', 'Microphone blocked: use the keypad or typing'],
+  banUnsupported: ['ఈ బ్రౌజర్‌కి తెలుగు మాట వినపడదు. Chrome వాడండి, లేదా సర్వం వాయిస్ ఆన్ చేయండి. ఇప్పటికి కీప్యాడ్ పనిచేస్తుంది',
     'यह ब्राउज़र इस भाषा की आवाज़ नहीं सुन पा रहा। Chrome इस्तेमाल करें या सर्वम आवाज़ चालू करें। कीपैड अभी चलेगा',
     'This browser cannot hear this language. Use Chrome or turn on the Sarvam voice. The keypad works now'],
-  banStorage: ['స్టోరేజ్ నిండింది: ఇప్పుడే ఫైల్ పంపండి', 'स्टोरेज भरा है: अभी फ़ाइल भेजें', 'Storage full: export now'],
-  banNoVoice: ['ఈ భాషకు వాయిస్ లేదు, పెద్ద అంకెలు చూడండి', 'इस भाषा की आवाज़ नहीं है, बड़े अंक देखें', 'No voice for this language, read the big numbers'],
+  banStorage: ['ఫోన్ మెమరీ నిండింది: ఇప్పుడే ఫైల్ పంపండి', 'स्टोरेज भरा है: अभी फ़ाइल भेजें', 'Storage full: export now'],
+  banNoVoice: ['ఫోన్‌లో ఈ భాష గొంతు లేదు, పెద్ద అంకెలు చూడండి', 'इस भाषा की आवाज़ नहीं है, बड़े अंक देखें', 'No voice for this language, read the big numbers'],
   banTampered: ['మీటింగ్ బయట రికార్డులు మారాయి', 'मीटिंग के बाहर रिकॉर्ड बदले गए', 'Records changed outside a meeting'],
-  typeBox: ['మాట్లాడే బదులు టైప్ చేయండి', 'बोलने की जगह टाइप करें', 'Type instead of speaking'],
+  typeBox: ['ఇక్కడ టైప్ చేయండి', 'बोलने की जगह टाइप करें', 'Type instead of speaking'],
   dueHint: ['"సరే" అంటే అన్నీ రావాల్సినంత', '"हाँ" बोलें तो सब देय अनुसार', 'Say "yes" for everything as due'],
   demoTools: ['డెమో సాధనాలు', 'डेमो टूल', 'Demo tools'],
   tamper: ['సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి', 'सेव की गई एक राशि हाथ से बदलें', 'Edit one saved amount by hand'],
-  tamperNone: ['ముందు ఒక సభ్యుని ఎంట్రీ సేవ్ చేయండి', 'पहले एक सदस्य की एंट्री सेव करें', 'Save one member entry first'],
+  tamperNone: ['ముందు ఒక సభ్యురాలి నమోదు సేవ్ చేయండి', 'पहले एक सदस्य की एंट्री सेव करें', 'Save one member entry first'],
   resetSample: ['నమూనా డేటా రీసెట్', 'नमूना डेटा रीसेट', 'Reset sample data'],
   pendingExport: ['సిగ్నల్ వచ్చాక పంపుతాం', 'सिग्नल आने पर भेजेंगे', 'Will send when signal returns'],
   newGroup: ['కొత్త సంఘం', 'नया समूह', 'New group'],
   cancel: ['వెనక్కి', 'वापस', 'Back'],
-  jsonBackup: ['JSON బ్యాకప్', 'JSON बैकअप', 'JSON backup'],
-  corrected: ['సరిచేసిన ఎంట్రీ, అసలు రికార్డులో ఉంది', 'सुधारी गई एंट्री, मूल रिकॉर्ड में है', 'Corrected entry, the original stays in the record'],
+  jsonBackup: ['పూర్తి బ్యాకప్ (JSON)', 'JSON बैकअप', 'JSON backup'],
+  corrected: ['సరిచేసిన నమోదు, పాతది కూడా రికార్డులో ఉంది', 'सुधारी गई एंट्री, मूल रिकॉर्ड में है', 'Corrected entry, the original stays in the record'],
   loanPrompt: ['అప్పు కావాల్సిన వారి పేరు చెప్పండి. అయిపోతే "తర్వాతి"', 'जिसे कर्ज़ चाहिए उसका नाम बोलें। हो गया तो "अगला"', 'Say the name of who wants a loan. When done, say "next"'],
   loanSpoken: ['ఎవరికి అప్పు?', 'किसे कर्ज़?', 'Who wants a loan?'],
   whichOne: ['ఏది?', 'कौन सा?', 'Which one?'],
-  handsFree: ['హ్యాండ్స్-ఫ్రీ (వినడం ఆటోమేటిక్)', 'हैंड्स-फ़्री (अपने आप सुनना)', 'Hands-free (listens by itself)'],
+  handsFree: ['నొక్కకుండానే వినడం', 'हैंड्स-फ़्री (अपने आप सुनना)', 'Hands-free (listens by itself)'],
   dismiss: ['మూసివేయి', 'बंद करें', 'Close'],
-  voiceHi: ['హిందీ వాయిస్ వాడండి', 'हिंदी आवाज़ इस्तेमाल करें', 'Use the Hindi voice'],
-  voiceEn: ['ఇంగ్లీష్ వాయిస్ వాడండి', 'अंग्रेज़ी आवाज़ इस्तेमाल करें', 'Use the English voice'],
+  voiceHi: ['హిందీ గొంతు వాడండి', 'हिंदी आवाज़ इस्तेमाल करें', 'Use the Hindi voice'],
+  voiceEn: ['ఇంగ్లీష్ గొంతు వాడండి', 'अंग्रेज़ी आवाज़ इस्तेमाल करें', 'Use the English voice'],
 } satisfies Record<string, [string, string, string]>;
 
 /**
@@ -191,13 +191,22 @@ export function shortfalls(exp: Expected, v: TurnValues): Texts {
 export const say = {
   rollName: (n: string): Texts => ({ te: `${n} గారు?`, hi: `${n} जी?`, en: `${n}?` }),
   again: (): Texts => ({ te: 'మళ్ళీ చెప్పండి', hi: 'फिर से बोलिए', en: 'Please say again' }),
+  /** after a miss: ask to come closer when the recording was soft or the room loud, else to say it again */
+  retry: (level: string): Texts => (level === 'ok' ? say.again() : say.closer()),
+  closer: (): Texts => ({ te: 'కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి', hi: 'थोड़ा पास आकर बोलिए', en: 'Please come closer to the phone' }),
   keypad: (): Texts => ({ te: 'కీప్యాడ్ వాడండి', hi: 'कीपैड इस्तेमाल करें', en: 'Please use the keypad' }),
   noSignal: (): Texts => ({ te: 'సిగ్నల్ లేదు, కీప్యాడ్ వాడండి', hi: 'सिग्नल नहीं है, कीपैड इस्तेमाल करें', en: 'No signal, use the keypad' }),
   readBack: (n: string, v: TurnValues, exp: Expected): Texts => {
     const sf = shortfalls(exp, v);
+    // te / hi skip an amount that is 0 and was not due, so a turn with only savings is one short line
+    const say0 = (x: number, due: number) => x > 0 || due > 0;
+    const part = (w: [string, string, string, string]) => [`${w[0]} ${inr(v.savings)}`,
+      ...(say0(v.principal, exp.instalment) ? [`${w[1]} ${inr(v.principal)}`] : []),
+      ...(say0(v.interest, exp.interest) ? [`${w[2]} ${inr(v.interest)}`] : []),
+      ...(v.fine > 0 ? [`${w[3]} ${inr(v.fine)}`] : [])].join(', ');
     return {
-      te: `${n} గారు, పొదుపు ${inr(v.savings)}, వాయిదా ${inr(v.principal)}, వడ్డీ ${inr(v.interest)}, జరిమానా ${inr(v.fine)}. ${sf.te ? sf.te + ' ' : ''}సరేనా?`,
-      hi: `${n} जी, बचत ${inr(v.savings)}, किस्त ${inr(v.principal)}, ब्याज ${inr(v.interest)}, जुर्माना ${inr(v.fine)}। ${sf.hi ? sf.hi + ' ' : ''}ठीक है?`,
+      te: `${n} గారు, ${part(['పొదుపు', 'వాయిదా', 'వడ్డీ', 'జరిమానా'])}. ${sf.te ? sf.te + ' ' : ''}సరేనా?`,
+      hi: `${n} जी, ${part(['बचत', 'किस्त', 'ब्याज', 'जुर्माना'])}। ${sf.hi ? sf.hi + ' ' : ''}ठीक है?`,
       en: `${n}, savings ${inr(v.savings)}, instalment ${inr(v.principal)}, interest ${inr(v.interest)}, fine ${inr(v.fine)}. ${sf.en ? sf.en + ' ' : ''}Correct?`,
     };
   },
@@ -215,5 +224,11 @@ export const say = {
       + `${cashLine(x.cash, 'en')}.`,
   }),
   closest: (names: string[]): Texts => ({ te: `మీరు ${names.join(', ')} అన్నారా?`, hi: `क्या आपने ${names.join(', ')} कहा?`, en: `Did you mean ${names.join(', ')}?` }),
+  // an amount that looks like the amount due with a zero lost or added
+  didYouMean: (f: LabelKey, from: number, to: number): Texts => ({
+    te: `${t(f, 'te')} ${inr(from)} విన్నాను. మీరు ${inr(to)} అన్నారా?`,
+    hi: `${t(f, 'hi')} ${inr(from)} सुना। क्या आपने ${inr(to)} कहा?`,
+    en: `Heard ${t(f, 'en')} ${inr(from)}. Did you mean ${inr(to)}?`,
+  }),
   exportNow: (): Texts => ({ te: 'ఇప్పుడే ఫైల్ పంపండి', hi: 'अभी फ़ाइल भेजें', en: 'Export now' }),
 };
