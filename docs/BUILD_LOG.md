@@ -17,6 +17,10 @@ instead of typing them. The app itself does not run on Wispr Flow.
   the current labels (`Home > Reports`, `Type`, `Go to turns`), created the
   headings template in `docs/WISPR_FLOW.md`, and captured fresh `412 x 915`
   screenshots in `docs/shots/` from a fresh build (`?play` and Home).
+- **Headless cross-viewport and backup checks.** Verified Hindi at `360 x 780`
+  and Telugu/English at `1366 x 768` (0 horizontal overflow, 0 page errors),
+  9-phrase `?speechtest` with manual override, two-device live sync on `server.mjs`,
+  and tampered vs valid JSON backup restore in Reports.
 
 ## 27 Nov 2026
 

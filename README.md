@@ -9,7 +9,7 @@ Phone size (412 x 915), Telugu, sample group (`?play` and Home):
 | | | |
 |:-:|:-:|:-:|
 | <img src="docs/shots/home.png" width="180" alt="Home"> | <img src="docs/shots/turn.png" width="180" alt="Turn"> | <img src="docs/shots/close.png" width="180" alt="Close"> |
-| Home: 4 meeting steps, start meeting, chain status | Turn: heard and due tags, read-back, loan left, Save / No | Close: cash to withdraw Rs 4,850, totals, lock |
+| Home: 4 meeting steps, start meeting, settings, chain status | Turn: heard/due tags, short-payment alert, read-back, loan left | Close: cash to withdraw Rs 4,850, totals, lock |
 
 ## Run it
 
