@@ -11,6 +11,9 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   wrongCode: { te: 'గ్రూపు కోడ్ సరిపోలలేదు. కోడ్ అడిగి మళ్ళీ ప్రయత్నించండి.', hi: 'समूह का कोड सही नहीं है। कोड पूछकर फिर कोशिश करें।', en: 'Wrong group code. Ask for the code and try again.' },
   codeLimit: { te: 'చాలాసార్లు తప్పు కోడ్ ఇచ్చారు. ఒక నిమిషం ఆగి మళ్ళీ ప్రయత్నించండి.', hi: 'कई बार गलत कोड दिया गया। एक मिनट बाद फिर कोशिश करें।', en: 'Too many attempts. Wait one minute and try again.' },
   needsServer: { te: 'సింక్‌కు యాప్ సర్వర్ కావాలి. ఈ లింక్‌లో సింక్ లేదు. మీ పుస్తకం ఈ ఫోన్‌లోనే ఉంటుంది.', hi: 'सिंक के लिए ऐप का सर्वर चाहिए। इस लिंक पर सिंक नहीं है। आपका खाता इस फ़ोन पर सुरक्षित है।', en: 'Sync needs the app server. This host does not support sync. Your books stay on this device.' },
+  localChanged: { te: 'లింక్ తెరుచుకునేలోపు ఈ ఫోన్‌లో లెక్కలు మారాయి. వాటిని మార్చలేదు. లెక్కలు చూసి లింక్ మళ్ళీ తెరవండి.', hi: 'लिंक खुलने के दौरान इस फ़ोन पर खाते में बदलाव हुआ। उसे बदला नहीं गया। खाता देखकर लिंक फिर खोलें।', en: 'The local books changed while joining. They were kept. Review them and open the link again.' },
+  storage: { te: 'ఫోన్‌లో చోటు లేదు. సింక్ వివరాలు సేవ్ కాలేదు. పుస్తకం బ్యాకప్ తీసుకుని, చోటు ఖాళీ చేసి మళ్ళీ ప్రయత్నించండి.', hi: 'फ़ोन में जगह नहीं है। सिंक की जानकारी सेव नहीं हुई। खाते का बैकअप लें, जगह खाली करके फिर कोशिश करें।', en: 'Device storage is full. Sync was not saved. Back up your books, free some space and try again.' },
+  saveFailed: { te: 'ఈ ఫోన్‌లో సింక్ వివరాలు సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి.', hi: 'इस फ़ोन पर सिंक की जानकारी सेव नहीं हुई। फिर कोशिश करें।', en: 'Sync settings could not be saved on this device. Please try again.' },
   on: { te: 'ఆన్ చేయండి', hi: 'चालू करें', en: 'Turn on' },
   off: { te: 'ఆపండి', hi: 'बंद करें', en: 'Turn off' },
   copy: { te: 'లింక్ కాపీ', hi: 'लिंक कॉपी करें', en: 'Copy link' },
@@ -40,6 +43,11 @@ export function SyncPanel({ lang }: { lang: Lang }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(joinLink(cfg!)); setMsg(s('copied')); } catch { setMsg(''); }
   };
+  const turnOff = async () => {
+    setBusy(true);
+    try { await disableSync(); setCfg(null); setMsg(''); } catch { setMsg(s('saveFailed')); }
+    finally { setBusy(false); }
+  };
   return (
     <div className="card sync">
       <h3>🔗 {s('title')}</h3>
@@ -55,7 +63,7 @@ export function SyncPanel({ lang }: { lang: Lang }) {
           <label>{s('codeLabel')} <input className="groupcode" readOnly inputMode="numeric" value={cfg.code ?? ''} onFocus={(e) => e.target.select()} /></label>
           <div className="row wrap">
             <button className="mini" onClick={copy}>📋 {s('copy')}</button>
-            <button className="mini" onClick={async () => { await disableSync(); setCfg(null); setMsg(''); }}>{s('off')}</button>
+            <button className="mini" disabled={busy} onClick={turnOff}>{s('off')}</button>
           </div>
         </>
       )}

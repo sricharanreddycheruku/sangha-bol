@@ -84,6 +84,35 @@ export async function adoptBooks(group: Group, log: Entry[], expectedHead?: stri
   return true;
 }
 
+export interface SyncSnapshot { group?: Group; log: Entry[]; sync: unknown; session?: Session; demo: unknown }
+
+/** The books and join state as one snapshot, so a slow join can notice changes in another tab. */
+export async function loadSyncSnapshot(): Promise<SyncSnapshot> {
+  const tx = (await db()).transaction(['kv', 'log'], 'readonly'), kv = tx.objectStore('kv');
+  const [group, log, sync, session, demo] = await Promise.all([
+    kv.get('group'), tx.objectStore('log').getAll(), kv.get('sync'), kv.get('session'), kv.get(DEMO_BACKUP),
+  ]);
+  await tx.done;
+  return { group, log, sync, session, demo };
+}
+
+/** Join replaces books, sync credentials and meeting position together, or changes nothing. */
+export async function joinBooks(group: Group, log: Entry[], sync: unknown, session: Session | null, expected: SyncSnapshot): Promise<boolean> {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite'), kv = tx.objectStore('kv'), logs = tx.objectStore('log');
+  const [oldGroup, oldLog, oldSync, oldSession, oldDemo] = await Promise.all([
+    kv.get('group'), logs.getAll(), kv.get('sync'), kv.get('session'), kv.get(DEMO_BACKUP),
+  ]);
+  if (JSON.stringify([oldGroup, oldLog, oldSync, oldSession, oldDemo])
+    !== JSON.stringify([expected.group, expected.log, expected.sync, expected.session, expected.demo])) {
+    await tx.done; return false;
+  }
+  await guard(Promise.all([
+    logs.clear(), ...log.map((e) => logs.add(e)), kv.put(group, 'group'), kv.put(sync, 'sync'),
+    session ? kv.put(session, 'session') : kv.delete('session'), kv.delete(DEMO_BACKUP), tx.done,
+  ]));
+  tell(); return true;
+}
+
 /** Demo only: change one saved amount without re-hashing, as someone editing the phone data would. */
 export async function tamperOne(): Promise<boolean> {
   const d = await db();

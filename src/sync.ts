@@ -2,9 +2,9 @@
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
 import { GENESIS, groupDigest, seal, verifyBooks } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
-import { loadAll, putKV, delKV, adoptBooks } from './store';
+import { loadAll, putKV, delKV, adoptBooks, loadSyncSnapshot, joinBooks, StorageFullError, type Session, type SyncSnapshot } from './store';
 import { getKV } from './app/prefs';
-import { parseBackup, restoreBackup } from './reports/restore';
+import { parseBackup } from './reports/restore';
 
 export interface SyncCfg { groupId: string; token: string; code?: string }
 export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'needsServer' | 'wrongCode' | 'codeLimit';
@@ -22,7 +22,7 @@ function randomId(bytes: number): string {
 export const getSync = () => getKV<SyncCfg>(KEY);
 export const joinCode = (c: SyncCfg) => `${c.groupId}.${c.token}`;
 export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}?join=${joinCode(c)}`;
-export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer';
+export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer' | 'localChanged' | 'storage' | 'saveFailed';
 let issue: SyncIssue = 'fail';
 export const syncIssue = () => issue;
 const responseIssue = (r: Response): SyncIssue => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : 'fail';
@@ -68,7 +68,7 @@ export async function enableSync(): Promise<SyncCfg | null> {
     if (!r.ok) { issue = responseIssue(r); return null; }
     if (!(await confirms(r, { group: d.group, log: d.log }))) { issue = 'needsServer'; return null; }
   } catch { return null; }
-  await putKV(KEY, c);
+  try { await putKV(KEY, c); } catch (e) { issue = e instanceof StorageFullError ? 'storage' : 'saveFailed'; return null; }
   setStatus('synced', false);
   return c;
 }
@@ -207,29 +207,36 @@ export function readCode(text: string): SyncCfg | null {
 }
 
 /** Takes the books from the link and turns sync on here. Resolves false when the code or the server failed. */
-export async function joinFromCode(code: string, lang?: Lang, groupCode = ''): Promise<boolean> {
+export async function joinFromCode(code: string, lang?: Lang, groupCode = '', expected?: { group?: Group; log: Entry[] }): Promise<boolean> {
   issue = 'fail';
   if (!/^\d{4,6}$/.test(groupCode.trim())) { issue = 'wrongCode'; return false; }
   const c = readCode(code);
   if (!c) return false;
   c.code = groupCode.trim();
   let books: Books;
+  let before: SyncSnapshot;
   try {
+    before = await loadSyncSnapshot();
+    if (expected && JSON.stringify([before.group, before.log]) !== JSON.stringify([expected.group, expected.log])) { issue = 'localChanged'; return false; }
     if (!(await hasServer())) return false;
     const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code }, signal: AbortSignal.timeout(10000) });
     if (!r.ok) { issue = responseIssue(r); return false; }
     books = await parseBackup(JSON.stringify((await r.json()).backup));
   } catch { return false; }
-  await restoreBackup({ group: lang ? { ...books.group, lang } : books.group, log: books.log });
   // carry on where the meeting is: the first member not yet marked, else the first without a turn
   const open = replay(books.group, books.log).meetings.find((m) => !m.locked);
+  let session: Session | null = null;
   if (open) {
     const ms = books.group.members;
     const un = ms.findIndex((m) => !open.attendance[m.id]);
     const present = ms.filter((m) => open.attendance[m.id] === 'present');
     const next = present.findIndex((m) => !open.turns[m.id]);
-    await putKV('session', un >= 0 ? { meetingId: open.id, step: 'rollcall', index: un } : { meetingId: open.id, step: 'turns', index: Math.max(0, next) });
+    session = un >= 0 ? { meetingId: open.id, step: 'rollcall', index: un }
+      : next >= 0 ? { meetingId: open.id, step: 'turns', index: next } : { meetingId: open.id, step: 'loans', index: 0 };
   }
-  await putKV(KEY, c);
+  try {
+    if (!(await joinBooks(lang ? { ...books.group, lang } : books.group, books.log, c, session, before))) { issue = 'localChanged'; return false; }
+  } catch (e) { issue = e instanceof StorageFullError ? 'storage' : 'saveFailed'; return false; }
+  setStatus('synced', false);
   return true;
 }

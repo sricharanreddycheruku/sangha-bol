@@ -142,7 +142,7 @@ function Main() {
         const jl = (['te', 'hi', 'en'].includes(params.get('lang') ?? '') ? params.get('lang') : cur.group?.lang ?? 'te') as Lang;
         if (!cur.group || cur.group.sample || !cur.log.length || confirm(SYNC_TEXT.joinAsk[jl])) {
           const code = prompt(SYNC_TEXT.codeAsk[jl]);
-          if (code !== null && !(await joinFromCode(jc, jl, code))) alert(SYNC_TEXT[syncIssue()][jl]);
+          if (code !== null && !(await joinFromCode(jc, jl, code, cur))) alert(SYNC_TEXT[syncIssue()][jl]);
         }
       }
       await restoreBooks(); // a sample meeting that was cut short by a reload

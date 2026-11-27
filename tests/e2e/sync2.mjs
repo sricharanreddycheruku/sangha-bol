@@ -144,6 +144,12 @@ try {
   await phone.locator('.stepper button', { hasText: 'Payments' }).click();
   const remaining = (await books(phone)).group.members.slice(4);
   for (let i = 0; i < remaining.length; i++) await save(phone, `${remaining[i].name} savings 100`, 5 + i);
+  check(await waitFor(async () => JSON.stringify((await books(phone)).log) === JSON.stringify((await books(laptop)).log)), 'all payments reach the server before a late join');
+  const late = await device(360, 800, code);
+  await late.goto(link + '&sim&lang=en');
+  await late.getByRole('heading', { name: /Loan request/ }).waitFor();
+  check((await turns(late)).length === 12, 'a late join opens Loans after everyone has paid');
+  await shot(late, 'sync-late-join-loans-360');
   await type(phone, 'Venkayamma loan 1000 for goats ten months');
   await type(phone, 'give'); await type(phone, 'yes');
   check(await waitFor(async () => (await books(phone)).log.some((e) => e.type === 'loan' && e.values.decision === 'given')), 'no keys: typed loan saves');
@@ -151,6 +157,9 @@ try {
   check(await waitFor(async () => (await books(phone)).log.some((e) => e.type === 'close')), 'no keys: all twelve turns and a loan finish in a locked meeting');
   check(await waitFor(async () => JSON.stringify((await books(phone)).log) === JSON.stringify((await books(laptop)).log)), 'finished meeting reaches the other device');
   await shot(phone, 'sync-7-complete-meeting-360');
+  const lockedJoin = await device(360, 800, code);
+  await lockedJoin.goto(link + '&sim&lang=en'); await lockedJoin.locator('[data-start]').waitFor();
+  check((await books(lockedJoin)).log.some((e) => e.type === 'close'), 'joining locked books opens Home with the finished meeting intact');
 
   // A plain static host, with no server.mjs or API routes.
   staticServer = createServer((req, res) => {
