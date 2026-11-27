@@ -7,6 +7,13 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
 const port = Number(process.env.PORT) || 8080;
 
+// the app loads only its own files; inline styles are allowed because the screens set a few style attributes
+const security = {
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; "
+    + "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+};
+
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -57,6 +64,7 @@ createServer(async (req, res) => {
   }
   const hashed = hit.file.startsWith(join(root, 'assets'));
   res.writeHead(200, {
+    ...security,
     'Content-Type': types[extname(hit.file)] ?? 'application/octet-stream',
     'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
   });

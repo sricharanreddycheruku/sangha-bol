@@ -1,7 +1,8 @@
 // Bump VERSION when this file or the app shell changes; old caches are deleted on activate.
-const VERSION = '4';
-const CACHE = 'sangha-bol-v' + VERSION;
-const SHELL = ['/', '/manifest.webmanifest', '/icon.svg'];
+const VERSION = '6';
+const PREFIX = 'sangha-bol-v';
+const CACHE = PREFIX + VERSION;
+const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 
 // keep the page and its script and style files, so the first visit also works offline
 async function precache() {
@@ -9,15 +10,16 @@ async function precache() {
   await c.addAll(SHELL);
   const html = await (await fetch('/')).text();
   const files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
-  await Promise.all(files.map((f) => c.add(f).catch(() => {})));
+  // a failed file fails the install, so the old worker stays and the next visit tries again
+  await Promise.all(files.map((f) => c.add(f)));
 }
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(precache().catch(() => {}));
+  e.waitUntil(precache());
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => e.waitUntil(
-  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ));
 // network first so a new deploy shows up; the cache answers when there is no signal.
 // Pages are kept by path only, so ?screen=... and other query variants do not pile up as separate copies.
@@ -30,6 +32,6 @@ self.addEventListener('fetch', (e) => {
     fetch(e.request).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
       return res;
-    }).catch(() => caches.match(key).then((hit) => hit || caches.match('/')))
+    }).catch(() => caches.match(key).then((hit) => hit || (e.request.mode === 'navigate' ? caches.match('/') : Response.error())))
   );
 });

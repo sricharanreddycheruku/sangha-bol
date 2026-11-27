@@ -31,4 +31,12 @@ describe('static server', () => {
     expect(out).toMatch(/^HTTP\/1.1 200/);
     expect(out.split('\r\n\r\n')[1]).toContain('ok');
   });
+  it('sends nosniff and a CSP that keeps the app on its own files', async () => {
+    const head = (await raw('/')).split('\r\n\r\n')[0].toLowerCase();
+    if (!/^http\/1.1 200/.test(head)) return; // no build in this checkout
+    expect(head).toContain('x-content-type-options: nosniff');
+    expect(head).toContain("content-security-policy: default-src 'self'");
+    expect(head).toContain("script-src 'self'");
+    expect(head).toContain("object-src 'none'");
+  });
 });

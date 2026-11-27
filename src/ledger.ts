@@ -71,10 +71,19 @@ export function commitTurn(m: MemberState, v: TurnValues): MemberState {
   return { ...m, savingsTotal: m.savingsTotal + v.savings, loanOutstanding: m.loanOutstanding - applied };
 }
 
+/** Monthly instalment for a new loan: rounded to 10, never 0 (the last one is capped at what is still owed). */
+export const instalmentFor = (amount: number, months: number) => Math.max(10, round10(amount / months));
+
 export function giveLoan(m: MemberState, amount: number, months: number): MemberState {
   if (!loanOk(amount, months)) return m;
-  return { ...m, loanOutstanding: m.loanOutstanding + amount, instalment: round10(amount / months) };
+  return { ...m, loanOutstanding: m.loanOutstanding + amount, instalment: instalmentFor(amount, months) };
 }
+
+/** True while the member still owes money on a loan. */
+export const hasActiveLoan = (m: MemberState) => owedOf(m) > 0;
+
+/** One active loan per member: a new one is allowed only when nothing is owed. */
+export const canGiveLoan = (m: MemberState) => !hasActiveLoan(m);
 
 export interface Totals {
   present: number; savings: number; principal: number; interest: number; fines: number; loansGiven: number; cash: number;
@@ -184,12 +193,12 @@ export function toCSV(g: Group, M: MeetingView, chainOk: boolean): string {
   for (const m of g.members) {
     const t = M.turns[m.id];
     const v = (t?.values ?? {}) as Partial<TurnValues> & { flags?: string[] };
-    const loan = M.loans.find((l) => l.member === m.id && l.values.decision === 'given');
+    const given = M.loans.filter((l) => l.member === m.id && l.values.decision === 'given');
     const flags = [...(v.flags ?? [])];
     if (unpaid.has(m.id)) flags.push('absent_unpaid');
     if (!chainOk) flags.push('records_changed');
     rows.push([g.name, M.date, m.name, m.code, M.attendance[m.id] ?? '', v.savings ?? 0, v.principal ?? 0, v.interest ?? 0, v.fine ?? 0,
-      loan ? loan.values.amount : 0, loan ? loan.values.purpose : '', flags.join(' ')].map(csvCell).join(','));
+      given.reduce((n, l) => n + Number(l.values.amount), 0), given.map((l) => l.values.purpose).filter(Boolean).join('; '), flags.join(' ')].map(csvCell).join(','));
   }
   return rows.join('\n') + '\n';
 }

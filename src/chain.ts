@@ -66,3 +66,10 @@ export async function verifyBooks(group: Group, log: Entry[]): Promise<BooksChec
   const groupChanged = starts.some((e) => e.values.groupHash !== digest);
   return { ok: chain.ok && !groupChanged, brokenAt: chain.brokenAt, groupChanged, groupCovered: starts.length > 0 };
 }
+
+/** What to tell the user about the books: broken, intact with the opening balances not covered (older books), or intact. */
+export type BooksState = 'intact' | 'intact_opening_not_covered' | 'broken';
+export function booksState(c: BooksCheck): BooksState {
+  if (!c.ok) return 'broken';
+  return c.groupCovered ? 'intact' : 'intact_opening_not_covered';
+}

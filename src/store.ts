@@ -29,7 +29,29 @@ export async function loadAll() {
 }
 export const putKV = async (k: string, v: unknown) => guard((await db()).put('kv', v, k));
 export const delKV = async (k: string) => (await db()).delete('kv', k);
-export const appendLog = async (e: Entry) => guard((await db()).add('log', e));
+// other tabs of the app on the same phone hear about every write, so none keeps working on old books
+const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sangha-bol') : null;
+const tell = () => { try { chan?.postMessage('changed'); } catch { /* channel closed */ } };
+/** Calls cb when another tab saved something. Returns the stop function. */
+export function onOtherTab(cb: () => void): () => void {
+  if (!chan) return () => {};
+  const f = () => cb();
+  chan.addEventListener('message', f);
+  return () => chan.removeEventListener('message', f);
+}
+
+/**
+ * Saves the entry and the session position in one transaction: both land or neither does.
+ * Rejects when it fails, and also when another tab already used this entry number.
+ */
+export async function appendEntryWithSession(e: Entry, session: Session | null) {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
+  const kv = tx.objectStore('kv');
+  await guard(Promise.all([tx.objectStore('log').add(e), session ? kv.put(session, 'session') : kv.delete('session'), tx.done]));
+  tell();
+}
+
+export const appendLog = async (e: Entry) => { await guard((await db()).add('log', e)); tell(); };
 /** Key that holds the real books while the sample meeting runs. */
 export const DEMO_BACKUP = 'demoBackup';
 
@@ -37,12 +59,14 @@ export const DEMO_BACKUP = 'demoBackup';
 export async function replaceAll(group: Group, log: Entry[], clearDemo = false) {
   const d = await db();
   const tx = d.transaction(['kv', 'log'], 'readwrite');
-  await tx.objectStore('log').clear();
-  for (const e of log) await tx.objectStore('log').add(e);
-  await tx.objectStore('kv').put(group, 'group');
-  await tx.objectStore('kv').delete('session');
-  if (clearDemo) await tx.objectStore('kv').delete(DEMO_BACKUP);
-  await tx.done;
+  // queue every write in the one transaction; waiting for each request in turn is slow with a long log
+  const logs = tx.objectStore('log'), kv = tx.objectStore('kv');
+  await Promise.all([
+    logs.clear(), ...log.map((e) => logs.add(e)),
+    kv.put(group, 'group'), kv.delete('session'), clearDemo ? kv.delete(DEMO_BACKUP) : null,
+    tx.done,
+  ]);
+  tell();
 }
 
 /** Demo only: change one saved amount without re-hashing, as someone editing the phone data would. */
