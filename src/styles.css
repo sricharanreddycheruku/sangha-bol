@@ -297,11 +297,23 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .receipts { margin: 12px 0; }
 .rcgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 12px; }
 .rcrow { display: flex; justify-content: space-between; align-items: center; gap: 6px; background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 16px; min-height: var(--tap); }
-.rcrow span { overflow-wrap: anywhere; }
+.rcrow span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rcrow .rccopy { flex: none; min-width: var(--tap); }
 .receipts code, .mtable code, .card code { font-family: ui-monospace, monospace; font-weight: 800; white-space: nowrap; }
 .rccheck { display: flex; gap: 8px; margin: 6px 0; }
 .rccheck input { flex: 1; min-width: 0; padding: 10px; font-size: 18px; border: 2px solid var(--line); border-radius: 10px; text-transform: uppercase; min-height: var(--tap); }
 .rccheck input::placeholder { text-transform: none; font-size: 15px; }
+.rchint { margin: 4px 0 8px; font-size: 15px; line-height: 1.4; }
+.rcbig { font-size: 28px; margin: 4px 0; }
+.rccheckbtn { flex: 1; min-height: var(--tap); margin: 0; padding: 8px 12px; font-size: 17px; }
+.pbnav { display: flex; gap: 6px; flex-wrap: wrap; }
+.duecard { margin: 10px 0; background: var(--green2); border-color: var(--green); }
+.duegrid { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 17px; margin: 4px 0; }
+.duetot { font-size: 20px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line2); }
+.pbtable th { white-space: nowrap; font-size: 14px; color: var(--muted); }
+.pbtable td { white-space: nowrap; }
+.shortrow td { background: var(--amber2); }
+.tag.tg-warn { background: var(--amber2); color: var(--amber); border: 1px solid var(--amber3); }
 
 /* https note */
 .httpsnote { padding: 24px 16px; }

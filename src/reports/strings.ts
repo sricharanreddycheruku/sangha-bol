@@ -76,6 +76,21 @@ const S = {
   addMemberBtn: ['చేర్చండి', 'जोड़ें', 'Add'],
   removeMember: ['తీసేయండి', 'हटाएँ', 'Remove'],
   openBalHint: ['పాత పుస్తకాల నిల్వలు ఉంటే ఇక్కడ రాయండి', 'पुराने खाते का शुरुआती बैलेंस यहाँ लिखें', 'Enter opening balances if continuing from paper books'],
+  copyCode: ['కోడ్ కాపీ', 'कोड कॉपी', 'Copy code'],
+  checkThisReceipt: ['ఈ రసీదు చెక్ చేయండి', 'यह रसीद जाँचें', 'Check this receipt'],
+  receiptUseHint: ['ఈ కోడ్ సభ్యురాలికి ఇవ్వండి, లేదా ఇప్పుడే చెక్ చేయండి', 'यह कोड सदस्य को दें, या अभी जाँचें', 'Give this code to the member, or verify it now'],
+  receiptCheckHelp: ['సభ్యురాలి 6 అక్షరాల కోడ్ వేసి రికార్డు మారలేదని చూసుకోండి', 'सदस्य का 6 अक्षरों वाला कोड डालकर जाँचें कि रिकॉर्ड बदला नहीं है', 'Enter a member 6-character code to verify the record was not changed'],
+  dueNext: ['వచ్చే మీటింగ్‌లో కట్టాల్సింది', 'अगली बैठक में देय', 'Due next meeting'],
+  dueTotal: ['మొత్తం కట్టాల్సింది', 'कुल देय', 'Total due'],
+  noLoanDue: ['అప్పు బాకీ లేదు', 'कोई कर्ज़ बकाया नहीं', 'No loan due'],
+  shortTag: ['తక్కువ', 'कम', 'short'],
+  missedTag: ['కట్టలేదు', 'नहीं दी', 'missed'],
+  noEntriesYet: ['ఇంకా నమోదులు లేవు', 'अभी कोई एंट्री नहीं', 'No entries yet'],
+  showEnglish: ['English లో చూడండి', 'अंग्रेज़ी में देखें', 'Show in English'],
+  hideEnglish: ['English మూయండి', 'अंग्रेज़ी बंद करें', 'Hide English'],
+  colFine: ['జరిమానా', 'जुर्माना', 'Fine'],
+  colReceipt: ['రసీదు', 'रसीद', 'Receipt'],
+  listenBalance: ['బ్యాలెన్స్ వినండి', 'बैलेंस सुनें', 'Listen to balance'],
 } satisfies Record<string, Row>;
 
 export type RKey = keyof typeof S;

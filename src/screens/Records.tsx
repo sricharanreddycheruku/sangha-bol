@@ -8,20 +8,30 @@ import Passbook from './Passbook';
 import { SyncPanel } from '../app/SyncPanel';
 import { minutes } from '../reports/minutes';
 import { checkReceipt, receiptCode, type ReceiptResult } from '../reports/receipts';
+import { rt } from '../reports/strings';
 import { str, receiptKey } from './strings';
 
 export default function Records({ ctx, meetings, chainOk, covered, verify }: { ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; verify(): Promise<boolean> }) {
   const { group, lang, members, log } = ctx;
   const forced = params.get('member');
   const [pb, setPb] = useState<string | null>(ctx.pbStart?.id ?? (forced ? group.members.find((m) => m.name.toLowerCase() === forced.toLowerCase())?.id ?? null : null));
-  const [sel, setSel] = useState<string | null>(ctx.recSel ?? meetings.filter((m) => m.locked).at(-1)?.id ?? null);
+  const [sel, setSel] = useState<string | null>(ctx.recSel ?? meetings.filter((m) => m.locked).at(-1)?.id ?? meetings.at(-1)?.id ?? null);
   const [msg, setMsg] = useState(ctx.pbStart && !ctx.pbStart.id ? str('whoBalance', ctx.lang) : '');
   const M = meetings.find((m) => m.id === sel);
   const [code, setCode] = useState('');
   const [rc, setRc] = useState<ReceiptResult | null>(null);
-  // the result sits low in the right column (laptop) or under the dock (phone): bring it into view
+  const [showEn, setShowEn] = useState(false);
+  // the result sits low on phone or in the side column on laptop: bring it into view and focus it
   const rcRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (rc && rcRef.current) { rcRef.current.scrollIntoView({ block: 'center' }); showAboveDock(rcRef.current); } }, [rc]);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const pbHeadRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (rc && rcRef.current) {
+      rcRef.current.scrollIntoView({ block: 'center' });
+      showAboveDock(rcRef.current);
+      rcRef.current.focus({ preventScroll: true });
+    }
+  }, [rc]);
   const nameOf = (id: string | null) => group.members.find((m) => m.id === id)?.name ?? '';
 
   const readPb = (id: string) => { const m = group.members.find((x) => x.id === id)!; const s = members[id]; ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding)); };
@@ -53,42 +63,67 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     else { setMsg(r.close.join(', ')); ctx.speakT(say.closest(r.close)); }
   };
 
-  if (pb) return <Passbook ctx={ctx} meetings={meetings} id={pb} onBack={() => setPb(null)} />;
+  const runReceiptCheck = async (c: string) => {
+    setCode(c);
+    setRc(await checkReceipt(log, c));
+  };
+
+  if (pb) {
+    return (
+      <Passbook ctx={ctx} meetings={meetings} id={pb} onBack={() => setPb(null)} onSelect={(id) => setPb(id)}
+        onCheckReceipt={(c) => { setPb(null); runReceiptCheck(c); }} />
+    );
+  }
 
   return (
     <section className="screen two">
       <div className="pane">
-        <button className="back" onClick={() => ctx.go('home')}>← {t('home', lang)}</button>
-        <h1>📒 {t('records', lang)}</h1>
+        <div className="innav">
+          <button className="back" aria-label={t('home', lang)} onClick={() => ctx.go('home')}>← {t('home', lang)}</button>
+          <button className="mini" aria-label={rt('title', lang)} onClick={() => ctx.go('reports')}>📊 {rt('title', lang)} →</button>
+        </div>
+        <h1><span aria-hidden="true">📒</span> {t('records', lang)}</h1>
+        <div className="row phone">
+          <button type="button" className="mini" onClick={() => { codeRef.current?.scrollIntoView({ block: 'center' }); codeRef.current?.focus(); }}>🧾 {str('receiptTitle', lang)}</button>
+          <button type="button" className="mini" onClick={() => { pbHeadRef.current?.scrollIntoView({ block: 'start' }); }}>📗 {t('passbook', lang)}</button>
+        </div>
         {meetings.length === 0 && <Empty icon="📒" text={str('emptyPast', lang)} />}
-        <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} onClick={() => setSel(x.id)}>{x.date} {x.locked ? '🔒' : '…'}</button>)}</div>
+        <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} aria-pressed={x.id === sel} onClick={() => setSel(x.id)}>{x.date} {x.locked ? '🔒' : '…'}</button>)}</div>
         {M && (
           <>
             <div className={'cashbox' + (cashView(M.totals.cash).withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cashView(M.totals.cash).withdraw ? 'withdraw' : 'cash',
               lang)}</div><div className="num">₹{inr(cashView(M.totals.cash).amount)}</div></div>
-            <div className="row wrap">
-              <button className="primary" onClick={download}>⬇ {str('downloadCsv', lang)}</button>
-              <button className="secondary" onClick={share}>📤 {t('sendFile', lang)} (CSV)</button>
-              <button className="secondary" onClick={backup}>💾 {t('jsonBackup', lang)}</button>
+            <button className="primary" aria-label={str('downloadCsv', lang)} onClick={download}><span aria-hidden="true">⬇</span> {str('downloadCsv', lang)}</button>
+            <div className="row">
+              <button className="secondary" aria-label={t('sendFile', lang)} onClick={share}><span aria-hidden="true">📤</span> {t('sendFile', lang)} (CSV)</button>
+              <button className="secondary" aria-label={t('jsonBackup', lang)} onClick={backup}><span aria-hidden="true">💾</span> {t('jsonBackup', lang)}</button>
             </div>
             <h2>📝 {t('minutes', lang)}</h2>
             <p className="minutes">{minutes(group, M, lang, chainOk)}</p>
-            {lang !== 'en' && <p className="minutes">{minutes(group, M, 'en', chainOk)}</p>}
+            {lang !== 'en' && (
+              <>
+                <button type="button" className="mini" aria-expanded={showEn} onClick={() => setShowEn(!showEn)}>
+                  {rt(showEn ? 'hideEnglish' : 'showEnglish', lang)}
+                </button>
+                {showEn && <p className="minutes" lang="en">{minutes(group, M, 'en', chainOk)}</p>}
+              </>
+            )}
           </>
         )}
       </div>
       <aside className="side always">
-        {msg && <div className="note">{msg}</div>}
-        <SyncPanel lang={lang} />
-        <h2>📗 {t('passbook', lang)}</h2>
-        <div className="namegrid">{group.members.map((m) => <button key={m.id} className="pill" onClick={() => setPb(m.id)}>{m.name}</button>)}</div>
+        {msg && <div className="note" role="status">{msg}</div>}
         <h2>🧾 {str('receiptTitle', lang)}</h2>
+        <p className="muted rchint">{rt('receiptCheckHelp', lang)}</p>
         <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); setRc(await checkReceipt(log, code)); }}>
-          <input aria-label="receipt code" placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
+          <input ref={codeRef} id="rccode" aria-label="receipt code" placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
             onFocus={(e) => e.target.scrollIntoView({ block: 'center' })} onChange={(e) => { setCode(e.target.value); setRc(null); }} />
-          <button className="mini">{str('checkIt', lang)}</button>
+          <button className="mini" aria-label={str('checkIt', lang)}>{str('checkIt', lang)}</button>
         </form>
-        {rc && <div ref={rcRef}><ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} /></div>}
+        {rc && <div ref={rcRef} tabIndex={-1}><ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} /></div>}
+        <h2 id="pbhead" ref={pbHeadRef}>📗 {t('passbook', lang)}</h2>
+        <div className="namegrid">{group.members.map((m) => <button key={m.id} className="pill" onClick={() => setPb(m.id)}>{m.name}</button>)}</div>
+        <SyncPanel lang={lang} />
       </aside>
       <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('passbook', lang)} />
     </section>
