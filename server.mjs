@@ -4,10 +4,12 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeApi } from './api.mjs';
+import { makeSync } from './sync.mjs';
 
 const root = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
 const port = Number(process.env.PORT) || 8080;
 const api = makeApi();
+const sync = makeSync();
 
 // the app loads only its own files; inline styles are allowed because the screens set a few style attributes
 const security = {
@@ -52,6 +54,7 @@ createServer(async (req, res) => {
     res.end(req.method === 'HEAD' ? undefined : 'ok');
     return;
   }
+  if (await sync(req, res, path)) return;
   if (await api(req, res, path)) return;
   let hit = await load(path);
   if (hit === 'bad') {

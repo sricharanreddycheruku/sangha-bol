@@ -69,6 +69,14 @@ export async function replaceAll(group: Group, log: Entry[], clearDemo = false) 
   tell();
 }
 
+/** Sync: take the books from another device in one transaction, keeping this device's place in the meeting. */
+export async function adoptBooks(group: Group, log: Entry[]) {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
+  const logs = tx.objectStore('log');
+  await guard(Promise.all([logs.clear(), ...log.map((e) => logs.add(e)), tx.objectStore('kv').put(group, 'group'), tx.done]));
+  tell();
+}
+
 /** Demo only: change one saved amount without re-hashing, as someone editing the phone data would. */
 export async function tamperOne(): Promise<boolean> {
   const d = await db();
