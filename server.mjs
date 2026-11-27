@@ -3,14 +3,16 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeApi } from './api.mjs';
 
 const root = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
 const port = Number(process.env.PORT) || 8080;
+const api = makeApi();
 
 // the app loads only its own files; inline styles are allowed because the screens set a few style attributes
 const security = {
   'X-Content-Type-Options': 'nosniff',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; "
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; "
     + "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
 };
 
@@ -22,6 +24,7 @@ const types = {
   '.webmanifest': 'application/manifest+json',
   '.json': 'application/json',
   '.png': 'image/png',
+  '.mp3': 'audio/mpeg',
 };
 
 async function load(urlPath) {
@@ -49,6 +52,7 @@ createServer(async (req, res) => {
     res.end(req.method === 'HEAD' ? undefined : 'ok');
     return;
   }
+  if (await api(req, res, path)) return;
   let hit = await load(path);
   if (hit === 'bad') {
     res.writeHead(400, { 'Content-Type': 'text/plain' });

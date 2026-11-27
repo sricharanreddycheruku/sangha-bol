@@ -4,6 +4,8 @@ services:
     restart: unless-stopped
     environment:
       PORT: "8080"
+      # optional: Sarvam voice when the key is set in the shell that runs compose
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
     ports:
       - "${PORT:-8080}:8080"
     healthcheck:

@@ -1,0 +1,153 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createServer } from 'node:http';
+import { makeApi, validateParse, VOICES } from '../api.mjs';
+
+const KEY = 'sk_test_secret_1234';
+let server;
+
+// one in-process server per test, with Sarvam replaced by a fake
+async function start(opts) {
+  const api = makeApi(opts);
+  server = createServer(async (req, res) => {
+    if (!(await api(req, res, new URL(req.url, 'http://x').pathname))) { res.writeHead(404); res.end(); }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return `http://127.0.0.1:${server.address().port}`;
+}
+afterEach(() => new Promise((r) => (server ? server.close(r) : r())));
+
+const post = (base, path, body, headers = {}) => fetch(base + path, {
+  method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body),
+});
+const fakeJson = (obj, status = 200) => vi.fn(async () => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } }));
+
+describe('/api/caps', () => {
+  it('says off without a key and on with one, and never shows the key', async () => {
+    let base = await start({ key: '' });
+    expect(await (await fetch(base + '/api/caps')).json()).toEqual({ sarvam: false, voices: [] });
+    await new Promise((r) => server.close(r));
+    base = await start({ key: KEY });
+    const txt = await (await fetch(base + '/api/caps')).text();
+    expect(JSON.parse(txt).sarvam).toBe(true);
+    expect(txt).not.toContain(KEY);
+  });
+  it('answers 503 on the voice routes when there is no key', async () => {
+    const base = await start({ key: '' });
+    const r = await post(base, '/api/tts', { text: 'hi', lang: 'te' });
+    expect(r.status).toBe(503);
+    expect((await r.json()).error).toBeTruthy();
+  });
+});
+
+describe('/api/tts', () => {
+  it('sends the key only to Sarvam and returns mp3 bytes', async () => {
+    const f = fakeJson({ audios: [Buffer.from('ID3fake').toString('base64')] });
+    const base = await start({ key: KEY, fetch: f });
+    const r = await post(base, '/api/tts', { text: 'మళ్ళీ చెప్పండి', lang: 'te', voice: 'ishita' });
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toBe('audio/mpeg');
+    expect(Buffer.from(await r.arrayBuffer()).toString()).toBe('ID3fake');
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe('https://api.sarvam.ai/text-to-speech');
+    expect(init.headers['api-subscription-key']).toBe(KEY);
+    const sent = JSON.parse(init.body);
+    expect(sent).toMatchObject({ language_code: 'te-IN', speaker: 'ishita', model: 'bulbul:v3', output_audio_codec: 'mp3' });
+  });
+  it('maps each app language to its locale and keeps unknown voices to the default', async () => {
+    const f = fakeJson({ audios: ['AA=='] });
+    const base = await start({ key: KEY, fetch: f });
+    for (const [lang, code] of [['te', 'te-IN'], ['hi', 'hi-IN'], ['en', 'en-IN']]) {
+      await post(base, '/api/tts', { text: 'x', lang, voice: 'nobody' });
+      const sent = JSON.parse(f.mock.calls.at(-1)[1].body);
+      expect(sent.language_code).toBe(code);
+      expect(sent.speaker).toBe(VOICES[0]);
+    }
+    expect((await post(base, '/api/tts', { text: 'x', lang: 'fr' })).status).toBe(400);
+  });
+  it('turns an upstream error into a plain JSON error without its body or the key', async () => {
+    const f = fakeJson({ error: { message: 'bad key ' + KEY } }, 403);
+    const base = await start({ key: KEY, fetch: f });
+    const r = await post(base, '/api/tts', { text: 'x', lang: 'en' });
+    expect(r.status).toBe(502);
+    const txt = await r.text();
+    expect(txt).not.toContain(KEY);
+    expect(JSON.parse(txt)).toEqual({ error: 'upstream error' });
+  });
+  it('reports a timeout or unreachable Sarvam as 504', async () => {
+    const f = vi.fn(async () => { throw Object.assign(new Error('t'), { name: 'TimeoutError' }); });
+    const base = await start({ key: KEY, fetch: f });
+    const r = await post(base, '/api/tts', { text: 'x', lang: 'en' });
+    expect(r.status).toBe(504);
+    expect((await r.json()).error).toBe('timeout');
+  });
+});
+
+describe('limits', () => {
+  it('refuses a body over the size limit with 413', async () => {
+    const f = fakeJson({ transcript: 'x' });
+    const base = await start({ key: KEY, fetch: f });
+    const r = await post(base, '/api/parse', { text: 'x'.repeat(20000), lang: 'te' });
+    expect(r.status).toBe(413);
+    expect(f).not.toHaveBeenCalled();
+  });
+  it('limits requests per address with 429', async () => {
+    const f = fakeJson({ audios: ['AA=='] });
+    const base = await start({ key: KEY, fetch: f, perMinute: 3 });
+    const codes = [];
+    for (let i = 0; i < 5; i++) codes.push((await post(base, '/api/tts', { text: 'x', lang: 'en' })).status);
+    expect(codes).toEqual([200, 200, 200, 429, 429]);
+  });
+  it('refuses GET on post routes, bad JSON and unknown routes', async () => {
+    const base = await start({ key: KEY, fetch: fakeJson({}) });
+    expect((await fetch(base + '/api/tts')).status).toBe(405);
+    expect((await post(base, '/api/tts', '{nope')).status).toBe(400);
+    expect((await post(base, '/api/nothing', {})).status).toBe(404);
+    expect((await post(base, '/api/__proto__', {})).status).toBe(404);
+  });
+});
+
+describe('/api/stt', () => {
+  it('forwards the audio with the app language and returns the transcript', async () => {
+    const f = fakeJson({ transcript: 'లక్ష్మి పొదుపు వంద', language_code: 'te-IN' });
+    const base = await start({ key: KEY, fetch: f });
+    const r = await post(base, '/api/stt', { lang: 'te', mime: 'audio/webm;codecs=opus', audio: Buffer.from('webmdata').toString('base64'), keyterms: ['Lakshmi', 'Padma'] });
+    expect(await r.json()).toEqual({ transcript: 'లక్ష్మి పొదుపు వంద' });
+    const form = f.mock.calls[0][1].body;
+    expect(form.get('language_code')).toBe('te-IN');
+    expect(form.get('model')).toBe('saaras:v4');
+    expect(JSON.parse(form.get('keyterms'))).toEqual(['Lakshmi', 'Padma']);
+    expect(Buffer.from(await form.get('file').arrayBuffer()).toString()).toBe('webmdata');
+  });
+});
+
+describe('/api/parse validation', () => {
+  const members = ['Lakshmi', 'Padma Rani'];
+  const F = ['savings', 'instalment', 'interest', 'fine'];
+  it('keeps known fields, whole amounts and listed names', () => {
+    expect(validateParse({ member: 'padma rani', savings: 200, instalment: '500', fine: null }, F, members))
+      .toEqual({ member: 'Padma Rani', values: { savings: 200, instalment: 500 } });
+  });
+  it('rejects unknown fields', () => expect(validateParse({ savings: 100, loan: 5000 }, F, members)).toBeNull());
+  it('rejects bad numbers', () => {
+    for (const v of [-5, 10.5, 9999999, 'two hundred', true, NaN]) expect(validateParse({ savings: v }, F, members)).toBeNull();
+  });
+  it('rejects unknown members', () => expect(validateParse({ member: 'Saraswathi', savings: 100 }, F, members)).toBeNull());
+  it('rejects arrays and non-objects', () => {
+    expect(validateParse([1], F, members)).toBeNull();
+    expect(validateParse('x', F, members)).toBeNull();
+  });
+  it('route: reads fenced JSON from the model and refuses an unknown member with 422', async () => {
+    const reply = (content) => fakeJson({ choices: [{ message: { content } }] });
+    let f = reply('```json\n{"member":"Lakshmi","savings":200,"instalment":null}\n```');
+    let base = await start({ key: KEY, fetch: f });
+    const ok = await post(base, '/api/parse', { text: 'lakshmi rendu vandalu', lang: 'te', fields: F, members });
+    expect(await ok.json()).toEqual({ member: 'Lakshmi', values: { savings: 200 } });
+    const init = f.mock.calls[0][1];
+    expect(init.headers.Authorization).toBe('Bearer ' + KEY);
+    expect(JSON.parse(init.body).messages[0].content).toContain('Padma Rani');
+    await new Promise((r) => server.close(r));
+    f = reply('{"member":"Saraswathi","savings":200}');
+    base = await start({ key: KEY, fetch: f });
+    expect((await post(base, '/api/parse', { text: 'x', lang: 'te', members })).status).toBe(422);
+  });
+});
