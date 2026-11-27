@@ -43,6 +43,7 @@ None of these is a result from real users. No real SHG member has used the app y
 |---|---|---|
 | Chrome speech recognition offers Telugu (te-IN), Hindi (hi-IN) and English (en-IN) | Google Chrome speech demo page, https://www.google.com/intl/en/chrome/demos/speech.html | checked 23 Nov 2026 |
 | By default, browser speech recognition sends audio to a web service, so it needs a network | MDN, https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition | 16 Nov 2026 |
+| Sarvam text to speech (`bulbul:v3`) takes te-IN, hi-IN and en-IN and can return mp3; speech to text (`saaras:v4`) takes those languages and WebM or OGG audio; chat models include `sarvam-105b-conversations`. All are online APIs with a key | https://docs.sarvam.ai/api-reference-docs/text-to-speech/convert, https://docs.sarvam.ai/api-reference-docs/speech-to-text/transcribe, https://docs.sarvam.ai/api-reference-docs/chat/completions | checked 27 Nov 2026 |
 | SabhaSaar (meeting audio to minutes): 92,376 gram panchayats by 3 Dec 2025, more than 1 lakh by Jan 2026 | PIB, https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/dec/doc20251217734901.pdf and https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/apr/doc2026424855701.pdf | Dec 2025, Apr 2026 |
 | Other tools: SHG Sahayak (typed; voice is future work), Smart Bachat (English, no voice), LokOS and the AP app (no meeting entry by voice) | Devpost https://devpost.com/software/shg-sahayak-the-ai-accountant-for-self-help-groups; App Store https://apps.apple.com/us/app/-/id6753871541; PIB; Bizz Buzz | 2025 to 2026 |
 
@@ -59,8 +60,8 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 243 tests in 20 files | `npx vitest run`, 27 Nov 2026 |
-| 658 corpus phrases, 658 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 27 Nov 2026 |
+| 313 tests in 23 files | `npx vitest run`, 27 Nov 2026 |
+| 705 corpus phrases, 705 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 27 Nov 2026 |
 | Held-out set 2 (125 typed phrases, frozen before any parser change): 112 of 125 (89.6%) first run, 117 of 125 (93.6%) after one parser round | `docs/EVAL.md`, "Held-out set 2" |
 | Same set, the 121 phrases in no other set: 109 of 121 (90.1%) first run, 113 of 121 (93.4%) after | `docs/EVAL.md`, "Held-out set 2" |
 | Held-out set 1: 75.3% first run (67 of 89), now dev data because 51 of 181 phrases overlap the corpus | `docs/EVAL.md`, "Held-out set 1" |

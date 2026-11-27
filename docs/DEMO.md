@@ -6,7 +6,7 @@ app opens in Telugu. Tap **English** at the top of Home to read English labels.
 
 You need the app open at http://localhost:8080 (after `docker compose up --build`)
 or at the live link in the README. No microphone is needed: the sample meeting
-plays by itself, and the typed box at the bottom does what the voice does.
+plays by itself, and the **⌨ Type** box at the bottom does what the voice does.
 
 The first visit loads the sample group "Sri Lakshmi Podupu Sangham" with 12
 sample members. They are not real people.
@@ -16,12 +16,12 @@ sample members. They are not real people.
 | # | Do this | You see |
 |---|---|---|
 | 1 | Open the app. Tap **English** (top of Home). | Home: group name, "Records intact" with a lock, a big "Start meeting" button. |
-| 2 | Tap **⚙ సెట్టింగ్స్ (Settings)**, then under **డెమో సాధనాలు (Demo tools)** tap **▶ నమూనా మీటింగ్ ప్లే చేయండి (Play sample meeting)**. Or open `/?play&lang=en` (English) or `/?play` (Telugu). | A purple bar "Demo playing, tap to stop". The meeting runs for about a minute: roll call, turns, one short payment (Padma, savings 50) read back with "Podupu 50 takkuva", a spoken correction for Lakshmi, a loan to Venkayamma. It ends on Records. At the end the bar turns green, "Sample meeting done ... tap to go back to your books". Do not tap it until the last step: the Reports and Records steps need the sample. |
+| 2 | Tap **⚙ సెట్టింగ్స్ (Settings)**, then under **డెమో, సహాయం (Demo and help)** tap **▶ నమూనా మీటింగ్ ప్లే చేయండి (Play sample meeting)**. Or open `/?play&lang=en` (English) or `/?play` (Telugu). | A purple bar "Demo playing, tap to stop". The meeting runs for about a minute: roll call, turns, one short payment (Padma, savings 50) read back with "Podupu 50 takkuva", a spoken correction for Lakshmi, a loan to Venkayamma. It ends on Records. At the end the bar turns green, "Sample meeting done ... tap to go back to your books". Do not tap it until the last step: the Reports and Records steps need the sample. |
 | 3 | On **రికార్డులు (Records)** look at the minutes, the cash box, and the buttons **ఫైల్ పంపండి (Send file)** (CSV) and **JSON బ్యాకప్ (JSON backup)**. | Cash box says "Cash to withdraw" with Rs 4,850 and no minus sign. |
 | 4 | Scroll to **పాస్‌బుక్ (Passbook)**, tap **Bhavani**. Copy the code under **చివరి రసీదు (Latest receipt)**, for example `7K2-9QF`. Tap **← రికార్డులు (Records)**. | Her savings, loan left and last meeting. |
 | 5 | Under **నా రసీదు చూడండి (Check my receipt)** type the code and tap **చూడండి (check)**. | Green: "Match. Bhavani, date, Savings, instalment, interest, fine. Records are intact." |
-| 6 | Tap **← హోమ్ (Home)**, **⚙ Settings**, then **సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)**. Go to Records and check Bhavani's code again. | Red banner on every screen: "Records changed outside a meeting". The check says: "This entry was changed after the meeting. Do not trust this record." |
-| 7 | Home > **⚙ Settings** > **ℹ గురించి, డేటా (About, data)**. | Five cards: where the data is, what leaves the phone, what works without internet, how it was checked (658 phrases, 9 tamper tests), and a yellow box "Not checked yet" (real SHG members, noisy rooms on real phones, low-end phones). |
+| 6 | Tap **← హోమ్ (Home)**, **⚙ Settings**, tick **డెమో సాధనాలు చూపించు (Show demo tools)**, then **సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)**. Go to Records and check Bhavani's code again. | Red banner on every screen: "Records changed outside a meeting". The check says: "This entry was changed after the meeting. Do not trust this record." |
+| 7 | Home > **⚙ Settings** > **ℹ గురించి, డేటా (About, data)**. | Five cards: where the data is, what leaves the phone, what works without internet, how it was checked (705 phrases, 9 tamper tests), and a yellow box "Not checked yet" (real SHG members, noisy rooms on real phones, low-end phones). |
 
 Stop here and tap the green bar to put your own books back (the last step of the
 3-minute path does the same), or carry on with the 3-minute path first.
@@ -59,5 +59,9 @@ Steps 1 to 7 above with the sample still loaded, then:
 - The sample meeting needs no network. Real voice input in Telugu needs Chrome or
   Edge and a network, because the browser sends the audio to its recognition
   service.
+- Optional Sarvam voice: when the server has `SARVAM_API_KEY`, the read-back is a
+  Sarvam voice and the mic in step 13 records and sends the audio to Sarvam in the
+  app's language (this also needs a network). Without the key everything above
+  works the same with the browser voice.
 - Nothing here claims offline Telugu speech recognition. Without a network the
   typed box and keypad run the meeting.

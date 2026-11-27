@@ -15,8 +15,8 @@ and we have not measured that part. No real SHG member has used the app yet.
 
 | Check | Result | Source |
 |---|---|---|
-| All tests | 243 passed, 0 failed, 20 files (measured 27 Nov, after the review fixes) | `npx vitest run` |
-| Phrase corpus (parser on typed text) | 658 of 658 understood (100.0%) | `tests/corpus.test.ts` |
+| All tests | 313 passed, 0 failed, 23 files (measured 27 Nov, after the Sarvam and UI work) | `npx vitest run` |
+| Phrase corpus (parser on typed text) | 705 of 705 understood (100.0%) | `tests/corpus.test.ts` |
 | Tamper tests | 9 (all caught) | `tests/receipts.test.ts`, block "tamper tests" |
 | Receipt tests | 6 | `tests/receipts.test.ts` |
 | Money logic tests | 8 (plus 2 meeting-replay tests) | `tests/ledger.test.ts` |
@@ -30,16 +30,16 @@ the score drops under 95%. Every miss is printed.
 
 | Set | Phrases | Understood |
 |---|---|---|
-| numbers (words and digits, Telugu, Hindi, English) | 152 | 152 |
-| turns (savings, instalment, interest, corrections) | 86 | 86 |
+| numbers (words and digits, Telugu, Hindi, English) | 175 | 175 |
+| turns (savings, instalment, interest, corrections) | 102 | 102 |
 | commands (start, present, absent, pause, yes, close and so on) | 161 | 161 |
-| loans (amount, purpose, months, rate) | 89 | 89 |
-| names (spoken name to member, sound-alikes) | 45 | 45 |
+| loans (amount, purpose, months, rate) | 93 | 93 |
+| names (spoken name to member, sound-alikes) | 49 | 49 |
 | noisy variants (numbers 44, turns 28, commands 16, loans 11, names 26) | 125 | 125 |
-| **Total** | **658** | **658 (100.0%)** |
+| **Total** | **705** | **705 (100.0%)** |
 
-By language of the phrase: Telugu script 252 of 252, Telugu in English letters
-131 of 131, Hindi 103 of 103, English 89 of 89, mixed 12 of 12, names 71 of 71.
+By language of the phrase: Telugu script 272 of 272, Telugu in English letters
+132 of 132, Hindi 119 of 119, English 95 of 95, mixed 12 of 12, names 75 of 75.
 
 What this means and what it does not:
 
@@ -59,9 +59,9 @@ overlaps what the parser was built on. We keep it as dev and regression data. Th
 honest accuracy numbers are in "Held-out set 2" below. The first-run score of this
 set (75.3% on the test half) is kept here as history.
 
-The 658-phrase corpus above was written next to the parser, so a high score there
+The 705-phrase corpus above was written next to the parser, so a high score there
 proves little. To check for that, a second set was written first, before any parser
-fix in this round, and kept separate so the 658 number keeps its meaning.
+fix in this round, and kept separate so the 705 number keeps its meaning.
 
 **How it was written.** 181 phrases in `tests/heldout/heldout.json`, taken from the
 review's failure list and from what a Telugu SHG secretary or member might say:
@@ -176,18 +176,36 @@ adds 13 tests on the loan book, group health, minutes, sharing and restore.
 
 ## Other tests
 
-`npx vitest run` on 27 Nov 2026: 243 tests in 20 files, all passing. The files below, plus auto 6, books 16, robust 4, samples 5, scale 5, setupfmt 3, trial 7, turnlogic 7 and heldout2 1.
+`npx vitest run` on 27 Nov 2026: 313 tests in 23 files, all passing. The files below, plus auto 6, books 16, robust 4, samples 5, scale 5, setupfmt 7, rollcall 20, trial 7, turnlogic 7 and heldout2 1.
 
 | File | Tests | Covers |
 |---|---|---|
-| `tests/parser.test.ts` | 62 | numbers, joined number words, turns, corrections, commands, loans, member names |
+| `tests/parser.test.ts` | 73 | numbers, joined number words, turns, corrections, commands, loans, member names |
 | `tests/hints.test.ts` | 27 | every example phrase shown in the app, in all three languages |
-| `tests/speech.test.ts` | 31 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
+| `tests/speech.test.ts` | 33 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
 | `tests/speechtest.test.ts` | 14 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
-| `tests/about.test.ts` | 5 | the numbers on the About screen match the corpus, the held-out 2 file, the tamper block and the 95% floor |
+| `tests/about.test.ts` | 6 | the numbers on the About screen match the corpus, the held-out 2 file, the tamper block and the 95% floor |
 | `tests/server.test.mjs` | 3 | bad URL gets 400, `/healthz` answers ok |
+| `tests/api.test.mjs` | 16 | Sarvam proxy with a fake Sarvam: `/api/caps` on and off, the key only in the upstream header and never in a response, te/hi/en to te-IN/hi-IN/en-IN, size limit 413, per-address limit 429, timeout 504, AI answer checks (unknown field, bad number, unknown member) |
+| `tests/sarvam.test.ts` | 16 | browser fallback when Sarvam fails or is off, voice choice, recorded clips, English letters for Telugu or Hindi flagged, AI backup kept only for numbers and names really said |
 | `tests/corpus.test.ts` | 2 | the corpus above |
 | `tests/heldout.test.ts` | 2 | the held-out set below, dev half and test half |
+
+## Speed and taps (UI redesign, 27 Nov)
+
+Measured in throttled desktop Chromium, not a real phone: headless Chromium, 4x CPU slowdown, 390x844, median of 5 fresh loads of `?sim&lang=en`. The old build was re-run right before the new one on the same machine.
+
+| | Old UI | New UI |
+|---|---|---|
+| Main JS (gzip) | 309.60 kB (109.34 kB) | 304.57 kB (107.37 kB); Reports, About and Speech test load on demand (8.5, 7.4, 10.6 kB) |
+| CSS (gzip) | 19.79 kB (4.65 kB) | 21.97 kB (5.15 kB) |
+| First contentful paint | 568 ms | 660 ms |
+| Start button ready | 629 ms | 732 ms |
+| Typed sentence to read-back | 74 ms | 63 ms |
+| Taps, sample meeting (12 members, 2 absent, 10 turns, 1 loan, lock), counted from the screens | about 80 | 40 (3 per turn: All as due, Yes, Next) |
+| Taps, headless typed meeting (setup from one sentence, 4 members, 1 absent, 3 turns, 1 loan, lock) | | 22, same in Telugu and English |
+
+The slower first paint comes from the voice check at start (the `/api/caps` and recorded-clip requests): the new UI with those two requests turned off measured 596 ms and 641 ms.
 
 ## NOT VERIFIED YET
 
@@ -197,6 +215,7 @@ adds 13 tests on the loan book, group health, minutes, sharing and restore.
 | Telugu speech recognition accuracy on real phones and noise | NOT VERIFIED YET | The speech test below, on real phones, in a quiet room and a noisy one |
 | Latency on low-end phones | NOT VERIFIED YET. The app shows Listening, Understanding and Speaking times, measured on the device. In our headless e2e runs the speech is simulated, so those numbers are not real-phone times. | Read the strip, and the `listen_ms` and `understand_ms` columns of the speech-test CSV, on a low-cost Android |
 | iPhone and Safari | NOT VERIFIED YET. Chrome or Edge is the target. | Try the same path on an iPhone |
+| Sarvam voice (Bulbul read-back, Saaras recognition, AI backup) on real speakers | NOT VERIFIED YET. Only checked with a fake Sarvam in tests and headless runs. | Run the speech test on a phone with the server key set |
 | Telugu voice for the read-back on common phones | NOT VERIFIED YET. Many phones have none; the app falls back to Hindi or English and prints the numbers. | List the phones tried and whether a Telugu voice was present |
 
 ## Speech test with real speakers
@@ -225,14 +244,14 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 243 tests
+    npx vitest run                         # all 313 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain
     npx tsc --noEmit                       # type check
     npm run build                          # production build
 
-The corpus line looks like `corpus accuracy 658/658 = 100.0%`, followed by the
+The corpus line looks like `corpus accuracy 705/705 = 100.0%`, followed by the
 count per set and per language.
 
 Real-user results go in [USER_TEST.md](USER_TEST.md). It is empty until someone
