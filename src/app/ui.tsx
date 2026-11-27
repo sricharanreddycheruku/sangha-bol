@@ -35,6 +35,22 @@ export function Shell(p: {
   const dev = useDev();
   const sim = !p.bare && (dev || typeOpen);
   const step = STEPS.findIndex((x) => x[0] === p.screen);
+  const mainRef = useRef<HTMLElement>(null);
+  const prevScreen = useRef(p.screen);
+  useEffect(() => {
+    if (p.screen === prevScreen.current) return;
+    prevScreen.current = p.screen;
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => {
+      const target = mainRef.current?.querySelector<HTMLElement>('h1, .bigname');
+      if (target) {
+        if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+      } else {
+        mainRef.current?.focus({ preventScroll: true });
+      }
+    });
+  }, [p.screen]);
   // recorded prompts or the Sarvam voice still speak, so the no-voice note is one quiet line
   const quiet = voicePath(p.lang) !== 'browser';
   const text: Record<BannerKind, string> = {
@@ -44,28 +60,32 @@ export function Shell(p: {
   return (
     <TypeBox.Provider value={{ open: sim, toggle: () => setTypeOpen((x) => !x) }}>
     <div className={'app' + (sim ? ' withsim' : '') + (sim && !dev ? ' typehint' : '')}>
-      {p.top}
-      {step >= 0 && (
-        <header className="bar">
-          {p.onHome && <button className="hbtn" onClick={p.onHome} aria-label={t('home', p.lang)}>🏠</button>}
-          <ol className="stepper">{STEPS.map(([s, icon, k], i) => (
-            <li key={s} className={i === step ? 'on' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>
-              <button disabled={!p.onJump || i === step || i > (p.jumpMax ?? 0)} onClick={() => p.onJump?.(s)} aria-label={str(k, p.lang)}>
-                <span className="si">{i < step ? '✓' : icon}</span><span className="sw">{str(k, p.lang)}</span>
-              </button>
-            </li>
-          ))}</ol>
-          {p.chip}
-          {!p.bare && <button className={'hbtn mode' + (p.mode === 'keypad' ? ' on' : '')} aria-label={t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)} onClick={() => p.setMode(p.mode === 'voice' ? 'keypad' : 'voice')}>
-            {p.mode === 'voice' ? '⌨' : '🎤'}<span>{t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)}</span>
-          </button>}
-        </header>
+      {(p.top || step >= 0) && (
+        <div className="topstick">
+          {p.top}
+          {step >= 0 && (
+            <header className="bar">
+              {p.onHome && <button className="hbtn" onClick={p.onHome} aria-label={t('home', p.lang)}>🏠</button>}
+              <ol className="stepper">{STEPS.map(([s, icon, k], i) => (
+                <li key={s} className={i === step ? 'on' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>
+                  <button disabled={!p.onJump || i === step || i > (p.jumpMax ?? 0)} onClick={() => p.onJump?.(s)} aria-label={str(k, p.lang)}>
+                    <span className="si" aria-hidden="true">{i < step ? '✓' : icon}</span><span className="sw">{str(k, p.lang)}</span>
+                  </button>
+                </li>
+              ))}</ol>
+              {p.chip}
+              {!p.bare && <button className={'hbtn mode' + (p.mode === 'keypad' ? ' on' : '')} aria-label={t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)} onClick={() => p.setMode(p.mode === 'voice' ? 'keypad' : 'voice')}>
+                <span aria-hidden="true">{p.mode === 'voice' ? '⌨' : '🎤'}</span><span>{t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)}</span>
+              </button>}
+            </header>
+          )}
+        </div>
       )}
       {step >= 0 && <div className="now"><b>{str('stepOf', p.lang, { n: step + 1 })}</b> {str(NOW[step], p.lang)}</div>}
       {step >= 0 && (p.onBack || p.onFwd) && (
-        <nav className="navrow">
-          <button className="secondary" disabled={!p.onBack} onClick={p.onBack}>← {str('back', p.lang)}</button>
-          <button className="secondary" disabled={!p.onFwd} onClick={p.onFwd}>{str('fwd', p.lang)} →</button>
+        <nav className="navrow" aria-label={t('meeting', p.lang)}>
+          <button className="secondary" disabled={!p.onBack} aria-label={str('back', p.lang)} onClick={p.onBack}>← {str('back', p.lang)}</button>
+          <button className="secondary" disabled={!p.onFwd} aria-label={str('fwd', p.lang)} onClick={p.onFwd}>{str('fwd', p.lang)} →</button>
         </nav>
       )}
       {p.onOwn && (
@@ -93,7 +113,7 @@ export function Shell(p: {
           {b === 'novoice' && <button className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setHideVoice(true)}>✕</button>}
         </div>
       ))}
-      <main>{p.children}</main>
+      <main ref={mainRef} tabIndex={-1}>{p.children}</main>
       {sim && <form className="sim" onSubmit={(e) => { e.preventDefault(); p.runSim(p.simText); p.setSimText(''); }}>
         {!dev && <div className="simhint">{str('typeHint', p.lang)}<button type="button" className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setTypeOpen(false)}>✕</button></div>}
         <input aria-label="simulate speech" placeholder={'⌨ ' + t('typeBox', p.lang)} value={p.simText} onChange={(e) => p.setSimText(e.target.value)} autoFocus={!dev} />
@@ -115,10 +135,20 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
 }) {
   const type = useContext(TypeBox);
   const [ex, setEx] = useState(false);
+  const dactRef = useRef<HTMLDivElement>(null);
+  const dactUsed = useRef(false);
+  useEffect(() => {
+    if (!dactUsed.current) return;
+    dactUsed.current = false;
+    if (document.activeElement === document.body) {
+      dactRef.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+    }
+  });
   if (onTalk) ctx.talkRef.current = onTalk;
   const lang = ctx.lang;
   const voice = !!onTalk && ctx.mode === 'voice';
   const tools = !!onTalk && (!!examples?.length || !type.open);
+  const hintLabel = typeof hint === 'string' ? hint : undefined;
   return (
     <div className={'dock' + (two ? ' two' : '')}>
       <div className="dockin">
@@ -133,17 +163,18 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
               {voice && (ctx.listening || ctx.sending ? <>{ctx.sending ? str('sending', lang) : t('listening', lang)}<i className="wave"><b /><b /><b /><b /></i>{ctx.interim && <em className="interim">{ctx.interim}</em>}</>
                 : ctx.missed ? <span className="dwarn" role="alert">⚠ {str('missHint', lang)}</span> : hint)}
             </div>
-            {!!examples?.length && <button className={'tbtn' + (ex ? ' on' : '')} aria-expanded={ex} onClick={() => setEx(!ex)}>✨ {str('examples', lang)}</button>}
-            {!type.open && <button className="tbtn" onClick={type.toggle}>⌨ {str('typeOpen', lang)}</button>}
+            {!!examples?.length && <button className={'tbtn' + (ex ? ' on' : '')} aria-expanded={ex} aria-label={str('examples', lang)} onClick={() => setEx(!ex)}>✨ {str('examples', lang)}</button>}
+            {!type.open && <button className="tbtn" aria-expanded={type.open} aria-label={t('typeBox', lang)} onClick={type.toggle}>⌨ {str('typeOpen', lang)}</button>}
           </div>
         )}
         <div className="drow">
           {voice && (
-            <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={onTalk} aria-label={t('talk', lang) + (hint ? ' ' + hint : '')}>
-              <span className="mic">🎤</span>
+            <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={onTalk}
+              aria-label={ctx.listening ? t('listening', lang) : hintLabel ? `${t('talk', lang)} ${hintLabel}` : t('talk', lang)}>
+              <span className="mic" aria-hidden="true">🎤</span>
             </button>
           )}
-          {children && <div className="dact">{children}</div>}
+          {children && <div className="dact" ref={dactRef} onClickCapture={() => { dactUsed.current = true; }}>{children}</div>}
         </div>
       </div>
     </div>
@@ -164,13 +195,17 @@ export function Empty({ icon, text, action, onAction }: { icon: string; text: st
   );
 }
 
-/** Scrolls just enough that the element sits above the fixed dock (scrollIntoView does not know about the dock). */
+/** Scrolls just enough that the element sits above the fixed dock and below any sticky bar. */
 export function showAboveDock(el: Element | null) {
   const r = el?.getBoundingClientRect();
+  if (!r) return;
   const dock = document.querySelector('.dock')?.getBoundingClientRect();
+  const topEl = document.querySelector('.topstick');
+  const topRect = topEl?.getBoundingClientRect();
+  const top = topEl && topRect && getComputedStyle(topEl).position === 'sticky' ? topRect.bottom + 6 : 8;
   const bottom = dock ? dock.top : innerHeight;
-  if (r && r.bottom > bottom) window.scrollBy({ top: Math.min(r.bottom - bottom + 8, r.top - 8) });
-  else if (r && r.top < 0) window.scrollBy({ top: r.top - 8 });
+  if (r.bottom > bottom) window.scrollBy({ top: Math.min(r.bottom - bottom + 8, Math.max(0, r.top - top)) });
+  else if (r.top < top) window.scrollBy({ top: r.top - top });
 }
 
 export function Keypad({ value, onChange, onOk, lang, empty }: { value: string; empty?: string; onChange(v: string): void; onOk(): void; lang?: Lang }) {
@@ -195,7 +230,7 @@ export function Keypad({ value, onChange, onOk, lang, empty }: { value: string; 
     return () => window.removeEventListener('keydown', key);
   }, []);
   return (
-    <div className="keypad" ref={ref}>
+    <div className="keypad" ref={ref} role="group" aria-label={t('keypad', lg)}>
       <div className="kpval">{value ? '₹ ' + value : empty ?? '₹ 0'}</div>
       {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].map((k) => (
         <button key={k} className={k === '✓' ? 'ok' : ''} aria-label={k === '⌫' ? str('backspace', lg) : k === '✓' ? t('done', lg) : undefined} onClick={() => (k === '⌫' ? onChange(value.slice(0, -1)) : k === '✓' ? onOk() : onChange((value + k).replace(/^0+/, '')))}>{k}</button>
