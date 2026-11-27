@@ -61,12 +61,38 @@ export function parseBulkRoll(text: string, members: Member[], opts: { named?: b
   const everyone = parts.some((p) => p.t === 'all');
   if (!everyone && !opts.named) return null;
   const statuses = parts.filter((p) => p.t === 'status').map((p) => p.s!);
+  // "everyone except Rani": no came word, the except says the rest are here
+  if (!statuses.length && everyone && parts.some((p) => p.t === 'except')) statuses.push('present');
   if (!statuses.length) return null;
+  const all = members.map((m) => m.name);
+  // "మేరీ ఫాతిమా": two members said with no "and" between them, unless the words are one member's full name
+  const split = (cur: string[]): string[] => {
+    if (cur.length < 2) return [cur.join(' ')];
+    const whole = matchName(cur.join(' '), all);
+    if (whole.best && whole.best.trim().split(/\s+/).length > 1) return [cur.join(' ')];
+    const each = cur.map((w) => matchName(w, all));
+    const one = (r: ReturnType<typeof matchName>) => !!r.best && !r.ambiguous;
+    const ok = each.every(one) && new Set(each.map((r) => r.best)).size === cur.length;
+    if (ok) return cur;
+    // a long list said with no pauses: each word that is one member stands alone, and the words
+    // between them stay together as one name to ask about
+    if (each.filter(one).length < 2) return [cur.join(' ')];
+    const out: string[] = [];
+    let rest: string[] = [];
+    cur.forEach((w, i) => {
+      if (!one(each[i])) { rest.push(w); return; }
+      if (rest.length) out.push(rest.join(' '));
+      rest = [];
+      out.push(w);
+    });
+    if (rest.length) out.push(rest.join(' '));
+    return out;
+  };
   const namesIn = (ps: Part[]) => {
     const out: string[] = [];
     let cur: string[] = [];
     for (const p of [...ps, { t: 'sep', w: ',' } as Part]) {
-      if (p.t === 'name') cur.push(p.w); else if (cur.length) { out.push(cur.join(' ')); cur = []; }
+      if (p.t === 'name') cur.push(p.w); else if (cur.length) { out.push(...split(cur)); cur = []; }
     }
     return out;
   };
@@ -111,4 +137,18 @@ export function parseBulkRoll(text: string, members: Member[], opts: { named?: b
     if (st === 'present') present.push(m.id); else if (st === 'absent') absent.push(m.id);
   }
   return { present, absent, ask };
+}
+
+/**
+ * "Mary absent" while another name is being called: the members the sentence names, so the named
+ * member is marked and not the one on screen. Null when no member is clearly named ("she is absent"),
+ * so the answer is for the name on screen; a word that sounds like two members comes back as ask.
+ */
+export function namedRoll(text: string, members: Member[], chosen?: Record<string, string>): Bulk | null {
+  const b = parseBulkRoll(text, members, { named: true, chosen });
+  if (!b) return null;
+  const r = b.ask ? matchName(b.ask.heard, members.map((m) => m.name)) : null;
+  if (b.ask && r?.ambiguous) return { present: [], absent: [], ask: { heard: b.ask.heard, close: r.close } };
+  if (!b.present.length && !b.absent.length) return null;
+  return { ...b, ask: null };
 }

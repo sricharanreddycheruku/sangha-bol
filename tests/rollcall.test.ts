@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseBulkRoll } from '../src/rollcall';
+import { parseBulkRoll, namedRoll } from '../src/rollcall';
+import { DEFAULT_SYNONYMS } from '../src/parser';
+import { sampleGroup } from '../src/sample';
+import { replay, type Entry } from '../src/ledger';
+import { goodValues } from '../src/validate';
 
 const names = ['Lakshmi', 'Padma', 'Sunitha', 'Rani', 'Kavitha', 'Saraswathi', 'Venkamma'];
 const members = names.map((name, i) => ({ id: 'm' + (i + 1), name }));
@@ -47,11 +51,81 @@ describe('bulk roll call', () => {
     expect(chosen.ask).toBeNull();
     expect(chosen.absent).toEqual(['m8']);
   });
+  it('two names with no "and" between them are two members', () => {
+    expect(nameOf(run('Rani Kavitha absent', true)!.absent).sort()).toEqual(['Kavitha', 'Rani']);
+    const b = run('all present except Padma Saraswathi')!;
+    expect(nameOf(b.absent).sort()).toEqual(['Padma', 'Saraswathi']);
+    expect(b.present).toHaveLength(members.length - 2);
+  });
+  it('a full name in two words stays one member', () => {
+    const two = [...members, { id: 'm8', name: 'Lakshmi Devi' }];
+    const b = parseBulkRoll('Lakshmi Devi absent, rest present', two, {})!;
+    expect(b.absent).toEqual(['m8']);
+    expect(b.ask).toBeNull();
+  });
   it('is not a bulk mark without "all" or "rest", unless names are allowed', () => {
     expect(run('Padma absent')).toBeNull();
     expect(run('present')).toBeNull();
     const b = run('Padma absent', true)!;
     expect(nameOf(b.absent)).toEqual(['Padma']);
     expect(b.present).toEqual([]);
+  });
+});
+
+describe('a name said during the roll call', () => {
+  const sample = sampleGroup().members;
+  const of = (ids: string[]) => ids.map((id) => sample.find((m) => m.id === id)!.name);
+  const cases: [string, string[], string[]][] = [
+    ['Mary absent', [], ['Mary']],
+    ['Mary Fathima absent', [], ['Mary', 'Fathima']],
+    ['మేరీ ఫాతిమా రాలేదు', [], ['Mary', 'Fathima']],
+    ['Padma nahi aayi', [], ['Padma']],
+    ['Rani vachharu', ['Rani'], []],
+  ];
+  for (const [s, present, absent] of cases) {
+    it(`marks the named member: ${s}`, () => {
+      const b = namedRoll(s, sample)!;
+      expect(of(b.present)).toEqual(present);
+      expect(of(b.absent)).toEqual(absent);
+      expect(b.ask).toBeNull();
+    });
+  }
+  it('asks when the name fits two members', () => {
+    const b = namedRoll('Lakshmi absent', [{ id: 'a', name: 'Lakshmi' }, { id: 'b', name: 'Laxmi' }])!;
+    expect(b.ask?.close).toEqual(expect.arrayContaining(['Lakshmi', 'Laxmi']));
+    expect(b.absent).toEqual([]);
+  });
+  const plain = DEFAULT_SYNONYMS.filter((x) => x.kind === 'cmd' && (x.key === 'present' || x.key === 'absent')).flatMap((x) => x.words);
+  it('a plain answer names nobody, so it is for the name on screen', () => {
+    for (const s of [...plain, 'she is absent', 'she is not here', 'ఆమె రాలేదు', 'absent amma']) expect(namedRoll(s, sample), s).toBeNull();
+  });
+});
+
+describe('one-sentence roll call said with no pauses', () => {
+  const g = sampleGroup();
+  const said = 'Saraswathi Lakshmi Padma Ramanamma Venkayamma Sujatha Kavitha Anjamma Rani Mary Gopamma present';
+  it('marks the ten members it names and leaves the other two unheard', () => {
+    const b = namedRoll(said, g.members)!;
+    const got = b.present.map((id) => g.members.find((m) => m.id === id)!.name);
+    expect(got).toEqual(['Saraswathi', 'Lakshmi', 'Padma', 'Ramanamma', 'Venkayamma', 'Sujatha', 'Kavitha', 'Anjamma', 'Rani', 'Mary']);
+    expect(b.absent).toEqual([]);
+  });
+  it('the unknown name is asked about in a whole-group sentence, never guessed', () => {
+    expect(parseBulkRoll(said, g.members, { named: true })!.ask?.heard).toBe('gopamma');
+  });
+  it('a single name with a second word still reads as one name', () => {
+    expect(nameOf(run('Lakshmi Devi absent', true)!.absent)).toEqual(['Lakshmi']);
+  });
+});
+
+describe('taking back a mark', () => {
+  const g = sampleGroup();
+  const e = (seq: number, type: Entry['type'], member: string | null, values: Entry['values']): Entry =>
+    ({ id: 'e' + seq, seq, meetingId: 'mt', time: '', type, member, values, alternatives: [], chosenText: '', mode: 'voice', corrects: null, hash: '', prevHash: '' });
+  it('an unmarked entry clears the mark, and is a valid entry', () => {
+    const log = [e(1, 'start', null, { date: '2026-11-27' }), e(2, 'attendance', 'm1', { status: 'present' }), e(3, 'attendance', 'm1', { status: 'unmarked' })];
+    expect(replay(g, log).meetings[0].attendance).toEqual({});
+    expect(goodValues(log[2], new Set(g.members.map((m) => m.id)))).toBe(true);
+    expect(goodValues(e(4, 'attendance', 'm1', { status: 'maybe' }), new Set(['m1']))).toBe(false);
   });
 });
