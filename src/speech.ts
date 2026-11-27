@@ -1,5 +1,16 @@
 import type { Lang } from './ledger';
 import { spoken } from './speechtest/numwords';
+import { capsKnown, clipFor, fetchTts, getVoiceChoice, hasClips, loadCaps, loadClips, markDown, onCaps, sarvamUp, sarvamVoices,
+  setVoiceChoice, transcribe, wrongScript, VOICE_LABELS, type VoicePath } from './sarvam';
+
+export { getVoiceChoice, setVoiceChoice };
+// in the browser, ask the server whether the Sarvam voice is on and look for recorded clips,
+// once the page has loaded so the first screen paints sooner
+const inBrowser = typeof location !== 'undefined';
+if (inBrowser) {
+  const ask = () => setTimeout(() => { loadCaps(); loadClips(); }, 0);
+  if (document.readyState === 'complete') ask(); else addEventListener('load', ask, { once: true });
+}
 
 export type SpeechError = 'network' | 'not-allowed' | 'no-speech' | 'unsupported' | 'other';
 export interface Listener {
@@ -12,18 +23,31 @@ const LOCALE: Record<Lang, string> = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
 
 /**
  * One final result per pause. Earlier results are joined in front of each
- * guess of the last result, so nothing said before a pause is lost.
+ * guess of the last result, so nothing said before a pause is lost. A pause is kept
+ * as a comma, so a list of names said with pauses still comes out as a list.
  */
 export function joinFinals(results: string[][]): string[] {
   if (!results.length) return [];
-  const head = results.slice(0, -1).map((r) => r[0]).join(' ');
-  return results[results.length - 1].map((a) => (head ? head + ' ' + a : a));
+  const head = results.slice(0, -1).map((r) => r[0]).join(' , ');
+  return results[results.length - 1].map((a) => (head ? head + ' , ' + a : a));
 }
 
 const IDLE_CAP_MS = 8000;
 const HARD_MAX_MS = 30000;
 /** Quiet after the last words before the session ends; long enough for a slow speaker to pause between fields. */
 export const SILENCE_MS = 2500;
+/** Quiet after speech before a Sarvam recording is sent. */
+export const REC_SILENCE_MS = 1800;
+const REC_MAX_MS = 25000;
+
+const recSupported = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+  && typeof (window as any).AudioContext !== 'undefined';
+const REC_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4'];
+
+/** Which recogniser the next listen uses. */
+export function micPath(): 'sarvam' | 'browser' {
+  return !simulated && sarvamUp('stt') && recSupported() ? 'sarvam' : 'browser';
+}
 
 /** Tap-to-talk recogniser. Simulated input goes through the same handler. */
 class SpeechIn {
@@ -43,6 +67,84 @@ class SpeechIn {
     this.l = l;
     if (this.forcedError) { const e = this.forcedError; queueMicrotask(() => this.fail(e)); return; }
     if (simulated) return;
+    if (micPath() === 'sarvam') { this.record(lang, l); return; }
+    this.startBrowser(lang, l);
+  }
+
+  /** Records with the mic, ends after a pause, and sends the audio to Sarvam in the app's language. */
+  private record(lang: Lang, l: Listener) {
+    let stream: MediaStream | null = null, ctx: AudioContext | null = null, mr: MediaRecorder | null = null;
+    let tick = 0;
+    let sending = false;
+    const release = () => {
+      clearInterval(tick);
+      try { if (mr && mr.state !== 'inactive') mr.stop(); } catch { /* already stopped */ }
+      stream?.getTracks().forEach((t) => t.stop());
+      ctx?.close().catch(() => {});
+      stream = null; ctx = null;
+    };
+    // stop() and a new start() call abort(); the mic is always released, so two mics are never open
+    const token = { abort: release };
+    this.rec = token;
+    // made inside the tap, so the browser lets it run; it measures the level for the pause check
+    ctx = new AudioContext();
+    ctx.resume().catch(() => {});
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then((s) => {
+      if (this.rec !== token) { s.getTracks().forEach((t) => t.stop()); return; }
+      stream = s;
+      const type = REC_TYPES.find((t) => MediaRecorder.isTypeSupported?.(t));
+      mr = type ? new MediaRecorder(s, { mimeType: type }) : new MediaRecorder(s);
+      const chunks: Blob[] = [];
+      mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      mr.onstop = () => {
+        if (this.rec !== token || !sending) return;
+        const blob = new Blob(chunks, { type: mr?.mimeType || type || 'audio/webm' });
+        transcribe(blob, lang).then((text) => {
+          if (this.rec !== token) return;
+          const l2 = this.l; this.cleanup();
+          if (!l2) return;
+          if (text) l2.onResult([text]); else l2.onError('no-speech');
+          l2.onEnd();
+        }, () => {
+          if (this.rec !== token) return;
+          // the next listen uses the browser recogniser for a minute
+          markDown('stt');
+          this.fail('other');
+        });
+      };
+      if (!ctx) return;
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      ctx.createMediaStreamSource(s).connect(an);
+      const buf = new Float32Array(an.fftSize);
+      const started = Date.now();
+      let floor = 0, n = 0, heard = false, loudAt = 0;
+      const finish = () => { sending = true; clearInterval(tick); try { mr?.stop(); } catch { /* stopped */ } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
+      mr.start(250);
+      tick = window.setInterval(() => {
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += v * v;
+        const rms = Math.sqrt(sum / buf.length);
+        const now = Date.now();
+        // the first 300 ms give the room's noise level
+        if (now - started < 300) { floor = (floor * n + rms) / ++n; return; }
+        if (rms > Math.max(0.015, floor * 2.5)) { heard = true; loudAt = now; this.l?.onInterim?.('…'); }
+        if (heard && now - loudAt > REC_SILENCE_MS) finish();
+        else if (!heard && now - started > IDLE_CAP_MS) { const l2 = this.l; token.abort(); this.cleanup(); l2?.onError('no-speech'); l2?.onEnd(); }
+        else if (now - started > REC_MAX_MS) finish();
+      }, 100);
+    }, (e) => {
+      if (this.rec !== token) return;
+      if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { this.fail('not-allowed'); return; }
+      // no usable mic recorder here: the browser recogniser takes over, as before
+      this.rec = null;
+      this.startBrowser(lang, l);
+    });
+  }
+
+  private startBrowser(lang: Lang, l: Listener) {
+    this.l = l;
     const C = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
     if (!C) { queueMicrotask(() => this.fail('unsupported')); return; }
     const r = new C();
@@ -76,7 +178,9 @@ class SpeechIn {
       const l2 = this.l;
       this.cleanup();
       if (!l2) return;
-      if (finals.length) l2.onResult(finals); else l2.onError('no-speech');
+      // Telugu or Hindi chosen but the browser heard English words: never parse them, say so instead
+      if (finals.length && wrongScript(finals, lang)) l2.onError('unsupported');
+      else if (finals.length) l2.onResult(finals); else l2.onError('no-speech');
       l2.onEnd();
     };
     // 8 s of quiet ends the session, but every new result restarts the count, up to a hard maximum
@@ -110,7 +214,16 @@ export const speechIn = new SpeechIn();
 // match on the language part, so an en-US voice counts as English
 const langOf = (tag: string) => tag.replace('_', '-').split('-')[0].toLowerCase();
 const hasLocale = (voices: SpeechSynthesisVoice[], l: Lang) => voices.some((v) => langOf(v.lang) === l);
-const pickVoice = (voices: SpeechSynthesisVoice[], l: Lang) => voices.find((v) => v.lang.replace('_', '-') === LOCALE[l]) ?? voices.find((v) => langOf(v.lang) === l);
+// Natural, online and neural voices (Edge "Online (Natural)", Google) sound far less robotic than the local ones
+const NICE = /natural|online|neural|google/i;
+/** Best voice for the language: natural or online, then Google, then any voice of the exact locale, then the language in another country. */
+export function pickVoice(voices: SpeechSynthesisVoice[], l: Lang): SpeechSynthesisVoice | undefined {
+  const exact = voices.filter((v) => v.lang.replace('_', '-') === LOCALE[l]);
+  const same = voices.filter((v) => langOf(v.lang) === l);
+  const nice = (v: SpeechSynthesisVoice) => NICE.test(v.name ?? '');
+  const natural = (v: SpeechSynthesisVoice) => /natural|online|neural/i.test(v.name ?? '');
+  return exact.find(natural) ?? same.find(natural) ?? exact.find(nice) ?? same.find(nice) ?? exact[0] ?? same[0];
+}
 
 /** Languages this phone can speak, in the order Telugu, Hindi, English. Empty list means the voices have not loaded yet. */
 export function voiceLangs(): Lang[] {
@@ -124,35 +237,123 @@ export function voiceLang(lang: Lang): Lang {
   return ([lang, 'hi', 'en'] as Lang[]).find((l) => hasLocale(voices, l)) ?? lang;
 }
 
-/** A little slower than normal speech, so a member can follow numbers. */
-export const SPEECH_RATE = 0.8;
+/** A little slower than normal speech, so a member can follow numbers, but not so slow that it drags. */
+export const SPEECH_RATE = 0.9;
 
 let utterSeq = 0;
+
+// Sarvam or recorded audio being fetched or played; the stop button and the mic see it as speaking
+let audio: HTMLAudioElement | null = null;
+let audioUrl = '';
+let audioBusy = false;
+// ends the audio now playing as finished, the way a cancelled browser utterance reports its end
+let audioDone: (() => void) | null = null;
+function stopAudio() {
+  audioBusy = false; audioDone = null;
+  if (audio) { audio.onended = audio.onerror = audio.onplaying = null; audio.pause(); audio = null; }
+  if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = ''; }
+}
+let realCancel: (() => void) | null = null;
+/**
+ * The screens stop speech with speechSynthesis.cancel() and show the stop button while it is speaking;
+ * in a real browser both are made to cover the Sarvam audio too.
+ */
+function bindSynth() {
+  const synth = window.speechSynthesis;
+  if (realCancel || typeof SpeechSynthesis === 'undefined' || !(synth instanceof SpeechSynthesis)) return;
+  realCancel = synth.cancel.bind(synth);
+  synth.cancel = () => { audioDone?.(); stopAudio(); realCancel!(); };
+  const proto = Object.getPrototypeOf(synth);
+  for (const k of ['speaking', 'pending'] as const) {
+    const get = Object.getOwnPropertyDescriptor(proto, k)?.get;
+    if (get) Object.defineProperty(synth, k, { configurable: true, get: () => audioBusy || get.call(synth) });
+  }
+}
 
 /** True when nothing is being spoken or waiting to be spoken. */
 export function speechIdle(): boolean {
   const synth = window.speechSynthesis;
-  return !synth || (!synth.speaking && !synth.pending);
+  return !audioBusy && (!synth || (!synth.speaking && !synth.pending));
+}
+
+/** Where the next read-back in this language comes from, given the voice chosen in Settings. */
+export function voicePath(lang: Lang, text?: string): VoicePath {
+  const c = getVoiceChoice(lang);
+  if (c?.startsWith('browser:')) return 'browser';
+  if (c !== 'clips' && sarvamUp('tts')) return 'sarvam';
+  if (hasClips(lang) && (text === undefined || clipFor(text, lang))) return 'clips';
+  return 'browser';
+}
+
+/** Voices for the Settings picker: Sarvam voices when the server has a key, recorded clips if present, then the phone's own voices. */
+export function listVoices(lang: Lang): { id: string; label: string }[] {
+  const out: { id: string; label: string }[] = [{ id: 'auto', label: VOICE_LABELS.auto[lang] }];
+  if (sarvamUp('tts')) for (const v of sarvamVoices()) out.push({ id: 'sarvam:' + v, label: `${VOICE_LABELS.sarvam[lang]} ${v[0].toUpperCase()}${v.slice(1)}` });
+  if (hasClips(lang)) out.push({ id: 'clips', label: VOICE_LABELS.clips[lang] });
+  const voices = window.speechSynthesis?.getVoices() ?? [];
+  for (const v of voices.filter((x) => langOf(x.lang) === lang)) out.push({ id: 'browser:' + v.voiceURI, label: v.name });
+  return out;
+}
+
+/** Plays Sarvam or recorded audio; calls back with false when it cannot, so the browser voice takes over. */
+function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: number, onStart: (() => void) | undefined, done: (ok: boolean) => void) {
+  const choice = getVoiceChoice(lang);
+  const voice = choice?.startsWith('sarvam:') ? choice.slice(7) : sarvamVoices()[0] ?? 'priya';
+  audioBusy = true;
+  const src: Promise<string> = path === 'sarvam'
+    ? fetchTts(text, lang, voice).then((b) => (audioUrl = URL.createObjectURL(b)))
+    : Promise.resolve(clipFor(text, lang) ?? Promise.reject(new Error('no clip')));
+  let settled = false;
+  const finish = (ok: boolean) => { if (settled || seq !== utterSeq) return; settled = true; audioBusy = false; audioDone = null; done(ok); };
+  audioDone = () => finish(true);
+  src.then((url) => {
+    if (seq !== utterSeq) return;
+    const a = new Audio(url);
+    audio = a;
+    a.onplaying = () => onStart?.();
+    a.onended = () => finish(true);
+    a.onerror = () => finish(false);
+    // a clip that never reports its end still lets the meeting go on
+    setTimeout(() => finish(true), 30000);
+    a.play().catch(() => finish(false));
+  }, () => { if (path === 'sarvam') markDown('tts'); finish(false); });
 }
 
 /**
- * Speak in the chosen language; fall back to Hindi or English voice. Amounts are said as words. Returns the language used.
+ * Speak in the chosen language: Sarvam voice when the server has one, else a recorded clip of a fixed prompt,
+ * else the phone's voice, falling back to Hindi or English. Amounts are said as words. Returns the language used.
  * onEnd runs once when this utterance finishes, or right away if there is nothing to speak with; an utterance replaced by a later one never calls it.
  */
 export function speak(texts: Record<Lang, string>, lang: Lang, useLang?: Lang, onStart?: () => void, onEnd?: () => void): Lang | null {
+  bindSynth();
   const synth = window.speechSynthesis;
   const seq = ++utterSeq;
   const end = onEnd ? () => { if (seq === utterSeq) onEnd(); } : undefined;
+  stopAudio();
+  (realCancel ?? (() => synth?.cancel()))();
+  const own = spoken(texts[lang], lang);
+  const path = voicePath(lang, own);
+  if (path !== 'browser') {
+    playAudio(own, lang, path, seq, onStart, (ok) => { if (ok) end?.(); else browserSpeak(texts, lang, useLang, onStart, end, seq); });
+    return lang;
+  }
+  return browserSpeak(texts, lang, useLang, onStart, end, seq);
+}
+
+function browserSpeak(texts: Record<Lang, string>, lang: Lang, useLang: Lang | undefined, onStart: (() => void) | undefined, end: (() => void) | undefined, seq: number): Lang | null {
+  const synth = window.speechSynthesis;
   if (!synth) { if (end) setTimeout(end, 0); return null; }
   const voices = synth.getVoices();
   const use = useLang ?? voiceLang(lang);
-  synth.cancel();
+  (realCancel ?? (() => synth.cancel()))();
   const text = spoken(texts[use], use);
   const u = new SpeechSynthesisUtterance(text);
   u.lang = LOCALE[use];
-  const v = pickVoice(voices, use);
+  const choice = getVoiceChoice(use);
+  const v = (choice?.startsWith('browser:') ? voices.find((x) => 'browser:' + x.voiceURI === choice) : undefined) ?? pickVoice(voices, use);
   if (v) u.voice = v;
   u.rate = SPEECH_RATE;
+  u.pitch = 1.05;
   if (onStart) u.onstart = onStart;
   if (end) {
     // some phones never report the end (voice list not loaded yet): after a time estimated from the text,
@@ -189,12 +390,16 @@ function watchVoices(): { waited: boolean } | null {
   watched.set(synth, w);
   const fire = () => voiceListeners.forEach((f) => f());
   synth.addEventListener?.('voiceschanged', fire);
+  onCaps(fire);
   setTimeout(() => { w!.waited = true; fire(); }, VOICE_WAIT_MS);
   return w;
 }
 
 /** Whether a voice for this language exists; 'unknown' while the phone is still loading its voice list. */
 export function voiceState(lang: Lang): VoiceState {
+  // with the Sarvam voice every language can be spoken; wait for the server's answer before saying no
+  if (sarvamUp('tts')) return 'yes';
+  if (inBrowser && !capsKnown()) return 'unknown';
   const w = watchVoices();
   if (!w) return 'no';
   const v = window.speechSynthesis.getVoices();

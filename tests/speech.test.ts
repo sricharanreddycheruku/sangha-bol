@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS } from '../src/speech';
+import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS } from '../src/speech';
 import { amountWords, spoken } from '../src/speechtest/numwords';
 import { say, shortfalls } from '../src/i18n';
 
@@ -8,7 +8,7 @@ describe('joining recogniser results', () => {
     expect(joinFinals([['a b', 'a c']])).toEqual(['a b', 'a c']);
   });
   it('earlier results are kept in front of the last guesses', () => {
-    expect(joinFinals([['podupu vanda'], ['vaayida veyyi', 'vaayida veyyi x']])).toEqual(['podupu vanda vaayida veyyi', 'podupu vanda vaayida veyyi x']);
+    expect(joinFinals([['podupu vanda'], ['vaayida veyyi', 'vaayida veyyi x']])).toEqual(['podupu vanda , vaayida veyyi', 'podupu vanda , vaayida veyyi x']);
   });
   it('nothing heard', () => { expect(joinFinals([])).toEqual([]); });
 });
@@ -289,5 +289,20 @@ describe('speech end hook', () => {
     expect(speechIdle()).toBe(true);
     synth.speaking = true;
     expect(speechIdle()).toBe(false);
+  });
+});
+
+
+describe('voice choice', () => {
+  const v = (name: string, lang: string) => ({ name, lang }) as SpeechSynthesisVoice;
+  it('prefers natural, online and Google voices of the language', () => {
+    const list = [v('Microsoft Heera', 'te-IN'), v('Microsoft Shruti Online (Natural) - Telugu (India)', 'te-IN'), v('Google తెలుగు', 'te-IN')];
+    expect(pickVoice(list, 'te')?.name).toContain('Natural');
+    expect(pickVoice([list[0], list[2]], 'te')?.name).toBe('Google తెలుగు');
+  });
+  it('falls back to a local voice, then the same language in another country', () => {
+    expect(pickVoice([v('Local', 'te-IN'), v('Other', 'te-US')], 'te')?.name).toBe('Local');
+    expect(pickVoice([v('Neural', 'en-US'), v('Plain', 'en-GB')], 'en')?.name).toBe('Neural');
+    expect(pickVoice([v('Plain', 'hi-IN')], 'te')).toBeUndefined();
   });
 });
