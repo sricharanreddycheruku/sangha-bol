@@ -6,7 +6,7 @@ import { loadAll, putKV, delKV, adoptBooks } from './store';
 import { getKV } from './app/prefs';
 import { parseBackup, restoreBackup } from './reports/restore';
 
-export interface SyncCfg { groupId: string; token: string }
+export interface SyncCfg { groupId: string; token: string; code?: string }
 export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline';
 interface Books { group: Group; log: Entry[] }
 
@@ -22,6 +22,10 @@ function randomId(bytes: number): string {
 export const getSync = () => getKV<SyncCfg>(KEY);
 export const joinCode = (c: SyncCfg) => `${c.groupId}.${c.token}`;
 export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}?join=${joinCode(c)}`;
+export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer';
+let issue: SyncIssue = 'fail';
+export const syncIssue = () => issue;
+const responseIssue = (r: Response): SyncIssue => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : 'fail';
 
 // status for the chip, plus a short note when this device's last change was set aside
 let status: SyncStatus = 'off';
@@ -33,14 +37,14 @@ export const syncNote = () => note;
 export function onSyncStatus(f: () => void): () => void { subs.add(f); return () => { subs.delete(f); }; }
 
 async function put(c: SyncCfg, b: Books): Promise<Response> {
-  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.token, backup: { group: b.group, log: b.log } }) });
+  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.token, code: c.code, backup: { group: b.group, log: b.log } }) });
 }
 
 /** Turns sync on for this phone's books. Resolves false when the server could not take them. */
 export async function enableSync(): Promise<SyncCfg | null> {
   const d = await loadAll();
   if (!d.group) return null;
-  const c = { groupId: randomId(9), token: randomId(16) };
+  const c = { groupId: randomId(9), token: randomId(16), code: String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0') };
   try {
     const r = await put(c, { group: d.group, log: d.log });
     if (!r.ok) return null;
@@ -117,7 +121,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
       const d = await loadAll();
       if (!d.group) return;
       const local = { group: d.group, log: d.log };
-      const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store' });
+      const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code ?? '' } });
       if (r.status === 404) { setStatus('syncing'); const p = await put(c, local); setStatus(p.ok ? 'synced' : 'offline'); return; }
       if (!r.ok) { setStatus('offline'); return; }
       const j = await r.json();
@@ -143,13 +147,16 @@ export function readCode(text: string): SyncCfg | null {
 }
 
 /** Takes the books from the link and turns sync on here. Resolves false when the code or the server failed. */
-export async function joinFromCode(code: string, lang?: Lang): Promise<boolean> {
+export async function joinFromCode(code: string, lang?: Lang, groupCode = ''): Promise<boolean> {
+  issue = 'fail';
+  if (!/^\d{4,6}$/.test(groupCode.trim())) { issue = 'wrongCode'; return false; }
   const c = readCode(code);
   if (!c) return false;
+  c.code = groupCode.trim();
   let books: Books;
   try {
-    const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}`, { cache: 'no-store' });
-    if (!r.ok) return false;
+    const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code } });
+    if (!r.ok) { issue = responseIssue(r); return false; }
     books = await parseBackup(JSON.stringify((await r.json()).backup));
   } catch { return false; }
   await restoreBackup({ group: lang ? { ...books.group, lang } : books.group, log: books.log });

@@ -2,7 +2,7 @@
 // PUT /api/sync/<groupId> {token, backup} stores the books; GET /api/sync/<groupId>?token=...&have=<head> reads them.
 // The first PUT for a group sets its token; the server keeps only a SHA-256 of it.
 // A PUT is kept only when its hash chain holds and it extends the stored books; otherwise 409 with the stored copy.
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const GENESIS = '0'.repeat(64);
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 const TOKEN = /^[A-Za-z0-9_-]{16,128}$/;
+const CODE = /^\d{4,6}$/;
 const TYPES = ['start', 'attendance', 'turn', 'loan', 'close'];
 
 class HttpError extends Error {
@@ -82,6 +83,7 @@ export function makeSync(opts = {}) {
   const maxGroups = opts.maxGroups ?? 2000;
   const now = opts.now ?? Date.now;
   const hits = new Map();
+  const failures = new Map();
   const locks = new Map();
   let groups = null;
 
@@ -117,12 +119,23 @@ export function makeSync(opts = {}) {
     const a = Buffer.from(sha(token), 'hex'), b = Buffer.from(rec.tokenHash, 'hex');
     return a.length === b.length && timingSafeEqual(a, b);
   };
+  const authorize = (id, rec, token, code) => {
+    const t = now(), attempt = failures.get(id);
+    if (attempt && attempt.reset > t && attempt.n >= 5) throw new HttpError(429, 'code attempts exceeded');
+    const valid = tokenOk(rec, token) && str(code) && CODE.test(code) && str(rec.codeSalt) && str(rec.codeHash)
+      && timingSafeEqual(scryptSync(code, rec.codeSalt, 32), Buffer.from(rec.codeHash, 'hex'));
+    if (!valid) {
+      const f = attempt && attempt.reset > t ? attempt : { n: 0, reset: t + 60000 };
+      f.n++; failures.set(id, f);
+      throw new HttpError(403, 'wrong group code');
+    }
+  };
   const copy = (rec) => ({ backup: rec.backup, count: rec.backup.log.length, head: headOf(rec.backup.log) });
 
-  const get = async (id, url) => {
+  const get = async (id, url, req) => {
     const rec = await load(id);
     if (!rec) throw new HttpError(404, 'no such group');
-    if (!tokenOk(rec, url.searchParams.get('token'))) throw new HttpError(403, 'wrong token');
+    authorize(id, rec, url.searchParams.get('token'), req.headers['x-group-code']);
     const c = copy(rec);
     return url.searchParams.get('have') === c.head ? { count: c.count, head: c.head } : c;
   };
@@ -139,10 +152,12 @@ export function makeSync(opts = {}) {
         groups ??= new Set((await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.json')));
         if (groups.size >= maxGroups) throw new HttpError(507, 'server full');
         groups.add(id + '.json');
-        await save(id, { tokenHash: sha(body.token), backup, updated: new Date(now()).toISOString() });
+        if (!str(body.code) || !CODE.test(body.code)) throw new HttpError(400, 'group code needs 4 to 6 digits');
+        const codeSalt = randomBytes(16).toString('hex');
+        await save(id, { tokenHash: sha(body.token), codeSalt, codeHash: scryptSync(body.code, codeSalt, 32).toString('hex'), backup, updated: new Date(now()).toISOString() });
         return { count: backup.log.length, head: headOf(backup.log) };
       }
-      if (!tokenOk(rec, body.token)) throw new HttpError(403, 'wrong token');
+      authorize(id, rec, body.token, body.code);
       const old = rec.backup.log;
       const grows = backup.log.length >= old.length && (old.length === 0 || backup.log[old.length - 1].hash === headOf(old));
       if (!grows) throw new HttpError(409, 'pull first', copy(rec));
@@ -158,7 +173,7 @@ export function makeSync(opts = {}) {
       if (!ID.test(id)) throw new HttpError(404, 'not found');
       const xff = String(req.headers['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
       if (limited(xff[xff.length - 1] ?? req.socket.remoteAddress ?? '?')) throw new HttpError(429, 'too many requests');
-      if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x')));
+      if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x'), req));
       else if (req.method === 'PUT') send(res, 200, await put(id, req));
       else throw new HttpError(405, 'method');
     } catch (e) {

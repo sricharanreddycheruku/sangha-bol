@@ -20,7 +20,7 @@ import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, ty
 import { Shell, Empty, HttpsNote } from './app/ui';
 import { backStep, fwdStep } from './app/back';
 import { getKV, localDate } from './app/prefs';
-import { startSync, joinFromCode, disableSync, type Engine } from './sync';
+import { startSync, joinFromCode, disableSync, syncIssue, type Engine } from './sync';
 import { SyncChip, SYNC_TEXT } from './app/SyncPanel';
 import { str } from './screens/strings';
 import Setup from './screens/Setup';
@@ -139,9 +139,10 @@ function Main() {
         params.delete('join');
         history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
         const cur = await loadAll();
-        const jl = cur.group?.lang ?? 'te';
+        const jl = (['te', 'hi', 'en'].includes(params.get('lang') ?? '') ? params.get('lang') : cur.group?.lang ?? 'te') as Lang;
         if (!cur.group || cur.group.sample || !cur.log.length || confirm(SYNC_TEXT.joinAsk[jl])) {
-          if (!(await joinFromCode(jc))) alert(SYNC_TEXT.joinFail[jl]);
+          const code = prompt(SYNC_TEXT.codeAsk[jl]);
+          if (code !== null && !(await joinFromCode(jc, jl, code))) alert(SYNC_TEXT[syncIssue()][jl]);
         }
       }
       await restoreBooks(); // a sample meeting that was cut short by a reload

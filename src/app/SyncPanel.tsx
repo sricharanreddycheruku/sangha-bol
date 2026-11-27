@@ -4,8 +4,13 @@ import { disableSync, enableSync, getSync, joinLink, onSyncStatus, syncNote, syn
 
 export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   title: { te: 'మరో ఫోన్ / ల్యాప్‌టాప్‌లో వాడండి', hi: 'दूसरे फ़ोन / लैपटॉप पर चलाएँ', en: 'Use on another device' },
-  help: { te: 'ఈ లింక్ మరో ఫోన్ లేదా ల్యాప్‌టాప్‌లో తెరవండి. రెండింటిలో ఒకే పుస్తకం ఉంటుంది.', hi: 'यह लिंक दूसरे फ़ोन या लैपटॉप पर खोलें। दोनों पर एक ही खाता रहेगा।', en: 'Open this link on the other phone or laptop. Both keep the same books.' },
-  privacy: { te: 'ఆన్ చేస్తే ఈ గ్రూప్ పుస్తకం యాప్ సర్వర్‌కి వెళ్తుంది. లింక్ ఉన్నవారు చూడగలరు.', hi: 'चालू करने पर इस समूह का खाता ऐप के सर्वर पर जाता है। लिंक वाले इसे देख सकते हैं।', en: "Turning this on sends this group's books to the app's server. Anyone with the link can see them." },
+  help: { te: 'ఈ లింక్ మరో ఫోన్‌లో తెరవండి. గ్రూపు కోడ్‌ను విడిగా చెప్పండి లేదా పంపండి. రెండింటిలో ఒకే పుస్తకం ఉంటుంది.', hi: 'यह लिंक दूसरे फ़ोन पर खोलें। समूह का कोड अलग से बताएँ या भेजें। दोनों पर एक ही खाता रहेगा।', en: 'Open this link on the other device. Say or send the group code separately. Both keep the same books.' },
+  privacy: { te: 'ఆన్ చేస్తే ఈ సంఘం పుస్తకం యాప్ సర్వర్‌కు వెళ్తుంది. చేరడానికి లింక్‌తో పాటు గ్రూపు కోడ్ కూడా కావాలి.', hi: 'चालू करने पर समूह का खाता ऐप के सर्वर पर जाता है। जुड़ने के लिए लिंक और समूह का कोड दोनों चाहिए।', en: "Turning this on sends this group's books to the app's server. Joining needs both the link and the separate group code." },
+  codeLabel: { te: 'గ్రూపు కోడ్', hi: 'समूह का कोड', en: 'Group code' },
+  codeAsk: { te: 'గ్రూపు కోడ్ (4 నుంచి 6 అంకెలు) అడిగి ఇక్కడ రాయండి.', hi: 'समूह का कोड पूछकर यहाँ लिखें (4 से 6 अंक)।', en: 'Ask for the group code and type it here (4 to 6 digits).' },
+  wrongCode: { te: 'గ్రూపు కోడ్ సరిపోలలేదు. కోడ్ అడిగి మళ్ళీ ప్రయత్నించండి.', hi: 'समूह का कोड सही नहीं है। कोड पूछकर फिर कोशिश करें।', en: 'Wrong group code. Ask for the code and try again.' },
+  codeLimit: { te: 'చాలాసార్లు తప్పు కోడ్ ఇచ్చారు. ఒక నిమిషం ఆగి మళ్ళీ ప్రయత్నించండి.', hi: 'कई बार गलत कोड दिया गया। एक मिनट बाद फिर कोशिश करें।', en: 'Too many attempts. Wait one minute and try again.' },
+  needsServer: { te: 'సింక్‌కు యాప్ సర్వర్ కావాలి. ఈ లింక్‌లో సింక్ లేదు. మీ పుస్తకం ఈ ఫోన్‌లోనే ఉంటుంది.', hi: 'सिंक के लिए ऐप का सर्वर चाहिए। इस लिंक पर सिंक नहीं है। आपका खाता इस फ़ोन पर सुरक्षित है।', en: 'Sync needs the app server. This host does not support sync. Your books stay on this device.' },
   on: { te: 'ఆన్ చేయండి', hi: 'चालू करें', en: 'Turn on' },
   off: { te: 'ఆపండి', hi: 'बंद करें', en: 'Turn off' },
   copy: { te: 'లింక్ కాపీ', hi: 'लिंक कॉपी करें', en: 'Copy link' },
@@ -46,7 +51,8 @@ export function SyncPanel({ lang }: { lang: Lang }) {
       ) : (
         <>
           <div className="muted">{s('help')}</div>
-          <input className="synclink" readOnly aria-label="link" value={joinLink(cfg)} onFocus={(e) => e.target.select()} />
+          <input className="synclink" readOnly aria-label={s('copy')} value={joinLink(cfg)} onFocus={(e) => e.target.select()} />
+          <label>{s('codeLabel')} <input className="groupcode" readOnly inputMode="numeric" value={cfg.code ?? ''} onFocus={(e) => e.target.select()} /></label>
           <div className="row wrap">
             <button className="mini" onClick={copy}>📋 {s('copy')}</button>
             <button className="mini" onClick={async () => { await disableSync(); setCfg(null); setMsg(''); }}>{s('off')}</button>

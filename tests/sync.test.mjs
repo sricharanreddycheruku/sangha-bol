@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeSync, verifyBackup } from '../sync.mjs';
@@ -9,6 +9,7 @@ import { groupDigest, seal } from '../src/chain.ts';
 const group = { name: 'Lakshmi', lang: 'te', savingsAmount: 100, rate: 0.02, absenceFine: 10,
   members: [{ id: 'a', name: 'Sita', code: '1', openingSavings: 0, openingLoan: 0, instalment: 0 }] };
 const TOKEN = 'tok_abcdefghijklmnop1234';
+const CODE = '067123';
 
 async function books(n) {
   const log = [];
@@ -27,8 +28,8 @@ beforeAll(async () => {
 });
 afterAll(() => { server.close(); rmSync(dir, { recursive: true, force: true }); });
 
-const put = (id, body) => fetch(base + id, { method: 'PUT', body: JSON.stringify(body) });
-const get = (id, token, have = '') => fetch(`${base}${id}?token=${token}${have ? '&have=' + have : ''}`);
+const put = (id, body) => fetch(base + id, { method: 'PUT', body: JSON.stringify({ code: CODE, ...body }) });
+const get = (id, token, have = '', code = CODE) => fetch(`${base}${id}?token=${token}${have ? '&have=' + have : ''}`, { headers: { 'X-Group-Code': code } });
 
 describe('sync server', () => {
   it('creates a group and gives the books back to the right token only', async () => {
@@ -87,8 +88,31 @@ describe('sync server', () => {
     await new Promise((r) => s.listen(0, '127.0.0.1', r));
     const u = `http://127.0.0.1:${s.address().port}/api/sync/group0001?token=${TOKEN}`;
     const codes = [];
-    for (let i = 0; i < 3; i++) codes.push((await fetch(u)).status);
+    for (let i = 0; i < 3; i++) codes.push((await fetch(u, { headers: { 'X-Group-Code': CODE } })).status);
     s.close();
     expect(codes).toEqual([200, 200, 429]);
+  });
+
+  it('requires the separate code even with a valid link, and stores only a salted hash', async () => {
+    expect((await put('private01', { token: TOKEN, backup: { group, log: [] } })).status).toBe(200);
+    for (const code of ['', '000000']) {
+      const r = await get('private01', TOKEN, '', code);
+      expect(r.status).toBe(403);
+      expect((await r.json()).backup).toBeUndefined();
+    }
+    expect((await put('private01', { token: TOKEN, code: '111111', backup: { group, log: [] } })).status).toBe(403);
+    expect((await get('private01', TOKEN)).status).toBe(200);
+    const saved = readFileSync(join(dir, 'private01.json'), 'utf8');
+    expect(saved).not.toContain(CODE);
+    expect(saved).not.toContain(TOKEN);
+    expect(JSON.parse(saved).codeHash).toMatch(/^[0-9a-f]{64}$/);
+    expect((await put('private02', { token: TOKEN, code: '', backup: { group, log: [] } })).status).toBe(400);
+    expect((await put('private03', { token: TOKEN, code: '1234', backup: { group, log: [] } })).status).toBe(200);
+  });
+
+  it('limits code guesses for a group even when addresses change', async () => {
+    expect((await put('private04', { token: TOKEN, backup: { group, log: [] } })).status).toBe(200);
+    for (let i = 0; i < 5; i++) expect((await get('private04', TOKEN, '', '999999')).status).toBe(403);
+    expect((await get('private04', TOKEN, '', '999999')).status).toBe(429);
   });
 });
