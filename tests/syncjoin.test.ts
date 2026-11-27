@@ -40,6 +40,18 @@ describe('joining books atomically', () => {
     expect((await loadAll()).session).toEqual({ meetingId: 'remote', step: 'loans', index: 0 });
   });
 
+  it('sends a normalized code in the header and never in the URL', async () => {
+    await begin(); const remote = await remoteBooks();
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/sync/status') return Response.json({ sync: true, protocol: 2 });
+      expect(new Headers(init?.headers).get('X-Group-Code')).toBe('067123');
+      expect(url).not.toContain('067123'); return Response.json({ backup: remote });
+    });
+    vi.stubGlobal('fetch', fetch);
+    expect(await joinFromCode(invite, 'te', 'సున్నా ఆరు ఏడు ఒకటి రెండు మూడు')).toBe(true);
+    expect((await getSync())!.code).toBe('067123');
+  });
+
   it('does not leave a stale meeting session when the shared meeting is already locked', async () => {
     await begin(); await putKV('session', { meetingId: 'old', step: 'turns', index: 2 }); serve(await remoteBooks(true, true));
     expect(await joinFromCode(invite, 'en', cfg.code)).toBe(true);

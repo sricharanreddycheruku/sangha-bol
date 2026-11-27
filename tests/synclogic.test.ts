@@ -4,7 +4,7 @@ import { seal, verifyChain } from '../src/chain';
 import { replay, type Entry } from '../src/ledger';
 import { adoptBooks, appendLog, loadAll, replaceAll } from '../src/store';
 import { sampleGroup } from '../src/sample';
-import { disableSync, enableSync, getSync, joinFromCode, joinLink, plan, readCode, startSync, syncIssue } from '../src/sync';
+import { disableSync, enableSync, getSync, joinFromCode, joinLink, normalizeGroupCode, plan, readCode, startSync, syncIssue } from '../src/sync';
 
 const g = sampleGroup();
 const [a, b] = g.members;
@@ -121,7 +121,22 @@ describe('join code', () => {
     const c = { groupId: 'abcDEF123_-x', token: 'tok_0123456789abcdefXY' };
     expect(readCode(`${c.groupId}.${c.token}`)).toEqual(c);
     expect(readCode(`https://x.example/?join=${c.groupId}.${c.token}`)).toEqual(c);
+    expect(readCode(`https://x.example/?lang=te&join=${c.groupId}.${c.token}&sim#top`)).toEqual(c);
     expect(readCode('nonsense')).toBeNull();
+    expect(readCode(`garbage:${c.groupId}.${c.token}`)).toBeNull();
+    expect(readCode(`https://x.example/${c.groupId}.${c.token}`)).toBeNull();
+  });
+
+  it('accepts local keyboard digits, separators and individual digit words without losing zero', () => {
+    for (const code of ['067123', '0 6 7 1 2 3', '౦౬౭౧౨౩', '०६७१२३', '０６７１２３', '067-123',
+      'zero six seven one two three', 'సున్నా ఆరు ఏడు ఒకటి రెండు మూడు', 'sunna aaru yedu okati rendu moodu', 'शून्य छह सात एक दो तीन']) {
+      expect(normalizeGroupCode(code), code).toBe('067123');
+    }
+    expect(normalizeGroupCode('సున్నా 6 सात one two three')).toBe('067123');
+  });
+
+  it('rejects ambiguous words, decimal amounts and codes outside four to six digits', () => {
+    for (const code of ['', '123', '1234567', '123.45', 'one two three nope', 'one thousand', 'code 1234', 'x'.repeat(129)]) expect(normalizeGroupCode(code), code).toBeNull();
   });
 
   it('never puts the separate group code into the shared link', () => {

@@ -200,19 +200,48 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
   };
 }
 
-/** Reads a join code or link: "<groupId>.<token>". */
+/** Digits from a local keyboard or individual digit words, including a leading zero. */
+export function normalizeGroupCode(text: string): string | null {
+  if (text.length > 128) return null;
+  const digits = text.normalize('NFKC').trim().toLowerCase().replace(/[౦-౯०-९]/g, (c) =>
+    String(c.charCodeAt(0) - (c >= '౦' && c <= '౯' ? '౦'.charCodeAt(0) : '०'.charCodeAt(0))));
+  const plain = digits.replace(/[\s,-]/g, '');
+  if (/^\d{4,6}$/.test(plain)) return plain;
+  const words = [
+    ['zero', 'oh', 'sunna', 'సున్నా', 'సున్న', 'shunya', 'शून्य'],
+    ['one', 'okati', 'ఒకటి', 'ek', 'एक'], ['two', 'rendu', 'రెండు', 'do', 'दो'],
+    ['three', 'moodu', 'మూడు', 'teen', 'तीन'], ['four', 'nalugu', 'నాలుగు', 'నాల్గు', 'chaar', 'char', 'चार'],
+    ['five', 'aidu', 'ఐదు', 'paanch', 'panch', 'पाँच', 'पांच'], ['six', 'aaru', 'ఆరు', 'chhe', 'छह', 'छः'],
+    ['seven', 'yedu', 'ఏడు', 'saat', 'सात'], ['eight', 'enimidi', 'ఎనిమిది', 'aath', 'आठ'],
+    ['nine', 'tommidi', 'తొమ్మిది', 'nau', 'नौ'],
+  ];
+  const parts = digits.split(/[\s,-]+/);
+  if (parts.length < 4 || parts.length > 6) return null;
+  const code = parts.map((part) => /^\d$/.test(part) ? part : String(words.findIndex((list) => list.includes(part)))).join('');
+  return /^\d{4,6}$/.test(code) ? code : null;
+}
+
+/** Reads an exact invite or the join parameter of a copied HTTP link. */
 export function readCode(text: string): SyncCfg | null {
-  const m = /([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,128})\s*$/.exec(text.trim());
+  if (text.length > 2048) return null;
+  let invite = text.trim();
+  try {
+    const link = new URL(invite);
+    if (!['http:', 'https:'].includes(link.protocol)) return null;
+    invite = link.searchParams.get('join') ?? '';
+  } catch { /* a bare invite has no URL scheme */ }
+  const m = /^([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,128})$/.exec(invite);
   return m ? { groupId: m[1], token: m[2] } : null;
 }
 
 /** Takes the books from the link and turns sync on here. Resolves false when the code or the server failed. */
 export async function joinFromCode(code: string, lang?: Lang, groupCode = '', expected?: { group?: Group; log: Entry[] }): Promise<boolean> {
   issue = 'fail';
-  if (!/^\d{4,6}$/.test(groupCode.trim())) { issue = 'wrongCode'; return false; }
+  const normalized = normalizeGroupCode(groupCode);
+  if (!normalized) { issue = 'wrongCode'; return false; }
   const c = readCode(code);
   if (!c) return false;
-  c.code = groupCode.trim();
+  c.code = normalized;
   let books: Books;
   let before: SyncSnapshot;
   try {

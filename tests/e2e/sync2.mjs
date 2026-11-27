@@ -145,10 +145,11 @@ try {
   const remaining = (await books(phone)).group.members.slice(4);
   for (let i = 0; i < remaining.length; i++) await save(phone, `${remaining[i].name} savings 100`, 5 + i);
   check(await waitFor(async () => JSON.stringify((await books(phone)).log) === JSON.stringify((await books(laptop)).log)), 'all payments reach the server before a late join');
-  const late = await device(360, 800, code);
+  const teDigits = ['సున్నా', 'ఒకటి', 'రెండు', 'మూడు', 'నాలుగు', 'ఐదు', 'ఆరు', 'ఏడు', 'ఎనిమిది', 'తొమ్మిది'];
+  const late = await device(360, 800, [...code].map((digit) => teDigits[Number(digit)]).join(' '));
   await late.goto(link + '&sim&lang=en');
   await late.getByRole('heading', { name: /Loan request/ }).waitFor();
-  check((await turns(late)).length === 12, 'a late join opens Loans after everyone has paid');
+  check((await turns(late)).length === 12, 'a late join accepts Telugu digit words and opens Loans after everyone has paid');
   await shot(late, 'sync-late-join-loans-360');
   await type(phone, 'Venkayamma loan 1000 for goats ten months');
   await type(phone, 'give'); await type(phone, 'yes');
@@ -157,7 +158,7 @@ try {
   check(await waitFor(async () => (await books(phone)).log.some((e) => e.type === 'close')), 'no keys: all twelve turns and a loan finish in a locked meeting');
   check(await waitFor(async () => JSON.stringify((await books(phone)).log) === JSON.stringify((await books(laptop)).log)), 'finished meeting reaches the other device');
   await shot(phone, 'sync-7-complete-meeting-360');
-  const lockedJoin = await device(360, 800, code);
+  const lockedJoin = await device(360, 800, [...code].map((digit) => String.fromCharCode('०'.charCodeAt(0) + Number(digit))).join(''));
   await lockedJoin.goto(link + '&sim&lang=en'); await lockedJoin.locator('[data-start]').waitFor();
   check((await books(lockedJoin)).log.some((e) => e.type === 'close'), 'joining locked books opens Home with the finished meeting intact');
 
