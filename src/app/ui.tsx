@@ -140,7 +140,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
   useEffect(() => {
     if (!dactUsed.current) return;
     dactUsed.current = false;
-    if (document.activeElement === document.body) {
+    if (document.activeElement === document.body || (document.activeElement as HTMLElement | null)?.classList.contains('no')) {
       dactRef.current?.querySelector<HTMLElement>('button.primary:not(:disabled), button.yes:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
     }
   });
