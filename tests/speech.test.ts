@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, quietTake, NOISY_FLOOR } from '../src/speech';
+import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, quietTake, roomFloor, NOISY_FLOOR, setSimulated } from '../src/speech';
+import { resetSarvam } from '../src/sarvam';
 import { amountWords, spoken } from '../src/speechtest/numwords';
 import { say, shortfalls } from '../src/i18n';
 
@@ -336,6 +337,11 @@ describe('voice choice', () => {
 });
 
 describe('soft voice or loud room on a recording', () => {
+  it('measures uncapped background levels separately from a loud word at the tap', () => {
+    expect(roomFloor([])).toBe(0);
+    expect(roomFloor([0.2, 0.2, ...Array(20).fill(0.005)])).toBe(0.005);
+    expect(quietTake(roomFloor(Array(20).fill(0.06)), 0.2)).toBe('noisy');
+  });
   it('a voice well over a quiet room is fine', () => {
     expect(quietTake(0.005, 0.12)).toBe('ok');
     expect(quietTake(0.01, 0.05)).toBe('ok');
@@ -357,5 +363,45 @@ describe('soft voice or loud room on a recording', () => {
     expect(say.retry('quiet').en).toBe('Please come closer to the phone');
     expect(say.retry('noisy').te).toBe('కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి');
     expect(say.retry('noisy').hi).toBe('थोड़ा पास आकर बोलिए');
+  });
+});
+
+describe('noise measured through the recorder', () => {
+  afterEach(() => { speechIn.stop(); resetSarvam(null); setSimulated(false); vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const record = async (levelAt: (ms: number) => number) => {
+    vi.useFakeTimers(); resetSarvam({ sarvam: true, voices: [] }); setSimulated(false);
+    const started = Date.now(), close = vi.fn(async () => {}), stopTrack = vi.fn();
+    class Context {
+      resume = async () => {}; close = close;
+      createAnalyser() { return { fftSize: 1024, getFloatTimeDomainData: (b: Float32Array) => b.fill(levelAt(Date.now() - started)) }; }
+      createMediaStreamSource() { return { connect() {} }; }
+    }
+    class Recorder {
+      static isTypeSupported() { return true; }
+      state = 'inactive'; mimeType = 'audio/webm'; ondataavailable?: (e: { data: Blob }) => void; onstop?: () => void;
+      start() { this.state = 'recording'; }
+      stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['sample']) }); this.onstop?.(); }
+    }
+    vi.stubGlobal('AudioContext', Context); vi.stubGlobal('MediaRecorder', Recorder);
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop: stopTrack }] }) } });
+    vi.stubGlobal('window', { AudioContext: Context, setInterval, setTimeout });
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ transcript: '' })));
+    const onQuiet = vi.fn(), onError = vi.fn(), onSending = vi.fn();
+    speechIn.start('te', { onResult() {}, onEnd() {}, onError, onQuiet, onSending });
+    await vi.advanceTimersByTimeAsync(26000);
+    return { onQuiet, onError, onSending, close, stopTrack };
+  };
+  it('can actually report a loud room above the old 0.02 detector cap', async () => {
+    const r = await record(() => 0.06);
+    expect(r.onQuiet).toHaveBeenCalledWith('noisy');
+    expect(r.onSending).toHaveBeenCalledTimes(1);
+    expect(r.onError).toHaveBeenCalledWith('no-speech');
+    expect(r.close).toHaveBeenCalled(); expect(r.stopTrack).toHaveBeenCalled();
+  });
+  it('does not call a loud opening word a noisy room after quiet frames arrive', async () => {
+    const r = await record((ms) => ms < 800 ? 0.12 : 0.005);
+    expect(r.onQuiet).not.toHaveBeenCalled();
+    expect(r.onError).toHaveBeenCalledWith('no-speech');
+    expect(r.stopTrack).toHaveBeenCalled();
   });
 });

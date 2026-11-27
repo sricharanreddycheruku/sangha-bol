@@ -200,7 +200,7 @@ const S = {
   savedOk: { te: 'సేవ్ అయింది', hi: 'सेव हो गया', en: 'Saved' },
   correctLast: { te: 'చివరి లెక్క సరిచేయండి', hi: 'आखिरी बारी सुधारें', en: 'Correct last turn' },
   correctRecent: { te: '{name} గారి లెక్క సరిచేస్తున్నాం. సరైన మొత్తం చెప్పి, సరే అనండి.', hi: '{name} की बारी सुधार रहे हैं। सही रकम बोलकर हाँ कहें।', en: 'Correcting {name}\'s turn. Say the right amount, then yes to save.' },
-  sending: { te: 'అర్థం చేసుకుంటున్నాను…', hi: 'समझ रहे हैं…', en: 'Sending…' },
+  sending: { te: 'పంపుతున్నాం…', hi: 'भेज रहे हैं…', en: 'Sending…' },
   tryAgain: { te: 'మళ్ళీ చెప్పండి', hi: 'फिर कोशिश करें', en: 'Try again' },
   missHint: { te: 'వినపడలేదు. 🎤 నొక్కి, దగ్గరగా చెప్పండి', hi: 'सुनाई नहीं दिया। 🎤 दबाकर पास से बोलें', en: "Didn't hear. Tap 🎤 and speak closer" },
 } satisfies Record<string, Record<Lang, string>>;

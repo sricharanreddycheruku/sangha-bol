@@ -31,6 +31,13 @@ export const SOFT_PEAK = 0.03;
 /** The level that counts as speech over a room with this noise level. */
 export const speechLevel = (floor: number) => Math.max(0.015, floor * 2.5);
 
+/** Lower room levels over the whole take, without the speech detector's cap or a loud opening word. */
+export function roomFloor(samples: number[]): number {
+  if (!samples.length) return 0;
+  const sorted = samples.slice().sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) / 5)];
+}
+
 /**
  * How one recording sounded, from the room's noise level and the loudest moment: 'noisy' when the room
  * is loud, 'quiet' when speech was heard but stayed soft against the room, else 'ok'.
@@ -146,13 +153,15 @@ class SpeechIn {
       const buf = new Float32Array(an.fftSize);
       const started = Date.now();
       let floor = 0, n = 0, heard = false, loudAt = 0, peak = 0;
-      const finish = () => { level = quietTake(floor, peak); sending = true; this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { /* stopped */ } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
+      const roomSamples: number[] = [];
+      const finish = () => { level = quietTake(roomFloor(roomSamples), peak); sending = true; this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { /* stopped */ } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
       mr.start(250);
       tick = window.setInterval(() => {
         an.getFloatTimeDomainData(buf);
         let sum = 0;
         for (const v of buf) sum += v * v;
         const rms = Math.sqrt(sum / buf.length);
+        roomSamples.push(rms);
         const now = Date.now();
         // the first 300 ms give the room's noise level; capped, so a voice that starts at the tap is not taken for the room
         if (now - started < 300) { floor = Math.min(ROOM_CAP, (floor * n + rms) / ++n); return; }
@@ -162,7 +171,7 @@ class SpeechIn {
         // some sound came in but never crossed the speech line: send it anyway, the recogniser decides
         else if (!heard && now - started > IDLE_CAP_MS && peak > 0.01) finish();
         else if (!heard && now - started > IDLE_CAP_MS) {
-          level = quietTake(floor, peak);
+          level = quietTake(roomFloor(roomSamples), peak);
           const l2 = this.l; token.abort(); this.cleanup();
           if (l2) tell(l2);
           l2?.onError('no-speech'); l2?.onEnd();
@@ -173,6 +182,7 @@ class SpeechIn {
       if (this.rec !== token) return;
       if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { this.fail('not-allowed'); return; }
       // no usable mic recorder here: the browser recogniser takes over, as before
+      token.abort();
       this.rec = null;
       this.startBrowser(lang, l);
     });
