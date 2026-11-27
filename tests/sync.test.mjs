@@ -284,4 +284,37 @@ describe('sync server', () => {
     expect(JSON.parse(readFileSync(join(dir, id + '.json'), 'utf8')).reviewHead).toBe(log[2].hash);
     expect((await put(id, { token: TOKEN, review: 'checked', backup: { group, log } })).status).toBe(400);
   });
+
+  it('times out an unfinished upload, closes its connection, and keeps serving valid books', async () => {
+    const isolated = mkdtempSync(join(tmpdir(), 'sync-timeout-'));
+    const sync = makeSync({ dir: isolated, bodyTimeoutMs: 30 });
+    const s = createServer((req, res) => sync(req, res, new URL(req.url, 'http://x').pathname));
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    const u = `http://127.0.0.1:${s.address().port}/api/sync/timeout01`;
+    try {
+      const result = await new Promise((done, fail) => {
+        let answered = false;
+        const req = request(u, { method: 'PUT', headers: { 'Content-Length': '1000' } }, (r) => {
+          answered = true; let body = ''; r.on('data', (c) => { body += c; });
+          r.on('end', () => done({ status: r.statusCode, connection: r.headers.connection, body: JSON.parse(body) }));
+          r.on('error', fail); req.end();
+        });
+        req.on('error', (e) => { if (!answered) fail(e); }); req.write('{');
+      });
+      expect(result).toEqual({ status: 408, connection: 'close', body: { error: 'body timed out' } });
+      expect((await fetch(u, { method: 'PUT', body: JSON.stringify({ token: TOKEN, code: CODE, backup: { group, log: [] } }) })).status).toBe(200);
+      expect((await fetch(u + '?token=' + TOKEN, { headers: { 'X-Group-Code': CODE } })).status).toBe(200);
+    } finally { await new Promise((r) => s.close(r)); rmSync(isolated, { recursive: true, force: true }); }
+  });
+
+  it('releases an aborted upload without taking the group write lock or crashing the handler', async () => {
+    const u = base + 'aborted01';
+    await new Promise((done) => {
+      const req = request(u, { method: 'PUT', headers: { 'Content-Length': '1000' } });
+      req.on('error', () => {}); req.on('close', done); req.write('{');
+      setTimeout(() => req.destroy(), 20);
+    });
+    expect((await put('aborted01', { token: TOKEN, backup: { group, log: [] } })).status).toBe(200);
+    expect((await get('aborted01', TOKEN)).status).toBe(200);
+  });
 });

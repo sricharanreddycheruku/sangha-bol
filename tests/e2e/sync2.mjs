@@ -188,6 +188,27 @@ try {
   check(unexpectedPushes === 0 && JSON.stringify((await books(laptop)).log) === JSON.stringify(untouched.log), 'conflicting evidence preserves local books and sends no replacement');
   await shot(laptop, 'sync-conflict-360');
 
+  // A second tab saves a payment while the first tab is still downloading a join.
+  const localPage = await device(360, 800);
+  await localPage.goto(base + '?sim&lang=en'); await localPage.locator('[data-start]').waitFor();
+  await type(localPage, 'start meeting'); await type(localPage, 'all present');
+  await localPage.getByRole('button', { name: /Go to turns/ }).click();
+  const joining = await localPage.context().newPage(); pages.push(joining); joining.errs = []; joining.alerts = [];
+  joining.on('pageerror', (e) => joining.errs.push(e.message));
+  joining.on('dialog', (d) => { if (d.type() === 'alert') joining.alerts.push(d.message()); return d.accept(d.type() === 'prompt' ? code : undefined); });
+  let releaseJoin, joinEntered;
+  const blocked = new Promise((r) => { releaseJoin = r; }), entered = new Promise((r) => { joinEntered = r; });
+  await joining.route('**/api/sync/**', async (route) => {
+    if (!route.request().url().endsWith('/status')) { joinEntered(); await blocked; }
+    await route.continue();
+  });
+  await joining.goto(link + '&sim&lang=en'); await entered;
+  await save(localPage, 'savings 100', 1); const savedWhileJoining = await books(localPage);
+  releaseJoin();
+  check(await waitFor(async () => joining.alerts.some((message) => message.includes('local books changed'))), 'slow join clearly refuses to replace books changed in another tab');
+  check(JSON.stringify((await books(joining)).log) === JSON.stringify(savedWhileJoining.log), 'payment saved during the join remains intact in both tabs');
+  await shot(joining, 'sync-join-race-360');
+
   // A plain static host, with no server.mjs or API routes.
   staticServer = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname;

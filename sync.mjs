@@ -20,23 +20,32 @@ class HttpError extends Error {
 }
 
 function send(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...([408, 413].includes(status) ? { Connection: 'close' } : {}) });
   res.end(JSON.stringify(body));
 }
 
-function readBody(req, limit) {
+function readBody(req, limit, timeoutMs) {
   return new Promise((done, fail) => {
-    if (Number(req.headers['content-length']) > limit) { fail(new HttpError(413, 'too large')); req.resume(); return; }
-    let parts = [], rejected = false;
+    let parts = [], settled = false;
     let size = 0;
+    let timer;
+    const finish = (error) => {
+      if (settled) return;
+      settled = true; clearTimeout(timer);
+      if (error) { parts = []; fail(error); req.resume(); }
+      else { done(Buffer.concat(parts)); parts = []; }
+    };
     req.on('data', (c) => {
-      if (rejected) return;
+      if (settled) return;
       size += c.length;
-      if (size > limit) { rejected = true; parts = []; fail(new HttpError(413, 'too large')); return; }
+      if (size > limit) { finish(new HttpError(413, 'too large')); return; }
       parts.push(c);
     });
-    req.on('end', () => done(Buffer.concat(parts)));
-    req.on('error', () => fail(new HttpError(400, 'bad body')));
+    req.on('end', () => finish());
+    req.on('error', () => finish(new HttpError(400, 'bad body')));
+    req.on('aborted', () => finish(new HttpError(400, 'aborted body')));
+    timer = setTimeout(() => finish(new HttpError(408, 'body timed out')), timeoutMs);
+    if (Number(req.headers['content-length']) > limit) finish(new HttpError(413, 'too large'));
   });
 }
 
@@ -131,11 +140,12 @@ const headOf = (log) => (log.length ? log[log.length - 1].hash : GENESIS);
 
 /**
  * Returns handle(req, res, path) -> true when the path was a sync route.
- * opts: dir (data folder), maxBytes, perMinute, maxGroups, now (for tests).
+ * opts: dir (data folder), maxBytes, bodyTimeoutMs, perMinute, maxGroups, now (for tests).
  */
 export function makeSync(opts = {}) {
   const dir = resolve(opts.dir ?? process.env.SYNC_DIR ?? fileURLToPath(new URL('./data', import.meta.url)));
   const maxBytes = opts.maxBytes ?? 4 * 1024 * 1024;
+  const bodyTimeoutMs = opts.bodyTimeoutMs ?? 15000;
   const perMinute = opts.perMinute ?? 300;
   const maxGroups = opts.maxGroups ?? 2000;
   const now = opts.now ?? Date.now;
@@ -207,7 +217,7 @@ export function makeSync(opts = {}) {
 
   const put = async (id, req) => {
     let body;
-    try { body = JSON.parse((await readBody(req, maxBytes)).toString('utf8')); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, 'bad json'); }
+    try { body = JSON.parse((await readBody(req, maxBytes, bodyTimeoutMs)).toString('utf8')); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, 'bad json'); }
     if (!isObj(body) || !str(body.token) || !TOKEN.test(body.token)) throw new HttpError(400, 'bad token');
     if (body.review !== undefined && typeof body.review !== 'boolean') throw new HttpError(400, 'bad review flag');
     if (!verifyBackup(body.backup)) throw new HttpError(422, 'books do not verify');
@@ -252,8 +262,8 @@ export function makeSync(opts = {}) {
       else throw new HttpError(405, 'method');
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
-      if (!res.headersSent) send(res, status, e instanceof HttpError ? { error: e.message, ...e.body } : { error: 'server error' });
-      else res.destroy();
+      if (!res.headersSent && !res.destroyed) send(res, status, e instanceof HttpError ? { error: e.message, ...e.body } : { error: 'server error' });
+      else if (!res.destroyed) res.destroy();
     }
     return true;
   };
