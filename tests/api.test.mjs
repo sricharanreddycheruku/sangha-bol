@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServer } from 'node:http';
-import { makeApi, validateParse, VOICES } from '../api.mjs';
+import { makeApi, validateParse, readContext, VOICES } from '../api.mjs';
 
 const KEY = 'sk_test_secret_1234';
 let server;
 
-// one in-process server per test, with Sarvam replaced by a fake
+// one in-process server per test, with Sarvam replaced by a fake; no Gemini unless a test gives a key
 async function start(opts) {
-  const api = makeApi(opts);
+  const api = makeApi({ geminiKey: '', ...opts });
   server = createServer(async (req, res) => {
     if (!(await api(req, res, new URL(req.url, 'http://x').pathname))) { res.writeHead(404); res.end(); }
   });
@@ -24,7 +24,7 @@ const fakeJson = (obj, status = 200) => vi.fn(async () => new Response(JSON.stri
 describe('/api/caps', () => {
   it('says off without a key and on with one, and never shows the key', async () => {
     let base = await start({ key: '' });
-    expect(await (await fetch(base + '/api/caps')).json()).toEqual({ sarvam: false, voices: [] });
+    expect(await (await fetch(base + '/api/caps')).json()).toEqual({ sarvam: false, voices: [], parse: null });
     await new Promise((r) => server.close(r));
     base = await start({ key: KEY });
     const txt = await (await fetch(base + '/api/caps')).text();
@@ -149,5 +149,83 @@ describe('/api/parse validation', () => {
     f = reply('{"member":"Saraswathi","savings":200}');
     base = await start({ key: KEY, fetch: f });
     expect((await post(base, '/api/parse', { text: 'x', lang: 'te', members })).status).toBe(422);
+  });
+});
+
+describe('/api/parse with what is on screen', () => {
+  const members = ['Lakshmi', 'Padma'];
+  const F = ['savings', 'instalment', 'interest', 'fine'];
+  it('keeps an intent from the list only', () => {
+    expect(validateParse({ intent: 'no', instalment: 400 }, F, members)).toEqual({ member: null, values: { instalment: 400 }, intent: 'no' });
+    expect(validateParse({ intent: 'save' }, F, members)).toBeNull();
+  });
+  it('roll call: names from the list only, never in both lists, no amounts', () => {
+    expect(validateParse({ present: ['padma'], absent: [] }, F, members, 'rollcall')).toEqual({ member: null, values: {}, present: ['Padma'] });
+    expect(validateParse({ present: ['Rani'] }, F, members, 'rollcall')).toBeNull();
+    expect(validateParse({ present: ['Padma'], absent: ['Padma'] }, F, members, 'rollcall')).toBeNull();
+    expect(validateParse({ savings: 100 }, F, members, 'rollcall')).toBeNull();
+  });
+  it('loan: amount and months as whole numbers, purpose from the list or left out', () => {
+    expect(validateParse({ member: 'Lakshmi', amount: 10000, months: '10', purpose: 'Buffalo' }, F, members, 'loan'))
+      .toEqual({ member: 'Lakshmi', values: {}, amount: 10000, months: 10, purpose: 'buffalo' });
+    expect(validateParse({ amount: 10000, purpose: 'house' }, F, members, 'loan')).toEqual({ member: null, values: {}, amount: 10000 });
+    expect(validateParse({ amount: 0 }, F, members, 'loan')).toBeNull();
+    expect(validateParse({ months: 500 }, F, members, 'loan')).toBeNull();
+    expect(validateParse({ instalment: 400 }, F, members, 'loan')).toBeNull();
+  });
+  it('context keeps known keys, whole amounts and listed names only', () => {
+    expect(readContext({ mode: 'turn', shown: { instalment: 500, loan: 9, fine: -1 }, due: { savings: '100' }, member: 'padma', stage: 'confirm' }, members))
+      .toEqual({ mode: 'turn', shown: { instalment: 500 }, due: { savings: 100 }, member: 'Padma', confirm: true });
+    expect(readContext({ mode: 'x', member: 'Rani' }, members)).toEqual({ mode: 'turn', shown: {}, due: {}, member: null, confirm: false });
+  });
+  it('route: the read-back goes into the prompt and the answer is checked for the mode', async () => {
+    const f = fakeJson({ choices: [{ message: { content: '{"member":"Padma","instalment":400,"savings":null,"intent":null}' } }] });
+    const base = await start({ key: KEY, fetch: f });
+    const r = await post(base, '/api/parse', { text: 'padma vaayida 500 kaadu 400', lang: 'te', fields: F, members, mode: 'turn', shown: { instalment: 500, savings: 100 }, member: 'Padma', stage: 'confirm' });
+    expect(await r.json()).toEqual({ member: 'Padma', values: { instalment: 400 } });
+    const sys = JSON.parse(f.mock.calls[0][1].body).messages[0].content;
+    expect(sys).toContain('{"savings":100,"instalment":500}');
+    expect(sys).toContain('FINAL');
+    const r2 = await post(base, '/api/parse', { text: 'padma vachindi', lang: 'te', members, mode: 'rollcall' });
+    expect(r2.status).toBe(422);
+  });
+});
+
+describe('/api/parse with Gemini', () => {
+  const GKEY = 'gm_test_secret_5678';
+  const body = { text: 'vaayida 500 kaadu 400', lang: 'te', members: ['Lakshmi'], mode: 'turn', stage: 'confirm', shown: { instalment: 500 } };
+  const gem = (text) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  it('asks Gemini first, with the key only in its header, and says so in caps', async () => {
+    const fetchMock = vi.fn(async () => gem('{"instalment":400}'));
+    const base = await start({ key: KEY, geminiKey: GKEY, fetch: fetchMock });
+    const caps = await (await fetch(base + '/api/caps')).text();
+    expect(JSON.parse(caps).parse).toBe('gemini');
+    expect(caps).not.toContain(GKEY);
+    const r = await post(base, '/api/parse', body);
+    expect(await r.json()).toEqual({ member: null, values: { instalment: 400 } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('generativelanguage.googleapis.com');
+    expect(url).not.toContain(GKEY);
+    expect(init.headers['x-goog-api-key']).toBe(GKEY);
+    const sent = JSON.parse(init.body);
+    expect(sent.generationConfig.responseMimeType).toBe('application/json');
+    expect(sent.systemInstruction.parts[0].text).toContain('{"instalment":500}');
+  });
+  it('falls back to the Sarvam chat model when Gemini fails or answers badly', async () => {
+    for (const first of [new Response('x', { status: 500 }), gem('{"loan":7}')]) {
+      const fetchMock = vi.fn(async (url) => (String(url).includes('googleapis') ? first : new Response(JSON.stringify({ choices: [{ message: { content: '{"instalment":400}' } }] }), { status: 200 })));
+      const base = await start({ key: KEY, geminiKey: GKEY, fetch: fetchMock });
+      expect(await (await post(base, '/api/parse', body)).json()).toEqual({ member: null, values: { instalment: 400 } });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await new Promise((r) => server.close(r));
+      server = null;
+    }
+  });
+  it('with only the Gemini key, parse works and the voice routes stay off', async () => {
+    const base = await start({ key: '', geminiKey: GKEY, fetch: vi.fn(async () => gem('{"instalment":400}')) });
+    expect(await (await fetch(base + '/api/caps')).json()).toEqual({ sarvam: false, voices: [], parse: 'gemini' });
+    expect((await post(base, '/api/parse', body)).status).toBe(200);
+    expect((await post(base, '/api/tts', { text: 'a', lang: 'te' })).status).toBe(503);
   });
 });
