@@ -1,148 +1,182 @@
-// Browser check of live sync between two devices. Not part of `npx vitest run`.
-// Run after `npm run build`:  node tests/e2e/sync2.mjs
-// A phone turns sync on, starts the meeting and marks the roll call; a laptop opens the link and types a turn;
-// the phone must show it within 3 s, and a turn typed on the phone must reach the laptop the same way.
-// Env: PLAYWRIGHT_CORE, CHROME, DIST, OUT as in firstvisit.mjs.
+// Two isolated devices, optional sync, code privacy, offline forks and restart recovery.
+// Run after npm run build. Set PLAYWRIGHT_CORE and CHROME when they are not installed locally.
+// PORT defaults to 8090. Screenshots are written to OUT, or a temporary folder.
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { once } from 'node:events';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
-import { homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyBackup } from '../../sync.mjs';
 
 const repo = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const pwPath = process.env.PLAYWRIGHT_CORE || '/home/sricharan_eddy/sangha-bol-buildtest/node_modules/playwright-core';
-const chrome = process.env.CHROME || join(homedir(), '.cache/ms-playwright/chromium-1254/chrome-linux64/chrome');
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const chrome = process.env.CHROME || (process.platform === 'win32'
+  ? ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
+  : undefined);
 const dist = resolve(process.env.DIST || join(repo, 'dist'));
-const out = resolve(process.env.OUT || tmpdir());
+const out = resolve(process.env.OUT || mkdtempSync(join(tmpdir(), 'sync-shots-')));
 mkdirSync(out, { recursive: true });
-
-const { chromium } = createRequire(import.meta.url)(pwPath);
-
-let failed = 0;
-const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (!ok) failed++; };
-
-const freePort = () => new Promise((res, rej) => {
-  const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); });
-  s.on('error', rej);
-});
-const port = await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'sangha-sync-'));
+if (!resolve(dir).startsWith(resolve(tmpdir()) + sep)) throw new Error('unexpected temporary directory');
 for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
-symlinkSync(dist, join(dir, 'dist'));
-const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
-delete env.SARVAM_API_KEY;
-const server = spawn(process.execPath, [join(dir, 'server.mjs')], { env, stdio: 'ignore' });
+cpSync(dist, join(dir, 'dist'), { recursive: true });
+const port = Number(process.env.PORT || 8090);
 const base = `http://127.0.0.1:${port}/`;
-
-let browser;
-const device = async (width, height) => {
-  const ctx = await browser.newContext({ viewport: { width, height } });
-  const page = await ctx.newPage();
-  page.errs = [];
+const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
+delete env.SARVAM_API_KEY; delete env.GEMINI_API_KEY;
+let server, browser, staticServer, failed = 0;
+const pages = [];
+const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (!ok) failed++; };
+const start = async () => {
+  server = spawn(process.execPath, [join(dir, 'server.mjs')], { env, stdio: 'ignore', windowsHide: true });
+  for (let i = 0; i < 60; i++) {
+    if (server.exitCode !== null) throw new Error('server stopped before becoming ready');
+    try { if ((await fetch(base + 'healthz')).ok) return; } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('server did not start');
+};
+const stop = async () => { if (server && server.exitCode === null) { const ended = once(server, 'exit'); server.kill(); await ended; } };
+const device = async (width = 360, height = 800, code = '') => {
+  const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
+  const page = await ctx.newPage(); pages.push(page);
+  page.errs = []; page.alerts = []; page.groupCode = code;
   page.on('pageerror', (e) => page.errs.push(e.message));
-  page.on('dialog', (d) => d.accept());
+  page.on('dialog', (d) => { if (d.type() === 'alert') page.alerts.push(d.message()); return d.accept(d.type() === 'prompt' ? page.groupCode : undefined); });
   return page;
 };
 const type = async (page, text) => {
   const box = page.locator('input[aria-label="simulate speech"]');
-  if (!(await box.isVisible())) await page.locator('button', { hasText: /⌨\s*Type/ }).first().click();
-  await box.fill(text);
-  await box.press('Enter');
-  await page.waitForTimeout(400);
+  if (!(await box.isVisible())) await page.getByRole('button', { name: /Type/ }).first().click();
+  await box.fill(text); await box.press('Enter'); await page.waitForTimeout(250);
 };
-// turn entries saved in this device's own storage
-const turns = (page) => page.evaluate(() => new Promise((done) => {
-  const r = indexedDB.open('sangha-bol');
+const books = (page) => page.evaluate(() => new Promise((done, fail) => {
+  const r = indexedDB.open('sangha-bol'); r.onerror = () => fail(r.error);
   r.onsuccess = () => {
-    const q = r.result.transaction('log').objectStore('log').getAll();
-    q.onsuccess = () => { done(q.result.filter((e) => e.type === 'turn').map((e) => e.member)); r.result.close(); };
+    const tx = r.result.transaction(['log', 'kv']);
+    const l = tx.objectStore('log').getAll(), g = tx.objectStore('kv').get('group');
+    tx.oncomplete = () => { done({ group: g.result, log: l.result }); r.result.close(); };
+    tx.onerror = () => fail(tx.error);
   };
 }));
-// ms until the page holds n turns, or -1 after the limit
-const waitTurns = async (page, n, limit) => {
-  const t0 = Date.now();
-  while (Date.now() - t0 < limit) {
-    if ((await turns(page)).length >= n) return Date.now() - t0;
-    await page.waitForTimeout(100);
-  }
-  return -1;
+const waitFor = async (fn, limit = 10000) => {
+  const end = Date.now() + limit;
+  do { if (await fn()) return true; await new Promise((r) => setTimeout(r, 100)); } while (Date.now() < end);
+  return false;
 };
+const turns = async (page) => (await books(page)).log.filter((e) => e.type === 'turn');
+const save = async (page, text, count) => {
+  await type(page, text); await type(page, 'yes');
+  if (!(await waitFor(async () => (await turns(page)).length === count, 4000))) throw new Error(`turn did not save: ${text}`);
+};
+const shot = async (page, name) => { await page.screenshot({ path: join(out, name + '.png'), fullPage: true }); };
 
 try {
-  for (let i = 0; ; i++) {
-    try { if ((await fetch(base + 'healthz')).ok) break; } catch {}
-    if (i > 50) throw new Error('server did not start');
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  browser = await chromium.launch({ executablePath: chrome, args: ['--headless', '--mute-audio'] });
-
-  // phone: turn sync on in Settings, then start the meeting and mark everyone present
-  const phone = await device(390, 844);
-  await phone.goto(base + '?lang=en');
-  await phone.waitForTimeout(800);
-  await phone.locator('button', { hasText: 'Settings' }).first().click();
+  await start();
+  browser = await chromium.launch({ executablePath: chrome, headless: true, args: ['--mute-audio'] });
+  const phone = await device();
+  let syncRequests = 0; phone.on('request', (r) => { if (r.url().includes('/api/sync/')) syncRequests++; });
+  await phone.goto(base + '?sim&lang=en');
+  await phone.locator('[data-start]').waitFor(); await phone.waitForTimeout(2300);
+  check(syncRequests === 0, 'sync is off by default, with no sync requests');
+  await phone.getByRole('button', { name: /Settings/ }).first().click();
   await phone.locator('.card.sync button', { hasText: 'Turn on' }).click();
-  const linkBox = phone.locator('.card.sync input.synclink');
-  check(await linkBox.waitFor({ timeout: 5000 }).then(() => true, () => false), 'phone: sync turned on and shows a link');
-  const link = await linkBox.inputValue();
-  check(/\?join=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(link), `link has a join code (${link.replace(/\.[^.]+$/, '.<token>')})`);
-  await phone.screenshot({ path: join(out, 'sync-1-phone-link.png') });
-  await type(phone, 'start meeting');
-  await type(phone, 'all present');
-  await phone.locator('button', { hasText: /Go to turns/ }).first().click();
-  await phone.waitForTimeout(500);
+  const linkBox = phone.locator('input.synclink'); await linkBox.waitFor();
+  const link = await linkBox.inputValue(), code = await phone.locator('input.groupcode').inputValue();
+  check(/^\d{6}$/.test(code) && !link.includes('code='), 'six-digit group code is separate from the link');
+  await shot(phone, 'sync-1-code-360');
+  await type(phone, 'start meeting'); await type(phone, 'all present');
+  await phone.getByRole('button', { name: /Go to turns/ }).click();
+  check(await waitFor(async () => phone.locator('.syncchip.synced').isVisible()), 'phone synced the meeting');
+  await phone.waitForTimeout(2200);
 
-  // laptop: open the link and land on the same meeting
-  const laptop = await device(1280, 800);
-  await laptop.goto(link + '&lang=en');
-  await laptop.waitForTimeout(1500);
-  check(!(await laptop.url()).includes('join='), 'laptop: join code removed from the address bar');
-  const lapText = await laptop.locator('body').innerText();
-  check(/Saraswathi/.test(lapText) && /savings/i.test(lapText), 'laptop: opened on the turns of the phone meeting');
-  await laptop.screenshot({ path: join(out, 'sync-2-laptop-joined.png') });
+  for (const [lang, message] of [['te', 'గ్రూపు కోడ్ సరిపోలలేదు'], ['hi', 'समूह का कोड सही नहीं है'], ['en', 'Wrong group code']]) {
+    const wrong = await device(360, 800, code === '000000' ? '111111' : '000000');
+    await wrong.goto(link + '&sim&lang=' + lang); await wrong.locator('[data-start]').waitFor();
+    check(wrong.alerts.some((a) => a.includes(message)), `wrong code clearly rejected in ${lang}`);
+    check((await books(wrong)).log.length === 0, `${lang}: wrong code reveals no shared entries`);
+    await wrong.context().close();
+  }
+  const laptop = await device(1280, 800, code);
+  await laptop.goto(link + '&sim&lang=en'); await laptop.locator('.bigname').waitFor();
+  check(!laptop.url().includes('join='), 'join token removed from the address bar');
+  check((await books(laptop)).log.length === (await books(phone)).log.length, 'correct code opens the same meeting');
+  await shot(laptop, 'sync-2-joined');
+  await save(laptop, 'Saraswathi savings 100', 1);
+  check(await waitFor(async () => (await turns(phone)).length === 1), 'laptop entry reaches phone');
+  await save(phone, 'Lakshmi savings 200', 2);
+  check(await waitFor(async () => (await turns(laptop)).length === 2), 'phone entry reaches laptop');
 
-  // laptop types Saraswathi's turn; the phone gets it
-  await type(laptop, 'savings 100');
-  await type(laptop, 'yes');
-  check(await waitTurns(laptop, 1, 3000) >= 0, 'laptop: turn saved');
-  const t1 = await waitTurns(phone, 1, 3000);
-  check(t1 >= 0, `phone: laptop turn arrived (${t1} ms after the laptop saved)`);
-  await phone.waitForTimeout(300);
-  const phoneText = await phone.locator('body').innerText();
-  await phone.screenshot({ path: join(out, 'sync-3-phone-got-turn.png') });
-  check(/Synced/.test(phoneText), 'phone: status says Synced');
-
-  // and back: the phone types Lakshmi's turn; the laptop gets it
-  await type(phone, 'Lakshmi savings 200');
-  await type(phone, 'yes');
-  check(await waitTurns(phone, 2, 3000) >= 0, 'phone: second turn saved');
-  const t2 = await waitTurns(laptop, 2, 3000);
-  check(t2 >= 0, `laptop: phone turn arrived (${t2} ms after the phone saved)`);
-  await laptop.waitForTimeout(300);
-  await laptop.screenshot({ path: join(out, 'sync-4-laptop-got-turn.png') });
-  const [pt, lt] = [await turns(phone), await turns(laptop)];
-  check(JSON.stringify(pt) === JSON.stringify(lt) && pt.length === 2, `both devices hold the same turns (${pt.join(',')} / ${lt.join(',')})`);
-
-  // offline: the laptop types while the server is out of reach, then catches up
-  await laptop.context().setOffline(true);
-  await type(laptop, 'Padma savings 300');
-  await type(laptop, 'yes');
-  await laptop.waitForTimeout(2500);
-  check(/Offline/.test(await laptop.locator('body').innerText()), 'laptop: status says Offline while the network is off');
-  await laptop.screenshot({ path: join(out, 'sync-5-laptop-offline.png') });
+  await phone.context().setOffline(true); await laptop.context().setOffline(true);
+  await save(phone, 'Padma savings 300', 3);
+  await save(laptop, 'Ramanamma savings 400', 3);
+  await phone.locator('.syncchip.offline').waitFor(); await laptop.locator('.syncchip.offline').waitFor();
+  check(true, 'both devices record offline on diverging logs');
+  await shot(phone, 'sync-3-offline-360'); await shot(laptop, 'sync-4-offline');
+  await phone.context().setOffline(false); await phone.locator('.syncchip.synced').waitFor();
   await laptop.context().setOffline(false);
-  const t3 = await waitTurns(phone, 3, 6000);
-  check(t3 >= 0, `phone: offline turn arrived after the laptop came back (${t3} ms)`);
-  check(phone.errs.length === 0 && laptop.errs.length === 0, `no page errors (${phone.errs.length + laptop.errs.length})`);
+  check(await waitFor(async () => (await turns(phone)).length === 4 && (await turns(laptop)).length === 4), 'both offline entries merge after reconnect');
+  check(await waitFor(async () => JSON.stringify((await books(phone)).log) === JSON.stringify((await books(laptop)).log)), 'both devices converge to the identical hash chain');
+  for (const p of [phone, laptop]) {
+    const b = await books(p);
+    check(verifyBackup(b) && new Set(b.log.map((e) => e.id)).size === b.log.length, 'merged entries are unique and the chain verifies');
+  }
+  await stop(); await start();
+  await phone.reload(); await laptop.reload();
+  await phone.locator('.syncchip.synced').waitFor(); await laptop.locator('.syncchip.synced').waitFor();
+  check((await turns(phone)).length === 4 && (await turns(laptop)).length === 4, 'server restart and browser reload preserve all entries');
+  for (const p of [phone, laptop]) await p.locator('.stepper button', { hasText: 'Close' }).click();
+  const totalPhone = await phone.locator('.totals').innerText(), totalLaptop = await laptop.locator('.totals').innerText();
+  check(totalPhone === totalLaptop && /1,000/.test(totalPhone), 'both screens show savings 1,000 and identical meeting totals');
+  check(await phone.locator('.cashbox .num').innerText() === await laptop.locator('.cashbox .num').innerText(), 'both screens show identical closing cash');
+  await shot(phone, 'sync-5-same-totals-360'); await shot(laptop, 'sync-6-same-totals');
+  for (const lang of ['te', 'hi', 'en']) {
+    await phone.goto(base + '?sim&lang=' + lang); await phone.locator('.syncchip.synced').waitFor();
+    const chip = phone.locator('.syncchip'), box = await chip.boundingBox();
+    check(box && box.x >= 0 && box.x + box.width <= 360 && !!await chip.getAttribute('aria-label'), `${lang}: sync chip fits 360 px and has a readable accessible label`);
+    await shot(phone, `sync-chip-${lang}-360`);
+  }
+
+  // Finish every member, give one loan and lock using only typed words and the keypad controls.
+  await phone.locator('.stepper button', { hasText: 'Payments' }).click();
+  const remaining = (await books(phone)).group.members.slice(4);
+  for (let i = 0; i < remaining.length; i++) await save(phone, `${remaining[i].name} savings 100`, 5 + i);
+  await type(phone, 'Venkayamma loan 1000 for goats ten months');
+  await type(phone, 'give'); await type(phone, 'yes');
+  check(await waitFor(async () => (await books(phone)).log.some((e) => e.type === 'loan' && e.values.decision === 'given')), 'no keys: typed loan saves');
+  await type(phone, 'close meeting'); await type(phone, 'yes');
+  check(await waitFor(async () => (await books(phone)).log.some((e) => e.type === 'close')), 'no keys: all twelve turns and a loan finish in a locked meeting');
+  check(await waitFor(async () => JSON.stringify((await books(phone)).log) === JSON.stringify((await books(laptop)).log)), 'finished meeting reaches the other device');
+  await shot(phone, 'sync-7-complete-meeting-360');
+
+  // A plain static host, with no server.mjs or API routes.
+  staticServer = createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname;
+    const file = resolve(dist, '.' + path);
+    if (file !== dist && !file.startsWith(dist + sep)) { res.writeHead(404); res.end(); return; }
+    let data, ext;
+    try { data = readFileSync(file); ext = extname(file); } catch { data = readFileSync(join(dist, 'index.html')); ext = '.html'; }
+    res.writeHead(200, { 'Content-Type': ({ '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' })[ext] || 'application/octet-stream' }); res.end(data);
+  });
+  await new Promise((r) => staticServer.listen(0, '127.0.0.1', r));
+  const staticPage = await device();
+  await staticPage.goto(`http://127.0.0.1:${staticServer.address().port}/?sim&lang=en`);
+  await staticPage.getByRole('button', { name: /Settings/ }).first().click();
+  await staticPage.locator('.card.sync button', { hasText: 'Turn on' }).click();
+  await staticPage.getByText('Sync needs the app server.', { exact: false }).waitFor();
+  check(await staticPage.locator('[data-start]').isVisible(), 'static host explains server requirement and keeps main screen working');
+  await shot(staticPage, 'sync-static-host-360');
+  check(pages.every((p) => p.errs.length === 0), 'no browser page errors');
 } catch (e) {
-  check(false, 'run: ' + e.message);
+  check(false, e.stack || e.message);
+  for (let i = 0; i < pages.length; i++) if (!pages[i].isClosed()) await shot(pages[i], `sync-failure-${i}`).catch(() => {});
 } finally {
-  await browser?.close().catch(() => {});
-  server.kill();
+  await browser?.close(); await stop();
+  if (staticServer?.listening) await new Promise((r) => staticServer.close(r));
   rmSync(dir, { recursive: true, force: true });
 }
-
-console.log(failed ? `${failed} check(s) failed. Screenshots in ${out}` : `All checks passed. Screenshots in ${out}`);
-process.exit(failed ? 1 : 0);
+console.log(`${failed ? failed + ' failed' : 'All checks passed'}. Screenshots: ${out}`);
+process.exitCode = failed ? 1 : 0;

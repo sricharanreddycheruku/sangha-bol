@@ -34,7 +34,7 @@ async function hasServer(): Promise<boolean> {
   return false;
 }
 
-// status for the chip, plus a short note when this device's last change was set aside
+// status for the chip, plus a review note when concurrent entries affected the same meeting
 let status: SyncStatus = 'off';
 let note = false;
 const subs = new Set<() => void>();

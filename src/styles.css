@@ -374,3 +374,5 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .bar .syncchip div { position: absolute; top: 100%; right: 0; width: 220px; white-space: normal; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
 @media (max-width: 419px) { .bar .syncchip .sct { display: none; } }
 .synclink { width: 100%; font-size: 0.85rem; }
+main > .syncchip { position: relative; top: auto; left: auto; transform: none; width: fit-content; margin: 8px 0; }
+.groupcode { width: 8ch; font-size: 1.25rem; letter-spacing: 0.12em; }
