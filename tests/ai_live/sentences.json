@@ -1,0 +1,1246 @@
+{
+ "about": "Our own synthetic typed sentences, written for this check: corrections at the read-back, filler words, mixed Telugu-English in English letters and Telugu script, Hindi. Not real meeting audio and not speech recognition output. All 81 were written first; group 'miss' is the 30 the rules got wrong or could not read (from a rules-only run before any AI call), group 'control' is the 51 the rules already got right, kept to check that the AI path never makes a right answer wrong. Turn cases: the read-back on screen is savings 100, instalment 500, interest 50, fine 0, which is also the amount due. Group asked: 16 sentences of the kinds the team asked for after the first runs (Telugu '500 kaadu 400' corrections, 'vaddi okka rupayi', mixed Telugu and English, switching to another member); scored whether the parser gets them or not.",
+ "members": [
+  "Saraswathi",
+  "Lakshmi",
+  "Padma",
+  "Ramanamma",
+  "Venkayamma",
+  "Sujatha",
+  "Kavitha",
+  "Anjamma",
+  "Rani",
+  "Mary",
+  "Fathima",
+  "Bhavani"
+ ],
+ "due": {
+  "savings": 100,
+  "instalment": 500,
+  "interest": 50,
+  "fine": 0
+ },
+ "cases": [
+  {
+   "id": "t01",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "ayyo kaadandi vaayida naalugu vandalu",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "control"
+  },
+  {
+   "id": "t02",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "అయ్యో కాదు, వాయిదా నాలుగు వందలు",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "control"
+  },
+  {
+   "id": "t03",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "లేదు లేదు పొదుపు మూడు వందలు ఇచ్చింది",
+   "expect": {
+    "savings": 300
+   },
+   "group": "control"
+  },
+  {
+   "id": "t04",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "aa 500 tappu, 400 ey kattindi",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t05",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "vaayida 500 kaadu andi 400 maatrame kattindi",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "control"
+  },
+  {
+   "id": "t06",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "ఐదు వందలు కాదు నాలుగు వందలే",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "control"
+  },
+  {
+   "id": "t07",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "hmm actually vaddi yabhai kaadu nalabhai",
+   "expect": {
+    "interest": 40
+   },
+   "group": "control"
+  },
+  {
+   "id": "t08",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "no wait, she paid only 300 savings",
+   "expect": {
+    "savings": 300
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t09",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "sorry savings two hundred not one hundred",
+   "expect": {
+    "savings": 200
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t10",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "uh the instalment should be four hundred, not five hundred",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t11",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "nahi nahi, kisht chaar sau hai",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "control"
+  },
+  {
+   "id": "t12",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "ब्याज पचास नहीं चालीस",
+   "expect": {
+    "interest": 40
+   },
+   "group": "control"
+  },
+  {
+   "id": "t13",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "galat hai, bachat do sau thi",
+   "expect": {
+    "savings": 200
+   },
+   "group": "control"
+  },
+  {
+   "id": "t14",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "jurmana bhi lagao das rupaye",
+   "expect": {
+    "fine": 10
+   },
+   "group": "control"
+  },
+  {
+   "id": "t15",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "fine kooda veyyandi padi rupayalu",
+   "expect": {
+    "fine": 10
+   },
+   "group": "control"
+  },
+  {
+   "id": "t16",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "vaayida motham ivvaledu andi, moodu vandale",
+   "expect": {
+    "instalment": 300
+   },
+   "group": "control"
+  },
+  {
+   "id": "t17",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "vaayida lo vanda takkuva ichindi",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t18",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "make the savings one fifty please",
+   "expect": {
+    "savings": 150
+   },
+   "group": "control"
+  },
+  {
+   "id": "t19",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "పొదుపు నూట యాభై చేయండి",
+   "expect": {
+    "savings": 150
+   },
+   "group": "control"
+  },
+  {
+   "id": "t20",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "no no, only 400, for the loan",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t21",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "amma padma garu podupu vanda inka vaayida ainoorlu kattaru",
+   "expect": {
+    "savings": 100,
+    "instalment": 500
+   },
+   "group": "control"
+  },
+  {
+   "id": "t22",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "ఆమె వంద పొదుపు, ఐదొందల వాయిదా కట్టింది",
+   "expect": {
+    "savings": 100,
+    "instalment": 500
+   },
+   "group": "control"
+  },
+  {
+   "id": "t23",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "Padma ne sau rupaye bachat aur paanch sau kisht diye",
+   "expect": {
+    "savings": 100,
+    "instalment": 500
+   },
+   "group": "control"
+  },
+  {
+   "id": "r01",
+   "mode": "rollcall",
+   "lang": "te",
+   "member": "Lakshmi",
+   "text": "Lakshmi ammagaru ivvala raaledandi, ooriki vellindi",
+   "expect": {
+    "absent": [
+     "Lakshmi"
+    ],
+    "present": []
+   },
+   "group": "control"
+  },
+  {
+   "id": "r02",
+   "mode": "rollcall",
+   "lang": "en",
+   "member": "Ramanamma",
+   "text": "Ramanamma will not come today, she is sick",
+   "expect": {
+    "absent": [
+     "Ramanamma"
+    ],
+    "present": []
+   },
+   "group": "control"
+  },
+  {
+   "id": "r03",
+   "mode": "rollcall",
+   "lang": "hi",
+   "member": "Mary",
+   "text": "Mary aaj nahi aayegi",
+   "expect": {
+    "absent": [
+     "Mary"
+    ],
+    "present": []
+   },
+   "group": "miss"
+  },
+  {
+   "id": "r04",
+   "mode": "rollcall",
+   "lang": "te",
+   "member": "Sujatha",
+   "text": "Sujatha inka Kavitha iddaru raaledu",
+   "expect": {
+    "absent": [
+     "Sujatha",
+     "Kavitha"
+    ],
+    "present": []
+   },
+   "group": "control"
+  },
+  {
+   "id": "r05",
+   "mode": "rollcall",
+   "lang": "hi",
+   "member": "Fathima",
+   "text": "haan ji, aa gayi hai",
+   "expect": {
+    "absent": [],
+    "present": [
+     "Fathima"
+    ]
+   },
+   "group": "miss"
+  },
+  {
+   "id": "r06",
+   "mode": "rollcall",
+   "lang": "te",
+   "member": "Anjamma",
+   "text": "ఆమె ఇవాళ రాలేదండి",
+   "expect": {
+    "absent": [
+     "Anjamma"
+    ],
+    "present": []
+   },
+   "group": "control"
+  },
+  {
+   "id": "r07",
+   "mode": "rollcall",
+   "lang": "en",
+   "member": "Rani",
+   "text": "yes she is here madam",
+   "expect": {
+    "absent": [],
+    "present": [
+     "Rani"
+    ]
+   },
+   "group": "control"
+  },
+  {
+   "id": "l01",
+   "mode": "loan",
+   "lang": "te",
+   "text": "Lakshmi ki gedela kosam padi velu kavali, pannendu nelallo teerustundi",
+   "expect": {
+    "member": "Lakshmi",
+    "amount": 10000,
+    "months": 12
+   },
+   "group": "control"
+  },
+  {
+   "id": "l02",
+   "mode": "loan",
+   "lang": "en",
+   "text": "Bhavani wants ten thousand for her shop, she will pay back in ten months",
+   "expect": {
+    "member": "Bhavani",
+    "amount": 10000,
+    "months": 10
+   },
+   "group": "control"
+  },
+  {
+   "id": "l03",
+   "mode": "loan",
+   "lang": "hi",
+   "text": "भवानी को दुकान के लिए दस हज़ार चाहिए, दस महीने में",
+   "expect": {
+    "member": "Bhavani",
+    "amount": 10000,
+    "months": 10
+   },
+   "group": "control"
+  },
+  {
+   "id": "l04",
+   "mode": "loan",
+   "lang": "te",
+   "text": "Rani amma ki pelli kharchulaki iravai velu kaavaali",
+   "expect": {
+    "member": "Rani",
+    "amount": 20000,
+    "months": null
+   },
+   "group": "control"
+  },
+  {
+   "id": "l05",
+   "mode": "loan",
+   "lang": "en",
+   "text": "Fathima needs a loan of 15000 for medical, 12 months",
+   "expect": {
+    "member": "Fathima",
+    "amount": 15000,
+    "months": 12
+   },
+   "group": "control"
+  },
+  {
+   "id": "t24",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "ఐదు వందలు కాదమ్మా, నాలుగు వందలు ఇచ్చిందమ్మా",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t25",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "kaadhamma, naalugu vandale ichindi vaayidaki",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t26",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "vaayidaki naalugu vandalu raayandi",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "control"
+  },
+  {
+   "id": "t27",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "ఐదు వందలు వద్దు, నాలుగు వందలు రాయండి",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t28",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "podupu rendu vandalu ani raayi",
+   "expect": {
+    "savings": 200
+   },
+   "group": "control"
+  },
+  {
+   "id": "t29",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "vaddi naluvai ani raayandi",
+   "expect": {
+    "interest": 40
+   },
+   "group": "control"
+  },
+  {
+   "id": "t30",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "interest forty rupees only madam, not fifty",
+   "expect": {
+    "interest": 40
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t31",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "instalment ki badulu 450 pettandi",
+   "expect": {
+    "instalment": 450
+   },
+   "group": "control"
+  },
+  {
+   "id": "t32",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "kisht paanch sau nahi, saade chaar sau",
+   "expect": {
+    "instalment": 450
+   },
+   "group": "control"
+  },
+  {
+   "id": "t33",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "बचत सौ नहीं दो सौ लिखो",
+   "expect": {
+    "savings": 200
+   },
+   "group": "control"
+  },
+  {
+   "id": "t34",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "जुर्माना दस रुपये भी जोड़ दो",
+   "expect": {
+    "fine": 10
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t35",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "kisht mein sau kam karo",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t36",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "savings 100 is wrong, it is 150",
+   "expect": {
+    "savings": 150
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t37",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "podupu vanda kaadu, rendu vandalu, vaayida correct",
+   "expect": {
+    "savings": 200
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t38",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "vaayida 500 correct, vaddi matram 40",
+   "expect": {
+    "interest": 40
+   },
+   "group": "control"
+  },
+  {
+   "id": "t39",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "anni correct kaani fine 20 add cheyyandi",
+   "expect": {
+    "fine": 20
+   },
+   "group": "control"
+  },
+  {
+   "id": "t40",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "Padma garu, vanda, ainooru, yabhai",
+   "expect": {
+    "savings": 100,
+    "instalment": 500,
+    "interest": 50
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t41",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "nooru rupaayalu podupu, ainooru vaayida",
+   "expect": {
+    "savings": 100,
+    "instalment": 500
+   },
+   "group": "control"
+  },
+  {
+   "id": "t42",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "she paid hundred savings and five hundred for loan and fifty interest",
+   "expect": {
+    "savings": 100,
+    "instalment": 500,
+    "interest": 50
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t43",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "loan kisti 500, saving 100",
+   "expect": {
+    "savings": 100,
+    "instalment": 500
+   },
+   "group": "control"
+  },
+  {
+   "id": "t44",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "sau rupaye jama kiye aur loan ke paanch sau",
+   "expect": {
+    "savings": 100,
+    "instalment": 500
+   },
+   "group": "miss"
+  },
+  {
+   "id": "r08",
+   "mode": "rollcall",
+   "lang": "te",
+   "member": "Kavitha",
+   "text": "ఆమె వచ్చిందండి",
+   "expect": {
+    "absent": [],
+    "present": [
+     "Kavitha"
+    ]
+   },
+   "group": "miss"
+  },
+  {
+   "id": "r09",
+   "mode": "rollcall",
+   "lang": "te",
+   "member": "Bhavani",
+   "text": "Bhavani ki fever, raaledu",
+   "expect": {
+    "absent": [
+     "Bhavani"
+    ],
+    "present": []
+   },
+   "group": "control"
+  },
+  {
+   "id": "r10",
+   "mode": "rollcall",
+   "lang": "te",
+   "member": "Padma",
+   "text": "Padma gaaru leru",
+   "expect": {
+    "absent": [
+     "Padma"
+    ],
+    "present": []
+   },
+   "group": "control"
+  },
+  {
+   "id": "r11",
+   "mode": "rollcall",
+   "lang": "te",
+   "member": "Venkayamma",
+   "text": "Venkayamma ooriki vellindi, raadu",
+   "expect": {
+    "absent": [
+     "Venkayamma"
+    ],
+    "present": []
+   },
+   "group": "miss"
+  },
+  {
+   "id": "r12",
+   "mode": "rollcall",
+   "lang": "hi",
+   "member": "Rani",
+   "text": "हाँ जी, आ गई हैं",
+   "expect": {
+    "absent": [],
+    "present": [
+     "Rani"
+    ]
+   },
+   "group": "miss"
+  },
+  {
+   "id": "r13",
+   "mode": "rollcall",
+   "lang": "hi",
+   "member": "Saraswathi",
+   "text": "nahi aayi aaj",
+   "expect": {
+    "absent": [
+     "Saraswathi"
+    ],
+    "present": []
+   },
+   "group": "miss"
+  },
+  {
+   "id": "r14",
+   "mode": "rollcall",
+   "lang": "te",
+   "member": "Mary",
+   "text": "vachindi vachindi kurchundi",
+   "expect": {
+    "absent": [],
+    "present": [
+     "Mary"
+    ]
+   },
+   "group": "miss"
+  },
+  {
+   "id": "l06",
+   "mode": "loan",
+   "lang": "en",
+   "text": "Saraswathi asks fifteen thousand for her daughter's marriage, she will repay in one year",
+   "expect": {
+    "member": "Saraswathi",
+    "amount": 15000,
+    "months": null
+   },
+   "group": "miss"
+  },
+  {
+   "id": "l07",
+   "mode": "loan",
+   "lang": "te",
+   "text": "Kavitha ki iravai ayidu velu kaavali",
+   "expect": {
+    "member": "Kavitha",
+    "amount": 25000,
+    "months": null
+   },
+   "group": "control"
+  },
+  {
+   "id": "l08",
+   "mode": "loan",
+   "lang": "te",
+   "text": "Sujatha garu adigaru, yaabhai velu vyaapaaraniki",
+   "expect": {
+    "member": "Sujatha",
+    "amount": 50000,
+    "months": null
+   },
+   "group": "control"
+  },
+  {
+   "id": "l09",
+   "mode": "loan",
+   "lang": "en",
+   "text": "Anjamma needs money, 8000, goats, 8 months",
+   "expect": {
+    "member": "Anjamma",
+    "amount": 8000,
+    "months": 8
+   },
+   "group": "control"
+  },
+  {
+   "id": "l10",
+   "mode": "loan",
+   "lang": "hi",
+   "text": "पद्मा जी को बीस हज़ार चाहिए खेती के लिए",
+   "expect": {
+    "member": "Padma",
+    "amount": 20000,
+    "months": null
+   },
+   "group": "control"
+  },
+  {
+   "id": "l11",
+   "mode": "loan",
+   "lang": "te",
+   "text": "appu Mary ki, aaru velu, aaru nelalu",
+   "expect": {
+    "member": "Mary",
+    "amount": 6000,
+    "months": 6
+   },
+   "group": "control"
+  },
+  {
+   "id": "l12",
+   "mode": "loan",
+   "lang": "hi",
+   "text": "Fathima ji ko dus hazar chahiye, ek saal mein lautayengi",
+   "expect": {
+    "member": "Fathima",
+    "amount": 10000,
+    "months": null
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t45",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "not five hundred, four fifty",
+   "expect": {
+    "instalment": 450
+   },
+   "group": "control"
+  },
+  {
+   "id": "t46",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "uh the savings, she gave two hundred, not one",
+   "expect": {
+    "savings": 200
+   },
+   "group": "miss"
+  },
+  {
+   "id": "t47",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "వడ్డీ యాభై కాదండీ, నలభై మాత్రమే",
+   "expect": {
+    "interest": 40
+   },
+   "group": "control"
+  },
+  {
+   "id": "t48",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "arre nahi, byaaj chalis rupaye hi diye",
+   "expect": {
+    "interest": 40
+   },
+   "group": "control"
+  },
+  {
+   "id": "t49",
+   "mode": "turn",
+   "lang": "en",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "Padma has given one hundred for savings, the instalment of five hundred is also given",
+   "expect": {
+    "savings": 100,
+    "instalment": 500
+   },
+   "group": "miss"
+  },
+  {
+   "id": "r15",
+   "mode": "rollcall",
+   "lang": "en",
+   "member": "Lakshmi",
+   "text": "Lakshmi is not here today, she went to the hospital",
+   "expect": {
+    "absent": [
+     "Lakshmi"
+    ],
+    "present": []
+   },
+   "group": "control"
+  },
+  {
+   "id": "r16",
+   "mode": "rollcall",
+   "lang": "te",
+   "member": "Rani",
+   "text": "Rani garu ochindi andi",
+   "expect": {
+    "absent": [],
+    "present": [
+     "Rani"
+    ]
+   },
+   "group": "miss"
+  },
+  {
+   "id": "l13",
+   "mode": "loan",
+   "lang": "en",
+   "text": "Kavitha needs twelve thousand five hundred for school fees, ten months",
+   "expect": {
+    "member": "Kavitha",
+    "amount": 12500,
+    "months": 10
+   },
+   "group": "control"
+  },
+  {
+   "id": "l14",
+   "mode": "loan",
+   "lang": "te",
+   "text": "Ramanamma ki mekala kosam enimidi velu, enimidi nelalu",
+   "expect": {
+    "member": "Ramanamma",
+    "amount": 8000,
+    "months": 8
+   },
+   "group": "control"
+  },
+  {
+   "id": "t50",
+   "mode": "turn",
+   "lang": "hi",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "bachat to dedh sau di thi, sau nahi",
+   "expect": {
+    "savings": 150
+   },
+   "group": "control"
+  },
+  {
+   "id": "r17",
+   "mode": "rollcall",
+   "lang": "hi",
+   "member": "Bhavani",
+   "text": "Bhavani didi bimaar hai, nahi aa payi",
+   "expect": {
+    "absent": [
+     "Bhavani"
+    ],
+    "present": []
+   },
+   "group": "miss"
+  },
+  {
+   "id": "a01",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "vaayida 500 kaadu 400",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a02",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "వాయిదా 500 కాదు 400",
+   "expect": {
+    "instalment": 400
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a03",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "vaddi okka rupayi",
+   "expect": {
+    "interest": 1
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a04",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "vaddi okka rupayi",
+   "expect": {
+    "interest": 1
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a05",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "వడ్డీ ఒక్క రూపాయి",
+   "expect": {
+    "interest": 1
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a06",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "savings 100 kaadu, 200 ichindi",
+   "expect": {
+    "savings": 200
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a07",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "podupu hundred, vaayida five hundred, vaddi fifty",
+   "expect": {
+    "savings": 100,
+    "instalment": 500,
+    "interest": 50
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a08",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "savings rendu vandalu, loan installment ainooru",
+   "expect": {
+    "savings": 200,
+    "instalment": 500
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a09",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "interest yabhai kaadu nalabhai",
+   "expect": {
+    "interest": 40
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a10",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "Lakshmi podupu vanda, vaayida ainooru",
+   "expect": {
+    "member": "Lakshmi",
+    "savings": 100,
+    "instalment": 500
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a11",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "kaadu kaadu, idi Lakshmi di, podupu rendu vandalu",
+   "expect": {
+    "member": "Lakshmi",
+    "savings": 200
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a12",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "Padma kaadu, Kavitha ichindi 500 vaayida",
+   "expect": {
+    "member": "Kavitha",
+    "instalment": 500
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a13",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Padma",
+   "text": "Lakshmi garu 200 savings and 500 loan",
+   "expect": {
+    "member": "Lakshmi",
+    "savings": 200,
+    "instalment": 500
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a14",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "fine 10 veyyandi, late ga vachindi",
+   "expect": {
+    "fine": 10
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a15",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "confirm",
+   "member": "Padma",
+   "text": "vaayida 500 kaadu andi, 450 maatrame",
+   "expect": {
+    "instalment": 450
+   },
+   "group": "asked"
+  },
+  {
+   "id": "a16",
+   "mode": "turn",
+   "lang": "te",
+   "stage": "idle",
+   "member": "Saraswathi",
+   "text": "Sujatha di raayandi: podupu 100 vaddi 50",
+   "expect": {
+    "member": "Sujatha",
+    "savings": 100,
+    "interest": 50
+   },
+   "group": "asked"
+  }
+ ]
+}

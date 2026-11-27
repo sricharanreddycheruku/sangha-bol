@@ -10,7 +10,7 @@ export type AiField = typeof AI_FIELDS[number];
 const MAX_AMOUNT = 200000;
 const COOL_MS = 60000;
 
-let caps: { sarvam: boolean; voices: string[] } | null = null;
+let caps: { sarvam: boolean; voices: string[]; parse: boolean } | null = null;
 let capsWait: Promise<void> | null = null;
 const capsListeners = new Set<() => void>();
 const down: Record<'tts' | 'stt' | 'parse', number> = { tts: 0, stt: 0, parse: 0 };
@@ -31,8 +31,8 @@ export function loadCaps(): Promise<void> {
   capsWait = (async () => {
     try {
       const j = await fetchJson('/api/caps', {}, 3000);
-      caps = { sarvam: j?.sarvam === true, voices: Array.isArray(j?.voices) ? j.voices.filter((v: unknown) => typeof v === 'string') : [] };
-    } catch { caps = { sarvam: false, voices: [] }; }
+      caps = { sarvam: j?.sarvam === true, voices: Array.isArray(j?.voices) ? j.voices.filter((v: unknown) => typeof v === 'string') : [], parse: j?.parse === undefined ? j?.sarvam === true : j?.parse === 'gemini' || j?.parse === 'sarvam' };
+    } catch { caps = { sarvam: false, voices: [], parse: false }; }
     capsListeners.forEach((f) => f());
   })();
   return capsWait;
@@ -42,15 +42,15 @@ export const sarvamVoices = () => caps?.voices ?? [];
 /** Call back once the server has answered; returns the way to stop listening. */
 export function onCaps(cb: () => void): () => void { capsListeners.add(cb); return () => { capsListeners.delete(cb); }; }
 
-/** True when the server has a key and this part has not failed in the last minute. */
+/** True when the server has a key for this part and it has not failed in the last minute. */
 export function sarvamUp(part: keyof typeof down): boolean {
-  return !!caps?.sarvam && Date.now() - down[part] > COOL_MS;
+  return !!(part === 'parse' ? caps?.parse : caps?.sarvam) && Date.now() - down[part] > COOL_MS;
 }
 export function markDown(part: keyof typeof down) { down[part] = Date.now(); }
 
 /** For tests: forget what the server said. */
-export function resetSarvam(c: typeof caps = null) {
-  caps = c; capsWait = c ? Promise.resolve() : null; down.tts = down.stt = down.parse = 0; ttsCache.clear(); clips = null;
+export function resetSarvam(c: { sarvam: boolean; voices: string[]; parse?: boolean } | null = null) {
+  caps = c ? { ...c, parse: c.parse ?? c.sarvam } : null; capsWait = c ? Promise.resolve() : null; down.tts = down.stt = down.parse = 0; ttsCache.clear(); clips = null;
 }
 
 // ---- read-back audio ----
@@ -144,25 +144,55 @@ export function wrongScript(alts: string[], lang: Lang): boolean {
 
 // ---- AI backup for a sentence the rules cannot read ----
 
-export interface AiResult { member: string | null; values: Partial<Record<AiField, number>> }
+export const AI_INTENTS = ['yes', 'no', 'next', 'pause', 'balance'] as const;
+export type AiIntent = typeof AI_INTENTS[number];
+export const AI_PURPOSES = ['goats', 'buffalo', 'cow', 'education', 'medical', 'wedding', 'business', 'farming'] as const;
+export type AiMode = 'turn' | 'rollcall' | 'loan';
+/** What is on the screen when the sentence was heard, so the model can read a correction against it. */
+export interface AiContext {
+  mode: AiMode;
+  /** amounts read back for a yes (turn) */
+  shown?: Partial<Record<AiField, number>>;
+  due?: Partial<Record<AiField, number>>;
+  member?: string | null;
+  stage?: 'confirm' | null;
+}
+export interface AiResult {
+  member: string | null; values: Partial<Record<AiField, number>>;
+  intent?: AiIntent; present?: string[]; absent?: string[]; amount?: number; months?: number; purpose?: string;
+}
 
-/** Same checks as the server: known fields only, whole rupees from 0 to 200000, names from the list. */
+const wholeIn = (n: unknown, lo: number, hi: number): n is number => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi;
+
+/** Same checks as the server: known keys only, whole rupees from 0 to 200000, names from the list, intents from the list. */
 export function checkAi(obj: unknown, members: string[]): AiResult | null {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
   const o = obj as Record<string, unknown>;
   const out: AiResult = { member: null, values: {} };
   for (const [k, v] of Object.entries(o)) {
-    if (k === 'values' && v && typeof v === 'object' && !Array.isArray(v)) {
+    if (v === null || v === undefined) continue;
+    if (k === 'values' && typeof v === 'object' && !Array.isArray(v)) {
       for (const [f, n] of Object.entries(v as Record<string, unknown>)) {
         if (n === null || n === undefined) continue;
         if (!(AI_FIELDS as readonly string[]).includes(f)) return null;
-        if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > MAX_AMOUNT) return null;
+        if (!wholeIn(n, 0, MAX_AMOUNT)) return null;
         out.values[f as AiField] = n;
       }
     } else if (k === 'member') {
-      if (v === null) continue;
       if (typeof v !== 'string' || !members.includes(v)) return null;
       out.member = v;
+    } else if (k === 'intent') {
+      if (!(AI_INTENTS as readonly unknown[]).includes(v)) return null;
+      out.intent = v as AiIntent;
+    } else if (k === 'present' || k === 'absent') {
+      if (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || !members.includes(x))) return null;
+      out[k] = v as string[];
+    } else if (k === 'amount' || k === 'months') {
+      if (!wholeIn(v, 1, k === 'amount' ? MAX_AMOUNT : 120)) return null;
+      out[k] = v;
+    } else if (k === 'purpose') {
+      if (!(AI_PURPOSES as readonly unknown[]).includes(v)) return null;
+      out.purpose = v as string;
     } else return null;
   }
   return out;
@@ -177,16 +207,32 @@ function amountsIn(text: string): Set<number> {
   return got;
 }
 
+/** True when a word or two of the sentence sound like this member and no other. */
+function nameSaid(heard: string, name: string, members: string[]): boolean {
+  const w = heard.split(/[\s,.!?]+/).filter(Boolean);
+  return w.some((x, i) => matchName(x, members).best === name || (i + 1 < w.length && matchName(x + ' ' + w[i + 1], members).best === name));
+}
+
 /**
  * Keeps only what she really said: an amount stays when that number is in the words,
- * a name stays when the name matcher finds the same member in the words.
+ * a name stays when the name matcher finds the same member in the words. In the roll call
+ * the name being called counts as said when the sentence names nobody ("vachindi").
  */
-export function guardAi(r: AiResult, heard: string, members: string[]): AiResult {
+export function guardAi(r: AiResult, heard: string, members: string[], current?: string | null): AiResult {
   const nums = amountsIn(heard);
   const values: AiResult['values'] = {};
   for (const [f, n] of Object.entries(r.values) as [AiField, number][]) if (nums.has(n)) values[f] = n;
   const m = r.member && matchName(heard, members).best === r.member ? r.member : null;
-  return { member: m, values };
+  const out: AiResult = { member: m, values };
+  if (r.intent) out.intent = r.intent;
+  const noName = !members.some((n) => nameSaid(heard, n, members));
+  const keepName = (n: string) => nameSaid(heard, n, members) || (n === current && noName);
+  if (r.present) out.present = r.present.filter(keepName);
+  if (r.absent) out.absent = r.absent.filter(keepName);
+  if (r.amount !== undefined && nums.has(r.amount)) out.amount = r.amount;
+  if (r.months !== undefined && nums.has(r.months)) out.months = r.months;
+  if (r.purpose) out.purpose = r.purpose;
+  return out;
 }
 
 /** True when the rules found no amount for a field, no command and no correction in any guess. */
@@ -198,35 +244,69 @@ export function needsAi(alts: string[], members: string[]): boolean {
   return !!p.loose.length || !matchName(alts[0], members).best;
 }
 
+// "kaadu", "tappu", "not", "nahi", "change": a word that says something read back was wrong
+const NEG = ['kaadu', 'kadu', 'kaadhu', 'kadhu', 'tappu', 'thappu', 'ledu', 'no', 'not', 'wrong', 'change', 'actually', 'nahi', 'nahin', 'nai', 'galat', 'badlo', 'marchu', 'maarchu',
+  'కాదు', 'తప్పు', 'లేదు', 'మార్చు', 'नहीं', 'नही', 'गलत', 'ग़लत', 'बदलो'];
+/**
+ * At the read-back: the sentence has a correction word and an amount, but the rules made no
+ * correction of it. Then the model is asked, since "500 kaadu" said in a new way is easy to misread.
+ */
+export function correctionMiss(text: string, corrections: number): boolean {
+  if (corrections) return false;
+  const words = text.toLowerCase().split(/[\s,.!?]+/).filter(Boolean);
+  const neg = words.some((w) => NEG.some((n) => w === n || (n.length > 3 && w.startsWith(n))));
+  return neg && amountsIn(text).size > 0;
+}
+
 const FIELD_WORD: Record<AiField, string> = { savings: 'savings', instalment: 'instalment', interest: 'interest', fine: 'fine' };
-/** A plain sentence the rule parser reads the same way, so the normal read-back and yes step follow. */
-export function aiSentence(r: AiResult): string {
+/**
+ * A plain sentence the rule parser reads the same way, so the normal read-back and yes step follow.
+ * A "yes" from the model at a read-back is dropped: only the secretary's own yes saves.
+ */
+export function aiSentence(r: AiResult, mode: AiMode = 'turn', stage?: 'confirm' | null): string {
+  if (mode === 'rollcall') {
+    const ab = r.absent?.length ? r.absent.join(' ') + ' absent' : '';
+    const pr = r.present?.length ? r.present.join(' ') + ' present' : '';
+    return [ab, pr].filter(Boolean).join(', ');
+  }
+  if (mode === 'loan') {
+    return [r.member ?? '', r.amount ? String(r.amount) : '', r.purpose ? 'for ' + r.purpose : '', r.months ? r.months + ' months' : ''].filter(Boolean).join(' ');
+  }
   const parts = AI_FIELDS.filter((f) => r.values[f] !== undefined).map((f) => `${FIELD_WORD[f]} ${r.values[f]}`);
-  return [r.member ?? '', ...parts].filter(Boolean).join(' ');
+  const cmd = !parts.length && r.intent && !(r.intent === 'yes' && stage === 'confirm') ? r.intent : '';
+  if (!parts.length && !cmd) return '';
+  return [r.member ?? '', ...parts, cmd].filter(Boolean).join(' ');
 }
 
 /**
- * Asks the chat model to read a sentence the rules could not. Returns a sentence for the normal
- * parse path, or null. Nothing is saved here: the screen still reads it back and waits for yes.
+ * Asks the chat model to read a sentence the rules could not, with what is on the screen.
+ * Returns a sentence for the normal parse path, or null. Nothing is saved here: the screen
+ * still reads it back and waits for yes.
  */
-export async function aiRescue(alts: string[], lang: Lang, members: string[], ms = 7000): Promise<string | null> {
-  if (!sarvamUp('parse') || !needsAi(alts, members)) return null;
-  const heard = alts[0];
+export async function aiRescue(alts: string[], lang: Lang, members: string[], c: AiContext = { mode: 'turn' }, ms = 7000): Promise<string | null> {
+  if (!sarvamUp('parse')) return null;
+  const heard = alts[0] ?? '';
+  if (!heard.trim()) return null;
   try {
     const j = await fetchJson('/api/parse', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: heard.slice(0, 400), lang, fields: AI_FIELDS, members }),
+      body: JSON.stringify({ text: heard.slice(0, 400), lang, fields: AI_FIELDS, members, mode: c.mode, shown: c.shown, due: c.due, member: c.member, stage: c.stage }),
     }, ms);
     const r = checkAi(j, members);
     if (!r) return null;
-    const kept = guardAi(r, alts.join(' '), members);
-    if (!Object.keys(kept.values).length) return null;
-    return aiSentence(kept);
+    const s = aiSentence(guardAi(r, alts.join(' '), members, c.member), c.mode, c.stage);
+    return s || null;
   } catch {
     markDown('parse');
     return null;
   }
 }
+
+/** Shown while the model reads the sentence, and the roll call check of what it understood. */
+export const AI_TEXT = {
+  thinking: { te: 'అర్థం చేసుకుంటోంది…', hi: 'समझ रहा है…', en: 'Understanding…' },
+  rollCheck: { te: '{line}. సరేనా? అవును లేదా కాదు అనండి.', hi: '{line}. ठीक है? हाँ या नहीं बोलिए.', en: '{line}. Is that right? Say yes or no.' },
+} satisfies Record<string, Record<Lang, string>>;
 
 export const isAiField = (f: Field): f is AiField => (AI_FIELDS as readonly string[]).includes(f);
 

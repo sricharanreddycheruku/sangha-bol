@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseUtterance } from '../src/parser';
-import { aiRescue, aiSentence, checkAi, guardAi, needsAi, resetSarvam, setClips, wrongScript, sarvamUp, markDown } from '../src/sarvam';
+import { aiRescue, aiSentence, checkAi, correctionMiss, guardAi, needsAi, resetSarvam, setClips, wrongScript, sarvamUp, markDown } from '../src/sarvam';
 import { listVoices, setVoiceChoice, getVoiceChoice, speak, voicePath, voiceState, micPath, setSimulated } from '../src/speech';
 
 const members = ['Lakshmi', 'Padma', 'Saraswathi'];
@@ -80,6 +80,51 @@ describe('AI backup checks', () => {
     vi.stubGlobal('fetch', f);
     expect(await aiRescue(['blah 200'], 'te', members)).toBeNull();
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe('AI backup with what is on screen', () => {
+  it('checks intents, roll call names and loan keys like the server', () => {
+    expect(checkAi({ member: null, values: {}, intent: 'no' }, members)).toEqual({ member: null, values: {}, intent: 'no' });
+    expect(checkAi({ intent: 'save' }, members)).toBeNull();
+    expect(checkAi({ values: {}, present: ['Padma'], absent: ['Lakshmi'] }, members)).toEqual({ member: null, values: {}, present: ['Padma'], absent: ['Lakshmi'] });
+    expect(checkAi({ present: ['Rani'] }, members)).toBeNull();
+    expect(checkAi({ amount: 10000, months: 10, purpose: 'buffalo' }, members)).toEqual({ member: null, values: {}, amount: 10000, months: 10, purpose: 'buffalo' });
+    expect(checkAi({ amount: 1.5 }, members)).toBeNull();
+    expect(checkAi({ purpose: 'house' }, members)).toBeNull();
+  });
+  it('keeps roll call names that were said, and the name being called when none was', () => {
+    expect(guardAi({ member: null, values: {}, present: ['Padma'], absent: ['Lakshmi'] }, 'padma vachindi', members))
+      .toEqual({ member: null, values: {}, present: ['Padma'], absent: [] });
+    expect(guardAi({ member: null, values: {}, present: ['Lakshmi'] }, 'vachindi andi', members, 'Lakshmi').present).toEqual(['Lakshmi']);
+    expect(guardAi({ member: null, values: {}, present: ['Lakshmi'] }, 'padma vachindi', members, 'Lakshmi').present).toEqual([]);
+  });
+  it('keeps a loan amount and months only when they were said', () => {
+    expect(guardAi({ member: 'Lakshmi', values: {}, amount: 10000, months: 12 }, 'lakshmi ki padi velu appu padi nelalu', members))
+      .toEqual({ member: 'Lakshmi', values: {}, amount: 10000 });
+  });
+  it('finds a correction word with an amount that the rules did not turn into a correction', () => {
+    expect(correctionMiss('nahi, kisht 400 hai', 0)).toBe(true);
+    expect(correctionMiss('instalment tappu 400 raasuko', 0)).toBe(true);
+    expect(correctionMiss('padma vaayida 500 kaadu 400', 1)).toBe(false);
+    expect(correctionMiss('kaadu', 0)).toBe(false);
+    expect(correctionMiss('savings 300', 0)).toBe(false);
+  });
+  it('turns each mode into a sentence the screens already read; a yes at the read-back is dropped', () => {
+    expect(aiSentence({ member: null, values: { instalment: 400 }, intent: 'no' }, 'turn', 'confirm')).toBe('instalment 400');
+    expect(aiSentence({ member: null, values: {}, intent: 'yes' }, 'turn', 'confirm')).toBe('');
+    expect(aiSentence({ member: null, values: {}, intent: 'balance' }, 'turn')).toBe('balance');
+    expect(aiSentence({ member: null, values: {}, present: ['Padma'], absent: ['Lakshmi', 'Saraswathi'] }, 'rollcall')).toBe('Lakshmi Saraswathi absent, Padma present');
+    expect(aiSentence({ member: 'Lakshmi', values: {}, amount: 10000, purpose: 'buffalo', months: 10 }, 'loan')).toBe('Lakshmi 10000 for buffalo 10 months');
+  });
+  it('aiRescue sends the screen to the server and reads a correction back as a sentence', async () => {
+    resetSarvam({ sarvam: true, voices: [] });
+    const f = vi.fn(async () => new Response(JSON.stringify({ member: 'Padma', values: { instalment: 400 } })));
+    vi.stubGlobal('fetch', f);
+    const s = await aiRescue(['padma vaayida 500 kaadu 400 raasuko'], 'te', members, { mode: 'turn', member: 'Padma', shown: { instalment: 500 }, stage: 'confirm' });
+    expect(s).toBe('Padma instalment 400');
+    expect(parseUtterance(s!).fields).toEqual({ instalment: 400 });
+    expect(JSON.parse((f.mock.calls[0] as any)[1].body)).toMatchObject({ mode: 'turn', member: 'Padma', shown: { instalment: 500 }, stage: 'confirm' });
   });
 });
 
