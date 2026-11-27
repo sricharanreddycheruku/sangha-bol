@@ -22,8 +22,9 @@ try {
     await ctx.addInitScript(() => {
       class Recognition { start() { window.testRecognizer = this; } stop() {} abort() {} }
       window.webkitSpeechRecognition = Recognition;
+      window.testSpoken = [];
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
-      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => ['te', 'hi', 'en'].map((lang) => ({ lang: lang + '-IN', name: lang, voiceURI: lang })), addEventListener() {}, cancel() {}, speaking: false, pending: false, speak(u) { queueMicrotask(() => { u.onstart?.(); u.onend?.(); }); } } });
+      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => ['te', 'hi', 'en'].map((lang) => ({ lang: lang + '-IN', name: lang, voiceURI: lang })), addEventListener() {}, cancel() {}, speaking: false, pending: false, speak(u) { window.testSpoken.push(u.text); queueMicrotask(() => { u.onstart?.(); u.onend?.(); }); } } });
     });
     const page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message));
     const type = async (text) => { const box = page.locator('input[aria-label="simulate speech"]'); await box.fill(text); await box.press('Enter'); await page.waitForTimeout(150); };
@@ -42,6 +43,26 @@ try {
       await page.goto(base + '?dev&lang=' + lang); await page.locator('[data-start]').waitFor();
       await type('start meeting'); await states('rollcall');
       await type('all present'); await type('next'); await page.locator('.turn').waitFor(); await states('turn');
+      const heard = (text) => page.evaluate((text) => {
+        const r = window.testRecognizer;
+        r.onresult({ results: [Object.assign([{ transcript: text }], { isFinal: true })] }); r.onaudioend(); r.onend();
+      }, text);
+      const yes = ({ te: 'సరే', hi: 'हाँ', en: 'yes' })[lang];
+      await page.locator('.talk').click(); await heard(yes);
+      await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      const spokenBeforeSave = await page.evaluate(() => window.testSpoken.length), began = Date.now();
+      await heard(yes);
+      await page.locator('.turn .bigname', { hasText: 'Lakshmi' }).waitFor();
+      await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      const elapsed = Date.now() - began;
+      check(await page.evaluate(() => window.testSpoken.length) === spokenBeforeSave, `${lang}: next member listens without a post-save utterance (${elapsed} ms, fake events)`);
+      await heard(({ te: 'పొదుపు రెండు వందలు', hi: 'बचत दो सौ', en: 'savings 200' })[lang]);
+      await page.locator('.readback', { hasText: /200/ }).first().waitFor();
+      await page.locator('.dock[data-mic-state="listening"]').waitFor(); await heard(yes);
+      await page.locator('.turn .bigname', { hasText: 'Padma' }).waitFor();
+      const saved = await page.evaluate(() => new Promise((done) => { const r = indexedDB.open('sangha-bol'); r.onsuccess = () => { const q = r.result.transaction('log').objectStore('log').getAll(); q.onsuccess = () => { done(q.result.filter((e) => e.type === 'turn')); r.result.close(); }; }; }));
+      check(saved.length === 2 && saved[0].member === 'm1' && saved[1].member === 'm2' && saved[1].values.savings === 200, `${lang}: immediate next words save only to the next member`);
+      await page.screenshot({ path: join(out, `${lang}-handoff.png`) });
       await page.locator('.stepper button').nth(2).click(); await states('loan');
       check(errors.length === 0, `${lang}: no page errors`);
     } catch (e) { check(false, `${lang}: ${e.message}; page errors: ${errors.join('; ')}`); await page.screenshot({ path: join(out, `${lang}-failure.png`) }); }

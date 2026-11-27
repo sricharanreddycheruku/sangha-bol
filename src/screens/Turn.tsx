@@ -73,6 +73,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   const onResultRef = useRef<(a: string[], ms?: number) => void>(() => {});
   // the member on screen now, so an AI answer that comes back late never goes to the next member
   const curId = useRef(m?.id);
+  const advanceTo = useRef<string | null>(null);
   curId.current = m?.id;
   const [whoAsk, setWhoAsk] = useState<{ names: string[]; alts: string[] } | null>(null);
   const dev = useDev();
@@ -90,7 +91,17 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   // layout effect: reset before any new event can reach the previous member's handler
   useLayoutEffect(() => { setHeard({}); setStage('idle'); setReadBack(''); setFails(0); setSoft('ok'); setKpField(null); setTyped(new Set()); setGuesses([]); setCorrecting(false);
     setSpokenFlags(''); setChosen(''); setAlts([]); setShowAll(false); setSaid(new Set()); setTracked(false); setPaused(false); setLat({}); setPick([]); setTie(null); setNotice(''); setWhoAsk(null); setLooseAsk(null); setSuspect(null); saveOnce.reset(); }, [m?.id]);
-  useEffect(() => { if (m && !done) ctx.speakT(say.rollName(m.name)); }, [m?.id]);
+  useEffect(() => {
+    if (!m || done) return;
+    if (advanceTo.current === m.id) {
+      advanceTo.current = null;
+      // The saved line is printed above the next name. Keep the mic available for the next speaker.
+      window.speechSynthesis?.cancel();
+      const id = setTimeout(() => ctx.autoListen(), 0);
+      return () => clearTimeout(id);
+    }
+    ctx.speakT(say.rollName(m.name));
+  }, [m?.id]);
   useEffect(() => {
     if (!m || !done) return;
     const r = takeTurnCorrection(meeting!.id, m.id);
@@ -276,13 +287,14 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (typed.size) flags.push('typed');
     if (CHIPS.some((c) => outOfRange(v[c.f], exp[c.ex]))) flags.push('out_of_range');
     const j = pendingAfter();
+    advanceTo.current = j < 0 ? null : queue[j].id;
     try {
       const entry = await ctx.append({
         meetingId: meeting!.id, type: 'turn', member: m.id, values: { ...v, applied: Math.min(v.principal, owed), flags, expected: exp },
         alternatives: alts, chosenText: chosen, mode: typed.size ? 'keypad' : 'voice', corrects: correcting && done ? done.id : null,
       }, { meetingId: meeting!.id, step: j < 0 ? 'loans' : 'turns', index: Math.max(0, j) });
       rememberTurn(entry, queue.indexOf(m));
-    } catch { saveOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
+    } catch { advanceTo.current = null; saveOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     setTyped(new Set());
     const ft = shortfalls(exp, v);
     setReadBack(''); setSuspect(null);
