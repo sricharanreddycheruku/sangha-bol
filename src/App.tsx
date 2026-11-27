@@ -3,16 +3,25 @@ import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay 
 import { groupDigest, seal, verifyBooks } from './chain';
 import { parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
 import { hasCmd } from './parser';
-import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError } from './speech';
+import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say } from './i18n';
-import { aiRescue, needsAi, sarvamUp, setKeyterms } from './sarvam';
+import { aiRescue, sarvamUp, setKeyterms, AI_TEXT } from './sarvam';
+
+const MEETING_WORDS: Record<Lang, string[]> = {
+  te: ['పొదుపు', 'వాయిదా', 'వడ్డీ', 'జరిమానా', 'అప్పు', 'కాదు', 'అవును', 'సరే', 'వంద', 'వందలు', 'వెయ్యి', 'podupu', 'vaayida', 'vaddi'],
+  hi: ['बचत', 'किस्त', 'ब्याज', 'जुर्माना', 'कर्ज', 'नहीं', 'हाँ', 'सौ', 'हज़ार', 'bachat', 'kist', 'byaaj'],
+  en: ['loan', 'yes', 'no', 'hundred', 'thousand'],
+};
 import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo, saveBooks, restoreBooks } from './demo';
 import { PLAY_SCRIPT } from './app/play';
 import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
 import { Shell, Empty, HttpsNote } from './app/ui';
+import { backStep, fwdStep } from './app/back';
 import { getKV, localDate } from './app/prefs';
+import { startSync, joinFromCode, disableSync, type Engine } from './sync';
+import { SyncChip, SYNC_TEXT } from './app/SyncPanel';
 import { str } from './screens/strings';
 import Setup from './screens/Setup';
 import Home from './screens/Home';
@@ -54,6 +63,8 @@ function Main() {
   const [covered, setCovered] = useState(true);
   const setChainOk = setChainOkS;
   const [screen, setScreen] = useState<Screen>('setup');
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
   const [session, setSessionS] = useState<Session | null>(null);
   const [settings, setSettings] = useState<Settings>({ synonyms: '' });
   const [mode, setMode] = useState<Mode>('voice');
@@ -61,6 +72,11 @@ function Main() {
   const [listening, setListening] = useState(false);
   const [simText, setSimText] = useState('');
   const [interim, setInterim] = useState('');
+  const [sending, setSending] = useState(false);
+  const [missed, setMissed] = useState(false);
+  // how the last recording sounded (recorder path only); kept in a ref so a result handler reads it at once
+  const takeRef = useRef<TakeLevel>('ok');
+  const [, setTake] = useState<TakeLevel>('ok');
   const [easy, setEasyS] = useState(false);
   const [hands, setHandsS] = useState(true);
   const [pbStart, setPbStart] = useState<Ctx['pbStart']>(null);
@@ -71,11 +87,19 @@ function Main() {
   const viaText = useRef(false);
   // the sentence the AI backup made from the last thing heard; an entry saved from it is marked via: 'ai'
   const aiText = useRef('');
+  // what was heard when the AI backup made that sentence, kept on the saved entry
+  const aiHeard = useRef('');
+  // the words already sent to the AI backup for this listen, so its fallback is not sent again
+  const aiTried = useRef('');
+  // bumped by every listen: an AI answer that comes back after something new was said is dropped
+  const listenGen = useRef(0);
+  const [thinking, setThinking] = useState(false);
   const typing = useRef(false);
   const queue = useRef(Promise.resolve<unknown>(null));
   const wake = useRef<any>(null);
   // set while the sample meeting is on screen: speech output stays silent
   const demoRef = useRef<{ stopped: boolean } | null>(null);
+  const syncRef = useRef<Engine | null>(null);
   const [demo, setDemo] = useState<'off' | 'playing' | 'done'>('off');
   const [caption, setCaption] = useState('');
   // voice to use when the phone has none for the group's language (chosen on the banner, kept on the phone)
@@ -109,6 +133,17 @@ function Main() {
 
   useEffect(() => {
     (async () => {
+      // ?join=<code> opens the books another device shares; the code leaves the address bar at once
+      const jc = params.get('join');
+      if (jc) {
+        params.delete('join');
+        history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
+        const cur = await loadAll();
+        const jl = cur.group?.lang ?? 'te';
+        if (!cur.group || cur.group.sample || !cur.log.length || confirm(SYNC_TEXT.joinAsk[jl])) {
+          if (!(await joinFromCode(jc))) alert(SYNC_TEXT.joinFail[jl]);
+        }
+      }
       await restoreBooks(); // a sample meeting that was cut short by a reload
       const wanted = params.get('screen') ?? (params.has('speechtest') ? 'speechtest' : null);
       const scr = SCREENS.find((s) => s === wanted) ?? null;
@@ -159,7 +194,7 @@ function Main() {
 
   const append: Ctx['append'] = (b0, next) => {
     const viaAi = !!aiText.current && b0.mode !== 'keypad' && b0.alternatives[0] === aiText.current;
-    const b = viaAi ? { ...b0, values: { ...b0.values, via: 'ai' } } : viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
+    const b = viaAi ? { ...b0, values: { ...b0.values, via: 'ai', heard: aiHeard.current } } : viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
     const p = queue.current.then(async () => {
       const before = logRef.current;
       const e = await seal(before, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
@@ -168,6 +203,7 @@ function Main() {
       try {
         if (next === undefined) await appendLog(e); else await appendEntryWithSession(e, next);
         setBanners((x) => x.filter((k) => k !== 'saveFail'));
+        syncRef.current?.nudge();
         // a new meeting carries the group fingerprint, so the opening balances are covered from here on
         if (e.type === 'start' && typeof e.values.groupHash === 'string') setCovered(true);
         if (next !== undefined) { newMember(auto.current); setSessionS(next); }
@@ -189,7 +225,7 @@ function Main() {
     if (e === 'network') { setMode('keypad'); addBanner('network'); speakT(say.noSignal()); }
     else if (e === 'not-allowed') { setMode('keypad'); addBanner('mic'); speakT(say.keypad()); }
     else if (e === 'unsupported') { setMode('keypad'); addBanner('unsupported'); }
-    else { speakT(say.again()); onFail?.(); }
+    else { setMissed(true); speakT(say.retry(takeRef.current)); onFail?.(); }
   };
 
   const listen: Ctx['listen'] = (onResult, onFail) => {
@@ -199,23 +235,24 @@ function Main() {
     if (!isAuto) tapped(a);
     // browser speech needs the network: go straight to the keypad when there is none
     if (!SIM && !navigator.onLine && !demoRef.current && !typing.current) { onSpeechError('network'); return; }
-    setListening(true); setInterim('');
+    setListening(true); setInterim(''); setSending(false); setMissed(false);
+    takeRef.current = 'ok'; setTake('ok');
     const t0 = performance.now();
     let done = false;
     const names = group?.members.map((m) => m.name) ?? [];
-    setKeyterms(names);
-    aiText.current = '';
-    // a turn sentence the rules cannot read goes to the AI backup once; its answer is read back and confirmed like any other
+    // the meeting words help the recogniser as much as the names do
+    setKeyterms([...names, ...MEETING_WORDS[lang], 'savings', 'instalment', 'interest', 'fine'].slice(0, 50));
+    aiTried.current = ''; listenGen.current++; setThinking(false);
     const finish = (alts: string[]) => {
       if (done) return;
-      done = true; a.silent = 0;
-      if (screen !== 'turn' || demoRef.current || !sarvamUp('parse') || !needsAi(alts, names)) { onResult(alts, performance.now() - t0); return; }
-      aiRescue(alts, lang, names).then((s) => { if (s) aiText.current = s; onResult(s ? [s, ...alts] : alts, performance.now() - t0); });
+      done = true; a.silent = 0; setSending(false);
+      onResult(alts, performance.now() - t0);
     };
     a.live = isAuto;
     const l: Listener = {
       onResult: finish,
       onError: (e) => {
+        setSending(false);
         // nothing said on an auto listen: try once more, then leave the tap button; a refused start goes quiet
         if (isAuto) {
           const act = autoError(a, e);
@@ -224,7 +261,9 @@ function Main() {
         }
         onSpeechError(e, onFail);
       },
-      onEnd: () => { a.live = false; setListening(false); setInterim(''); },
+      onEnd: () => { a.live = false; setListening(false); setInterim(''); setSending(false); },
+      onSending: () => setSending(true),
+      onQuiet: (lv) => { takeRef.current = lv; setTake(lv); },
       onInterim: (text) => {
         setInterim(text);
         // the pause word stops listening at once, without waiting for the speaker to go quiet
@@ -292,6 +331,24 @@ function Main() {
     setTimeout(() => speechIn.simulate(text), 0);
   };
 
+  // a sentence a screen could not read goes to the AI backup once, with what is on screen; its answer
+  // comes back through the same screen handler, so the read-back and the yes step still decide
+  const rescue: Ctx['rescue'] = (alts, c, again) => {
+    const heard = alts[0] ?? '';
+    if (demoRef.current || !group || !sarvamUp('parse') || !heard.trim() || heard === aiText.current || heard === aiTried.current) return false;
+    aiTried.current = heard;
+    const gen = listenGen.current, scr = screen;
+    setThinking(true);
+    aiRescue(alts, lang, group.members.map((m) => m.name), c).then((s) => {
+      if (gen !== listenGen.current || demoRef.current) return;
+      setThinking(false);
+      if (screenRef.current !== scr) return;
+      if (s) { aiText.current = s; aiHeard.current = heard; again([s]); } else again(alts);
+    });
+    return true;
+  };
+  const fromAi = (alts: string[]) => !!aiText.current && alts[0] === aiText.current;
+
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const checkBooks = async (g: Group | undefined, l: Entry[]) => {
     const r = g ? await verifyBooks(g, l) : null;
@@ -315,6 +372,15 @@ function Main() {
     const quiet = (e: PromiseRejectionEvent) => { if (e.reason instanceof SaveError) e.preventDefault(); };
     window.addEventListener('unhandledrejection', quiet);
     return () => { stop(); document.removeEventListener('visibilitychange', vis); window.removeEventListener('unhandledrejection', quiet); };
+  }, [ready]);
+
+  // live sync with other devices (only when turned on); changes from them go through the same save queue
+  useEffect(() => {
+    if (!ready) return;
+    const run = (fn: () => Promise<void>) => { const p = queue.current.then(fn); queue.current = p.catch(() => null); return p; };
+    const e = startSync({ run, reload: loadBooks, paused: () => !!demoRef.current });
+    syncRef.current = e;
+    return () => { e.stop(); syncRef.current = null; };
   }, [ready]);
 
   /** Play the scripted sample meeting on the sample group; the real books are put back when it is stopped. */
@@ -365,6 +431,7 @@ function Main() {
         canCancel={!!group} onCancel={() => setScreen('home')} replacing={!!group && !group.sample && log.length > 0}
         onDone={async (g) => {
           try { await replaceAll(g, []); } catch { addBanner('saveFail'); return; }
+          await disableSync(); // a new group is not the one the other device shares
           setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true); setScreen('home');
         }} />
     </Shell>;
@@ -372,7 +439,7 @@ function Main() {
 
   // while the sample plays or has just played, the demo bar already says it is sample data
   const onOwn = group.sample && demo === 'off' ? () => setScreen('setup') : undefined;
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, talkRef, speakT, session, setSession, interim, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart, openRecords, recSel, runSim };
+  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart, openRecords, recSel, runSim, rescue, fromAi };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>
@@ -381,9 +448,25 @@ function Main() {
     </button>
   );
 
+  // back on a meeting step: the previous member or step; saved entries are not touched
+  const onBack = meeting && MEETING_SCREENS.includes(screen) ? () => {
+    const b = backStep(screen, session, meeting.id, group.members.filter((m) => meeting.attendance[m.id] === 'present').length);
+    if (b.session !== session) setSession(b.session);
+    go(b.screen);
+  } : undefined;
+  // next on a meeting step: the next member, saved or not, or the next step once the roll call is done
+  const present = meeting ? group.members.filter((m) => meeting.attendance[m.id] === 'present').length : 0;
+  const rollDone = !!meeting && group.members.length > 0 && group.members.every((m) => meeting.attendance[m.id]);
+  const fwd = meeting && MEETING_SCREENS.includes(screen) ? fwdStep(screen, session, meeting.id, present, rollDone) : null;
+  const onFwd = fwd ? () => { setSession(fwd.session); go(fwd.screen); } : undefined;
+  const STEP_OF: Partial<Record<Screen, Session['step']>> = { rollcall: 'rollcall', turn: 'turns', loan: 'loans', close: 'close' };
+  const onJump = meeting ? (s: Screen) => { setSession({ meetingId: meeting.id, step: STEP_OF[s]!, index: 0 }); go(s); } : undefined;
+
   return (
-    <Shell top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} bare={screen === 'speechtest'} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
+    <Shell top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} bare={screen === 'speechtest'} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
+      {thinking && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>⏳ {AI_TEXT.thinking[lang]}</div>}
+      {!MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
       {screen === 'home' && <Home ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} settings={settings}
         onInstall={installEv ? async () => { installEv.prompt(); await installEv.userChoice?.catch(() => {}); setInstallEv(null); } : undefined}
         onTamper={async () => {
@@ -396,6 +479,7 @@ function Main() {
           if (!group.sample) return;
           const g = { ...sampleGroup(), lang };
           await replaceAll(g, []);
+          await disableSync();
           setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true);
         }}
         onPlay={startDemo}
@@ -412,7 +496,7 @@ function Main() {
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       {screen === 'turn' && meeting && <Turn ctx={ctx} />}
       {screen === 'loan' && meeting && <Loan ctx={ctx} />}
-      {screen === 'close' && meeting && <Close ctx={ctx} />}
+      {screen === 'close' && meeting && <Close ctx={ctx} chainOk={chainOk} />}
       {screen === 'records' && <Records ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} verify={async () => { const r = await verifyBooks(group, logRef.current);
         setChainOk(r.ok); setCovered(r.groupCovered); return r.ok; }} />}
       <Suspense fallback={null}>

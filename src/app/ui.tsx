@@ -3,10 +3,12 @@ import type { Lang, Mode } from '../ledger';
 import { t } from '../i18n';
 import { useDev, type BannerKind, type Ctx, type Screen } from './ctx';
 import { str, type StrKey } from '../screens/strings';
+import { voicePath } from '../speech';
 
 // the typed box is closed until "Type" is tapped (always open with the demo tools on)
 const TypeBox = createContext<{ open: boolean; toggle(): void }>({ open: false, toggle() {} });
 const STEPS: [Screen, string, StrKey][] = [['rollcall', '👥', 'stRoll'], ['turn', '💰', 'stTurns'], ['loan', '🏦', 'stLoans'], ['close', '🔒', 'stClose']];
+const NOW: StrKey[] = ['nowRoll', 'nowTurn', 'nowLoan', 'nowClose'];
 
 export function Shell(p: {
   children: React.ReactNode; banners: BannerKind[]; lang: Lang; chainOk: boolean; mode: Mode; setMode(m: Mode): void;
@@ -19,6 +21,12 @@ export function Shell(p: {
   onOwn?(): void;
   /** meeting screens get the step bar, a home button and the voice / keypad switch */
   screen?: Screen; onHome?(): void;
+  /** meeting steps: back to the previous member or step, nothing saved is lost */
+  onBack?(): void;
+  /** meeting steps: the next member or step; the step bar jumps to any step up to jumpMax */
+  onFwd?(): void; onJump?(s: Screen): void; jumpMax?: number;
+  /** a status chip shown in the step bar (sync) */
+  chip?: React.ReactNode;
 }) {
   const [ask, setAsk] = useState(false);
   // the no-voice note can be closed for this visit
@@ -27,6 +35,8 @@ export function Shell(p: {
   const dev = useDev();
   const sim = !p.bare && (dev || typeOpen);
   const step = STEPS.findIndex((x) => x[0] === p.screen);
+  // recorded prompts or the Sarvam voice still speak, so the no-voice note is one quiet line
+  const quiet = voicePath(p.lang) !== 'browser';
   const text: Record<BannerKind, string> = {
     network: '📶 ' + t('banNetwork', p.lang), mic: '🎤 ' + t('banMic', p.lang), unsupported: '🎤 ' + t('banUnsupported', p.lang),
     storage: '💾 ' + t('banStorage', p.lang), novoice: '🔈 ' + t('banNoVoice', p.lang), saveFail: '⚠ ' + str('saveFail', p.lang),
@@ -40,13 +50,23 @@ export function Shell(p: {
           {p.onHome && <button className="hbtn" onClick={p.onHome} aria-label={t('home', p.lang)}>🏠</button>}
           <ol className="stepper">{STEPS.map(([s, icon, k], i) => (
             <li key={s} className={i === step ? 'on' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>
-              <span className="si">{i < step ? '✓' : icon}</span><span className="sw">{str(k, p.lang)}</span>
+              <button disabled={!p.onJump || i === step || i > (p.jumpMax ?? 0)} onClick={() => p.onJump?.(s)} aria-label={str(k, p.lang)}>
+                <span className="si">{i < step ? '✓' : icon}</span><span className="sw">{str(k, p.lang)}</span>
+              </button>
             </li>
           ))}</ol>
+          {p.chip}
           {!p.bare && <button className={'hbtn mode' + (p.mode === 'keypad' ? ' on' : '')} aria-label={t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)} onClick={() => p.setMode(p.mode === 'voice' ? 'keypad' : 'voice')}>
             {p.mode === 'voice' ? '⌨' : '🎤'}<span>{t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)}</span>
           </button>}
         </header>
+      )}
+      {step >= 0 && <div className="now"><b>{str('stepOf', p.lang, { n: step + 1 })}</b> {str(NOW[step], p.lang)}</div>}
+      {step >= 0 && (p.onBack || p.onFwd) && (
+        <nav className="navrow">
+          <button className="secondary" disabled={!p.onBack} onClick={p.onBack}>← {str('back', p.lang)}</button>
+          <button className="secondary" disabled={!p.onFwd} onClick={p.onFwd}>{str('fwd', p.lang)} →</button>
+        </nav>
       )}
       {p.onOwn && (
         <div className="sampleban" role="note">
@@ -63,9 +83,9 @@ export function Shell(p: {
       )}
       {!p.chainOk && <div className="banner red">⚠ {t('banTampered', p.lang)}{p.lang !== 'en' && <small>Records changed outside a meeting</small>}</div>}
       {p.offline && <div className="banner amber" role="status">📴 {str('offline', p.lang)}</div>}
-      {p.banners.filter((b) => b !== 'novoice' || !hideVoice).map((b) => (
-        <div key={b} className={'banner ' + (b === 'storage' || b === 'saveFail' ? 'red' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
-          {b === 'novoice' ? <span>{text[b]}</span> : text[b]}
+      {p.banners.filter((b) => b !== 'novoice' || (!hideVoice && (!p.screen || p.screen === 'home' || p.screen === 'setup'))).map((b) => (
+        <div key={b} className={'banner ' + (b === 'storage' || b === 'saveFail' ? 'red' : b === 'novoice' && quiet ? 'quiet' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
+          {b === 'novoice' ? <span>{quiet ? '🔈 ' + str('noVoiceQuiet', p.lang) : text[b]}</span> : text[b]}
           {b === 'novoice' && p.onVoice && (
             <div className="row">{(['hi', 'en'] as Lang[]).filter((l) => l !== p.lang).map((l) => <button key={l} className="mini" onClick={() => p.onVoice!(l)}>{t(l === 'hi'
               ? 'voiceHi' : 'voiceEn', p.lang)}</button>)}</div>
@@ -90,7 +110,7 @@ export function Shell(p: {
  * two: the screen has a side pane on wide screens, so the bar lines up with the left pane.
  */
 export function Dock({ ctx, onTalk, hint, examples, two, children }: {
-  ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim'>; onTalk?: () => void; hint?: React.ReactNode; examples?: string[]; two?: boolean;
+  ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim' | 'sending' | 'missed'>; onTalk?: () => void; hint?: React.ReactNode; examples?: string[]; two?: boolean;
   children?: React.ReactNode;
 }) {
   const type = useContext(TypeBox);
@@ -109,8 +129,9 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
         )}
         {(voice || tools) && (
           <div className="dtop">
-            <div className={'dhint' + (ctx.listening ? ' live' : '')} aria-live="polite">
-              {voice && (ctx.listening ? <>{t('listening', lang)}<i className="wave"><b /><b /><b /><b /></i>{ctx.interim && <em className="interim">{ctx.interim}</em>}</> : hint)}
+            <div className={'dhint' + (ctx.listening || ctx.sending ? ' live' : '')} aria-live="polite">
+              {voice && (ctx.listening || ctx.sending ? <>{ctx.sending ? str('sending', lang) : t('listening', lang)}<i className="wave"><b /><b /><b /><b /></i>{ctx.interim && <em className="interim">{ctx.interim}</em>}</>
+                : ctx.missed ? <span className="dwarn" role="alert">⚠ {str('missHint', lang)}</span> : hint)}
             </div>
             {!!examples?.length && <button className={'tbtn' + (ex ? ' on' : '')} aria-expanded={ex} onClick={() => setEx(!ex)}>✨ {str('examples', lang)}</button>}
             {!type.open && <button className="tbtn" onClick={type.toggle}>⌨ {str('typeOpen', lang)}</button>}
@@ -158,6 +179,21 @@ export function Keypad({ value, onChange, onOk, lang, empty }: { value: string; 
   // the ✓ row must not open under the fixed dock on a phone
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => showAboveDock(ref.current), []);
+  // a laptop keyboard works too: digits, Backspace and Enter, unless a text box has the focus
+  const live = useRef({ value, onChange, onOk });
+  live.current = { value, onChange, onOk };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable))) return;
+      const k = live.current;
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); k.onChange((k.value + e.key).replace(/^0+/, '')); }
+      else if (e.key === 'Backspace') { e.preventDefault(); k.onChange(k.value.slice(0, -1)); }
+      else if (e.key === 'Enter') { e.preventDefault(); k.onOk(); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   return (
     <div className="keypad" ref={ref}>
       <div className="kpval">{value ? '₹ ' + value : empty ?? '₹ 0'}</div>

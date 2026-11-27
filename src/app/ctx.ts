@@ -2,7 +2,8 @@ import type { Entry, Group, Lang, MeetingView, Mode } from '../ledger';
 import type { replay } from '../ledger';
 import type { Session } from '../store';
 import { useSyncExternalStore } from 'react';
-import { setSimulated } from '../speech';
+import { setSimulated, type TakeLevel } from '../speech';
+import type { AiContext } from '../sarvam';
 
 export type Screen = 'setup' | 'home' | 'rollcall' | 'turn' | 'loan' | 'close' | 'records' | 'reports' | 'speechtest' | 'about';
 export const SCREENS: Screen[] = ['setup', 'home', 'rollcall', 'turn', 'loan', 'close', 'records', 'reports', 'speechtest', 'about'];
@@ -40,6 +41,10 @@ export interface Ctx {
   listening: boolean; talkRef: React.MutableRefObject<(() => void) | null>;
   speakT(x: Texts, onStart?: () => void): void; session: Session | null; setSession(s: Session | null): void;
   interim: string;
+  /** the recording has ended and the words are on their way; missed: the last listen heard nothing */
+  sending?: boolean; missed?: boolean;
+  /** how the last recording sounded: a soft voice or a loud room ('ok' on the browser recogniser, which gives no levels) */
+  take(): TakeLevel;
   /** hands-free: listen again by itself after speech ends; stopAuto holds it back until the next tap or member */
   hands: boolean; setHands(v: boolean): void; autoListen(): void;
   /** stopAuto(true) is for typed or keypad entry: hands-free then stays off for later members until a Talk tap */
@@ -51,4 +56,12 @@ export interface Ctx {
   openRecords(meetingId: string): void; recSel: string | null;
   /** feed text to the current step as if it was heard; saved entries are marked as typed */
   runSim(text: string): void;
+  /**
+   * The screen did not understand a sentence: ask the AI backup with what is on screen. Returns false when it
+   * cannot (no key, sample meeting, already asked); otherwise `again` later gets the AI sentence, or the same
+   * words when the AI could not help, so the screen's usual answer follows.
+   */
+  rescue(alts: string[], c: AiContext, again: (alts: string[]) => void): boolean;
+  /** True when these words are the AI backup's sentence, not what was heard. */
+  fromAi(alts: string[]): boolean;
 }
