@@ -37,6 +37,19 @@ stop at any time." Consent given: yes / no.
 
 Minutes, % by voice and corrections are copied from the app's "How this meeting went" card (Close screen or Reports). The card counts each entry as voice, keypad or typed box, so no one has to tally by hand. Share sends the same numbers as one line.
 
+## Adding up the tester backups
+
+After each test, save the books from Records (JSON backup) and copy the files to
+the laptop. Then, in the repo:
+
+    npx vite-node scripts/tester-stats.ts backups/*.json
+
+It reads each backup with the same checks as Restore (a file that is not a
+backup, or whose hash chain is broken, is named and skipped; the others are
+still counted), leaves out sample-group and unclosed meetings and lists each
+one with the reason. It writes `docs/usage.json` (counts only: no member names,
+no amounts) and prints a table to paste into this file.
+
 ## Test 2: real SHG meetings on video
 
 The team watches 5 to 8 recordings of real SHG meetings on YouTube and notes how

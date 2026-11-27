@@ -60,12 +60,14 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 313 tests in 23 files | `npx vitest run`, 27 Nov 2026 |
-| 705 corpus phrases, 705 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 27 Nov 2026 |
-| Held-out set 2 (125 typed phrases, frozen before any parser change): 112 of 125 (89.6%) first run, 117 of 125 (93.6%) after one parser round | `docs/EVAL.md`, "Held-out set 2" |
+| 394 tests in 27 files | `npx vitest run`, 27 Nov 2026 |
+| AI backup on 30 typed sentences the parser missed: 19 rescued, 0 of 51 parser hits changed | `tests/ai_live/results.txt`, 27 Nov 2026 |
+| 726 corpus phrases, 726 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 27 Nov 2026 |
+| Held-out set 2 (125 typed phrases, frozen before any parser change): 112 of 125 (89.6%) first run, 117 of 125 (93.6%) after one parser round, 122 of 125 (97.6%) after the audio test parser round (not blind: the audio phrases came from this set) | `docs/EVAL.md`, "Held-out set 2" |
 | Same set, the 121 phrases in no other set: 109 of 121 (90.1%) first run, 113 of 121 (93.4%) after | `docs/EVAL.md`, "Held-out set 2" |
 | Held-out set 1: 75.3% first run (67 of 89), now dev data because 51 of 181 phrases overlap the corpus | `docs/EVAL.md`, "Held-out set 1" |
 | Dev set 3 (248 phrases): 93.5% first run, 99.6% after fixes. Dev data | `docs/EVAL.md`, "Dev set 3" |
+| Audio test, synthetic voices (Sarvam Bulbul, 2 voices per language, 160 clean and noisy clips through our STT proxy and rules parser): first run 123 of 160 right (76.9%), 18.8% asked again, 4.4% wrong; after fixes tuned on that set 155 of 160 (96.9%), 0 wrong. Not SHG members, not phone mics | `docs/EVAL.md`, "Audio test (synthetic voices)" |
 | 9 tamper tests, 6 receipt tests | `tests/receipts.test.ts` (the "tamper tests" block) |
 
 See [EVAL.md](EVAL.md) for what these measure and what they do not.

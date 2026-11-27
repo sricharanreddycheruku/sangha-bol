@@ -1,8 +1,14 @@
 # Sangha Bol
 
-Voice bookkeeping for a women's self-help group (SHG) meeting. The secretary
-talks, the app writes the ledger, reads every line back, and keeps a record
-that cannot be changed quietly. Telugu first, with Hindi and English.
+A women's self-help group (SHG) keeps its books by speaking: the secretary
+talks, the app writes the ledger, reads every line back to the circle and locks
+the record when the meeting ends. Telugu first, with Hindi and English.
+
+Example: on Lakshmi's turn she says "పొదుపు వంద, వాయిదా వెయ్యి, వడ్డీ డెబ్బై"
+(podupu vanda, vaayida veyyi, vaddi debbai). The app fills savings 100,
+instalment 1,000 and interest 70 on her line, checks them against what she owes,
+reads them back ("Lakshmi garu, podupu 100, vaayida 1,000, vaddi 70. Sarena?")
+and saves the line when she says "sare".
 
 ## For judges
 
@@ -10,6 +16,7 @@ that cannot be changed quietly. Telugu first, with Hindi and English.
 |---|---|
 | Demo video | VIDEO_LINK_HERE |
 | Live app | LIVE_LINK_HERE |
+| Code | https://github.com/sricharanreddycheruku/sangha-bol |
 | Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
 | Run it | `docker compose up --build`, then open http://localhost:8080 |
 | Accuracy and checks | [docs/EVAL.md](docs/EVAL.md) |
@@ -17,6 +24,53 @@ that cannot be changed quietly. Telugu first, with Hindi and English.
 | Test numbers | The app measures each test meeting itself: the "How this meeting went" card on the Close screen and in Reports shows minutes, % by voice, keypad, typed and corrections. Share sends one plain line |
 | 90-second click path | [docs/DEMO.md](docs/DEMO.md) |
 | Every outside number and its source | [docs/FACTS.md](docs/FACTS.md) |
+| Real use numbers | `docs/usage.json` is written on tester day by `scripts/tester-stats.ts` from tester backups; plan and results in [docs/USER_TEST.md](docs/USER_TEST.md). NOT VERIFIED YET until tester day |
+| Build log | [docs/BUILD_LOG.md](docs/BUILD_LOG.md) |
+
+### Try it by speaking
+
+Open a meeting and say these (taken from `tests/corpus/`, all parse):
+
+| Say (Telugu) | In English letters | Meaning |
+|---|---|---|
+| పొదుపు వంద, వాయిదా వెయ్యి, వడ్డీ డెబ్బై | podupu vanda, vaayida veyyi, vaddi debbai | savings 100, instalment 1,000, interest 70 |
+| వడ్డీ డెబ్బై కాదు ఎనభై | vaddi debbai kaadu enabhai | interest not 70, 80 |
+| నాకు పది వేలు అప్పు కావాలి, మేకల కోసం | naaku padi velu appu kaavaali, mekala kosam | I need a loan of 10,000, for goats |
+| నా బ్యాలెన్స్ ఎంత | naa balance entha | what is my balance |
+| ఆగు | aagu | pause |
+
+### What is real
+
+| Part | Status |
+|---|---|
+| Voice meeting, read-back, money rules, books, receipts | Works. After the first load all of it runs offline except speech recognition, which needs internet |
+| Sarvam voice | Used only when the server has a Sarvam key; otherwise the browser's speech recognition and voice. On real speakers: NOT VERIFIED YET |
+| AI backup | Text understanding on our server: Gemini when the server has `GEMINI_API_KEY`, else the Sarvam chat model. Only when the parser misses or a read-back correction is not understood (turns, roll call, loans). On our own 30 typed sentences the parser missed, it rescued 19 (9 before it saw what is on screen); on 51 the parser got right it changed none. Its answer is read back and waits for "yes". On real speech: NOT VERIFIED YET |
+| LokOS | Records gives a CSV, one row per member in the fields a bookkeeper types into LokOS (attendance, savings, principal, interest, fine, new loan, purpose). Nothing is sent to LokOS |
+| Live sync, phone and laptop | Off by default. "Use on another device" keeps the group books on the app's own server and gives a link; both devices then push and pull every 2 s. Checked in a two-browser test only; on real phones: NOT VERIFIED YET |
+| Sample group and members | Made up, not real people |
+| Real SHG use | NOT VERIFIED YET. No member has used it |
+
+### Round 2 brief, point by point
+
+| The brief asks | Sangha Bol |
+|---|---|
+| The main task is done by speaking | The whole monthly meeting runs by voice: start, roll call, each member's amounts, corrections, loans, close and lock. The keypad and typed box are the fallback, not the path. See "What it does" below. |
+| One core flow, end to end | Meeting to read-back to locked record to minutes, cash to deposit or withdraw, CSV for the bookkeeper and a receipt code each member can check later. |
+| A real problem | SHG books are written by one person and the rest must trust them; only 15% of SHGs keep good records (MicroSave 2018, 2006 data). Sources in [docs/FACTS.md](docs/FACTS.md). |
+| Starts with one command and no keys | `docker compose up --build`, open http://localhost:8080. No keys, no accounts. The Sarvam voice is optional; without its key the browser voice, the rules parser and the keypad run the full meeting. |
+| Own code | The app in `src/` (over 5,000 lines of TypeScript), `server.mjs`, `api.mjs` and `tests/` (394 tests). Libraries are listed in `THIRD_PARTY.md`. |
+| A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
+
+### How we used Wispr Flow
+
+- We used Wispr Flow to dictate our specs and the prompts we gave to the coding
+  tool, instead of typing them.
+- It was a faster way to get long, detailed instructions down, such as the
+  ledger rules, the voice commands and the error states.
+- The app itself does not run on Wispr Flow. Its speech runs on the browser's
+  own speech tools, or on the optional Sarvam voice when our server has the key.
+<!-- docs/shots/wispr-usage.png: Wispr Flow usage screenshot goes here -->
 
 ### Run in one command
 
@@ -76,7 +130,7 @@ Phone size (412 x 915), Telugu, sample group.
 | | | |
 |:-:|:-:|:-:|
 | <img src="docs/shots/home.png" width="180" alt="Home"> | <img src="docs/shots/turn.png" width="180" alt="Turn"> | <img src="docs/shots/close.png" width="180" alt="Close"> |
-| Home: start a meeting, chain status | Turn: heard and due tags, read-back, Yes / No, timing strip | Close: member receipt codes |
+| Home: start a meeting, chain status | Turn: heard and due tags, read-back, loan left, Yes / No | Close: member receipt codes |
 | <img src="docs/shots/records-receipt.png" width="180" alt="Records receipt check"> | <img src="docs/shots/reports.png" width="180" alt="Reports"> | <img src="docs/shots/about.png" width="180" alt="About"> |
 | Records: a good receipt check | Reports: group health, loan book | About and data (English) |
 
@@ -260,8 +314,8 @@ are the copies that survive.
 | Speech out | The browser's `speechSynthesis` voice for the language. Many phones have no Telugu voice. Optional: with the server key, the read-back is a Sarvam Bulbul voice; without it, recorded clips of the fixed prompts are used if `public/voice/` has them. | Rs 0; Sarvam optional |
 | Microphone | The page must be on `https` or `localhost`, and the member must allow the mic. | Rs 0 |
 | Keypad and typed box | Nothing. Works fully offline. | Rs 0 |
-| Records | IndexedDB on the phone only. No server database, no account. | Rs 0 |
-| Understanding the words | A plain parser in the page. Optional: with the server key, a sentence the parser cannot read on a member's turn is sent once to the Sarvam chat model; see below. | Rs 0 without the key |
+| Records | IndexedDB on the phone. No server database, no account. Only if live sync is turned on, the server keeps one JSON copy of that group's books. | Rs 0 |
+| Understanding the words | A plain parser in the page. Optional: with the server key, a sentence the parser cannot read (a turn, a read-back correction, a roll-call or loan answer) is sent once to Gemini (with `GEMINI_API_KEY`) or the Sarvam chat model; see below. | Rs 0 without the key |
 | Opening the app with no signal | The service worker keeps the page after the first visit. | Rs 0 |
 
 ## If it stops working
@@ -296,19 +350,26 @@ What is not built: no sync between phones, no bank or LokOS link.
   `priya` by default, others in Settings), the mic uses Saaras v4 in the app's
   language, with member names sent as key terms. Without the key the app uses the
   browser voice and works fully, and `docker compose up` needs no key.
-- **AI backup:** only when the parser finds no amount, command or correction in
-  a turn sentence, the text, the four field names and the member list go to the
-  Sarvam chat model with a strict JSON instruction. The server and the page both
+- **AI backup:** only when the parser misses (no amount, command or correction,
+  or a "not that" at the read-back it cannot place), the text, the field names,
+  the member list and what is on screen (step, current member, dues, the
+  read-back amounts) go to Gemini (`gemini-2.5-flash`, when the server has
+  `GEMINI_API_KEY`; Sarvam stays for speech and voice) or else the Sarvam chat
+  model, with a strict JSON instruction. If Gemini fails, Sarvam is tried.
+  It answers with final amounts, a yes/no/next intent, present and absent names,
+  or a loan's member, amount, months and purpose. The server and the page both
   check the answer (known fields only, whole rupees 0 to 200000, names from the
   list), and the page keeps an amount only if that number is in what was said
   and a name only if the name matcher finds her in it. The result is read back
   and waits for "yes" like any other sentence; the saved entry is marked
   `via: "ai"`. Money is never saved from AI output without that step.
-- **Privacy:** all data stays on the device in IndexedDB. There is no server
+- **Privacy:** all data stays on the device in IndexedDB unless live sync is
+  turned on (then one copy per group sits on our server). There is no server
   database and no account. Without the Sarvam key the only server is a tiny
   static file server. With it, spoken audio, read-back text and unread turn
   sentences (with member names) pass through our server to Sarvam; the server
-  keeps none of it and logs none of it.
+  keeps none of it and logs none of it. The minutes or a member's receipt go to
+  WhatsApp only when someone taps "Send on WhatsApp" and then sends it there.
 - **Money rules** (`src/ledger.ts`): monthly interest = loan still owed x
   monthly rate (1 percent in the sample group), rounded to the nearest rupee.
   A new loan's monthly instalment = amount / months, rounded to Rs 10, and never
@@ -340,10 +401,11 @@ Sarvam voice (optional): `SARVAM_API_KEY=your_key PORT=8080 node server.mjs`.
 
     npm test
 
-Vitest, 313 tests in 23 files (27 Nov 2026): the receipts and tamper
-cases above, the parser, the 705-phrase corpus, the speech-test logic, the
+Vitest, 394 tests in 27 files (27 Nov 2026): the receipts and tamper
+cases above, the parser, the 726-phrase corpus, the speech-test logic, the
 read-back text, the ledger maths, the reports and the static server. Numbers and
 the exact re-run commands are in [docs/EVAL.md](docs/EVAL.md).
+Browser check of the first visit: `PLAYWRIGHT_CORE=<path to playwright-core> CHROME=<path to chrome> node tests/e2e/firstvisit.mjs`.
 `.github/workflows/ci.yml` runs `npm ci`, `npx tsc --noEmit`, `npx vitest run`,
 `npm run build` and `docker build` on every push to main and every pull request.
 `server.mjs` sends `X-Content-Type-Options: nosniff` and a Content-Security-Policy.
@@ -376,10 +438,15 @@ major version upgrades, left for after this round.
   phrases written by the team, not from real voices. Held-out set 2 (125 phrases
   written before any parser change and frozen by checksum) scored 112 of 125
   (89.6%) on the first run and 117 of 125 (93.6%) after one parser round; on the
-  121 phrases that appear in no other set, 90.1% and then 93.4%. Misses left:
-  "kantu" is not known as an instalment, and some Hindi and romanised commands.
+  121 phrases that appear in no other set, 90.1% and then 93.4%. After the audio
+  test round it gives 122 of 125, but that is not blind any more. Misses left:
+  "iravai yedu" and two romanised or Hindi commands.
+- Audio test with synthetic voices (Sarvam Bulbul, 160 clean and noisy clips
+  through our STT proxy and rules parser): 76.9% right and 4.4% wrong on the
+  first run; 96.9% right and 0 wrong after fixes tuned on that set. Not SHG
+  members, not phone mics.
   The first held-out set (181 phrases, first run 75.3%) is now dev data because
-  51 of its phrases also occur in the corpus. The 705-phrase corpus is a
+  51 of its phrases also occur in the corpus. The 726-phrase corpus is a
   regression guard, not an accuracy score. See [docs/EVAL.md](docs/EVAL.md).
 - One device holds the group. There is no sync between phones.
 - To change the members or rates, make a new group (Settings > New group).

@@ -9,17 +9,20 @@ re-run". Nothing here is estimated.
 The phrase corpus measures our **parser on typed transcripts that the team
 wrote by hand**. It does **not** measure speech recognition on real voices.
 Real voices go through the browser's speech service first (Chrome, te-IN),
-and we have not measured that part. No real SHG member has used the app yet.
+and we have not measured that part on real voices ("Audio test (synthetic voices)"
+below uses synthetic voices). No real SHG member has used the app yet.
 
 ## Summary
 
 | Check | Result | Source |
 |---|---|---|
-| All tests | 313 passed, 0 failed, 23 files (measured 27 Nov, after the Sarvam and UI work) | `npx vitest run` |
-| Phrase corpus (parser on typed text) | 705 of 705 understood (100.0%) | `tests/corpus.test.ts` |
+| All tests | 394 tests in 27 files (measured 27 Nov, after the AI backup round) | `npx vitest run` |
+| AI backup, live (typed text, our own set) | 30 sentences the parser missed: 19 rescued; 51 it got right: 0 changed | `tests/ai_live/`, section "AI backup (live)" |
+| Phrase corpus (parser on typed text) | 726 of 726 understood (100.0%) | `tests/corpus.test.ts` |
 | Tamper tests | 9 (all caught) | `tests/receipts.test.ts`, block "tamper tests" |
 | Receipt tests | 6 | `tests/receipts.test.ts` |
 | Money logic tests | 8 (plus 2 meeting-replay tests) | `tests/ledger.test.ts` |
+| Audio test, synthetic voices (160 clips) | first run 123 of 160 right (76.9%), 4.4% wrong; after fixes tuned on it 155 of 160 (96.9%), 0 wrong | "Audio test (synthetic voices)" below |
 | Speech on real voices | NOT VERIFIED YET | see table below |
 
 ## Phrase corpus
@@ -31,15 +34,15 @@ the score drops under 95%. Every miss is printed.
 | Set | Phrases | Understood |
 |---|---|---|
 | numbers (words and digits, Telugu, Hindi, English) | 175 | 175 |
-| turns (savings, instalment, interest, corrections) | 102 | 102 |
-| commands (start, present, absent, pause, yes, close and so on) | 161 | 161 |
-| loans (amount, purpose, months, rate) | 93 | 93 |
+| turns (savings, instalment, interest, corrections) | 118 | 118 |
+| commands (start, present, absent, pause, yes, close and so on) | 165 | 165 |
+| loans (amount, purpose, months, rate) | 94 | 94 |
 | names (spoken name to member, sound-alikes) | 49 | 49 |
 | noisy variants (numbers 44, turns 28, commands 16, loans 11, names 26) | 125 | 125 |
-| **Total** | **705** | **705 (100.0%)** |
+| **Total** | **726** | **726 (100.0%)** |
 
-By language of the phrase: Telugu script 272 of 272, Telugu in English letters
-132 of 132, Hindi 119 of 119, English 95 of 95, mixed 12 of 12, names 75 of 75.
+By language of the phrase: Telugu script 276 of 276, Telugu in English letters
+136 of 136, Hindi 122 of 122, English 105 of 105, mixed 12 of 12, names 75 of 75.
 
 What this means and what it does not:
 
@@ -59,9 +62,9 @@ overlaps what the parser was built on. We keep it as dev and regression data. Th
 honest accuracy numbers are in "Held-out set 2" below. The first-run score of this
 set (75.3% on the test half) is kept here as history.
 
-The 705-phrase corpus above was written next to the parser, so a high score there
+The 726-phrase corpus above was written next to the parser, so a high score there
 proves little. To check for that, a second set was written first, before any parser
-fix in this round, and kept separate so the 705 number keeps its meaning.
+fix in this round, and kept separate so the corpus number keeps its meaning.
 
 **How it was written.** 181 phrases in `tests/heldout/heldout.json`, taken from the
 review's failure list and from what a Telugu SHG secretary or member might say:
@@ -108,18 +111,21 @@ accuracy score, because the test-half misses were seen before the fixes.
 separate pass before any parser change in this round, then frozen by checksum
 (sha256 `b0e184578d3015921e829dc29aa5d335ef2f7ec91f0e191c79685949f195c30d`). The
 parser author did not read it. It is typed text (Telugu script 44, romanised Telugu
-34, Hindi 26, English 18, digits 3), not microphone audio. It is never used to tune
-the parser. `HELDOUT_SHOW=1 npx vitest run tests/heldout2.test.ts` lists the misses.
+34, Hindi 26, English 18, digits 3), not microphone audio. It was not used to tune
+the parser until the audio test round (last row below). `HELDOUT_SHOW=1 npx vitest run tests/heldout2.test.ts` lists the misses.
 
 | Run | All 125 | The 121 phrases that appear in no other set |
 |---|---|---|
 | First run, before any parser change | 112 of 125 (89.6%) | 109 of 121 (90.1%) |
 | After one parser round | 117 of 125 (93.6%) | 113 of 121 (93.4%) |
+| After the audio test parser round (not blind) | 122 of 125 (97.6%) | not counted |
 
 Four phrases also occur in the corpus, held-out set 1 or dev set 3, which is why the
-121 line is the cleaner one. Misses still left: "kantu" (కంతు) is not known as an
-instalment (4 phrases), "iravai yedu" (27), "vacchindi akka", the Hindi "आई नहीं है"
-and the romanised "dobara boliye". The set stays frozen so the number stays honest.
+121 line is the cleaner one. The last row is not a blind score: 29 of the 40 audio test
+phrases were drawn from this set, and the audio fixes ("kantu" as instalment, Hindi
+"आई नहीं है") were made after seeing them. The first run stays the honest number.
+Misses still left: "iravai yedu" (27), "vacchindi akka" and the romanised "dobara
+boliye". The phrases stay frozen.
 This is still typed text. Accuracy on real Telugu voices on real phones is NOT
 VERIFIED YET.
 
@@ -166,30 +172,51 @@ one device stops that.
 
 ## Money logic
 
-`tests/ledger.test.ts` has 14 tests: 5 on the money rules (a worked example with
+`tests/ledger.test.ts` has 15 tests, among them 5 on the money rules (a worked example with
 exact numbers, a short payment flag, a missed instalment, instalment rounding to
 Rs 10, an out-of-range amount), 3 on cash to deposit (a negative result shows as
 "withdraw" with no minus sign, in the screen and in the spoken totals; "sare"
 alone gives everything as due), 2 on meeting replay (totals equal the entries,
 a correction keeps the original) and 3 on the hash chain. `tests/reports.test.ts`
-adds 13 tests on the loan book, group health, minutes, sharing and restore.
+adds 17 tests on the loan book, group health, minutes, sharing (WhatsApp link included) and restore.
 
 ## Other tests
 
-`npx vitest run` on 27 Nov 2026: 313 tests in 23 files, all passing. The files below, plus auto 6, books 16, robust 4, samples 5, scale 5, setupfmt 7, rollcall 20, trial 7, turnlogic 7 and heldout2 1.
+`npx vitest run` on 27 Nov 2026: 394 tests in 27 files. The files below, plus auto 6, back 4, books 16, ledger 15, receipts 16, reports 17, robust 4, samples 5, scale 5, setupfmt 7, rollcall 33, sweep 7, sync 6, synclogic 7, trial 10, turnlogic 16 and heldout2 1.
 
 | File | Tests | Covers |
 |---|---|---|
-| `tests/parser.test.ts` | 73 | numbers, joined number words, turns, corrections, commands, loans, member names |
+| `tests/parser.test.ts` | 81 | numbers, joined number words, turns, corrections, commands, loans, member names |
 | `tests/hints.test.ts` | 27 | every example phrase shown in the app, in all three languages |
-| `tests/speech.test.ts` | 33 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
+| `tests/speech.test.ts` | 38 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
 | `tests/speechtest.test.ts` | 14 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
 | `tests/about.test.ts` | 6 | the numbers on the About screen match the corpus, the held-out 2 file, the tamper block and the 95% floor |
 | `tests/server.test.mjs` | 3 | bad URL gets 400, `/healthz` answers ok |
-| `tests/api.test.mjs` | 16 | Sarvam proxy with a fake Sarvam: `/api/caps` on and off, the key only in the upstream header and never in a response, te/hi/en to te-IN/hi-IN/en-IN, size limit 413, per-address limit 429, timeout 504, AI answer checks (unknown field, bad number, unknown member) |
-| `tests/sarvam.test.ts` | 16 | browser fallback when Sarvam fails or is off, voice choice, recorded clips, English letters for Telugu or Hindi flagged, AI backup kept only for numbers and names really said |
+| `tests/api.test.mjs` | 24 | Sarvam proxy with a fake Sarvam: `/api/caps` on and off, the key only in the upstream header and never in a response, te/hi/en to te-IN/hi-IN/en-IN, size limit 413, per-address limit 429, timeout 504, AI answer checks (unknown field, bad number, unknown member), screen context in the prompt, intent, roll-call and loan answers, Gemini first with the key only in its header and Sarvam as the fallback |
+| `tests/sarvam.test.ts` | 22 | browser fallback when Sarvam fails or is off, voice choice, recorded clips, English letters for Telugu or Hindi flagged, AI backup kept only for numbers and names really said, read-back corrections the parser misses, roll-call and loan sentences |
 | `tests/corpus.test.ts` | 2 | the corpus above |
 | `tests/heldout.test.ts` | 2 | the held-out set below, dev half and test half |
+
+## AI backup (live)
+
+Typed text, not speech, and our own sentences: `tests/ai_live/sentences.json` (81 te, te-rom, hi and en sentences
+we wrote for turns, read-back corrections, roll call and loans). We ran the parser alone first and split them
+before any AI call: 30 it misses, 51 it gets right. `tests/ai_live/live.ts` sends each through the same path as the
+page (parser first, AI only on a miss or an unplaced correction, then the page's checks). Output in
+`tests/ai_live/results.txt`. No held-out set was used.
+
+| | Parser only | Parser + AI |
+|---|---|---|
+| 30 parser misses, server on the old prompt (no screen context) | 0 | 9 |
+| 30 parser misses, prompt with what is on screen (first run, no tuning after) | 0 | 19 |
+| 51 parser hits (both runs) | 51 | 51, none made worse |
+| Run 3 (member also scored on turns): 30 misses / 51 hits / 16 asked | 0 / 47 / 14 | 19 / 47 / 15, none made worse |
+
+Run 3 added 16 sentences the team asked for (group `asked`: Telugu "500 kaadu 400", "vaddi okka rupayi", mixed Telugu and English, switching to another member) and also checks which member a turn goes to. The 4 hits lost there are a parser bug, not the AI: "raayandi" and "cheyyandi" ("write it", "do it") match the member Rani. All runs above are the Sarvam chat model: the server now asks Gemini first when `GEMINI_API_KEY` is set, but the key we had was refused by Google ("API key not valid"), so Gemini is NOT MEASURED YET.
+
+AI time per call: median 348 ms, max 716 ms (from our machine). Still missed: English number words in
+"X not Y" corrections, sums the woman did not say ("hundred less"; the page drops amounts not in the words),
+"one year" as loan months, and some roll-call answers without a name. On real speech: NOT VERIFIED YET.
 
 ## Speed and taps (UI redesign, 27 Nov)
 
@@ -206,6 +233,38 @@ Measured in throttled desktop Chromium, not a real phone: headless Chromium, 4x 
 | Taps, headless typed meeting (setup from one sentence, 4 members, 1 absent, 3 turns, 1 loan, lock) | | 22, same in Telugu and English |
 
 The slower first paint comes from the voice check at start (the `/api/caps` and recorded-clip requests): the new UI with those two requests turned off measured 596 ms and 641 ms.
+
+## Audio test (synthetic voices)
+
+Synthetic voices, not real speakers: not SHG members, not phone mics, not a real room.
+
+**Method.** 40 phrases (30 Telugu, 5 Hindi, 5 English; 29 from held-out set 2, 11 new),
+spoken by Sarvam Bulbul v3 with 2 female voices per language, plus a noisy copy of each
+(babble and pink noise at 10 dB SNR): 160 webm/opus clips. Each clip went through our own
+`/api/stt` proxy (Saaras) and the same rules parser call the screen uses, with the AI
+backup off. Right = every field matches; asked again = the app asks; wrong = a wrong value
+would be read back for the secretary to catch.
+
+First run (the honest number):
+
+| Audio | Clips | Right | Asked again | Wrong |
+|---|---|---|---|---|
+| Clean | 80 | 63 (78.8%) | 14 (17.5%) | 3 (3.8%) |
+| Noisy | 80 | 60 (75.0%) | 16 (20.0%) | 4 (5.0%) |
+| **Total** | **160** | **123 (76.9%)** | **30 (18.8%)** | **7 (4.4%)** |
+
+After parser fixes made from these transcripts (tuned on this set, not blind; same 160
+transcripts re-scored):
+
+| Audio | Clips | Right | Asked again | Wrong |
+|---|---|---|---|---|
+| Clean | 80 | 79 (98.8%) | 1 (1.3%) | 0 |
+| Noisy | 80 | 76 (95.0%) | 4 (5.0%) | 0 |
+| **Total** | **160** | **155 (96.9%)** | **5 (3.1%)** | **0** |
+
+The 5 still asked are recognition errors that are now caught instead of read back wrong.
+Caveat: scripted text read by synthetic voices, synthetic noise, no phone mic, 40 phrases,
+one run. Real SHG use and real-phone accuracy are NOT VERIFIED YET.
 
 ## NOT VERIFIED YET
 
@@ -244,14 +303,14 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 313 tests
+    npx vitest run                         # all 394 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain
     npx tsc --noEmit                       # type check
     npm run build                          # production build
 
-The corpus line looks like `corpus accuracy 705/705 = 100.0%`, followed by the
+The corpus line looks like `corpus accuracy 726/726 = 100.0%`, followed by the
 count per set and per language.
 
 Real-user results go in [USER_TEST.md](USER_TEST.md). It is empty until someone
