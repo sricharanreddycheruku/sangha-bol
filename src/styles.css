@@ -257,6 +257,7 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .namegrid .pill { font-size: 17px; padding: 10px 8px; min-width: 0; overflow-wrap: normal; word-break: keep-all; hyphens: none; }
 @media (max-width: 479px) { .namegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.rp-scroll { overflow-x: auto; }
 .mtable { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 16px; }
 .mtable th, .mtable td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; }
 .mtable input { width: 70px; font-size: 16px; padding: 6px; border: 1px solid var(--line2); border-radius: 8px; min-height: var(--tap); }
@@ -352,6 +353,11 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .navrow button:disabled { opacity: .4; }
 .innav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
 .innav .back { flex: 0 0 auto; }
+.setupadd { display: flex; gap: 8px; margin: 6px 0 10px; }
+.setupadd .field { flex: 1; min-width: 0; }
+.setupadd .mini { flex: none; }
+.setupval { display: flex; align-items: center; gap: 4px; margin: 4px 0 8px; }
+.setupnum { width: 100%; min-width: 0; font-size: 24px; font-weight: 800; padding: 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); min-height: var(--tap); }
 .savedok { background: var(--green); color: #fff; font-size: 19px; font-weight: 800; padding: 12px 14px; border-radius: 12px; margin: 8px 0; }
 .dhint.live { font-size: 20px; }
 

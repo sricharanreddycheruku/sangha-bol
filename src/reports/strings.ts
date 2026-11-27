@@ -72,6 +72,10 @@ const S = {
   tGuessLbl: ['రెండో అంచనా', 'दूसरा अंदाज़ा', 'Second guess'],
   tMedLbl: ['ఒక్కొక్కరికి సెకన్లు', 'सेकंड / सदस्य', 'Sec per member'],
   tShare: ['ఈ లైన్ పంపండి', 'यह लाइन भेजें', 'Share this line'],
+  addMemberPh: ['ఉదా. లక్ష్మి, పద్మ, సీత', 'जैसे: लक्ष्मी, पद्मा, सीता', 'e.g. Lakshmi, Padma, Sita'],
+  addMemberBtn: ['చేర్చండి', 'जोड़ें', 'Add'],
+  removeMember: ['తీసేయండి', 'हटाएँ', 'Remove'],
+  openBalHint: ['పాత పుస్తకాల నిల్వలు ఉంటే ఇక్కడ రాయండి', 'पुराने खाते का शुरुआती बैलेंस यहाँ लिखें', 'Enter opening balances if continuing from paper books'],
 } satisfies Record<string, Row>;
 
 export type RKey = keyof typeof S;

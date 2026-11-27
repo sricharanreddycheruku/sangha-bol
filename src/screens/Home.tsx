@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { expectedFor, owedOf, type Lang, type MeetingView } from '../ledger';
 import { hasCmd, matchName, parseSynonymLines } from '../parser';
 import { t, say, cashLine, quoted, hint } from '../i18n';
 import type { Settings } from '../store';
 import type { Ctx } from '../app/ctx';
-import { Dock } from '../app/ui';
+import { Dock, showAboveDock } from '../app/ui';
 import { useDev, setDev } from '../app/ctx';
 import { listVoices, getVoiceChoice, setVoiceChoice, onVoicesChanged, voicePath, micPath } from '../speech';
 import { VOICE_PATH_TEXT, onCaps } from '../sarvam';
@@ -33,6 +33,11 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   const voices = listVoices(lang);
   // the tips wait behind the ? button so Start meeting stays in view; ?tips opens them
   useEffect(() => { if (new URLSearchParams(location.search).has('tips')) setTips(true); }, []);
+  const helpRef = useRef<HTMLButtonElement>(null);
+  const tipsRef = useRef<HTMLDivElement>(null);
+  const whichRef = useRef<HTMLDivElement>(null);
+  const synMsgRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (which.length > 0) { showAboveDock(whichRef.current); whichRef.current?.focus({ preventScroll: true }); } }, [which]);
   const [miss, setMiss] = useState('');
   const onResult = (alts: string[]) => {
     const a = alts.join(' ');
@@ -56,12 +61,21 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   const loanee = group.members.find((x) => ctx.members[x.id] && owedOf(ctx.members[x.id]) > 0);
   const ph = stepPhrases(lang, loanee ? expectedFor(group, ctx.members[loanee.id]) : undefined, group.members[0]?.name);
   const tryIt = (x: string) => { ctx.stopMic(); ctx.runSim(x); };
+  const toggleTips = () => {
+    const next = !tips;
+    setTips(next);
+    if (next) requestAnimationFrame(() => tipsRef.current?.focus({ preventScroll: true }));
+  };
   return (
     <section className="screen two home">
       <div className="pane">
-        <div className="row langsw">{(['te', 'hi', 'en'] as Lang[]).map((x) => <button key={x} className={'pill' + (x === lang ? ' on' : '')}
-          onClick={() => onLang(x)}>{{ te: 'తెలుగు', hi: 'हिंदी', en: 'English' }[x]}</button>)}
-          <button className="pill help" aria-expanded={tips} aria-label={str('help', lang)} onClick={() => setTips(!tips)}>?</button></div>
+        <div className="row langsw" role="group" aria-label={t('language', lang)}>
+          {(['te', 'hi', 'en'] as Lang[]).map((x) => (
+            <button key={x} className={'pill' + (x === lang ? ' on' : '')} aria-pressed={x === lang}
+              onClick={() => onLang(x)}>{{ te: 'తెలుగు', hi: 'हिंदी', en: 'English' }[x]}</button>
+          ))}
+          <button ref={helpRef} className="pill help" aria-expanded={tips} aria-label={str('help', lang)} onClick={toggleTips}>?</button>
+        </div>
         <h1 className="gname">{group.name}</h1>
         <div className={'chain ' + (chainOk ? 'ok' : 'bad')}>{chainOk ? '🔒 ' + (!covered && ctx.log.some((e) => e.type === 'start') ? str('booksOpenNot', lang) : t('chainOk', lang)) : '⚠ ' + t('banTampered', lang)}
           {ctx.log.length > 0 && ' · ' + (ctx.log.length === 1 ? str('entry1', lang) : str('entries', lang, { n: ctx.log.length }))}</div>
@@ -70,32 +84,36 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
           <ol className="steps4" aria-label={str('stepsTitle', lang)}>{(['stRoll', 'stTurns', 'stLoans', 'stClose'] as const).map((k, i) => <li key={k}><b>{i + 1}</b>{str(k, lang)}</li>)}</ol>
         </div>
         {tips && (
-          <div className="tips" role="note">
+          <div ref={tipsRef} tabIndex={-1} className="tips" role="note">
             <b>💡 {str('tipsTitle', lang)}</b>
             <ol><li>{str('tip1', lang)}</li><li>{str('tip2', lang)}</li><li>{str('tip3', lang)}</li></ol>
-            <button className="mini" onClick={() => setTips(false)}>{str('gotIt', lang)}</button>
+            <button className="mini" onClick={() => { setTips(false); helpRef.current?.focus(); }}>{str('gotIt', lang)}</button>
           </div>
         )}
-        <button className="primary huge" data-start onClick={meeting ? resume : onStart}>▶ {t(meeting ? 'resume' : 'start', lang)}</button>
-        {onPlay && group.sample && !meeting && <button className="mini sample" onClick={onPlay}>▶ {str('demoPlay', lang)}</button>}
+        <button className="primary huge" data-start aria-label={t(meeting ? 'resume' : 'start', lang)} onClick={meeting ? resume : onStart}>
+          <span aria-hidden="true">▶</span> {t(meeting ? 'resume' : 'start', lang)}
+        </button>
+        {onPlay && group.sample && !meeting && (
+          <button className="mini sample" aria-label={str('demoPlay', lang)} onClick={onPlay}><span aria-hidden="true">▶</span> {str('demoPlay', lang)}</button>
+        )}
         {miss && <div className="note warn" role="alert">⚠ {miss}</div>}
         {which.length > 0 && (
-          <div className="card" role="group" aria-label={t('whichOne', lang)}>
+          <div ref={whichRef} tabIndex={-1} className="card" role="group" aria-label={t('whichOne', lang)}>
             <div className="lbl">❓ {t('whichOne', lang)}</div>
             <div className="choice">{which.map((n) => <button key={n} className="secondary" onClick={() => ctx.openPassbook(group.members.find((m) => m.name === n)!.id)}>{n}</button>)}</div>
           </div>
         )}
         <div className="row">
-          <button className="secondary" onClick={() => ctx.go('records')}>📒 {t('records', lang)}</button>
-          <button className="secondary" onClick={() => ctx.go('reports')}>📊 {str('reports', lang)}</button>
+          <button className="secondary" aria-label={t('records', lang)} onClick={() => ctx.go('records')}><span aria-hidden="true">📒</span> {t('records', lang)}</button>
+          <button className="secondary" aria-label={rt('title', lang)} onClick={() => ctx.go('reports')}><span aria-hidden="true">📊</span> {rt('title', lang)}</button>
         </div>
-        {onInstall && <button className="secondary" onClick={onInstall}>⬇ {str('install', lang)}</button>}
-        <button className="secondary" aria-expanded={showSet} onClick={() => setShowSet(!showSet)}>⚙ {t('settings', lang)}</button>
+        {onInstall && <button className="secondary" aria-label={str('install', lang)} onClick={onInstall}><span aria-hidden="true">⬇</span> {str('install', lang)}</button>}
+        <button className="secondary" aria-expanded={showSet} aria-label={t('settings', lang)} onClick={() => setShowSet(!showSet)}><span aria-hidden="true">⚙</span> {t('settings', lang)}</button>
         {showSet && (
           <div className="card settings">
             <div className="vstat" role="status">🎤 {str(micPath() === 'sarvam' ? 'micSarvam' : 'micBrowser', lang)} · 🔊 {VOICE_PATH_TEXT[voicePath(lang)][lang]}</div>
             <h3>👥 {str('groupSet', lang)}</h3>
-            <button className="secondary" onClick={() => ctx.go('setup')}>➕ {t('newGroup', lang)}</button>
+            <button className="secondary" aria-label={t('newGroup', lang)} onClick={() => ctx.go('setup')}><span aria-hidden="true">➕</span> {t('newGroup', lang)}</button>
             <SyncPanel lang={lang} />
             <label className="check"><input type="checkbox" checked={ctx.easy} onChange={(e) => ctx.setEasy(e.target.checked)} /> 👁 {str('easyRead', lang)}</label>
             <label className="check"><input type="checkbox" checked={ctx.hands} onChange={(e) => ctx.setHands(e.target.checked)} /> 🎤 {t('handsFree', lang)}</label>
@@ -104,24 +122,27 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
               <select id="vpick" value={voice} onChange={(e) => { const v = e.target.value; setVoice(v); setVoiceChoice(lang, v === 'auto' ? null : v); }}>
                 {voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
               </select>
-              <button className="mini" onClick={() => ctx.speakT({ te: str('voiceHello', 'te'), hi: str('voiceHello', 'hi'), en: str('voiceHello', 'en') })}>▶ {str('voiceTest', lang)}</button>
+              <button className="mini" aria-label={str('voiceTest', lang)} onClick={() => ctx.speakT({ te: str('voiceHello', 'te'), hi: str('voiceHello', 'hi'), en: str('voiceHello', 'en') })}>
+                <span aria-hidden="true">▶</span> {str('voiceTest', lang)}
+              </button>
             </div>
             {voices.length < 2 && <div className="note">{str('voiceNone', lang)}</div>}
-            <label>{t('synonyms', lang)}</label>
-            <textarea rows={4} value={syn} onChange={(e) => setSyn(e.target.value)} placeholder={'podhupu = savings\nvaddi = interest'} />
+            <label htmlFor="syntxt">{t('synonyms', lang)}</label>
+            <textarea id="syntxt" rows={4} value={syn} onChange={(e) => setSyn(e.target.value)} placeholder={'podhupu = savings\nvaddi = interest'} />
             <button className="mini" onClick={() => {
               onSettings({ synonyms: syn });
               // a line whose right side is not a known meaning gives no rule: say which ones
               const bad = syn.split('\n').filter((x) => x.trim() && !parseSynonymLines(x).length);
               setSynMsg(bad.length ? str('synBad', lang) + ' ' + bad.join(', ') : str('synSaved', lang));
+              requestAnimationFrame(() => synMsgRef.current?.focus({ preventScroll: true }));
             }}>{t('save', lang)}</button>
-            {synMsg && <div className="note" role="status">{synMsg}</div>}
+            {synMsg && <div ref={synMsgRef} tabIndex={-1} className="note" role="status">{synMsg}</div>}
             <h3>🧪 {str('demoHelp', lang)}</h3>
             <label className="check"><input type="checkbox" checked={dev} onChange={(e) => setDev(e.target.checked)} /> {str('devTools', lang)}</label>
             <div className="row wrap">
-              {onPlay && <button className="mini" onClick={onPlay}>▶ {str('demoPlay', lang)}</button>}
-              <button className="mini" onClick={() => ctx.go('speechtest')}>🎙 {str('speechTest', lang)}</button>
-              <button className="mini" onClick={() => ctx.go('about')}>ℹ {str('about', lang)}</button>
+              {onPlay && <button className="mini" aria-label={str('demoPlay', lang)} onClick={onPlay}><span aria-hidden="true">▶</span> {str('demoPlay', lang)}</button>}
+              <button className="mini" aria-label={str('speechTest', lang)} onClick={() => ctx.go('speechtest')}><span aria-hidden="true">🎙</span> {str('speechTest', lang)}</button>
+              <button className="mini" aria-label={str('about', lang)} onClick={() => ctx.go('about')}><span aria-hidden="true">ℹ</span> {str('about', lang)}</button>
             </div>
             {dev && (group.sample ? (
               <div className="row wrap">
@@ -129,7 +150,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
                 <button className="mini" onClick={async () => { await onReset(); setDemoMsg(''); }}>{t('resetSample', lang)}</button>
               </div>
             ) : <div className="note">{str('demoSampleOnly', lang)}</div>)}
-            {demoMsg && <div className="note">{demoMsg}</div>}
+            {demoMsg && <div className="note" role="status">{demoMsg}</div>}
           </div>
         )}
       </div>
