@@ -70,7 +70,7 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .banner.compact { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 6px 4px 12px; font-size: 14px; line-height: 1.3; }
 .banner.compact > span { flex: 1 1 0; min-width: 0; order: 0; }
 .banner.compact .mini.x { order: 1; margin-left: auto; min-height: var(--tap); min-width: var(--tap); padding: 0; background: transparent; color: var(--amber); font-size: 18px; }
-.banner.compact .row { order: 2; flex-basis: 100%; margin: 0; }
+.banner.compact .row { order: 2; flex-basis: 100%; margin: 0; flex-wrap: wrap; }
 .banner.compact .row .mini { flex: 0 0 auto; white-space: nowrap; min-height: var(--tap); padding: 6px 10px; font-size: 14px; }
 .banner.quiet { color: var(--muted); font-weight: 600; padding: 4px 6px 4px 12px; }
 .banner.quiet > span { flex: 0 0 auto; }
@@ -334,6 +334,9 @@ label.check input { width: 24px; height: 24px; flex: none; }
   .topstick, .now, .navrow, .sampleban, .banner, .dock, .sim, .innav, .pbnav, .noprint { display: none !important; }
   .app, main { max-width: none; padding: 0; margin: 0; }
   .app:has(.dock) main { padding-bottom: 0; }
+  .rp-scroll { overflow: visible !important; }
+  .pbtable th, .pbtable td { white-space: normal; font-size: 10pt; padding: 4px 3px; }
+  .pbtable code { font-size: 9.5pt; }
 }
 .duecard { margin: 10px 0; background: var(--green2); border-color: var(--green); }
 .duegrid { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 17px; margin: 4px 0; }
@@ -421,14 +424,16 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .dhint.live { font-size: 20px; }
 
 /* easy-read mode: bigger text, high contrast, thick outlines */
-.easy { --bg: #fff; --ink: #000; --muted: #222; --line: #000; --line2: #000; --green: #0b3d0e; --green2: #fff; --amber: #5a3a00; --amber2: #fff; --red: #8b0000; --red2: #fff; --violet2: #fff; }
+.easy { --bg: #fff; --ink: #000; --muted: #222; --line: #000; --line2: #000; --green: #0b3d0e; --green2: #fff; --amber: #5a3a00; --amber2: #fff; --red: #8b0000; --red2: #fff; --violet2: #fff; overflow-x: clip; }
 .easy main { zoom: 1.15; }
+@media (max-width: 479px) { .easy main { zoom: 1.04; } }
 .easy .chip, .easy .card, .easy .who, .easy .listrow, .easy .pill, .easy .secondary, .easy .nchip, .easy .mrow { border-width: 3px; }
 .easy .chip.short { border-style: dashed; }
 .easy .chip.red, .easy .nchip.absent { border-style: double; border-width: 6px; }
 .easy .cs, .easy .tag, .easy .strip { font-size: 18px; }
 .easy .readback { background: #000; font-size: 22px; }
 .easy .flags, .easy .note, .easy .banner.amber { border: 3px solid #000; color: #000; }
+.easy .note.bad { border: 4px double var(--red); color: var(--red); }
 .easy .mini { background: #fff; border: 2px solid #000; color: #000; }
 .easy .pbar { background: #ddd; border: 2px solid #000; }
 .easy .tag.tg-heard, .easy .tag.tg-typed { background: #000; border-color: #000; }
@@ -443,4 +448,4 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .bar .syncchip { position: relative; top: auto; left: auto; transform: none; flex: 0 0 auto; white-space: nowrap; padding: 2px 6px; }
 .bar .syncchip div { position: absolute; top: 100%; right: 0; width: 220px; white-space: normal; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
 @media (max-width: 419px) { .bar .syncchip .sct { display: none; } }
-.synclink { width: 100%; font-size: 0.85rem; }
+.synclink { width: 100%; font-size: 0.9rem; min-height: var(--tap); padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); }
