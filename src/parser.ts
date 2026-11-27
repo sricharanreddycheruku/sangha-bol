@@ -67,19 +67,19 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'mult', key: '100', words: ['వంద', 'వందా', 'vanda', 'నూరు', 'నూట', 'నూటి', 'nooru', 'noota', 'nooti', 'sau', 'सौ', 'హండ్రెడ్', 'హండ్రేడ్', 'hundred', 'hundreds'] },
   { kind: 'mult', key: '1000', words: ['వెయ్యి', 'veyyi', 'వేలు', 'velu', 'వేల', 'వేయి', 'vela', 'veyi', 'hazaar', 'hazar', 'hajaar', 'हज़ार', 'हजार', 'థౌజండ్', 'థౌసండ్', 'thousand'] },
   { kind: 'mult', key: '100000', words: ['లక్ష', 'లక్షా', 'laksha', 'lakh', 'lakhs', 'लाख'] },
-  { kind: 'field', key: 'savings', words: ['పొదుపు', 'podupu', 'bachat', 'बचत', 'savings', 'saving', 'సేవింగ్స్', 'సేవింగ్', 'పోదుపు', 'podhupu'] },
-  { kind: 'field', key: 'instalment', words: ['వాయిదా', 'vaayida', 'vayida', 'vaidha', 'vaida', 'vayidha', 'vaayidha', 'కిస్తీ', 'kisthi', 'kisht', 'किस्त', 'emi', 'ఈఎంఐ', 'ఇ ఎం ఐ', 'instalment', 'installment', 'ఇన్స్టాల్మెంట్', 'kist', 'kishtu',
+  { kind: 'field', key: 'savings', words: ['పొదుపు', 'podupu', 'bachat', 'बचत', 'savings', 'saving', 'సేవింగ్స్', 'సేవింగ్', 'పోదుపు', 'podhupu', 'పొదుప', 'పొదుపా', 'podupa', 'పొత్తు', 'pottu'] },
+  { kind: 'field', key: 'instalment', words: ['వాయిదా', 'vaayida', 'vayida', 'vaidha', 'vaida', 'vayidha', 'vaayidha', 'మాయదా', 'మాయిదా', 'మాయిద', 'మాయిడ', 'mayada', 'maayada', 'mayida', 'maayida', 'కిస్తీ', 'kisthi', 'kisht', 'किस्त', 'emi', 'ఈఎంఐ', 'ఇ ఎం ఐ', 'instalment', 'installment', 'ఇన్స్టాల్మెంట్', 'kist', 'kishtu', 'కంతు', 'kantu', 'kanthu',
     // "loan repayment 500" is the instalment, not a field of its own
     'loan repayment', 'loan repay', 'loan payment', 'loan instalment', 'loan installment', 'loan emi', 'loan kist', 'loan vayida', 'loan vaayida', 'repayment', 'repay',
     'appu vayida', 'appu vaayida', 'appu kisthi', 'అప్పు వాయిదా', 'అప్పు కిస్తీ', 'లోన్ వాయిదా', 'లోన్ కిస్తీ', 'లోన్ రీపేమెంట్', 'రీపేమెంట్', 'అప్పు చెల్లింపు', 'అప్పు చెల్లింపు',
     'लोन किस्त', 'लोन की किस्त', 'कर्ज़ किस्त', 'कर्ज की किस्त', 'कर्ज़ की किस्त', 'कर्ज़ वापसी', 'लोन वापसी', 'loan ki kist', 'karz ki kist', 'loan wapasi'] },
-  { kind: 'field', key: 'interest', words: ['వడ్డీ', 'వడ్డి', 'vaddi', 'byaaj', 'byaj', 'ब्याज', 'interest'] },
+  { kind: 'field', key: 'interest', words: ['వడ్డీ', 'వడ్డి', 'vaddi', 'బడ్డీ', 'బడ్డి', 'baddi', 'baddee', 'byaaj', 'byaj', 'ब्याज', 'interest'] },
   { kind: 'field', key: 'loan', words: ['అప్పు', 'appu', 'karz', 'karza', 'कर्ज़', 'कर्ज', 'loan', 'లోన్', 'రుణం', 'runam'] },
   { kind: 'field', key: 'fine', words: ['జరిమానా', 'jarimana', 'jurmana', 'जुर्माना', 'fine', 'పెనాల్టీ', 'penalty'] },
-  { kind: 'cmd', key: 'yes', words: ['సరే', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా'] },
+  { kind: 'cmd', key: 'yes', words: ['సరే', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా', 'all as due', 'as due'] },
   { kind: 'cmd', key: 'no', words: ['కాదు', 'కాదండి', 'kaadu', 'kadu', 'kaadandi', 'nahi', 'nahin', 'नहीं', 'नही', 'galat', 'गलत', 'no'] },
   { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'హాజరు', 'హాజరున్నాను', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
-  { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'raale', 'raaledu', 'raledu', 'raaledandi', 'raledandi', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
+  { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'aayi nahi', 'aaya nahi', 'aaye nahi', 'आई नहीं', 'आया नहीं', 'आए नहीं', 'आयी नहीं', 'raale', 'raaledu', 'raledu', 'raaledandi', 'raledandi', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
   { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'inkosari cheppandi', 'ఇంకోసారి చెప్పండి', 'फिर से', 'phir se bolo', 'say that again', 'once again', 'once more', 'say again', 'repeat'] },
   { kind: 'cmd', key: 'next', words: ['తర్వాతి', 'tarvati', 'tarvaati', 'తర్వాత', 'తరువాత', 'tarvata', 'taruvata', 'తరువాతి', 'agla', 'अगला', 'నెక్స్ట్', 'next'] },
   { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'aagandi', 'ఆగండి', 'hold on', 'wait', 'pause', 'stop'] },
@@ -94,13 +94,13 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'cmd', key: 'months', words: ['nelalu', 'నెలలు', 'masalu', 'మాసాలు', 'nelala', 'నెలల', 'nela', 'నెల', 'months', 'month', 'mahine', 'महीने'] },
   { kind: 'cmd', key: 'want', words: ['kavali', 'కావాలి', 'కావలి', 'kaavali', 'chahiye', 'चाहिए', 'want', 'need'] },
   { kind: 'cmd', key: 'for', words: ['kosam', 'కోసం', 'liye', 'लिए', 'for'] },
-  { kind: 'cmd', key: 'rupee', words: ['rupaayi', 'rupayi', 'రూపాయి', 'rupayala', 'రూపాయల', 'rupee', 'rupees', 'rupaye', 'रुपये', 'రూపాయలు', 'rupayalu', 'rupaayalu'] },
-  { kind: 'cmd', key: 'percent', words: ['శాతం', 'shaatam', 'shatam', 'percent', 'per cent', 'प्रतिशत', 'pratishat'] },
+  { kind: 'cmd', key: 'rupee', words: ['rupaayi', 'rupayi', 'రూపాయి', 'rupayala', 'రూపాయల', 'rupee', 'rupees', 'rupaye', 'रुपये', 'రూపాయలు', 'rupayalu', 'rupaayalu', 'rupaya', 'रुपया', 'रुपए', 'rupaiya', 'rupya'] },
+  { kind: 'cmd', key: 'percent', words: ['శాతం', 'shaatam', 'shatam', 'percent', 'per cent', 'प्रतिशत', 'pratishat', 'parsent', 'persent', 'పర్సెంట్', 'परसेंट', 'pratishatam'] },
   { kind: 'cmd', key: 'year', words: ['సంవత్సరం', 'సంవత్సరాలు', 'ఏడాది', 'ఏళ్ళు', 'ఏళ్లు', 'samvatsaram', 'edaadi', 'year', 'years', 'saal', 'साल', 'वर्ष'] },
 ];
 
 export const PURPOSES: Record<string, string> = {
-  mekala: 'goats', మేకల: 'goats', mekalu: 'goats', బకరీ: 'goats', bakri: 'goats', बकरी: 'goats', goats: 'goats',
+  mekala: 'goats', మేకల: 'goats', mekalu: 'goats', బకరీ: 'goats', bakri: 'goats', बकरी: 'goats', goats: 'goats', goat: 'goats',
   gedelu: 'buffalo', గేదెలు: 'buffalo', గేదెల: 'buffalo', gedela: 'buffalo', బర్రెలు: 'buffalo', బర్రెల: 'buffalo', burrelu: 'buffalo', burrela: 'buffalo', bhains: 'buffalo', buffalo: 'buffalo', buffaloes: 'buffalo',
   గేదె: 'buffalo', gede: 'buffalo', బర్రె: 'buffalo', burre: 'buffalo', school: 'education', ఆవు: 'cow', avu: 'cow',
   chaduvu: 'education', చదువు: 'education', padhai: 'education', education: 'education', studies: 'education',
@@ -259,10 +259,16 @@ function lex(): Lex {
 const SUFFIXES = ['ల', 'లు', 'కి', 'కు', 'ని', 'ను', 'la', 'lu', 'ki', 'ku', 'ni', 'nu'];
 
 /** Look up one token: exact, then suffix-stripped, then closest romanised match. */
+// "ఆమె వాయిదా 800 కట్టింది": who paid and the verb for paying are not commands ("కట్టింది" sounds near "కాదండి")
+const PAY_WORDS = new Set(['ఆమె', 'ame', 'aame', 'కట్టింది', 'కట్టారు', 'కట్టాను', 'కట్టిన', 'కట్టు', 'కట్టండి', 'kattindi', 'kattaru', 'kattanu', 'kattandi',
+  'ఇచ్చింది', 'ఇచ్చారు', 'ఇచ్చాను', 'ichindi', 'icchindi', 'ichharu', 'icharu', 'ichanu', 'చెల్లించింది', 'చెల్లించారు', 'chellinchindi', 'chellincharu',
+  'दिया', 'दिए', 'दी', 'diya', 'diye', 'jama', 'जमा', 'paid', 'gave', 'pays']);
+
 export function lookup(tok: string): Syn | null {
   const L = lex();
   const hit = L.single.get(tok);
   if (hit) return hit;
+  if (PAY_WORDS.has(tok)) return null;
   for (const s of SUFFIXES) {
     if (tok.length > s.length + 2 && tok.endsWith(s)) {
       const h = L.single.get(tok.slice(0, -s.length));
@@ -283,7 +289,8 @@ export function lookup(tok: string): Syn | null {
     if (d < bestD || (d === bestD && best && isAmount(best) && !isAmount(syn))) { bestD = d; best = syn; }
   }
   // short words only match on sound, longer ones may differ by one or two letters
-  const limit = lat.length >= 7 ? 2 : lat.length >= 5 ? 1 : 0;
+  let limit = lat.length >= 7 ? 2 : lat.length >= 5 ? 1 : 0;
+  if (best && best.kind === 'cmd' && (best.key === 'no' || best.key === 'yes')) limit = Math.min(limit, 1);
   return bestD <= limit ? best : null;
 }
 
@@ -328,6 +335,8 @@ export type Tok =
   | { t: 'num'; v: number } | { t: 'mult'; v: number } | { t: 'field'; f: Field }
   | { t: 'cmd'; c: Cmd } | { t: 'sep' } | { t: 'word'; w: string };
 
+const CUT_HUNDRED = new Set(['వన', 'వం', 'వంద్', 'వండి', 'వంత', 'vana', 'vam', 'vandi', 'vanta']);
+
 export function tokenize(text: string): Tok[] {
   // "she is not here", "did not come" mean absent; "present" or "here" alone must not survive them
   const words = normalise(text).replace(/(?:\bnot|\bnt|n t) (?:here|present|come|came|coming)\b/g, 'absent')
@@ -361,6 +370,8 @@ export function tokenize(text: string): Tok[] {
     if (/^\d+(?:\.\d+)?$/.test(w)) { out.push({ t: 'num', v: Number(w) }); continue; }
     // "paise" is close to "pause" by sound, so keep it as a word for the amount guard
     if (PAISE.has(w)) { out.push({ t: 'word', w }); continue; }
+    // "పొదుపు వన", "సేవింగ్స్ వం ది", "సేవింగ్స్ వండి": "vanda" cut short, taken as 100 only right after a money word
+    if (CUT_HUNDRED.has(w) && last?.t === 'field') { out.push({ t: 'mult', v: 100 }); if (['ది', 'di', 'da', 'ద'].includes(words[i + 1])) i++; continue; }
     const syn = lookup(w);
     if (syn) { out.push(toTok(syn)); continue; }
     // "వెయ్యిన్నర" = one and a half thousand, "పదకొండున్నర" = 11.5
@@ -370,7 +381,8 @@ export function tokenize(text: string): Tok[] {
     const parts = splitNumbers(w);
     if (parts) out.push(...parts.map(toTok)); else out.push({ t: 'word', w });
   }
-  return out;
+  // "not 100, 200": a "not" right before an amount says that amount is wrong
+  return out.map((k, i) => (k.t === 'word' && k.w === 'not' && (out[i + 1]?.t === 'num' || out[i + 1]?.t === 'mult') ? { t: 'cmd', c: 'no' } : k));
 }
 
 function toTok(s: Syn): Tok {
@@ -424,7 +436,10 @@ export interface Parsed {
   loose: number[];
   cmds: Cmd[];
   words: string[];
-  /** Why the amounts cannot be trusted: 'negative', 'paise', or 'unresolved' (a money word with no amount). Ask again when set. */
+  /**
+   * Why the amounts cannot be trusted: 'negative', 'paise', 'fraction' (not whole rupees), 'unresolved' (a money word
+   * with no amount) or 'unclear' (a small number before a word not understood). Ask again when set.
+   */
   doubt: string[];
 }
 
@@ -456,14 +471,17 @@ function guardAmounts(toks: Tok[]): { toks: Tok[]; doubt: string[] } {
 }
 
 /**
- * "100 savings 1000 instalment": when the utterance opens with a number, each
- * number belongs to the money word after it. Put the word first so the rest of
- * the parser sees "savings 100 instalment 1000".
+ * "100 savings 1000 instalment", "she paid 100 savings": when the first amount
+ * comes before any money word, each number belongs to the money word after it.
+ * Put the word first so the rest of the parser sees "savings 100 instalment 1000".
  */
 function fieldFirst(toks: Tok[]): Tok[] {
-  const first = toks.find((k) => k.t !== 'sep');
+  const first = toks.find((k) => k.t !== 'sep' && k.t !== 'word');
   if (!first || (first.t !== 'num' && first.t !== 'mult')) return toks;
   if (!toks.some((k) => k.t === 'field') || toks.some((k) => k.t === 'cmd' && k.c === 'no')) return toks;
+  // "100 వాయిదా 500 వడ్డీ 50": an amount after the last money word means the words come first after all
+  const lastField = toks.map((k) => k.t).lastIndexOf('field');
+  if (toks.slice(lastField + 1).some((k) => k.t === 'num' || k.t === 'mult')) return toks;
   const out: Tok[] = [];
   let buf: Tok[] = [];
   for (const k of toks) {
@@ -480,6 +498,13 @@ function fieldFirst(toks: Tok[]): Tok[] {
  * unless exactly one field was asked for.
  */
 export function parseUtterance(text: string, asked?: Field): Parsed {
+  // "vaddi nootiki okka rupayi" names a rate: the interest heard is that number, and the read-back asks about it
+  const sr = splitRate(text);
+  if (sr.marked && sr.rate !== null) {
+    const p = parseUtterance(sr.rest, asked);
+    if (p.fields.interest === undefined) p.fields.interest = Math.round(sr.rate * 10000) / 100;
+    return p;
+  }
   const g = guardAmounts(tokenize(text));
   const toks = fieldFirst(g.toks);
   const res: Parsed = { fields: {}, corrections: [], loose: [], cmds: [], words: [], doubt: g.doubt };
@@ -487,13 +512,27 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
   let run: Tok[] = [];
   let pendingWrong: { v: number; f: Field | null } | null = null;
   let lastNum: { v: number; f: Field | null } | null = null;
+  // "not 100, 200": a no before the first amount; that amount is wrong only if a second one follows
+  let preNo = false, anyNum = false, preWrong = false;
+  // a small number right before a word not understood ("4 వన్నెలు" for "4 వందలు") may be a misheard hundred
+  let smallThenWord = false;
 
   const flush = () => {
     if (!run.length) return;
     const v = sumNumber(run);
     run = [];
+    // "किस्त 852.50": the recognizer ran two amounts into one; a rupee amount is always whole
+    if (!Number.isInteger(v)) { res.doubt.push('fraction'); lastNum = null; field = null; return; }
     lastNum = { v, f: field };
+    anyNum = true;
+    if (preNo && !pendingWrong) {
+      pendingWrong = { v, f: field };
+      preNo = false; preWrong = true; lastNum = null; field = null;
+      res.cmds = res.cmds.filter((c) => c !== 'no');
+      return;
+    }
     if (pendingWrong) {
+      preWrong = false;
       const wrong = pendingWrong.v;
       const named = (Object.keys(res.fields) as Field[]).find((k) => res.fields[k] === wrong);
       res.corrections.push({ from: wrong, to: v, field: pendingWrong.f ?? named ?? field ?? undefined });
@@ -508,7 +547,10 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
 
   for (const k of toks) {
     if (k.t === 'num' || k.t === 'mult') { run.push(k); continue; }
+    const after = run.length > 0;
     flush();
+    const ln0 = lastNum as { v: number } | null;
+    if (after && k.t === 'word' && ln0 && ln0.v < 10) smallThenWord = true;
     if (k.t === 'field') {
       if (field) res.doubt.push('unresolved');
       field = k.f;
@@ -520,19 +562,37 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
         else res.loose = res.loose.filter((x) => x !== ln.v);
         pendingWrong = ln;
         lastNum = null;
-      } else res.cmds.push(k.c);
+      } else {
+        if (k.c === 'no' && !anyNum) preNo = true;
+        res.cmds.push(k.c);
+      }
     } else if (k.t === 'word') res.words.push(k.w);
   }
   flush();
   if (field && !res.doubt.includes('unresolved')) res.doubt.push('unresolved');
+  if (pendingWrong && preWrong) {
+    // "no, 200": only one amount, so it is the new one
+    const pw: { v: number; f: Field | null } = pendingWrong;
+    if (pw.f) res.fields[pw.f] = pw.v; else res.loose.push(pw.v);
+  }
   if (pendingWrong) res.cmds.push('no');
 
   // one loose number and a field was asked for: the number belongs to that field
-  if (asked && res.loose.length === 1 && Object.keys(res.fields).length === 0) {
+  if (asked && res.loose.length === 1 && Object.keys(res.fields).length === 0 && smallThenWord) res.doubt.push('unclear');
+  else if (asked && res.loose.length === 1 && Object.keys(res.fields).length === 0) {
     res.fields[asked] = res.loose[0];
     res.loose = [];
   }
   return res;
+}
+
+/**
+ * "కాదు, 400" said to the read-back: when the member gave one field, the lone amount replaces that field
+ * instead of asking which field it is for.
+ */
+export function correctAtConfirm(p: Parsed, field?: Field): Parsed {
+  if (!field || !p.cmds.includes('no') || p.loose.length !== 1 || Object.keys(p.fields).length || p.corrections.length) return p;
+  return { ...p, fields: { [field]: p.loose[0] }, loose: [], cmds: p.cmds.filter((c) => c !== 'no') };
 }
 
 /** True if the text contains this command (any language, script or close variant). */
@@ -573,13 +633,17 @@ function amountsClash(a: Parsed, b: Parsed): boolean {
   return !!a.loose.length && !!b.loose.length && JSON.stringify(a.loose) !== JSON.stringify(b.loose);
 }
 
-const PARTICLES = new Set(['के', 'का', 'की', 'को', 'ke', 'ka', 'ki', 'ko', 'a', 'the']);
+// filler that is never a purpose: "a loan of 5000 for a goat"
+const PARTICLES = new Set(['के', 'का', 'की', 'को', 'ke', 'ka', 'ki', 'ko', 'a', 'an', 'the', 'of', 'for', 'loan', 'rupees', 'rupee']);
 
 /**
  * Loan request: "naaku padi vela appu kavali, mekala kosam" -> 10000, goats.
  * A number that comes right before "months" is the term, not the amount.
  */
-export function parseLoanRequest(text: string): { amount: number | null; purpose: string; months?: number } {
+export function parseLoanRequest(text: string): { amount: number | null; purpose: string; months?: number; rate?: number } {
+  // the rate is taken out first, so "vaddi okka rupayi" is never the amount or the term
+  const sr = splitRate(text);
+  text = sr.rest;
   const toks = tokenize(text);
   const norm = normalise(text).split(' ');
   let amount: number | null = null, months: number | undefined;
@@ -614,24 +678,40 @@ export function parseLoanRequest(text: string): { amount: number | null; purpose
   if (!purpose && idx > 0) {
     // not a known purpose: keep the word as said, but not a particle such as "ke"
     const w = [toks[idx - 1], toks[idx - 2]].find((k) => k && k.t === 'word' && !PARTICLES.has(k.w));
-    purpose = w && w.t === 'word' ? w.w : '';
+    const before = w && w.t === 'word' ? w.w : '';
     // "I need 10000 for repairs": the purpose follows "for"
-    if (!purpose) {
-      const after: string[] = [];
-      for (const k of toks.slice(idx + 1, idx + 4)) {
-        if (k.t !== 'word') break;
-        if (!PARTICLES.has(k.w)) after.push(k.w);
-      }
-      purpose = after.join(' ');
+    const words: string[] = [];
+    for (const k of toks.slice(idx + 1, idx + 4)) {
+      if (k.t !== 'word') break;
+      if (!PARTICLES.has(k.w)) words.push(k.w);
     }
+    const after = words.join(' ');
+    // English puts it after "for", Telugu and Hindi before "kosam" and "liye"
+    purpose = /(?:^| )for(?= |$)/.test(normalise(text)) ? after || before : before || after;
   }
   // "for a year" with no number in front of it
   if (months === undefined && toks.some((k) => k.t === 'cmd' && k.c === 'year')) months = 12;
-  return months === undefined ? { amount, purpose } : { amount, purpose, months };
+  const out: { amount: number | null; purpose: string; months?: number; rate?: number } = months === undefined ? { amount, purpose } : { amount, purpose, months };
+  if (sr.rate !== null) out.rate = sr.rate;
+  return out;
+}
+
+/**
+ * A loan being asked for, not a payment: "Saraswathi wants a loan of 10000", "appu kavali",
+ * "5000 for school fees 5 months". A bare "appu 500" is not one: it may be the instalment.
+ */
+export function isLoanRequest(text: string): boolean {
+  const toks = tokenize(text);
+  const loanWord = toks.some((k) => k.t === 'field' && k.f === 'loan');
+  const want = toks.some((k) => k.t === 'cmd' && k.c === 'want') || /\b(wants|needs)\b/i.test(text);
+  const req = parseLoanRequest(text);
+  const term = req.months !== undefined;
+  return (loanWord && (want || term || !!req.purpose)) || (term && !!req.purpose && !!req.amount);
 }
 
 /** Answer to "enni nelalu?": "padi nelalu" -> 10; "oka samvatsaram" and "edaadi" -> 12. */
 export function parseMonths(text: string): number | null {
+  text = splitRate(text).rest;
   const toks = tokenize(text);
   const years = toks.some((k) => k.t === 'cmd' && k.c === 'year');
   const n = parseNumber(text);
@@ -639,12 +719,83 @@ export function parseMonths(text: string): number | null {
   return (n ?? 1) * 12;
 }
 
+// "nootiki", "vandaku", "sau pe": per hundred, so the number after it is a rate, not an amount
+const PER_HUNDRED = new Set(['nootiki', 'nutiki', 'nuthiki', 'నూటికి', 'nootiki', 'vandaki', 'vandaku', 'vandhaki', 'వందకి', 'వందకు', 'saikda', 'saikra', 'सैकड़ा', 'सैकडा', 'sekda']);
+// words that sit inside a rate phrase without changing it
+const RATE_FILL = new Set(['ki', 'ku', 'pe', 'par', 'per', 'पे', 'पर', 'ka', 'ke', 'की', 'का', 'के', 'a', 'an', 'every', 'on', 'కి', 'కు', 'chopuna', 'choppuna', 'చొప్పున',
+  'nelaki', 'neleki', 'nelaku', 'నెలకి', 'నెలకు', 'mahina', 'mahine', 'महीना', 'month', 'monthly', 'har', 'हर', 'andi', 'అండి', 'amma', 'అమ్మా', 'aa', 'ante', 'అంటే']);
+const QUARTER = new Set(['pavala', 'paavala', 'pavla', 'పావలా', 'పావల']);
+
+/**
+ * The monthly rate named in a sentence and the sentence without it: "Padma ki 10000 appu, vaddi okka rupayi, 10 nelalu"
+ * gives 0.01 and "Padma ki 10000 appu , , 10 nelalu". A rate needs "vaddi", "percent" or "per hundred" next to it;
+ * "okka rupayi vaddi", "nootiki rendu rupayalu", "1.5 percent", "rupayi pavala vaddi" (1.25) all count. Over 5% a month is
+ * not taken as a rate. `marked` is true when "percent" or "nootiki", "sau pe" was said, so the number is surely a rate.
+ */
+export function splitRate(text: string): { rate: number | null; rest: string; marked: boolean } {
+  const words = normalise(text).split(' ').filter(Boolean);
+  type Seg = { k: 'num' | 'int' | 'pct' | 'ph' | 'rs' | 'fill' | 'other'; from: number; to: number; v?: number; toks?: Tok[]; hundred?: boolean; soft?: boolean };
+  const segs: Seg[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    let k: Seg['k'] = 'other', toks: Tok[] | undefined;
+    if (PER_HUNDRED.has(w)) k = 'ph';
+    else if (QUARTER.has(w)) { k = 'num'; toks = [{ t: 'num', v: 0.25 }]; }
+    else if (w !== ',') {
+      const t = tokenize(w);
+      if (t.length && t.every((x) => x.t === 'num' || x.t === 'mult')) { k = 'num'; toks = t; }
+      else if (t.length === 1 && t[0].t === 'field' && t[0].f === 'interest') k = 'int';
+      else if (t.length === 1 && t[0].t === 'cmd' && t[0].c === 'percent') k = 'pct';
+      else if (t.length === 1 && t[0].t === 'cmd' && t[0].c === 'rupee') k = 'rs';
+      else if (RATE_FILL.has(w)) k = 'fill';
+    }
+    const last = segs[segs.length - 1];
+    if (k === 'num' && last?.k === 'num' && last.to === i) { last.to = i + 1; last.toks!.push(...toks!); continue; }
+    segs.push({ k, from: i, to: i + 1, toks });
+  }
+  for (const s of segs) {
+    if (s.k !== 'num') continue;
+    let t = s.toks!;
+    // "noota okka rupayi" after vaddi: one rupee per hundred, not 101
+    if (t.length > 1 && t[0].t === 'mult' && t[0].v === 100) { t = t.slice(1); s.hundred = true; }
+    s.v = sumNumber([...t]);
+    // "sau pe", "100 ki": a hundred on its own is the "per hundred", never the rate
+    if (s.v === 100) { s.k = 'ph'; s.soft = true; }
+  }
+  const none = { rate: null, rest: text, marked: false };
+  const a = segs.findIndex((s) => s.k === 'int' || s.k === 'pct' || (s.k === 'ph' && !s.soft));
+  if (a < 0) return none;
+  const inSpan = (s: Seg) => s.k !== 'other';
+  let lo = a, hi = a, num = -1;
+  for (let j = a; j < segs.length && inSpan(segs[j]); j++) {
+    if (segs[j].k === 'num') { if (num >= 0) break; num = j; }
+    hi = j;
+  }
+  if (num < 0) {
+    for (let j = a - 1; j >= 0 && inSpan(segs[j]); j--) {
+      if (segs[j].k === 'num') { if (num >= 0) break; num = j; }
+      lo = j;
+    }
+  }
+  // the filler at the edges belongs to the rest of the sentence
+  while (lo < hi && segs[lo].k === 'fill') lo++;
+  while (hi > lo && segs[hi].k === 'fill') hi--;
+  const span = segs.slice(lo, hi + 1);
+  const rs = span.findIndex((s) => s.k === 'rs');
+  if (num < 0 && rs < 0) return none;
+  let v = num < 0 ? 1 : segs[num].v!;
+  // "rupayi pavala", "rupayi ara": a part of a rupee said after "rupayi" is on top of one rupee
+  if (num >= 0 && v < 1 && rs >= 0 && lo + rs < num) v += 1;
+  if (!(v > 0 && v <= 5)) return none;
+  // "noota rendu rupayalu" can be 102 rupees of interest, so only these words make it surely a rate
+  const marked = span.some((s) => s.k === 'pct' || (s.k === 'ph' && (!s.soft || span.some((f) => f.k === 'fill'))));
+  const rest = [...words.slice(0, segs[lo].from), ',', ...words.slice(segs[hi].to)].join(' ').replace(/^ ?, ?| ?, ?$/g, '').trim();
+  return { rate: Math.round(v * 100) / 10000, rest, marked };
+}
+
 /** Monthly rate as a fraction: "rupaayi vaddi" = 1% = 0.01, "rendu rupayala vaddi" = 2%, "1.5 percent" = 0.015. */
 export function parseRate(text: string): number | null {
-  const toks = tokenize(text);
-  if (!toks.some((k) => (k.t === 'cmd' && (k.c === 'rupee' || k.c === 'percent')) || (k.t === 'field' && k.f === 'interest'))) return null;
-  const n = parseNumber(text);
-  return (n ?? 1) / 100;
+  return splitRate(text).rate;
 }
 
 // ---------- member names ----------

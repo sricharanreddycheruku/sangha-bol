@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseAlternative, hasCmd, matchName, parseLoanRequest, parseLoanSentence, parseMonths, setMemberNames, parseNumber, parseRate, parseUtterance } from '../src/parser';
+import { chooseAlternative, correctAtConfirm, hasCmd, matchName, parseLoanRequest, parseLoanSentence, parseMonths, setMemberNames, parseNumber, parseRate, parseUtterance } from '../src/parser';
 
 describe('numbers', () => {
   it('compressed speech', () => {
@@ -399,3 +399,74 @@ describe('loan in one sentence', () => {
     setMemberNames([]);
   });
 });
+
+describe('audio run gaps', () => {
+  it('kantu is the instalment', () => {
+    expect(parseUtterance('కంతు మూడు వందలు పొదుపు వంద').fields).toEqual({ instalment: 300, savings: 100 });
+    expect(parseUtterance('kanthu 700 vaddi 40').fields).toEqual({ instalment: 700, interest: 40 });
+  });
+  it('an amount that is not whole rupees is asked again', () => {
+    const p = parseUtterance('किस्त 640.50 बचत 100');
+    expect(p.fields).toEqual({ savings: 100 });
+    expect(p.doubt).toContain('fraction');
+    expect(parseUtterance('interest 7.5').doubt).toContain('fraction');
+    expect(parseUtterance('పొదుపు ఒకటిన్నర వెయ్యి').fields).toEqual({ savings: 1500 });
+  });
+  it('a small number before a word not understood is asked again', () => {
+    const p = parseUtterance('3 వన్నలు', 'instalment');
+    expect(p.fields).toEqual({});
+    expect(p.doubt).toContain('unclear');
+    expect(parseUtterance('మూడు వందలు', 'instalment').fields).toEqual({ instalment: 300 });
+    expect(parseUtterance('300', 'instalment').fields).toEqual({ instalment: 300 });
+  });
+  it('"came not" in Hindi word order is absent', () => {
+    for (const s of ['वो आया नहीं', 'aayi nahi', 'Rani aaye nahi']) {
+      expect(hasCmd(s, 'absent')).toBe(true);
+      expect(hasCmd(s, 'present')).toBe(false);
+    }
+  });
+  it('"no, 300" at the read-back fixes the one field she gave', () => {
+    for (const s of ['కాదు, మూడు వందలు', 'नहीं, तीन सौ', 'No, 300']) {
+      expect(correctAtConfirm(parseUtterance(s), 'instalment').fields).toEqual({ instalment: 300 });
+    }
+    // without one field to fix, or without the no, nothing changes
+    expect(correctAtConfirm(parseUtterance('No, 300')).loose).toEqual([300]);
+    expect(correctAtConfirm(parseUtterance('300'), 'savings').loose).toEqual([300]);
+    expect(correctAtConfirm(parseUtterance('kaadu'), 'savings').cmds).toEqual(['no']);
+  });
+  it('"not 100, 200" and "no 100, savings 200": the first amount is the wrong one', () => {
+    for (const s of ['not 100, 200', 'not hundred, two hundred', 'no 100, 200']) {
+      const p = parseUtterance(s);
+      expect(p.corrections, s).toEqual([{ from: 100, to: 200 }]);
+      expect(p.loose, s).toEqual([]);
+      expect(p.cmds, s).toEqual([]);
+    }
+    expect(parseUtterance('no 100, savings 200').corrections).toEqual([{ from: 100, to: 200, field: 'savings' }]);
+    // one amount after the no is still the new amount, and "not here" is still absent
+    expect(parseUtterance('no, 200')).toMatchObject({ loose: [200], cmds: ['no'], corrections: [] });
+    expect(parseUtterance('no, savings 200')).toMatchObject({ fields: { savings: 200 }, cmds: ['no'] });
+    expect(hasCmd('not here', 'absent')).toBe(true);
+    expect(hasCmd('not here', 'no')).toBe(false);
+    expect(hasCmd('she did not pay', 'no')).toBe(false);
+  });
+});
+
+describe('number then money word after other words', () => {
+  it('"she paid 100 savings and 1000 instalment" pairs each number with the word after it', () => {
+    expect(parseUtterance('paid 100 savings')).toMatchObject({ fields: { savings: 100 }, loose: [], doubt: [] });
+    expect(parseUtterance('she gave 100 savings')).toMatchObject({ fields: { savings: 100 }, loose: [], doubt: [] });
+    expect(parseUtterance('paid 500 instalment')).toMatchObject({ fields: { instalment: 500 }, loose: [], doubt: [] });
+    expect(parseUtterance('she paid 100 savings and 1000 instalment')).toMatchObject({ fields: { savings: 100, instalment: 1000 }, loose: [], doubt: [] });
+    // the word-first order is unchanged
+    expect(parseUtterance('she paid savings 100 and instalment 1000').fields).toEqual({ savings: 100, instalment: 1000 });
+  });
+});
+
+describe('loan purpose', () => {
+  it('filler words are never a purpose', () => {
+    expect(parseLoanRequest('Saraswathi wants a loan of 5000 for a goat for 10 months')).toEqual({ amount: 5000, purpose: 'goats', months: 10 });
+    expect(parseLoanRequest('a loan of 5000 for repairs').purpose).toBe('repairs');
+    expect(parseLoanRequest('a loan of 5000 for the house').purpose).toBe('house');
+  });
+});
+

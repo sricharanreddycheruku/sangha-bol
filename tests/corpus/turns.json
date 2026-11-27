@@ -1,898 +1,1139 @@
 [
-{
-"l": "te",
-"say": "పొదుపు వంద, వాయిదా వెయ్యి, వడ్డీ డెబ్బై",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "te",
-"say": "పొదుపు వంద వాయిదా వెయ్యి వడ్డీ డెబ్బై",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "te",
-"say": "పొదుపు 100 వాయిదా 1000 వడ్డీ 70",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "te",
-"say": "పొదుపు వంద",
-"fields": {
-"savings": 100
-}
-},
-{
-"l": "te",
-"say": "పొదుపు రెండు వందలు వాయిదా ఐదు వందలు వడ్డీ యాభై",
-"fields": {
-"savings": 200,
-"instalment": 500,
-"interest": 50
-}
-},
-{
-"l": "te",
-"say": "పొదుపు వంద వాయిదా పదివేల",
-"fields": {
-"savings": 100,
-"instalment": 10000
-}
-},
-{
-"l": "te",
-"say": "వాయిదా రెండు వందల యాభై వడ్డీ ముప్పై",
-"fields": {
-"instalment": 250,
-"interest": 30
-}
-},
-{
-"l": "te",
-"say": "పొదుపు నూట యాభై",
-"fields": {
-"savings": 150
-}
-},
-{
-"l": "te",
-"say": "పొదుపు వంద వడ్డీ ఇరవై ఐదు",
-"fields": {
-"savings": 100,
-"interest": 25
-}
-},
-{
-"l": "te",
-"say": "పొదుపు వంద జరిమానా ఇరవై",
-"fields": {
-"savings": 100,
-"fine": 20
-}
-},
-{
-"l": "te",
-"say": "పొదుపు ఐదు వందలు వాయిదా వెయ్యి ఐదు వందలు వడ్డీ నూట ఇరవై",
-"fields": {
-"savings": 500,
-"instalment": 1500,
-"interest": 120
-}
-},
-{
-"l": "te",
-"say": "సేవింగ్స్ వంద, ఈఎంఐ వెయ్యి",
-"fields": {
-"savings": 100,
-"instalment": 1000
-}
-},
-{
-"l": "te",
-"say": "పొదుపు వంద రూపాయలు వాయిదా వెయ్యి రూపాయలు",
-"fields": {
-"savings": 100,
-"instalment": 1000
-}
-},
-{
-"l": "te",
-"say": "పొదుపు ౧౦౦ వాయిదా ౧౦౦౦",
-"fields": {
-"savings": 100,
-"instalment": 1000
-}
-},
-{
-"l": "te",
-"say": "అమ్మా పొదుపు వంద వాయిదా రెండు వందలు వడ్డీ ఇరవై",
-"fields": {
-"savings": 100,
-"instalment": 200,
-"interest": 20
-}
-},
-{
-"l": "te",
-"say": "లక్ష్మి గారు పొదుపు వంద వడ్డీ యాభై",
-"fields": {
-"savings": 100,
-"interest": 50
-}
-},
-{
-"l": "te",
-"say": "ఈ నెల పొదుపు వంద వాయిదా వెయ్యి",
-"fields": {
-"savings": 100,
-"instalment": 1000
-}
-},
-{
-"l": "te",
-"say": "పొదుపు వంద వాయిదా లేదు వడ్డీ ఇరవై",
-"fields": {
-"savings": 100,
-"interest": 20
-}
-},
-{
-"l": "te",
-"say": "వడ్డీ ఎనభై",
-"fields": {
-"interest": 80
-}
-},
-{
-"l": "te",
-"say": "వాయిదా పదిహేను వందలు వడ్డీ డెబ్భై",
-"fields": {
-"instalment": 1500,
-"interest": 70
-}
-},
-{
-"l": "te",
-"say": "పొదుపు రెండొందలు వడ్డీ యాభై",
-"fields": {
-"savings": 200,
-"interest": 50
-}
-},
-{
-"l": "rom",
-"say": "podupu vanda, vaayida veyyi, vaddi debbai",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "rom",
-"say": "podupu vanda vaayida veyyi vaddi debbai",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "rom",
-"say": "podupu rendu vandalu vaayida aidu vandalu vaddi yabhai",
-"fields": {
-"savings": 200,
-"instalment": 500,
-"interest": 50
-}
-},
-{
-"l": "rom",
-"say": "podupu vanda vaddi iravai",
-"fields": {
-"savings": 100,
-"interest": 20
-}
-},
-{
-"l": "rom",
-"say": "podupu noota yabhai vayida rendu velu",
-"fields": {
-"savings": 150,
-"instalment": 2000
-}
-},
-{
-"l": "rom",
-"say": "podupu 100 vaayida 1000 vaddi 70",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "rom",
-"say": "vayida padi velu vaddi iravai aidu",
-"fields": {
-"instalment": 10000,
-"interest": 25
-}
-},
-{
-"l": "rom",
-"say": "podupu vanda vaayida aidu vandalu",
-"fields": {
-"savings": 100,
-"instalment": 500
-}
-},
-{
-"l": "rom",
-"say": "podupu rendondalu vaddi muppai",
-"fields": {
-"savings": 200,
-"interest": 30
-}
-},
-{
-"l": "rom",
-"say": "podupu vanda jarimana iravai",
-"fields": {
-"savings": 100,
-"fine": 20
-}
-},
-{
-"l": "rom",
-"say": "podupu vanda, kisthi veyyi, vaddi debbai",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "rom",
-"say": "podupu vanda vaayida rendu vandala yabhai vaddi muppai",
-"fields": {
-"savings": 100,
-"instalment": 250,
-"interest": 30
-}
-},
-{
-"l": "mix",
-"say": "savings vanda EMI veyyi",
-"fields": {
-"savings": 100,
-"instalment": 1000
-}
-},
-{
-"l": "mix",
-"say": "savings hundred EMI thousand interest seventy",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "hi",
-"say": "bachat sau, kisht hazaar, byaaj sattar",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "hi",
-"say": "बचत सौ किस्त हज़ार ब्याज सत्तर",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "hi",
-"say": "बचत दो सौ ब्याज पचास",
-"fields": {
-"savings": 200,
-"interest": 50
-}
-},
-{
-"l": "hi",
-"say": "बचत सौ जुर्माना बीस",
-"fields": {
-"savings": 100,
-"fine": 20
-}
-},
-{
-"l": "hi",
-"say": "bachat paanch sau kisht dedh hazaar byaaj pachaas",
-"fields": {
-"savings": 500,
-"instalment": 1500,
-"interest": 50
-}
-},
-{
-"l": "hi",
-"say": "बचत सौ रुपये, किस्त हज़ार रुपये",
-"fields": {
-"savings": 100,
-"instalment": 1000
-}
-},
-{
-"l": "hi",
-"say": "bachat sau byaaj pachchis",
-"fields": {
-"savings": 100,
-"interest": 25
-}
-},
-{
-"l": "en",
-"say": "savings 100 instalment 1000 interest 70",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "en",
-"say": "savings hundred instalment thousand interest seventy",
-"fields": {
-"savings": 100,
-"instalment": 1000,
-"interest": 70
-}
-},
-{
-"l": "en",
-"say": "savings two hundred interest fifty",
-"fields": {
-"savings": 200,
-"interest": 50
-}
-},
-{
-"l": "en",
-"say": "instalment five hundred interest thirty fine twenty",
-"fields": {
-"instalment": 500,
-"interest": 30,
-"fine": 20
-}
-},
-{
-"l": "en",
-"say": "savings 200 and interest 50",
-"fields": {
-"savings": 200,
-"interest": 50
-}
-},
-{
-"l": "en",
-"say": "savings 100 rupees instalment 500 rupees",
-"fields": {
-"savings": 100,
-"instalment": 500
-}
-},
-{
-"l": "te",
-"say": "వంద",
-"asked": "savings",
-"fields": {
-"savings": 100
-}
-},
-{
-"l": "te",
-"say": "రెండు వందలు",
-"asked": "savings",
-"fields": {
-"savings": 200
-}
-},
-{
-"l": "te",
-"say": "డెబ్బై",
-"asked": "interest",
-"fields": {
-"interest": 70
-}
-},
-{
-"l": "te",
-"say": "వెయ్యి",
-"asked": "instalment",
-"fields": {
-"instalment": 1000
-}
-},
-{
-"l": "te",
-"say": "పదివేలు",
-"asked": "instalment",
-"fields": {
-"instalment": 10000
-}
-},
-{
-"l": "te",
-"say": "నూట యాభై",
-"asked": "savings",
-"fields": {
-"savings": 150
-}
-},
-{
-"l": "te",
-"say": "రెండు వందల యాభై",
-"asked": "instalment",
-"fields": {
-"instalment": 250
-}
-},
-{
-"l": "rom",
-"say": "vanda",
-"asked": "savings",
-"fields": {
-"savings": 100
-}
-},
-{
-"l": "rom",
-"say": "rendu vandalu",
-"asked": "savings",
-"fields": {
-"savings": 200
-}
-},
-{
-"l": "rom",
-"say": "debbai",
-"asked": "interest",
-"fields": {
-"interest": 70
-}
-},
-{
-"l": "rom",
-"say": "veyyi",
-"asked": "instalment",
-"fields": {
-"instalment": 1000
-}
-},
-{
-"l": "rom",
-"say": "padi velu",
-"asked": "instalment",
-"fields": {
-"instalment": 10000
-}
-},
-{
-"l": "hi",
-"say": "sau",
-"asked": "savings",
-"fields": {
-"savings": 100
-}
-},
-{
-"l": "hi",
-"say": "पचास",
-"asked": "interest",
-"fields": {
-"interest": 50
-}
-},
-{
-"l": "hi",
-"say": "एक हज़ार",
-"asked": "instalment",
-"fields": {
-"instalment": 1000
-}
-},
-{
-"l": "en",
-"say": "fifty",
-"asked": "interest",
-"fields": {
-"interest": 50
-}
-},
-{
-"l": "en",
-"say": "two hundred",
-"asked": "savings",
-"fields": {
-"savings": 200
-}
-},
-{
-"l": "en",
-"say": "1000",
-"asked": "instalment",
-"fields": {
-"instalment": 1000
-}
-},
-{
-"l": "te",
-"say": "వంద కాదు, రెండు వందలు",
-"fields": {},
-"corrections": [
-{
-"from": 100,
-"to": 200
-}
-]
-},
-{
-"l": "rom",
-"say": "vanda kaadu rendu vandalu",
-"fields": {},
-"corrections": [
-{
-"from": 100,
-"to": 200
-}
-]
-},
-{
-"l": "te",
-"say": "పొదుపు వంద కాదు రెండు వందలు",
-"fields": {},
-"corrections": [
-{
-"from": 100,
-"to": 200,
-"field": "savings"
-}
-]
-},
-{
-"l": "rom",
-"say": "podupu vanda kaadu rendu vandalu",
-"fields": {},
-"corrections": [
-{
-"from": 100,
-"to": 200,
-"field": "savings"
-}
-]
-},
-{
-"l": "te",
-"say": "వడ్డీ డెబ్బై కాదు ఎనభై",
-"fields": {},
-"corrections": [
-{
-"from": 70,
-"to": 80,
-"field": "interest"
-}
-]
-},
-{
-"l": "rom",
-"say": "vaddi debbai kaadu enabhai",
-"fields": {},
-"corrections": [
-{
-"from": 70,
-"to": 80,
-"field": "interest"
-}
-]
-},
-{
-"l": "te",
-"say": "పొదుపు వంద వాయిదా వెయ్యి వడ్డీ డెబ్బై కాదు ఎనభై",
-"fields": {
-"savings": 100,
-"instalment": 1000
-},
-"corrections": [
-{
-"from": 70,
-"to": 80,
-"field": "interest"
-}
-]
-},
-{
-"l": "hi",
-"say": "सौ नहीं दो सौ",
-"fields": {},
-"corrections": [
-{
-"from": 100,
-"to": 200
-}
-]
-},
-{
-"l": "en",
-"say": "savings hundred no two hundred",
-"fields": {},
-"corrections": [
-{
-"from": 100,
-"to": 200,
-"field": "savings"
-}
-]
-},
-{
-"l": "te",
-"say": "వెయ్యి కాదు, ఐదు వందలు",
-"fields": {},
-"corrections": [
-{
-"from": 1000,
-"to": 500
-}
-]
-},
-{
-"l": "te",
-"say": "వాయిదా వెయ్యి కాదు రెండు వేలు",
-"fields": {},
-"corrections": [
-{
-"from": 1000,
-"to": 2000,
-"field": "instalment"
-}
-]
-},
-{
-"l": "rom",
-"say": "podupu vanda kadu, noota yabhai",
-"fields": {},
-"corrections": [
-{
-"from": 100,
-"to": 150,
-"field": "savings"
-}
-]
-},
-{
-"l": "rom",
-"say": "vaddi debbai kaadu vaddi enabhai",
-"fields": {},
-"corrections": [
-{
-"from": 70,
-"to": 80,
-"field": "interest"
-}
-]
-},
-{
-"l": "te",
-"say": "వంద కాదండి రెండు వందలు",
-"fields": {},
-"corrections": [
-{
-"from": 100,
-"to": 200
-}
-]
-},
-{
-"l": "te",
-"say": "సరే",
-"fields": {},
-"cmds": [
-"yes"
-]
-},
-{
-"l": "rom",
-"say": "sare",
-"fields": {},
-"cmds": [
-"yes"
-]
-},
-{
-"l": "te",
-"say": "కాదు",
-"fields": {},
-"cmds": [
-"no"
-]
-},
-{
-"l": "hi",
-"say": "नहीं",
-"fields": {},
-"cmds": [
-"no"
-]
-},
-{
-"l": "te",
-"say": "సరే పొదుపు వంద",
-"fields": {
-"savings": 100
-},
-"cmds": [
-"yes"
-]
-},
-{
-"l": "rom",
-"say": "balance entha",
-"fields": {},
-"cmds": [
-"balance"
-]
-},
-{
-"l": "en",
-"say": "Lakshmi savings 100, loan repayment 500, interest 50",
-"fields": {
-"savings": 100,
-"instalment": 500,
-"interest": 50
-}
-},
-{
-"l": "en",
-"say": "savings 100 loan repayment 500 interest 50",
-"fields": {
-"savings": 100,
-"instalment": 500,
-"interest": 50
-}
-},
-{
-"l": "en",
-"say": "Padma savings 200 loan installment 1000 interest 70 fine 10",
-"fields": {
-"savings": 200,
-"instalment": 1000,
-"interest": 70,
-"fine": 10
-}
-},
-{
-"l": "te",
-"say": "లక్ష్మి పొదుపు 100 అప్పు వాయిదా 500 వడ్డీ 50",
-"fields": {
-"savings": 100,
-"instalment": 500,
-"interest": 50
-}
-},
-{
-"l": "te",
-"say": "పొదుపు వంద లోన్ రీపేమెంట్ ఐదు వందలు వడ్డీ యాభై",
-"fields": {
-"savings": 100,
-"instalment": 500,
-"interest": 50
-}
-},
-{
-"l": "rom",
-"say": "Lakshmi podupu 100 appu vayida 500 vaddi 50",
-"fields": {
-"savings": 100,
-"instalment": 500,
-"interest": 50
-}
-},
-{
-"l": "hi",
-"say": "लक्ष्मी बचत 100 लोन किस्त 500 ब्याज 50",
-"fields": {
-"savings": 100,
-"instalment": 500,
-"interest": 50
-}
-},
-{
-"l": "hi",
-"say": "बचत सौ कर्ज़ की किस्त पाँच सौ ब्याज पचास",
-"fields": {
-"savings": 100,
-"instalment": 500,
-"interest": 50
-}
-},
-{
-"l": "en",
-"say": "savings 100 interest 1 percent",
-"fields": {
-"savings": 100,
-"interest": 1
-}
-},
-{
-"l": "te",
-"say": "పొదుపు 100 వడ్డీ 1 శాతం",
-"fields": {
-"savings": 100,
-"interest": 1
-}
-},
-{
-"l": "hi",
-"say": "बचत 100 ब्याज 1 प्रतिशत",
-"fields": {
-"savings": 100,
-"interest": 1
-}
-},
-{
-"l": "te",
-"say": "పొదుపు వంద ఆయిదా వెయ్యి",
-"fields": {
-"savings": 100,
-"instalment": 1000
-}
-},
-{
-"l": "te",
-"say": "ఆయిదా 500",
-"fields": {
-"instalment": 500
-}
-},
-{
-"l": "te",
-"say": "వాయిదా500 పొదుపు100",
-"fields": {
-"instalment": 500,
-"savings": 100
-}
-},
-{
-"l": "te",
-"say": "పొదుపు పాతిక వాయిదా వెయ్యిన్నర",
-"fields": {
-"savings": 25,
-"instalment": 1500
-}
-},
-{
-"l": "hi",
-"say": "बचत सौ, किस्त ढाई हज़ार",
-"fields": {
-"savings": 100,
-"instalment": 2500
-}
-}
+ {
+  "l": "te",
+  "say": "పొదుపు వంద, వాయిదా వెయ్యి, వడ్డీ డెబ్బై",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద వాయిదా వెయ్యి వడ్డీ డెబ్బై",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు 100 వాయిదా 1000 వడ్డీ 70",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు రెండు వందలు వాయిదా ఐదు వందలు వడ్డీ యాభై",
+  "fields": {
+   "savings": 200,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద వాయిదా పదివేల",
+  "fields": {
+   "savings": 100,
+   "instalment": 10000
+  }
+ },
+ {
+  "l": "te",
+  "say": "వాయిదా రెండు వందల యాభై వడ్డీ ముప్పై",
+  "fields": {
+   "instalment": 250,
+   "interest": 30
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు నూట యాభై",
+  "fields": {
+   "savings": 150
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద వడ్డీ ఇరవై ఐదు",
+  "fields": {
+   "savings": 100,
+   "interest": 25
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద జరిమానా ఇరవై",
+  "fields": {
+   "savings": 100,
+   "fine": 20
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు ఐదు వందలు వాయిదా వెయ్యి ఐదు వందలు వడ్డీ నూట ఇరవై",
+  "fields": {
+   "savings": 500,
+   "instalment": 1500,
+   "interest": 120
+  }
+ },
+ {
+  "l": "te",
+  "say": "సేవింగ్స్ వంద, ఈఎంఐ వెయ్యి",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద రూపాయలు వాయిదా వెయ్యి రూపాయలు",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు ౧౦౦ వాయిదా ౧౦౦౦",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "te",
+  "say": "అమ్మా పొదుపు వంద వాయిదా రెండు వందలు వడ్డీ ఇరవై",
+  "fields": {
+   "savings": 100,
+   "instalment": 200,
+   "interest": 20
+  }
+ },
+ {
+  "l": "te",
+  "say": "లక్ష్మి గారు పొదుపు వంద వడ్డీ యాభై",
+  "fields": {
+   "savings": 100,
+   "interest": 50
+  }
+ },
+ {
+  "l": "te",
+  "say": "ఈ నెల పొదుపు వంద వాయిదా వెయ్యి",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద వాయిదా లేదు వడ్డీ ఇరవై",
+  "fields": {
+   "savings": 100,
+   "interest": 20
+  }
+ },
+ {
+  "l": "te",
+  "say": "వడ్డీ ఎనభై",
+  "fields": {
+   "interest": 80
+  }
+ },
+ {
+  "l": "te",
+  "say": "వాయిదా పదిహేను వందలు వడ్డీ డెబ్భై",
+  "fields": {
+   "instalment": 1500,
+   "interest": 70
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు రెండొందలు వడ్డీ యాభై",
+  "fields": {
+   "savings": 200,
+   "interest": 50
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda, vaayida veyyi, vaddi debbai",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda vaayida veyyi vaddi debbai",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu rendu vandalu vaayida aidu vandalu vaddi yabhai",
+  "fields": {
+   "savings": 200,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda vaddi iravai",
+  "fields": {
+   "savings": 100,
+   "interest": 20
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu noota yabhai vayida rendu velu",
+  "fields": {
+   "savings": 150,
+   "instalment": 2000
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu 100 vaayida 1000 vaddi 70",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "rom",
+  "say": "vayida padi velu vaddi iravai aidu",
+  "fields": {
+   "instalment": 10000,
+   "interest": 25
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda vaayida aidu vandalu",
+  "fields": {
+   "savings": 100,
+   "instalment": 500
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu rendondalu vaddi muppai",
+  "fields": {
+   "savings": 200,
+   "interest": 30
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda jarimana iravai",
+  "fields": {
+   "savings": 100,
+   "fine": 20
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda, kisthi veyyi, vaddi debbai",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda vaayida rendu vandala yabhai vaddi muppai",
+  "fields": {
+   "savings": 100,
+   "instalment": 250,
+   "interest": 30
+  }
+ },
+ {
+  "l": "mix",
+  "say": "savings vanda EMI veyyi",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "mix",
+  "say": "savings hundred EMI thousand interest seventy",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "hi",
+  "say": "bachat sau, kisht hazaar, byaaj sattar",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "hi",
+  "say": "बचत सौ किस्त हज़ार ब्याज सत्तर",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "hi",
+  "say": "बचत दो सौ ब्याज पचास",
+  "fields": {
+   "savings": 200,
+   "interest": 50
+  }
+ },
+ {
+  "l": "hi",
+  "say": "बचत सौ जुर्माना बीस",
+  "fields": {
+   "savings": 100,
+   "fine": 20
+  }
+ },
+ {
+  "l": "hi",
+  "say": "bachat paanch sau kisht dedh hazaar byaaj pachaas",
+  "fields": {
+   "savings": 500,
+   "instalment": 1500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "hi",
+  "say": "बचत सौ रुपये, किस्त हज़ार रुपये",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "hi",
+  "say": "bachat sau byaaj pachchis",
+  "fields": {
+   "savings": 100,
+   "interest": 25
+  }
+ },
+ {
+  "l": "en",
+  "say": "savings 100 instalment 1000 interest 70",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "en",
+  "say": "savings hundred instalment thousand interest seventy",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000,
+   "interest": 70
+  }
+ },
+ {
+  "l": "en",
+  "say": "savings two hundred interest fifty",
+  "fields": {
+   "savings": 200,
+   "interest": 50
+  }
+ },
+ {
+  "l": "en",
+  "say": "instalment five hundred interest thirty fine twenty",
+  "fields": {
+   "instalment": 500,
+   "interest": 30,
+   "fine": 20
+  }
+ },
+ {
+  "l": "en",
+  "say": "savings 200 and interest 50",
+  "fields": {
+   "savings": 200,
+   "interest": 50
+  }
+ },
+ {
+  "l": "en",
+  "say": "savings 100 rupees instalment 500 rupees",
+  "fields": {
+   "savings": 100,
+   "instalment": 500
+  }
+ },
+ {
+  "l": "te",
+  "say": "వంద",
+  "asked": "savings",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "te",
+  "say": "రెండు వందలు",
+  "asked": "savings",
+  "fields": {
+   "savings": 200
+  }
+ },
+ {
+  "l": "te",
+  "say": "డెబ్బై",
+  "asked": "interest",
+  "fields": {
+   "interest": 70
+  }
+ },
+ {
+  "l": "te",
+  "say": "వెయ్యి",
+  "asked": "instalment",
+  "fields": {
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "te",
+  "say": "పదివేలు",
+  "asked": "instalment",
+  "fields": {
+   "instalment": 10000
+  }
+ },
+ {
+  "l": "te",
+  "say": "నూట యాభై",
+  "asked": "savings",
+  "fields": {
+   "savings": 150
+  }
+ },
+ {
+  "l": "te",
+  "say": "రెండు వందల యాభై",
+  "asked": "instalment",
+  "fields": {
+   "instalment": 250
+  }
+ },
+ {
+  "l": "rom",
+  "say": "vanda",
+  "asked": "savings",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "rom",
+  "say": "rendu vandalu",
+  "asked": "savings",
+  "fields": {
+   "savings": 200
+  }
+ },
+ {
+  "l": "rom",
+  "say": "debbai",
+  "asked": "interest",
+  "fields": {
+   "interest": 70
+  }
+ },
+ {
+  "l": "rom",
+  "say": "veyyi",
+  "asked": "instalment",
+  "fields": {
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "rom",
+  "say": "padi velu",
+  "asked": "instalment",
+  "fields": {
+   "instalment": 10000
+  }
+ },
+ {
+  "l": "hi",
+  "say": "sau",
+  "asked": "savings",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "hi",
+  "say": "पचास",
+  "asked": "interest",
+  "fields": {
+   "interest": 50
+  }
+ },
+ {
+  "l": "hi",
+  "say": "एक हज़ार",
+  "asked": "instalment",
+  "fields": {
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "en",
+  "say": "fifty",
+  "asked": "interest",
+  "fields": {
+   "interest": 50
+  }
+ },
+ {
+  "l": "en",
+  "say": "two hundred",
+  "asked": "savings",
+  "fields": {
+   "savings": 200
+  }
+ },
+ {
+  "l": "en",
+  "say": "1000",
+  "asked": "instalment",
+  "fields": {
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "te",
+  "say": "వంద కాదు, రెండు వందలు",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "l": "rom",
+  "say": "vanda kaadu rendu vandalu",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద కాదు రెండు వందలు",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200,
+    "field": "savings"
+   }
+  ]
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda kaadu rendu vandalu",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200,
+    "field": "savings"
+   }
+  ]
+ },
+ {
+  "l": "te",
+  "say": "వడ్డీ డెబ్బై కాదు ఎనభై",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 70,
+    "to": 80,
+    "field": "interest"
+   }
+  ]
+ },
+ {
+  "l": "rom",
+  "say": "vaddi debbai kaadu enabhai",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 70,
+    "to": 80,
+    "field": "interest"
+   }
+  ]
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద వాయిదా వెయ్యి వడ్డీ డెబ్బై కాదు ఎనభై",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  },
+  "corrections": [
+   {
+    "from": 70,
+    "to": 80,
+    "field": "interest"
+   }
+  ]
+ },
+ {
+  "l": "hi",
+  "say": "सौ नहीं दो सौ",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "l": "en",
+  "say": "savings hundred no two hundred",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200,
+    "field": "savings"
+   }
+  ]
+ },
+ {
+  "l": "te",
+  "say": "వెయ్యి కాదు, ఐదు వందలు",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 1000,
+    "to": 500
+   }
+  ]
+ },
+ {
+  "l": "te",
+  "say": "వాయిదా వెయ్యి కాదు రెండు వేలు",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 1000,
+    "to": 2000,
+    "field": "instalment"
+   }
+  ]
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda kadu, noota yabhai",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 150,
+    "field": "savings"
+   }
+  ]
+ },
+ {
+  "l": "rom",
+  "say": "vaddi debbai kaadu vaddi enabhai",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 70,
+    "to": 80,
+    "field": "interest"
+   }
+  ]
+ },
+ {
+  "l": "te",
+  "say": "వంద కాదండి రెండు వందలు",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "l": "te",
+  "say": "సరే",
+  "fields": {},
+  "cmds": [
+   "yes"
+  ]
+ },
+ {
+  "l": "rom",
+  "say": "sare",
+  "fields": {},
+  "cmds": [
+   "yes"
+  ]
+ },
+ {
+  "l": "te",
+  "say": "కాదు",
+  "fields": {},
+  "cmds": [
+   "no"
+  ]
+ },
+ {
+  "l": "hi",
+  "say": "नहीं",
+  "fields": {},
+  "cmds": [
+   "no"
+  ]
+ },
+ {
+  "l": "te",
+  "say": "సరే పొదుపు వంద",
+  "fields": {
+   "savings": 100
+  },
+  "cmds": [
+   "yes"
+  ]
+ },
+ {
+  "l": "rom",
+  "say": "balance entha",
+  "fields": {},
+  "cmds": [
+   "balance"
+  ]
+ },
+ {
+  "l": "en",
+  "say": "Lakshmi savings 100, loan repayment 500, interest 50",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "en",
+  "say": "savings 100 loan repayment 500 interest 50",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "en",
+  "say": "Padma savings 200 loan installment 1000 interest 70 fine 10",
+  "fields": {
+   "savings": 200,
+   "instalment": 1000,
+   "interest": 70,
+   "fine": 10
+  }
+ },
+ {
+  "l": "te",
+  "say": "లక్ష్మి పొదుపు 100 అప్పు వాయిదా 500 వడ్డీ 50",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద లోన్ రీపేమెంట్ ఐదు వందలు వడ్డీ యాభై",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "rom",
+  "say": "Lakshmi podupu 100 appu vayida 500 vaddi 50",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "hi",
+  "say": "लक्ष्मी बचत 100 लोन किस्त 500 ब्याज 50",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "hi",
+  "say": "बचत सौ कर्ज़ की किस्त पाँच सौ ब्याज पचास",
+  "fields": {
+   "savings": 100,
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "en",
+  "say": "savings 100 interest 1 percent",
+  "fields": {
+   "savings": 100,
+   "interest": 1
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు 100 వడ్డీ 1 శాతం",
+  "fields": {
+   "savings": 100,
+   "interest": 1
+  }
+ },
+ {
+  "l": "hi",
+  "say": "बचत 100 ब्याज 1 प्रतिशत",
+  "fields": {
+   "savings": 100,
+   "interest": 1
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంద ఆయిదా వెయ్యి",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "te",
+  "say": "ఆయిదా 500",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "te",
+  "say": "వాయిదా500 పొదుపు100",
+  "fields": {
+   "instalment": 500,
+   "savings": 100
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు పాతిక వాయిదా వెయ్యిన్నర",
+  "fields": {
+   "savings": 25,
+   "instalment": 1500
+  }
+ },
+ {
+  "l": "hi",
+  "say": "बचत सौ, किस्त ढाई हज़ार",
+  "fields": {
+   "savings": 100,
+   "instalment": 2500
+  }
+ },
+ {
+  "l": "te",
+  "say": "కంతు నాలుగు వందలు వడ్డీ ముప్పై",
+  "fields": {
+   "instalment": 400,
+   "interest": 30
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు 100 కంతు 800",
+  "fields": {
+   "savings": 100,
+   "instalment": 800
+  }
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda kanthu aaru vandalu",
+  "fields": {
+   "savings": 100,
+   "instalment": 600
+  }
+ },
+ {
+  "l": "rom",
+  "say": "kantu 1200 vaddi 60",
+  "fields": {
+   "instalment": 1200,
+   "interest": 60
+  }
+ },
+ {
+  "l": "hi",
+  "say": "बचत 100, किस्त 452.50",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "en",
+  "say": "savings 12.5",
+  "fields": {}
+ },
+ {
+  "l": "te",
+  "say": "వాయిదా 300.75 వడ్డీ 30",
+  "fields": {
+   "interest": 30
+  }
+ },
+ {
+  "l": "te",
+  "say": "5 వన్నెలు",
+  "asked": "instalment",
+  "fields": {}
+ },
+ {
+  "l": "en",
+  "say": "2 hunted",
+  "asked": "savings",
+  "fields": {}
+ },
+ {
+  "l": "en",
+  "say": "paid 100 savings",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "en",
+  "say": "she gave 100 savings",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "en",
+  "say": "she paid 100 savings and 1000 instalment",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "en",
+  "say": "paid 500 instalment",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "en",
+  "say": "not 100, 200",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "l": "en",
+  "say": "not hundred, two hundred",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "l": "en",
+  "say": "no 100, savings 200",
+  "fields": {},
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200,
+    "field": "savings"
+   }
+  ]
+ },
+ {
+  "l": "te",
+  "say": "ఆమె వాయిదా 800 కట్టింది",
+  "fields": {
+   "instalment": 800
+  }
+ },
+ {
+  "l": "te",
+  "say": "వాయిదా 500 కట్టారు",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు 100 ఇచ్చింది",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "te",
+  "say": "మాయదా 1500",
+  "fields": {
+   "instalment": 1500
+  }
+ },
+ {
+  "l": "te",
+  "say": "బడ్డీ 70",
+  "fields": {
+   "interest": 70
+  }
+ },
+ {
+  "l": "te",
+  "say": "మాయిడ 500",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొత్తు 100",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వన",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "te",
+  "say": "సేవింగ్స్ వం ది",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "l": "te",
+  "say": "100 వాయిదా 500 వడ్డీ 50",
+  "fields": {
+   "instalment": 500,
+   "interest": 50
+  }
+ },
+ {
+  "l": "te",
+  "say": "vaddi nootiki okka rupayi",
+  "fields": {
+   "interest": 1
+  }
+ },
+ {
+  "l": "te",
+  "say": "వడ్డీ వందకు రెండు రూపాయలు",
+  "fields": {
+   "interest": 2
+  }
+ },
+ {
+  "l": "te",
+  "say": "vaddi noota iravai",
+  "fields": {
+   "interest": 120
+  }
+ },
+ {
+  "l": "hi",
+  "say": "byaaj sau pe ek rupaya",
+  "fields": {
+   "interest": 1
+  }
+ },
+ {
+  "l": "te",
+  "say": "సేవింగ్స్ వండి ఇన్స్టాల్మెంట్ వేయి",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ },
+ {
+  "l": "te",
+  "say": "పొదుపు వంత వాయిదా వేయి",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  }
+ }
 ]

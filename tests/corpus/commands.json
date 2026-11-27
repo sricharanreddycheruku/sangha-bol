@@ -842,5 +842,37 @@
 "not": [
 "pause"
 ]
+},
+{
+"l": "hi",
+"say": "पद्मा आई नहीं",
+"cmd": "absent",
+"not": [
+"present"
+]
+},
+{
+"l": "hi",
+"say": "वो आया नहीं है",
+"cmd": "absent",
+"not": [
+"present"
+]
+},
+{
+"l": "rom",
+"say": "Sujatha aayi nahi hai",
+"cmd": "absent",
+"not": [
+"present"
+]
+},
+{
+"l": "rom",
+"say": "aaye nahi",
+"cmd": "absent",
+"not": [
+"present"
+]
 }
 ]

@@ -46,6 +46,7 @@ const checks: Record<string, (it: Item) => string | null> = {
     if (r.amount !== it.amount) return `amount ${r.amount}, wanted ${it.amount}`;
     if (r.purpose !== it.purpose) return `purpose "${r.purpose}", wanted "${it.purpose}"`;
     if (it.months !== undefined && r.months !== it.months) return `months ${r.months}, wanted ${it.months}`;
+    if (it.rate !== undefined && r.rate !== it.rate) return `rate ${r.rate}, wanted ${it.rate}`;
     return null;
   },
   names: (it) => {

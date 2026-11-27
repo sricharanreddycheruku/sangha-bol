@@ -1,0 +1,1852 @@
+{
+ "prefixes": {
+  "roll": [
+   {
+    "say": "start meeting"
+   }
+  ],
+  "turnS": [
+   {
+    "say": "start meeting"
+   },
+   {
+    "say": "all present except Padma, Ramanamma, Venkayamma, Sujatha, Kavitha, Anjamma, Rani, Mary, Fathima, Bhavani"
+   },
+   {
+    "click": "Go to turns"
+   }
+  ],
+  "turnL": [
+   {
+    "say": "start meeting"
+   },
+   {
+    "say": "all present except Saraswathi, Ramanamma, Venkayamma, Sujatha, Kavitha, Anjamma, Rani, Mary, Fathima, Bhavani"
+   },
+   {
+    "click": "Go to turns"
+   }
+  ],
+  "loan": [
+   {
+    "say": "start meeting"
+   },
+   {
+    "say": "all present except Padma, Ramanamma, Venkayamma, Sujatha, Kavitha, Anjamma, Rani, Mary, Fathima, Bhavani"
+   },
+   {
+    "click": "Go to turns"
+   },
+   {
+    "say": "sare"
+   },
+   {
+    "say": "sare"
+   },
+   {
+    "say": "sare"
+   },
+   {
+    "say": "sare"
+   },
+   {
+    "click": "Go to loans"
+   }
+  ]
+ },
+ "scenarios": [
+  {
+   "name": "setup names and rates (te/en words)",
+   "pre": "",
+   "lang": "en",
+   "url": "?screen=setup&lang=en",
+   "steps": [
+    {
+     "say": "Lakshmi, Padma mariyu Sunitha",
+     "expect": [
+      "\"Lakshmi, Padma, Sunitha\""
+     ]
+    },
+    {
+     "say": "sare",
+     "expect": [
+      "Members \\(3\\)"
+     ]
+    },
+    {
+     "say": "Kavitha and Rani",
+     "expect": [
+      "\"Kavitha, Rani\""
+     ]
+    },
+    {
+     "say": "avunu",
+     "expect": [
+      "Members \\(5\\)"
+     ]
+    },
+    {
+     "say": "podupu vanda, vaddi okka rupayi",
+     "expect": [
+      "₹100",
+      "\\b1%"
+     ]
+    },
+    {
+     "say": "podupu rendu vandalu",
+     "expect": [
+      "₹200"
+     ]
+    },
+    {
+     "say": "vaddi rendu rupayalu",
+     "expect": [
+      "\\b2%"
+     ]
+    },
+    {
+     "say": "nooTiki rendu rupayalu andi",
+     "expect": [
+      "\\b2%"
+     ]
+    },
+    {
+     "say": "okka rupayi vaddi",
+     "expect": [
+      "\\b1%"
+     ]
+    },
+    {
+     "say": "1.5 percent",
+     "expect": [
+      "1\\.5%"
+     ]
+    },
+    {
+     "say": "rupayi pavala vaddi",
+     "expect": [
+      "1\\.25%"
+     ]
+    },
+    {
+     "say": "vaddi nuta okka rupayi",
+     "expect": [
+      "\\b1%"
+     ],
+     "not": [
+      "101%"
+     ]
+    },
+    {
+     "say": "vandaki rendu rupayalu",
+     "expect": [
+      "\\b2%"
+     ]
+    },
+    {
+     "say": "రూపాయిన్నర వడ్డీ",
+     "expect": [
+      "1\\.5%"
+     ]
+    },
+    {
+     "say": "పొదుపు నూట యాభై",
+     "expect": [
+      "₹150"
+     ]
+    },
+    {
+     "say": "వడ్డీ నూటికి ఒక్క రూపాయి",
+     "expect": [
+      "\\b1%"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "setup in Telugu script names",
+   "pre": "",
+   "lang": "te",
+   "url": "?screen=setup&lang=te",
+   "steps": [
+    {
+     "say": "లక్ష్మి, పద్మ, సునీత",
+     "expect": [
+      "లక్ష్మి, పద్మ, సునీత"
+     ]
+    },
+    {
+     "say": "సరే",
+     "expect": [
+      "\\(3\\)"
+     ]
+    },
+    {
+     "say": "పొదుపు వంద, వడ్డీ ఒక్క రూపాయి",
+     "expect": [
+      "₹100",
+      "\\b1%"
+     ]
+    },
+    {
+     "say": "aa podupu rendu vandalu amma",
+     "expect": [
+      "₹200"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "setup in Hindi",
+   "pre": "",
+   "lang": "hi",
+   "url": "?screen=setup&lang=hi",
+   "steps": [
+    {
+     "say": "Sunita, Geeta aur Meena",
+     "expect": [
+      "\"Sunita, Geeta, Meena\""
+     ]
+    },
+    {
+     "say": "haan",
+     "expect": [
+      "\\(3\\)"
+     ]
+    },
+    {
+     "say": "bachat do sau, byaaj ek rupaya",
+     "expect": [
+      "₹200",
+      "\\b1%"
+     ]
+    },
+    {
+     "say": "sau pe dedh rupaya byaaj",
+     "expect": [
+      "1\\.5%"
+     ]
+    },
+    {
+     "say": "ब्याज दो प्रतिशत",
+     "expect": [
+      "\\b2%"
+     ]
+    },
+    {
+     "say": "बचत सौ रुपये",
+     "expect": [
+      "₹100"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "setup rate mic bare answers",
+   "pre": "",
+   "lang": "en",
+   "url": "?screen=setup&lang=en",
+   "steps": [
+    {
+     "click": "rupee interest"
+    },
+    {
+     "say": "rendu",
+     "expect": [
+      "\\b2%"
+     ]
+    },
+    {
+     "click": "rupee interest"
+    },
+    {
+     "say": "rupayi pavala",
+     "expect": [
+      "1\\.25%"
+     ]
+    },
+    {
+     "click": "rupee interest"
+    },
+    {
+     "say": "okka rupayi",
+     "expect": [
+      "\\b1%"
+     ]
+    },
+    {
+     "click": "rupee interest"
+    },
+    {
+     "say": "1.5",
+     "expect": [
+      "1\\.5%"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "start: meeting modalu pettu",
+   "pre": "",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "meeting modalu pettu",
+     "expect": [
+      "Roll call"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "start: మీటింగ్ మొదలు పెట్టు",
+   "pre": "",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "మీటింగ్ మొదలు పెట్టు",
+     "expect": [
+      "Roll call"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "start: मीटिंग शुरू करो",
+   "pre": "",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "मीटिंग शुरू करो",
+     "expect": [
+      "Roll call"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "start: start meeting",
+   "pre": "",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "start meeting",
+     "expect": [
+      "Roll call"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "start: meeting start cheyyandi",
+   "pre": "",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "meeting start cheyyandi",
+     "expect": [
+      "Roll call"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "start: aa meeting modalupettandi amma",
+   "pre": "",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "aa meeting modalupettandi amma",
+     "expect": [
+      "Roll call"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: andaru vachharu",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "andaru vachharu",
+     "expect": [
+      "12 present"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: all present",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "all present",
+     "expect": [
+      "12 present"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: అందరూ వచ్చారు",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "అందరూ వచ్చారు",
+     "expect": [
+      "12 present"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: sab aaye hain",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sab aaye hain",
+     "expect": [
+      "12 present"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: Rani tappa andaru vachharu",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Rani tappa andaru vachharu",
+     "expect": [
+      "11 present, 1 absent: Rani"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: అందరూ వచ్చారు, రాణి రాలేదు",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "అందరూ వచ్చారు, రాణి రాలేదు",
+     "expect": [
+      "11 present, 1 absent"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: sab aaye, Mary nahi aayi",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sab aaye, Mary nahi aayi",
+     "expect": [
+      "11 present, 1 absent: Mary"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: everyone except Fathima and Bhavani",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "everyone except Fathima and Bhavani",
+     "expect": [
+      "10 present, 2 absent"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: all present except Kavitha",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "all present except Kavitha",
+     "expect": [
+      "11 present, 1 absent: Kavitha"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll: Rani and Mary raaledu, migatha andaru vachharu",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Rani and Mary raaledu, migatha andaru vachharu",
+     "expect": [
+      "10 present, 2 absent"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll one by one",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "unnaru",
+     "expect": [
+      "Lakshmi \\?"
+     ]
+    },
+    {
+     "say": "raaledu",
+     "expect": [
+      "Padma \\?"
+     ]
+    },
+    {
+     "say": "haazir",
+     "expect": [
+      "Ramanamma \\?"
+     ]
+    },
+    {
+     "say": "present",
+     "expect": [
+      "Venkayamma \\?"
+     ]
+    },
+    {
+     "say": "ledu andi",
+     "expect": [
+      "Sujatha \\?"
+     ]
+    },
+    {
+     "say": "nahi aayi",
+     "expect": [
+      "Kavitha \\?"
+     ]
+    },
+    {
+     "say": "ఉన్నారు",
+     "expect": [
+      "Anjamma \\?"
+     ]
+    },
+    {
+     "say": "రాలేదు",
+     "expect": [
+      "Rani \\?"
+     ]
+    },
+    {
+     "say": "vachharu",
+     "expect": [
+      "Mary \\?"
+     ]
+    },
+    {
+     "say": "absent",
+     "expect": [
+      "Fathima \\?"
+     ]
+    },
+    {
+     "say": "here",
+     "expect": [
+      "Bhavani \\?"
+     ]
+    },
+    {
+     "say": "ఉన్నానండి",
+     "expect": [
+      "Turn 1 of 7"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "roll repeat and name",
+   "pre": "roll",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "malli cheppu",
+     "expect": [
+      "Saraswathi \\?"
+     ]
+    },
+    {
+     "say": "Lakshmi raaledu",
+     "expect": [
+      "Lakshmi"
+     ]
+    },
+    {
+     "say": "andaru vachharu",
+     "expect": [
+      "present"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: podupu vanda, vaayida veyyi, vaddi debbai",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "podupu vanda, vaayida veyyi, vaddi debbai",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: పొదుపు వంద వాయిదా వెయ్యి వడ్డీ డెబ్బై",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "పొదుపు వంద వాయిదా వెయ్యి వడ్డీ డెబ్బై",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: sare",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: avunu andi",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "avunu andi",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: anni",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "anni",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: anni sare",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "anni sare",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: bachat sau, kisht hazaar, byaaj sattar",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "bachat sau, kisht hazaar, byaaj sattar",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: बचत सौ किस्त एक हज़ार ब्याज सत्तर",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "बचत सौ किस्त एक हज़ार ब्याज सत्तर",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: savings hundred instalment thousand interest seventy",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "savings hundred instalment thousand interest seventy",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: Lakshmi garu savings vanda, EMI veyyi, vaddi 70 andi",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Lakshmi garu savings vanda, EMI veyyi, vaddi 70 andi",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: aa podupu 100, vaayida 1000, vaddi 70",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "aa podupu 100, vaayida 1000, vaddi 70",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: ఆమె వాయిదా వెయ్యి కట్టింది, పొదుపు వంద, వడ్డీ డెబ్బై",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "ఆమె వాయిదా వెయ్యి కట్టింది, పొదుపు వంద, వడ్డీ డెబ్బై",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: all as due",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "all as due",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: haan sab theek",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "haan sab theek",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn full: ok",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "ok",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: vaayida 500",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "vaayida 500",
+     "expect": [
+      "Lakshmi, savings 100, instalment 500, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: podupu yabhai",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "podupu yabhai",
+     "expect": [
+      "Lakshmi, savings 50, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: she paid only 50 savings",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "she paid only 50 savings",
+     "expect": [
+      "Lakshmi, savings 50, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: amma vaayida aidu vandalu ante",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "amma vaayida aidu vandalu ante",
+     "expect": [
+      "Lakshmi, savings 100, instalment 500, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: podupu vanda matrame",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "podupu vanda matrame",
+     "expect": [
+      "Lakshmi, savings 100"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: kisht paanch sau",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "kisht paanch sau",
+     "expect": [
+      "Lakshmi, savings 100, instalment 500, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: vaddi 70 matrame",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "vaddi 70 matrame",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: వాయిదా ఎనిమిది వందలు",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "వాయిదా ఎనిమిది వందలు",
+     "expect": [
+      "Lakshmi, savings 100, instalment 800, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: instalment 600 only",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "instalment 600 only",
+     "expect": [
+      "Lakshmi, savings 100, instalment 600, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn partial: podupu rendu vandalu",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "podupu rendu vandalu",
+     "expect": [
+      "Lakshmi, savings 200, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: kaadu 400",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "vaayida 500",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "kaadu 400",
+     "expect": [
+      "Lakshmi, savings 100, instalment 400, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: vaayida 500 kaadu 400",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "vaayida 500 kaadu 400",
+     "expect": [
+      "Lakshmi, savings 100, instalment 400, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: podupu tappu, 200",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "podupu tappu, 200",
+     "expect": [
+      "Lakshmi, savings 200, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: no no savings 300",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "no no savings 300",
+     "expect": [
+      "Lakshmi, savings 300, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: maarchandi vaddi 50",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "maarchandi vaddi 50",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 50"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: nahi, kisht 400",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "vaayida 500",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "nahi, kisht 400",
+     "expect": [
+      "Lakshmi, savings 100, instalment 400, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: కాదు, వాయిదా నాలుగు వందలు",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "కాదు, వాయిదా నాలుగు వందలు",
+     "expect": [
+      "Lakshmi, savings 100, instalment 400, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: kaadu andi, podupu 200",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "kaadu andi, podupu 200",
+     "expect": [
+      "Lakshmi, savings 200, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: not 1000, 800",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "not 1000, 800",
+     "expect": [
+      "Lakshmi, savings 100, instalment 800, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: vaddi 70 kaadu 60",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "vaddi 70 kaadu 60",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 60"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: instalment should be 900",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "instalment should be 900",
+     "expect": [
+      "Lakshmi, savings 100, instalment 900, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: kaadu, vaayida 700",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "vaayida 500",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "kaadu, vaayida 700",
+     "expect": [
+      "Lakshmi, savings 100, instalment 700, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: galat, bachat 200",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "galat, bachat 200",
+     "expect": [
+      "Lakshmi, savings 200, instalment 1,000, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: vaayida tappu 500",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "vaayida tappu 500",
+     "expect": [
+      "Lakshmi, savings 100, instalment 500, interest 70"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn correction: no, interest 60",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings"
+     ]
+    },
+    {
+     "say": "no, interest 60",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 60"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn rate-as-interest: vaddi okka rupayi",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    },
+    {
+     "say": "vaddi okka rupayi",
+     "expect": [
+      "✓ ₹70"
+     ],
+     "not": [
+      "interest 1,",
+      "interest 101"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn rate-as-interest: vaddi nootiki okka rupayi",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    },
+    {
+     "say": "vaddi nootiki okka rupayi",
+     "expect": [
+      "✓ ₹70"
+     ],
+     "not": [
+      "interest 1,",
+      "interest 101"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn rate-as-interest: vaddi noota okka rupayi",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    },
+    {
+     "say": "vaddi noota okka rupayi",
+     "expect": [
+      "✓ ₹70"
+     ],
+     "not": [
+      "interest 1,",
+      "interest 101"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn rate-as-interest: interest 1 percent",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    },
+    {
+     "say": "interest 1 percent",
+     "expect": [
+      "✓ ₹70"
+     ],
+     "not": [
+      "interest 1,",
+      "interest 101"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn rate-as-interest: byaaj sau pe ek rupaya",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    },
+    {
+     "say": "byaaj sau pe ek rupaya",
+     "expect": [
+      "✓ ₹70"
+     ],
+     "not": [
+      "interest 1,",
+      "interest 101"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn suspect and save",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "vaayida padi",
+     "expect": [
+      "✓ ₹1,000"
+     ]
+    },
+    {
+     "say": "avunu",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    },
+    {
+     "say": "avunu",
+     "expect": [
+      "Already done"
+     ]
+    },
+    {
+     "say": "tarvati",
+     "expect": [
+      "Padma"
+     ]
+    },
+    {
+     "say": "sare",
+     "expect": [
+      "Padma, savings 100, instalment 500, interest 50"
+     ]
+    },
+    {
+     "say": "sare",
+     "expect": [
+      "Already done"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "turn misc",
+   "pre": "turnL",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "naa balance entha",
+     "expect": [
+      "3,300"
+     ]
+    },
+    {
+     "say": "aagu",
+     "expect": [
+      "."
+     ]
+    },
+    {
+     "say": "Padma 100 savings",
+     "expect": [
+      "Padma, savings 100"
+     ]
+    },
+    {
+     "say": "Saraswathi ki 10000 appu, vaddi okka rupayi, 10 nelalu",
+     "expect": [
+      "loan"
+     ],
+     "not": [
+      "Not understood"
+     ]
+    },
+    {
+     "say": "padi vela appu kavali",
+     "expect": [
+      "loan"
+     ],
+     "not": [
+      "Not understood"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan full sentence with rate",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi ki 10000 appu, vaddi okka rupayi, 10 nelalu",
+     "expect": [
+      "₹10,000",
+      "\\b1%"
+     ]
+    },
+    {
+     "say": "ivvandi",
+     "expect": [
+      "interest 1% a month"
+     ]
+    },
+    {
+     "say": "avunu",
+     "expect": [
+      "Saraswathi",
+      "✓"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan step by step",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi",
+     "expect": [
+      "Saraswathi"
+     ]
+    },
+    {
+     "say": "padi vela appu kavali, mekala kosam",
+     "expect": [
+      "₹10,000",
+      "Goats|goats"
+     ]
+    },
+    {
+     "say": "padi nelalu",
+     "expect": [
+      "₹1,000"
+     ]
+    },
+    {
+     "say": "vaddi rendu rupayalu",
+     "expect": [
+      "\\b2%"
+     ]
+    },
+    {
+     "say": "ivvandi",
+     "expect": [
+      "interest 2% a month"
+     ]
+    },
+    {
+     "say": "sare",
+     "expect": [
+      "✓"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan: సరస్వతికి ఐదు వేలు అప్పు గేదె కోసం, ఆరు నెలలు, నూటికి రూపాయిన్నర వడ్డీ",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "సరస్వతికి ఐదు వేలు అప్పు గేదె కోసం, ఆరు నెలలు, నూటికి రూపాయిన్నర వడ్డీ",
+     "expect": [
+      "₹5,000",
+      "1\\.5%"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan: Saraswathi ko bees hazaar loan chahiye, ek saal, byaaj dedh percent",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi ko bees hazaar loan chahiye, ek saal, byaaj dedh percent",
+     "expect": [
+      "₹20,000",
+      "1\\.5%"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan: Saraswathi 5000 loan for school, oka samvatsaram",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi 5000 loan for school, oka samvatsaram",
+     "expect": [
+      "₹5,000",
+      "ducation"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan: Saraswathi ki 10000 appu, vaddi nuta okka rupayi",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi ki 10000 appu, vaddi nuta okka rupayi",
+     "expect": [
+      "₹10,000",
+      "\\b1%"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan: Saraswathi ki padi velu, rupayi pavala vaddi, padi nelalu",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi ki padi velu, rupayi pavala vaddi, padi nelalu",
+     "expect": [
+      "₹10,000",
+      "1\\.25%"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan: Saraswathi garu 8000 loan, interest 2 percent, 8 months",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi garu 8000 loan, interest 2 percent, 8 months",
+     "expect": [
+      "₹8,000",
+      "\\b2%",
+      "₹1,000"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan: Saraswathi ki aru vela appu vyapaaram kosam aaru nelalu",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi ki aru vela appu vyapaaram kosam aaru nelalu",
+     "expect": [
+      "₹6,000",
+      "₹1,000"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan: सरस्वती को दस हज़ार का कर्ज़ चाहिए, दस महीने, सौ पर एक रुपया ब्याज",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "सरस्वती को दस हज़ार का कर्ज़ चाहिए, दस महीने, सौ पर एक रुपया ब्याज",
+     "expect": [
+      "₹10,000",
+      "\\b1%"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan: Saraswathi ki 10000 appu vandaki okka rupayi vaddi 10 nelalu",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi ki 10000 appu vandaki okka rupayi vaddi 10 nelalu",
+     "expect": [
+      "₹10,000",
+      "\\b1%",
+      "₹1,000"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan months and rate after",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi ki 12000 appu",
+     "expect": [
+      "₹12,000"
+     ]
+    },
+    {
+     "say": "aaru nelalu",
+     "expect": [
+      "₹2,000"
+     ]
+    },
+    {
+     "say": "vandaki okka rupayi",
+     "expect": [
+      "\\b1%"
+     ]
+    },
+    {
+     "say": "nooTiki rendu rupayalu",
+     "expect": [
+      "\\b2%"
+     ]
+    },
+    {
+     "say": "vaddu",
+     "expect": [
+      "✕|efus"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan next month and term forms",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Saraswathi ki 5000 appu",
+     "expect": [
+      "₹5,000"
+     ]
+    },
+    {
+     "say": "oka samvatsaram",
+     "expect": [
+      "12"
+     ]
+    },
+    {
+     "say": "vachhe nela",
+     "expect": [
+      "ext month"
+     ]
+    },
+    {
+     "say": "sare",
+     "expect": [
+      "📅"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loan blocked and finish",
+   "pre": "loan",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "Lakshmi ki 5000 appu kavali",
+     "expect": [
+      "owes|6,000"
+     ]
+    },
+    {
+     "say": "tarvati",
+     "expect": [
+      "Close|close|🔒"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "close totals",
+   "pre": "turnS",
+   "lang": "en",
+   "url": "",
+   "steps": [
+    {
+     "say": "podupu yabhai",
+     "expect": [
+      "Saraswathi, savings 50, instalment 0, interest 0"
+     ]
+    },
+    {
+     "say": "avunu",
+     "expect": [
+      "Already done"
+     ]
+    },
+    {
+     "say": "tarvati",
+     "expect": [
+      "Lakshmi"
+     ]
+    },
+    {
+     "say": "sare",
+     "expect": [
+      "Lakshmi, savings 100, instalment 1,000, interest 70"
+     ]
+    },
+    {
+     "say": "vaayida 1000 kaadu 800",
+     "expect": [
+      "Lakshmi, savings 100, instalment 800, interest 70"
+     ]
+    },
+    {
+     "say": "avunu",
+     "expect": [
+      "Already done"
+     ]
+    },
+    {
+     "say": "tarvati",
+     "expect": [
+      "oan"
+     ]
+    },
+    {
+     "say": "Saraswathi ki 10000 appu, vaddi rendu rupayalu, 10 nelalu",
+     "expect": [
+      "₹10,000",
+      "\\b2%"
+     ]
+    },
+    {
+     "say": "ivvandi",
+     "expect": [
+      "interest 2% a month"
+     ]
+    },
+    {
+     "say": "avunu",
+     "expect": [
+      "✓"
+     ]
+    },
+    {
+     "say": "meeting mugimpu",
+     "expect": [
+      "8,980"
+     ]
+    }
+   ]
+  }
+ ]
+}
