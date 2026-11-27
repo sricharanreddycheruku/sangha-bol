@@ -75,7 +75,7 @@ export function Shell(p: {
               ))}</ol>
               {p.chip}
               {!p.bare && <button className={'hbtn mode' + (p.mode === 'keypad' ? ' on' : '')} aria-label={t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)} onClick={() => p.setMode(p.mode === 'voice' ? 'keypad' : 'voice')}>
-                <span aria-hidden="true">{p.mode === 'voice' ? '⌨' : '🎤'}</span><span>{t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)}</span>
+                <span aria-hidden="true">{p.mode === 'voice' ? '⌨' : '🎤'}</span><span className="mlbl">{t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)}</span>
               </button>}
             </header>
           )}

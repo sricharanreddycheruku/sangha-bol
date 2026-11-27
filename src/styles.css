@@ -44,7 +44,7 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .topstick:has(.bar), .topstick:has(.demobar:not(.done)) { position: sticky; top: 0; z-index: 45; }
 .bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--card); border-bottom: 2px solid var(--line); }
 .hbtn { flex: none; min-width: var(--tap); min-height: var(--tap); background: var(--bg); border: 2px solid var(--line); font-size: 20px; padding: 4px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-.hbtn.mode span { font-size: 14px; font-weight: 700; }
+.hbtn.mode .mlbl { font-size: 14px; font-weight: 700; }
 .hbtn.mode.on { background: var(--green); color: #fff; border-color: var(--green); }
 .stepper { flex: 1; display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; min-width: 0; }
 .stepper li { flex: 1 1 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 700; min-width: 0; white-space: nowrap; }
@@ -53,10 +53,10 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .stepper .si { font-size: 17px; }
 .stepper .sw { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 599px) { .stepper li:not(.on) .sw { display: none; } }
-@media (max-width: 419px) { .hbtn.mode span { display: none; } }
+@media (max-width: 419px) { .hbtn.mode .mlbl { display: none; } }
 /* phones: inactive steps stay 48px wide for tap targets while the active step keeps its label */
 @media (max-width: 599px) { .stepper { gap: 2px; } .stepper li:not(.on) { flex: 0 0 var(--tap); } .stepper li.on { flex: 1 1 0; } }
-@media (max-width: 419px) { .bar { gap: 2px; padding: 6px 4px; } .bar .hbtn { min-width: var(--tap); padding: 4px; } }
+@media (max-width: 419px) { .bar { gap: 2px; padding: 6px 4px; } .bar .hbtn { min-width: var(--tap); padding: 4px; } .stepper li.on button { padding: 4px 2px; font-size: 13px; } }
 
 /* banners */
 .banner { padding: 12px 16px; font-weight: 800; font-size: 18px; }
@@ -261,6 +261,9 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .mtable { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 16px; }
 .mtable th, .mtable td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; }
 .mtable input { width: 70px; font-size: 16px; padding: 6px; border: 1px solid var(--line2); border-radius: 8px; min-height: var(--tap); }
+.mtable .mini { min-width: var(--tap); min-height: var(--tap); }
+.card.settings .row select { flex: 1; min-width: 0; }
+.card.settings .row .mini { flex: 0 0 auto; white-space: nowrap; }
 .mtable tr.loanrow td { background: var(--amber2); }
 .struck td { text-decoration: line-through; color: var(--muted); }
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
@@ -322,7 +325,7 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .rp-shortitem { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); padding: 8px 10px; background: var(--card); border: 1px solid var(--red); border-radius: 10px; text-align: left; }
 .rp-shortitem span { color: var(--red); font-weight: 700; font-size: 14px; text-align: right; }
 .rp-duebox { margin: 8px 0; background: var(--green2); border-color: var(--green); }
-.rp-link { all: unset; font-weight: 800; color: var(--green); text-decoration: underline; cursor: pointer; display: inline-flex; align-items: center; min-height: var(--tap); padding-right: 6px; }
+.rp-link { all: unset; font-weight: 800; color: var(--green); text-decoration: underline; cursor: pointer; display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap); padding-right: 6px; }
 .rp-link:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; border-radius: 6px; }
 
 /* https note */
