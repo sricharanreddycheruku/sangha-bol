@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashToDeposit, cashView, dueValues, commitTurn, expectedFor, flagsFor, giveLoan, replay, round10, toCSV, outOfRange, type Entry, type Group } from '../src/ledger';
+import { cashToDeposit, cashView, dueValues, commitTurn, expectedFor, flagsFor, giveLoan, replay, round10, toCSV, outOfRange, loanLeftTurn, loanLeftGive, type Entry, type Group } from '../src/ledger';
 import { seal, verifyChain } from '../src/chain';
 import { sampleGroup } from '../src/sample';
 import { parseUtterance } from '../src/parser';
@@ -135,5 +135,15 @@ describe('outstanding loan warning', () => {
     expect(owed).toBe(7000);
     for (const l of ['te', 'hi', 'en'] as const) expect(str('loanOwes', l, { name: 'Lakshmi', x: owed.toLocaleString('en-IN') })).toContain('7,000');
     expect(str('loanOwes', 'en', { name: 'Lakshmi', x: '7,000' })).toBe('Lakshmi already owes ₹7,000');
+  });
+});
+
+describe('loan left on the confirm card', () => {
+  it('shows the balance before and after a turn and a new loan', () => {
+    const m = { savingsTotal: 0, loanOutstanding: 2000, instalment: 500 };
+    expect(loanLeftTurn(m, { savings: 100, principal: 500, interest: 20, fine: 0 })).toEqual({ from: 2000, to: 1500 });
+    // more than owed is capped, the same as commitTurn
+    expect(loanLeftTurn(m, { savings: 100, principal: 3000, interest: 20, fine: 0 })).toEqual({ from: 2000, to: 0 });
+    expect(loanLeftGive({ ...m, loanOutstanding: 0 }, 10000, 10)).toEqual({ from: 0, to: 10000 });
   });
 });

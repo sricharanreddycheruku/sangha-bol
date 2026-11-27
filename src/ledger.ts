@@ -12,7 +12,14 @@ export interface Group {
   /** true only for the built-in sample group */
   sample?: boolean;
 }
-export interface MemberState { savingsTotal: number; loanOutstanding: number; instalment: number }
+export interface MemberState {
+  savingsTotal: number; loanOutstanding: number; instalment: number;
+  /** monthly rate said for her current loan; the group rate when not set (opening loans, older entries) */
+  rate?: number;
+}
+
+/** Rate on the member's loan: the one said for that loan, else the group rate. */
+export const rateOf = (g: Group, m: MemberState) => (typeof m.rate === 'number' && Number.isFinite(m.rate) && m.rate >= 0 ? m.rate : g.rate);
 
 export interface TurnValues { savings: number; principal: number; interest: number; fine: number }
 export type EntryType = 'start' | 'attendance' | 'turn' | 'loan' | 'close';
@@ -36,7 +43,7 @@ export function expectedFor(g: Group, m: MemberState): Expected {
   const owed = owedOf(m);
   return {
     savings: g.savingsAmount,
-    interest: Math.round(owed * g.rate),
+    interest: Math.round(owed * rateOf(g, m)),
     instalment: Math.max(0, Math.min(m.instalment, owed)),
     fine: 0,
   };
@@ -74,10 +81,21 @@ export function commitTurn(m: MemberState, v: TurnValues): MemberState {
 /** Monthly instalment for a new loan: rounded to 10, never 0 (the last one is capped at what is still owed). */
 export const instalmentFor = (amount: number, months: number) => Math.max(10, round10(amount / months));
 
-export function giveLoan(m: MemberState, amount: number, months: number): MemberState {
+export function giveLoan(m: MemberState, amount: number, months: number, rate?: number): MemberState {
   if (!loanOk(amount, months)) return m;
-  return { ...m, loanOutstanding: m.loanOutstanding + amount, instalment: instalmentFor(amount, months) };
+  const out: MemberState = { ...m, loanOutstanding: m.loanOutstanding + amount, instalment: instalmentFor(amount, months) };
+  if (typeof rate === 'number' && Number.isFinite(rate) && rate >= 0) out.rate = rate; else delete out.rate;
+  return out;
 }
+
+/** The rate saved on a loan entry, or undefined for an entry from before rates were saved. */
+export const loanRate = (v: Record<string, unknown>) => (typeof v.rate === 'number' ? v.rate : undefined);
+
+/** Loan left before and after a turn, shown on the confirm card. */
+export const loanLeftTurn = (m: MemberState, v: TurnValues) => ({ from: owedOf(m), to: owedOf(commitTurn(m, v)) });
+
+/** Loan left before and after giving a new loan. */
+export const loanLeftGive = (m: MemberState, amount: number, months: number) => ({ from: owedOf(m), to: owedOf(giveLoan(m, amount, months)) });
 
 /** True while the member still owes money on a loan. */
 export const hasActiveLoan = (m: MemberState) => owedOf(m) > 0;
@@ -133,7 +151,11 @@ export function replay(g: Group, log: Entry[]) {
     if (!M) continue;
     // an entry for a member who is not in the group (edited data) is left out
     if (e.member && !members[e.member]) continue;
-    if (e.type === 'attendance' && e.member) M.attendance[e.member] = e.values.status as 'present' | 'absent';
+    // "unmarked" takes back a mark the secretary said no to
+    if (e.type === 'attendance' && e.member) {
+      if (e.values.status === 'unmarked') delete M.attendance[e.member];
+      else M.attendance[e.member] = e.values.status as 'present' | 'absent';
+    }
     if (e.type === 'turn' && e.member) {
       let st = members[e.member];
       if (e.corrects) {
@@ -146,7 +168,7 @@ export function replay(g: Group, log: Entry[]) {
       if (eff.has(e.id)) M.turns[e.member] = e;
     }
     if (e.type === 'loan' && e.member && e.values.decision === 'given') {
-      members[e.member] = giveLoan(members[e.member], Number(e.values.amount), Number(e.values.months));
+      members[e.member] = giveLoan(members[e.member], Number(e.values.amount), Number(e.values.months), loanRate(e.values));
       M.loans.push(e);
     } else if (e.type === 'loan') M.loans.push(e);
     if (e.type === 'close') M.locked = true;

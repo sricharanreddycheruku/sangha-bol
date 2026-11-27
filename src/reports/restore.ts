@@ -1,7 +1,7 @@
 import { verifyBooks } from '../chain';
 import type { Entry, Group } from '../ledger';
 import { goodEntry, goodGroup, goodValues, isObj } from '../validate';
-import { replaceAll } from '../store';
+import { delKV, replaceAll } from '../store';
 
 /** "file": not a backup this app wrote. "tamper": the hash chain does not hold; brokenAt is the entry number. "group": the group setup was changed after meetings were recorded. */
 export class BackupError extends Error {
@@ -29,4 +29,5 @@ export async function parseBackup(text: string): Promise<{ group: Group; log: En
 /** Replaces this phone's books with the backup. Call only after the user has confirmed. */
 export async function restoreBackup(b: { group: Group; log: Entry[] }) {
   await replaceAll(b.group, b.log, true);
+  await delKV('sync'); // other books now: live sync with the old group stops
 }

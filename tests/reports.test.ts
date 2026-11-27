@@ -6,7 +6,8 @@ import { sampleGroup } from '../src/sample';
 import { loadAll } from '../src/store';
 import { loanBook } from '../src/reports/loans';
 import { groupHealth } from '../src/reports/health';
-import { minutes, shareText } from '../src/reports/minutes';
+import { minutes, shareText, shortMinutes, receiptLine, waLink, WA, WA_MAX } from '../src/reports/minutes';
+import { receiptCode } from '../src/reports/receipts';
 import { BackupError, parseBackup, restoreBackup } from '../src/reports/restore';
 
 const g: Group = sampleGroup();
@@ -107,6 +108,45 @@ describe('minutes', () => {
     const log: Entry[] = [];
     await addMeeting(log, 'M1', '2026-10-14', { loans: [['Anjamma', 90000, 10]] });
     expect(minutes(g, replay(g, log).meetings[0], 'en')).toContain('Cash withdrawn from bank');
+  });
+});
+
+describe('whatsapp link', () => {
+  const text = (u: string) => decodeURIComponent(u.slice(WA.length));
+  it('starts with wa.me and decodes back to the Telugu text', () => {
+    const te = 'పొదుపు ₹1,000, అసలు ₹500\nరసీదు కోడ్: 7K2-9QF';
+    const u = waLink([te]);
+    expect(u.startsWith('https://wa.me/?text=')).toBe(true);
+    expect(text(u)).toBe(te);
+  });
+  it('sends the totals and the short members when the minutes are too long', async () => {
+    const log = await twoMeetings();
+    const M2 = replay(g, log).meetings[1];
+    const full = minutes(g, M2, 'te'), short = shortMinutes(g, M2, 'te');
+    expect(text(waLink([full, short]))).toBe(full);
+    const max = encodeURIComponent(full).length - 1;
+    const u = waLink([full, short], max);
+    expect(text(u)).toBe(short);
+    expect(u.length - WA.length).toBeLessThanOrEqual(max);
+    expect(short).toContain('Padma');
+    expect(shortMinutes(g, M2, 'en')).toContain('Paid short or not paid: Padma');
+  });
+  it('cuts a text that is still too long, without breaking a letter', () => {
+    const u = waLink(['వడ్డీ '.repeat(400)]);
+    expect(u.length - WA.length).toBeLessThanOrEqual(WA_MAX);
+    expect(text(u).endsWith('…')).toBe(true);
+    expect(text(u).startsWith('వడ్డీ వడ్డీ')).toBe(true);
+  });
+  it('a receipt line has her payment and receipt code', async () => {
+    const log = await twoMeetings();
+    const M1 = replay(g, log).meetings[0];
+    const id = Object.keys(M1.turns)[0];
+    const name = g.members.find((m) => m.id === id)!.name;
+    const te = receiptLine(g, M1, id, 'te');
+    expect(te).toContain(name);
+    expect(te).toContain('రసీదు కోడ్: ' + receiptCode(M1.turns[id]));
+    expect(text(waLink([te]))).toBe(te);
+    expect(receiptLine(g, M1, 'nobody', 'en')).toBe('');
   });
 });
 

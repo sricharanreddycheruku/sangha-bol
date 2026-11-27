@@ -24,8 +24,9 @@ export function goodValues(e: Entry, ids: Set<string>): boolean {
   if (e.member !== null && !ids.has(e.member)) return false;
   const v = e.values;
   if (e.type === 'turn') return ['savings', 'principal', 'interest', 'fine'].every((k) => money(v[k])) && (v.applied === undefined || money(v.applied));
-  if (e.type === 'loan') return loanOk(Number(v.amount), Number(v.months)) && typeof v.amount === 'number' && typeof v.months === 'number';
-  if (e.type === 'attendance') return v.status === 'present' || v.status === 'absent';
+  if (e.type === 'loan') return loanOk(Number(v.amount), Number(v.months)) && typeof v.amount === 'number' && typeof v.months === 'number'
+    && (v.rate === undefined || (typeof v.rate === 'number' && v.rate >= 0 && v.rate < 1));
+  if (e.type === 'attendance') return v.status === 'present' || v.status === 'absent' || v.status === 'unmarked';
   if (e.type === 'start') return str(v.date);
   return true;
 }
