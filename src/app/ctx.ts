@@ -23,6 +23,10 @@ export interface Ctx {
   listening: boolean; talkRef: React.MutableRefObject<(() => void) | null>;
   speakT(x: Texts, onStart?: () => void): void; session: Session | null; setSession(s: Session | null): void;
   interim: string;
+  /** hands-free: listen again by itself after speech ends; stopAuto holds it back until the next tap or member */
+  hands: boolean; setHands(v: boolean): void; autoListen(): void;
+  /** stopAuto(true) is for typed or keypad entry: hands-free then stays off for later members until a Talk tap */
+  stopAuto(byHand?: boolean): void; stopMic(): void;
   easy: boolean; setEasy(v: boolean): void;
   /** open the passbook screen; null asks who */
   openPassbook(id: string | null): void; pbStart: { id: string | null } | null;

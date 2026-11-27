@@ -81,6 +81,7 @@ export default function Home({ ctx, meetings, chainOk, settings, onInstall, onSt
         <div className="card">
           <button className="secondary" onClick={() => ctx.go('setup')}>➕ {t('newGroup', lang)}</button>
           <label className="check"><input type="checkbox" checked={ctx.easy} onChange={(e) => ctx.setEasy(e.target.checked)} /> 👁 {str('easyRead', lang)}</label>
+          <label className="check"><input type="checkbox" checked={ctx.hands} onChange={(e) => ctx.setHands(e.target.checked)} /> 🎤 {t('handsFree', lang)}</label>
           <label>{t('synonyms', lang)}</label>
           <textarea rows={4} value={syn} onChange={(e) => setSyn(e.target.value)} placeholder={'lacchimi = Lakshmi\npodhupu = savings'} />
           <button className="mini" onClick={() => onSettings({ synonyms: syn })}>{t('save', lang)}</button>

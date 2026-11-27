@@ -63,16 +63,23 @@ const S = {
   receiptOk: { te: '✔ సరిపోయింది. {name}, {date}. పొదుపు ₹{s}, వాయిదా ₹{p}, వడ్డీ ₹{i}, జరిమానా ₹{f}. రికార్డులు మారలేదు.',
     hi: '✔ मेल खाया। {name}, {date}। बचत ₹{s}, किस्त ₹{p}, ब्याज ₹{i}, जुर्माना ₹{f}। रिकॉर्ड बदले नहीं हैं।',
     en: 'Match. {name}, {date}. Savings ₹{s}, instalment ₹{p}, interest ₹{i}, fine ₹{f}. Records are intact.' },
+  receiptMatch: { te: '✔ సరిపోయింది. {name}, {date}. పొదుపు ₹{s}, వాయిదా ₹{p}, వడ్డీ ₹{i}, జరిమానా ₹{f}.',
+    hi: '✔ मेल खाया। {name}, {date}। बचत ₹{s}, किस्त ₹{p}, ब्याज ₹{i}, जुर्माना ₹{f}।',
+    en: 'Match. {name}, {date}. Savings ₹{s}, instalment ₹{p}, interest ₹{i}, fine ₹{f}.' },
   receiptElsewhere: { te: '⚠ ఈ రసీదు సరిపోయింది, కానీ రికార్డుల్లో వేరే చోట మార్పు జరిగింది.', hi: '⚠ यह रसीद मेल खाई, पर रिकॉर्ड में कहीं और बदलाव हुआ है।',
     en: 'This receipt matches, but the records were changed somewhere else.' },
   receiptReplaced: { te: 'ఈ వంతును తర్వాత సవరణతో మార్చారు ({name}, {date}). కొత్త కోడ్ {code}.', hi: 'इस बारी को बाद में सुधार से बदला गया ({name}, {date})। नया कोड {code}।',
     en: 'Replaced by correction ({name}, {date}). The new code is {code}.' },
   receiptChanged: { te: '⚠ ఈ ఎంట్రీని మీటింగ్ తర్వాత మార్చారు. ఈ రికార్డును నమ్మవద్దు.', hi: '⚠ इस एंट्री को बैठक के बाद बदला गया है। इस रिकॉर्ड पर भरोसा न करें।',
     en: 'This entry was changed after the meeting. Do not trust this record.' },
+  loanOwes: { te: '{name} ఇప్పటికే ₹{x} బాకీ ఉంది', hi: '{name} पर पहले से ₹{x} बकाया है', en: '{name} already owes ₹{x}' },
   receiptUnknown: { te: 'ఈ కోడ్ రికార్డుల్లో లేదు. కోడ్ మళ్లీ చూసి రాయండి.', hi: 'यह कोड रिकॉर्ड में नहीं है। कोड देखकर फिर लिखें।', en: 'This code is not in the records. Check it and try again.' },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type StrKey = keyof typeof S;
+/** Match line of a receipt check: only says the records are intact when the whole chain verifies. */
+export const receiptKey = (chainIntact: boolean): StrKey => (chainIntact ? 'receiptOk' : 'receiptMatch');
+
 export const str = (k: StrKey, l: Lang, v?: Record<string, string | number>) => {
   let x: string = S[k][l];
   if (v) for (const [a, b] of Object.entries(v)) x = x.replace('{' + a + '}', String(b));

@@ -1,14 +1,17 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { hasCmd } from '../parser';
 import { t, say, quoted } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { TalkButton } from '../app/ui';
+import { MAX_MISSES } from '../app/auto';
 
 export default function RollCall({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
   const idx = ctx.session?.step === 'rollcall' ? ctx.session.index : 0;
   const m = group.members[idx];
-  useEffect(() => { if (m) ctx.speakT(say.rollName(m.name)); }, [idx]);
+  // unrecognised answers for this name; hands-free stops at the second so a noisy room does not loop
+  const misses = useRef(0);
+  useEffect(() => { misses.current = 0; if (m) ctx.speakT(say.rollName(m.name)); }, [idx]);
   const mark = async (status: 'present' | 'absent' | null) => {
     if (status) await ctx.append({ meetingId: meeting!.id, type: 'attendance', member: m.id, values: { status }, alternatives: [], chosenText: '', mode: ctx.mode, corrects: null });
     const n = idx + 1;
@@ -21,7 +24,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     else if (hasCmd(a, 'absent')) mark('absent');
     else if (hasCmd(a, 'repeat')) ctx.speakT(say.rollName(m.name));
     else if (hasCmd(a, 'next')) mark(null);
-    else ctx.speakT(say.again());
+    else { ctx.speakT(say.again()); if (++misses.current >= MAX_MISSES) ctx.stopAuto(); }
   };
   if (!m) return null;
   return (

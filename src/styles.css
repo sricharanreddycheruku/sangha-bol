@@ -157,13 +157,14 @@ label.check input { width: 24px; height: 24px; }
 .rccheck { display: flex; gap: 8px; margin: 6px 0; }
 .rccheck input { flex: 1; min-width: 0; padding: 10px; font-size: 18px; border: 2px solid var(--line); border-radius: 10px; text-transform: uppercase; }
 .rccheck input::placeholder { text-transform: none; font-size: 14px; }
+.note.warn { background: #fff3cd; color: #7a4b00; }
 .note.bad { background: #fde0dc; color: #8a1c10; }
 .note .bad { color: #8a1c10; margin-top: 6px; }
 
 /* sample meeting bar */
-.demobar { position: sticky; top: 0; z-index: 50; display: block; width: 100%; text-align: left; background: #6a1b9a; color: #fff; border-radius: 0 0 12px 12px; padding: 8px 14px; font-weight: 700; font-size: 15px; }
-.demobar small { display: block; font-weight: 400; opacity: .9; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.demobar.done { background: #2e7d32; }
+.demobar { position: sticky; top: 0; z-index: 50; display: block; width: 100%; text-align: left; background: #6a1b9a; color: #fff; border-radius: 0 0 12px 12px; padding: 5px 12px; font-weight: 700; font-size: 14px; line-height: 1.3; }
+.demobar small { display: inline; font-weight: 400; opacity: .9; margin-left: 8px; }
+.demobar.done { background: #2e7d32; position: static; }
 
 /* heard / due tags, latency strip, pause note, sample banner, about */
 .tag { margin-left: 6px; font-size: 11px; font-weight: 800; line-height: 1.7; padding: 0 8px; border-radius: 999px; white-space: nowrap; display: inline-block; vertical-align: middle; }
@@ -188,6 +189,11 @@ label.check input { width: 24px; height: 24px; }
 .sampleban .mini { padding: 2px 8px; font-size: 12px; line-height: 1.5; white-space: normal; text-align: left; max-width: 100%; }
 .banner .row { gap: 6px; margin-top: 4px; }
 .banner .mini { padding: 4px 8px; font-size: 14px; }
+.banner.compact { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 3px 10px; font-size: 13px; font-weight: 700; line-height: 1.3; }
+.banner.compact > span { flex: 1 1 100%; min-width: 0; }
+.banner.compact .row { display: contents; }
+.banner.compact .mini { padding: 2px 8px; font-size: 12px; line-height: 1.4; }
+.banner.compact .mini.x { margin-left: auto; }
 .sampleban .sbask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
 .easy .sampleban { font-size: 18px; border: 3px solid #000; color: #000; }
 .abt h2 { margin: 0 0 6px; font-size: 19px; }

@@ -89,6 +89,8 @@ const L = {
   loanPrompt: ['అప్పు కావాల్సిన వారి పేరు చెప్పండి. అయిపోతే "తర్వాతి"', 'जिसे कर्ज़ चाहिए उसका नाम बोलें। हो गया तो "अगला"', 'Say the name of who wants a loan. When done, say "next"'],
   loanSpoken: ['ఎవరికి అప్పు?', 'किसे कर्ज़?', 'Who wants a loan?'],
   whichOne: ['ఏది?', 'कौन सा?', 'Which one?'],
+  handsFree: ['హ్యాండ్స్-ఫ్రీ (వినడం ఆటోమేటిక్)', 'हैंड्स-फ़्री (अपने आप सुनना)', 'Hands-free (listens by itself)'],
+  dismiss: ['మూసివేయి', 'बंद करें', 'Close'],
   voiceHi: ['హిందీ వాయిస్ వాడండి', 'हिंदी आवाज़ इस्तेमाल करें', 'Use the Hindi voice'],
   voiceEn: ['ఇంగ్లీష్ వాయిస్ వాడండి', 'अंग्रेज़ी आवाज़ इस्तेमाल करें', 'Use the English voice'],
 } satisfies Record<string, [string, string, string]>;

@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { loanOk, round10 } from '../ledger';
+import { useEffect, useState } from 'react';
+import { loanOk, owedOf, round10 } from '../ledger';
 import { hasCmd, matchName, parseLoanRequest, parseMonths, tokenize, PURPOSES } from '../parser';
 import { t, say, inr, quoted, purposeName, decisionName } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
 import { TalkButton, Keypad, Empty, buzz } from '../app/ui';
 import { str } from './strings';
+import type { Lang } from '../ledger';
 
 export default function Loan({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
@@ -18,7 +19,15 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const [fix, setFix] = useState(false);
   const [err, setErr] = useState('');
   const present = group.members.filter((m) => meeting!.attendance[m.id] === 'present');
+  const owed = who ? owedOf(ctx.members[who]) : 0;
   const stage = !who ? 'who' : amount == null ? 'ask' : months == null ? 'months' : 'decide';
+
+  // a member who still owes can get another loan, but the secretary hears about it first
+  const owesText = (): Record<Lang, string> => {
+    const name = group.members.find((m) => m.id === who)?.name ?? '';
+    return { te: str('loanOwes', 'te', { name, x: inr(owed) }), hi: str('loanOwes', 'hi', { name, x: inr(owed) }), en: str('loanOwes', 'en', { name, x: inr(owed) }) };
+  };
+  useEffect(() => { if (who && owed > 0) ctx.speakT(owesText()); }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reset = () => { setWho(null); setAmount(null); setPurpose(''); setMonths(null); setHeardText(''); setFix(false); setErr(''); };
   // "tarvati", "vaddu" or "kaadu" while a request is open drops it and asks who is next
@@ -39,7 +48,10 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       else { setClose(r.close); ctx.speakT(say.closest(r.close)); }
     } else if (stage === 'ask') {
       const r = parseLoanRequest(a);
-      if (r.amount && r.amount > 0) { setAmount(r.amount); setPurpose(r.purpose); ctx.speakT(say.askMonths()); }
+      if (r.amount && r.amount > 0) {
+        setAmount(r.amount); setPurpose(r.purpose);
+        if (r.months && r.months >= 1) setMonths(r.months); else ctx.speakT(say.askMonths());
+      }
       else if (dropsRequest(a)) cancelRequest();
       else ctx.speakT(say.again());
     } else if (stage === 'months') {
@@ -75,6 +87,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
         </>
       )}
       {wm && <div className="bigname">{wm.name}</div>}
+      {wm && owed > 0 && <div className="note warn" role="status">⚠ {owesText()[lang]}</div>}
       {who && (
         <div className="grid2">
           <div className="card"><div className="lbl">💵 {t('amount', lang)}</div><div className="num">{amount == null ? '-' : '₹' + inr(amount)}</div></div>

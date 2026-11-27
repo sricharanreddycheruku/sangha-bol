@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, flagsFor, outOfRange, dueValues, owedOf } from '../ledger';
 import { chooseAlternative, type Field } from '../parser';
 import { speechIn } from '../speech';
@@ -6,6 +6,7 @@ import { t, say, inr, quoted, shortfalls, type LabelKey } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
 import { TalkButton, Keypad, Empty, buzz } from '../app/ui';
 import { str, type StrKey } from './strings';
+import { oneShot, MAX_MISSES } from '../app/auto';
 
 const fmtMs = (v: number) => (v < 1 ? '<1 ms' : Math.round(v) + ' ms');
 
@@ -48,11 +49,15 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   const [paused, setPaused] = useState(false);
   // measured on this phone for the last utterance, in ms
   const [lat, setLat] = useState<{ listen?: number; understand?: number; speak?: number }>({});
+  // one save per read-back, even when a stale mic result or a double tap arrives
+  const saveOnce = useRef(oneShot()).current;
 
   // layout effect: reset before any new event can reach the previous member's handler
   useLayoutEffect(() => { setHeard({}); setStage('idle'); setReadBack(''); setFails(0); setKpField(null); setTyped(new Set()); setGuesses([]); setCorrecting(false);
-    setSpokenFlags(''); setChosen(''); setAlts([]); setShowAll(false); setSaid(new Set()); setTracked(false); setPaused(false); setLat({}); }, [m?.id]);
+    setSpokenFlags(''); setChosen(''); setAlts([]); setShowAll(false); setSaid(new Set()); setTracked(false); setPaused(false); setLat({}); saveOnce.reset(); }, [m?.id]);
   useEffect(() => { if (m && !done) ctx.speakT(say.rollName(m.name)); }, [m?.id]);
+  // a saved turn waits for "sare" to move on; nothing is spoken then, so start listening here
+  useEffect(() => { if (stage === 'saved') ctx.autoListen(); }, [stage]);
   // after the last member, go straight to loans
   useEffect(() => {
     if (!m) { ctx.setSession({ meetingId: meeting!.id, step: 'loans', index: 0 }); ctx.go('loan'); }
@@ -76,6 +81,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     const onStart = () => setLat((x) => ({ ...x, speak: performance.now() - t0 }));
     ctx.speakT({ te: tx.te + warn('te'), hi: tx.hi + warn('hi'), en: tx.en + warn('en') }, onStart);
     setStage('confirm');
+    saveOnce.reset();
   };
   const expMap: Partial<Record<Field, number>> = { savings: exp.savings, instalment: exp.instalment, interest: exp.interest, fine: exp.fine };
   const firstEmpty = () => CHIPS.find((c) => heard[c.f] === undefined)?.f ?? 'savings';
@@ -83,7 +89,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   const fail = () => {
     const n = fails + 1;
     setFails(n);
-    if (n >= 2) { setKpField(firstEmpty()); ctx.speakT(say.keypad()); }
+    if (n >= MAX_MISSES) { ctx.stopAuto(); setKpField(firstEmpty()); ctx.speakT(say.keypad()); }
   };
 
   const showDone = done && !correcting;
@@ -137,7 +143,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   };
 
   const save = async (h: Partial<TurnValues>) => {
-    if (stage === 'saved') return;
+    if (stage === 'saved' || !saveOnce.take()) return;
+    ctx.stopMic();
     const v = full(h);
     const flags: Flag[] = flagsFor(exp, v, owed);
     if (typed.size) flags.push('typed');
@@ -190,7 +197,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
         )}
       </div>
       <div className="bigname">{m.name}</div>
-      {showDone && <div className="note">✓ {t('done1', lang)} <button className="mini" onClick={() => { setCorrecting(true); setHeard(done.values as unknown as TurnValues);
+      {showDone && <div className="note">✓ {t('done1', lang)} <button className="mini" onClick={() => { setCorrecting(true); setStage('idle'); setHeard(done.values as unknown as TurnValues);
         }}>✎ {t('correct', lang)}</button></div>}
       <div className="chips">
         {CHIPS.map((c) => {
@@ -199,7 +206,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
           const red = over || (v !== undefined && outOfRange(v, exp[c.ex]));
           const short = v !== undefined && v < exp[c.ex];
           return (
-            <button key={c.f} className={'chip' + (red ? ' red' : short ? ' short' : v !== undefined ? ' ok' : '')} onClick={() => { setKpField(c.f); setKpVal(''); }}>
+            <button key={c.f} className={'chip' + (red ? ' red' : short ? ' short' : v !== undefined ? ' ok' : '')} onClick={() => { ctx.stopAuto(true); setKpField(c.f); setKpVal(''); }}>
               <span className="ci">{c.icon} {t(c.label, lang)}{typed.has(c.f) ? ' ⌨' : ''}</span>
               <span className="cv">{v === undefined ? '-' : (ctx.easy ? c.icon + ' ' : '') + '₹' + inr(v)}</span>
               {v !== undefined && <span className="cs">{over ? '⚠ ' + str('overpaid', lang) : red ? '⚠ ' + str('checkIt', lang) : short ? '▼ ' + str('lessThan', lang)
@@ -231,7 +238,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       )}
       {spokenFlags && <div className="flags">⚠ {spokenFlags}</div>}
       {chosen && stage !== 'saved' && !showDone && (
-        <button className="heard" onClick={() => { setKpField(firstEmpty()); setKpVal(''); }}>🗣 {str('heard', lang)}: "{chosen}" <span>✎ {str('tapFix', lang)}</span></button>
+        <button className="heard" onClick={() => { ctx.stopAuto(true); setKpField(firstEmpty()); setKpVal(''); }}>🗣 {str('heard', lang)}: "{chosen}" <span>✎ {str('tapFix', lang)}</span></button>
       )}
       {guesses.length > 0 && <div className="row">{guesses.map((g) => <button key={g} className="pill" onClick={() => onResult([g])}>{g}</button>)}</div>}
       {(kpField || keypadMode) && !showDone && stage !== 'saved' && (

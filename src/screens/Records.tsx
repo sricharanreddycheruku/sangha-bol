@@ -7,7 +7,7 @@ import { TalkButton, Empty } from '../app/ui';
 import Passbook from './Passbook';
 import { minutes } from '../reports/minutes';
 import { checkReceipt, receiptCode, type ReceiptResult } from '../reports/receipts';
-import { str } from './strings';
+import { str, receiptKey } from './strings';
 
 export default function Records({ ctx, meetings, chainOk, verify }: { ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; verify(): Promise<boolean> }) {
   const { group, lang, members, log } = ctx;
@@ -92,8 +92,8 @@ function ReceiptNote({ r, lang, name }: { r: ReceiptResult; lang: Ctx['lang']; n
   if (r.status === 'replaced') return <div className="note" role="status">↻ {str('receiptReplaced', lang, { name, date: r.date, code: receiptCode(r.by) })}</div>;
   const v = r.entry.values as Record<string, number>;
   return (
-    <div className="note" role="status">
-      {str('receiptOk', lang, { name, date: r.date, s: inr(v.savings), p: inr(v.principal), i: inr(v.interest), f: inr(v.fine) })}
+    <div className={r.chainIntact ? 'note' : 'note warn'} role="status">
+      {str(receiptKey(r.chainIntact), lang, { name, date: r.date, s: inr(v.savings), p: inr(v.principal), i: inr(v.interest), f: inr(v.fine) })}
       {!r.chainIntact && <div className="bad">{str('receiptElsewhere', lang)}</div>}
     </div>
   );

@@ -3,7 +3,7 @@ import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay 
 import { groupDigest, seal, verifyBooks } from './chain';
 import { parseSynonymLines, setExtraSynonyms } from './parser';
 import { hasCmd } from './parser';
-import { speechIn, speak, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError } from './speech';
+import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError } from './speech';
 import { say } from './i18n';
 import { loadAll, putKV, delKV, appendLog, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
@@ -23,6 +23,7 @@ import Records from './screens/Records';
 import Reports from './screens/Reports';
 import SpeechTest from './screens/SpeechTest';
 import About from './screens/About';
+import { type Auto, newAuto, canAutoStart, newMember, tapped, byHand, autoError } from './app/auto';
 
 /** Replay that never takes the app down: if edited data trips it, the screens get an empty book and the chain warning stays. */
 function safeReplay(g: Group, log: Entry[]): ReturnType<typeof replay> {
@@ -44,6 +45,7 @@ export default function App() {
   const [simText, setSimText] = useState('');
   const [interim, setInterim] = useState('');
   const [easy, setEasyS] = useState(false);
+  const [hands, setHandsS] = useState(true);
   const [pbStart, setPbStart] = useState<Ctx['pbStart']>(null);
   const [online, setOnline] = useState(navigator.onLine);
   const [installEv, setInstallEv] = useState<any>(null);
@@ -57,6 +59,12 @@ export default function App() {
   // voice to use when the phone has none for the group's language (chosen on the banner, kept on the phone)
   const [voiceFb, setVoiceFb] = useState<Lang | null>(null);
 
+  // hands-free: off is set by keypad, typed box or silence; silent counts empty auto listens in a row; live is an auto listen in progress
+  const auto = useRef<Auto>(newAuto());
+  const autoRef = useRef<() => void>(() => {});
+  const setHands = (v: boolean) => { setHandsS(v); putKV('handsfree', v); if (v) tapped(auto.current); else stopLive(); };
+  const stopMic = () => { if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); } };
+  const stopLive = () => { if (auto.current.live) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); } };
   const setEasy = (v: boolean) => { setEasyS(v); putKV('easy', v); };
   useEffect(() => { document.documentElement.classList.toggle('easy', easy); }, [easy]);
   useEffect(() => {
@@ -69,7 +77,7 @@ export default function App() {
   }, []);
 
   const urlLang = LANGS.find((l) => l === params.get('lang'));
-  const lang: Lang = group?.lang ?? urlLang ?? 'te';
+  const lang: Lang = urlLang ?? group?.lang ?? 'te';
   const addBanner = (b: BannerKind) => setBanners((x) => (x.includes(b) ? x : [...x, b]));
 
   useEffect(() => {
@@ -87,6 +95,7 @@ export default function App() {
       logRef.current = d.log; setLog(d.log);
       setSettings(d.settings);
       setEasyS(!!(await getKV<boolean>('easy')));
+      setHandsS((await getKV<boolean>('handsfree')) !== false);
       setExtraSynonyms(parseSynonymLines(d.settings.synonyms));
       setChainOk(d.group ? (await verifyBooks(d.group, d.log)).ok : true);
       const { meetings } = d.group ? safeReplay(d.group, d.log) : { meetings: [] };
@@ -111,7 +120,10 @@ export default function App() {
 
   const speakT = useCallback((x: Texts, onStart?: () => void) => {
     if (demoRef.current) return;
-    const used = speak(x, lang, hasVoice(lang) ? undefined : voiceFb ?? undefined, onStart);
+    // the mic never stays open while the phone speaks
+    if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); }
+    // a short pause first, so the end of the phone's own speech is not heard as an answer
+    const used = speak(x, lang, hasVoice(lang) ? undefined : voiceFb ?? undefined, onStart, () => { setTimeout(() => autoRef.current(), 400); });
     if (used && used !== lang && !voiceFb) addBanner('novoice');
   }, [lang, voiceFb]);
 
@@ -137,14 +149,28 @@ export default function App() {
   };
 
   const listen: Ctx['listen'] = (onResult, onFail) => {
+    const a = auto.current;
+    const isAuto = a.next; a.next = false;
+    if (!isAuto) tapped(a);
     // browser speech needs the network: go straight to the keypad when there is none
     if (!SIM && !navigator.onLine && !demoRef.current) { onSpeechError('network'); return; }
     setListening(true); setInterim('');
     const t0 = performance.now();
     let done = false;
-    const finish = (a: string[]) => { if (!done) { done = true; onResult(a, performance.now() - t0); } };
+    const finish = (alts: string[]) => { if (!done) { done = true; a.silent = 0; onResult(alts, performance.now() - t0); } };
+    a.live = isAuto;
     const l: Listener = {
-      onResult: finish, onError: (e) => onSpeechError(e, onFail), onEnd: () => { setListening(false); setInterim(''); },
+      onResult: finish,
+      onError: (e) => {
+        // nothing said on an auto listen: try once more, then leave the tap button; a refused start goes quiet
+        if (isAuto) {
+          const act = autoError(a, e);
+          if (act === 'retry') setTimeout(() => autoRef.current(), 300);
+          if (act !== 'report') return;
+        }
+        onSpeechError(e, onFail);
+      },
+      onEnd: () => { a.live = false; setListening(false); setInterim(''); },
       onInterim: (text) => {
         setInterim(text);
         // the pause word stops listening at once, without waiting for the speaker to go quiet
@@ -154,7 +180,22 @@ export default function App() {
     speechIn.start(lang, l);
   };
 
-  const setSession = (s: Session | null) => { setSessionS(s); s ? putKV('session', s) : delKV('session'); };
+  const AUTO_SCREENS: Screen[] = ['rollcall', 'turn'];
+  const autoListen = () => {
+    const a = auto.current;
+    if (!hands || !canAutoStart(a) || SIM || demoRef.current || mode === 'keypad' || !AUTO_SCREENS.includes(screen) || !meeting) return;
+    if (banners.some((b) => b === 'network' || b === 'mic' || b === 'unsupported')) return;
+    if (speechIn.listening || !speechIdle() || !talkRef.current) return;
+    a.next = true;
+    talkRef.current();
+    a.next = false;
+  };
+  autoRef.current = autoListen;
+  const stopAuto = (manual?: boolean) => { if (manual) byHand(auto.current); else auto.current.off = true; stopLive(); };
+  // leaving the meeting screens closes an auto listen
+  useEffect(() => { if (!AUTO_SCREENS.includes(screen)) stopLive(); }, [screen]);
+
+  const setSession = (s: Session | null) => { newMember(auto.current); setSessionS(s); s ? putKV('session', s) : delKV('session'); };
 
   const go = (s: Screen) => {
     setScreen(s); setPbStart(null);
@@ -186,6 +227,7 @@ export default function App() {
   const runSim = (text: string) => {
     if (!text.trim()) return;
     if (!speechIn.listening) { setSimulated(true); talkRef.current?.(); setSimulated(SIM); }
+    if (!demoRef.current) byHand(auto.current); // typing takes over from hands-free
     setTimeout(() => speechIn.simulate(text), 0);
   };
 
@@ -246,8 +288,9 @@ export default function App() {
     </Shell>;
   }
 
-  const onOwn = group.sample ? () => setScreen('setup') : undefined;
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, talkRef, speakT, session, setSession, interim, easy, setEasy, openPassbook, pbStart };
+  // while the sample plays or has just played, the demo bar already says it is sample data
+  const onOwn = group.sample && demo === 'off' ? () => setScreen('setup') : undefined;
+  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, talkRef, speakT, session, setSession, interim, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>

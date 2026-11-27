@@ -15,6 +15,8 @@ export function Shell(p: {
   onOwn?(): void;
 }) {
   const [ask, setAsk] = useState(false);
+  // the no-voice note can be closed for this visit
+  const [hideVoice, setHideVoice] = useState(false);
   const text: Record<BannerKind, string> = {
     network: '📶 ' + t('banNetwork', p.lang), mic: '🎤 ' + t('banMic', p.lang), unsupported: '🎤 ' + t('banUnsupported', p.lang),
     storage: '💾 ' + t('banStorage', p.lang), novoice: '🔈 ' + t('banNoVoice', p.lang),
@@ -37,13 +39,14 @@ export function Shell(p: {
       )}
       {!p.chainOk && <div className="banner red">⚠ {t('banTampered', p.lang)}{p.lang !== 'en' && <small>Records changed outside a meeting</small>}</div>}
       {p.offline && <div className="banner amber" role="status">📴 {str('offline', p.lang)}</div>}
-      {p.banners.map((b) => (
-        <div key={b} className={'banner ' + (b === 'storage' ? 'red' : 'amber')}>
-          {text[b]}
+      {p.banners.filter((b) => b !== 'novoice' || !hideVoice).map((b) => (
+        <div key={b} className={'banner ' + (b === 'storage' ? 'red' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
+          {b === 'novoice' ? <span>{text[b]}</span> : text[b]}
           {b === 'novoice' && p.onVoice && (
             <div className="row">{(['hi', 'en'] as Lang[]).filter((l) => l !== p.lang).map((l) => <button key={l} className="mini" onClick={() => p.onVoice!(l)}>{t(l === 'hi'
               ? 'voiceHi' : 'voiceEn', p.lang)}</button>)}</div>
           )}
+          {b === 'novoice' && <button className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setHideVoice(true)}>✕</button>}
         </div>
       ))}
       <main>{p.children}</main>
