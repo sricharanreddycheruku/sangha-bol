@@ -7,12 +7,28 @@ import { getKV } from './app/prefs';
 import { parseBackup } from './reports/restore';
 
 export interface SyncCfg { groupId: string; token: string; code?: string }
-export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'needsServer' | 'wrongCode' | 'codeLimit' | 'storage' | 'rejected';
+export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'needsServer' | 'wrongCode' | 'codeLimit' | 'storage' | 'rejected' | 'conflict';
 interface Books { group: Group; log: Entry[] }
+export class SyncConflictError extends Error {}
 
 const KEY = 'sync';
 const headOf = (log: Entry[]) => (log.length ? log[log.length - 1].hash : GENESIS);
 const url = (c: SyncCfg) => `/api/sync/${c.groupId}`;
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    return '{' + Object.keys(obj).sort().map((key) => JSON.stringify(key) + ':' + canonical(obj[key])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+const identity = (e: Entry) => {
+  const { hash: _hash, prevHash: _prev, seq: _seq, corrects: _corrects, ...body } = e;
+  return canonical(body);
+};
+const turnKey = (e: Entry) => JSON.stringify([e.meetingId, e.member]);
 
 function randomId(bytes: number): string {
   const b = crypto.getRandomValues(new Uint8Array(bytes));
@@ -102,7 +118,7 @@ export async function disableSync() { await delKV(KEY); setStatus('off', false);
  */
 export async function plan(local: Books, server: Books): Promise<{ act: 'same' | 'push' | 'adopt'; books?: Books; lost?: boolean }> {
   if (!(await verifyBooks(local.group, local.log)).ok || !(await verifyBooks(server.group, server.log)).ok
-    || await groupDigest(local.group) !== await groupDigest(server.group)) throw new Error('books do not verify');
+    || await groupDigest(local.group) !== await groupDigest(server.group)) throw new SyncConflictError('books do not verify');
   const a = local.log, b = server.log;
   let k = 0;
   while (k < a.length && k < b.length && a[k].hash === b[k].hash) k++;
@@ -114,28 +130,41 @@ export async function plan(local: Books, server: Books): Promise<{ act: 'same' |
   const closed = new Set(b.filter((e) => e.type === 'close').map((e) => e.meetingId));
   const log = b.slice();
   const ids = new Map(b.map((e) => [e.id, e]));
-  const turns = new Map(b.filter((e) => e.type === 'turn').map((e) => [`${e.meetingId}/${e.member}`, e]));
+  const turns = new Map(b.filter((e) => e.type === 'turn').map((e) => [turnKey(e), e]));
+  const sameCorrection = (incoming: Entry, recorded: Entry) => {
+    if (incoming.corrects === recorded.corrects) return true;
+    if (incoming.type !== 'turn' || recorded.corrects === null) return false;
+    let id: string | null = recorded.corrects;
+    const visited = new Set<string>();
+    while (id && !visited.has(id)) {
+      visited.add(id);
+      const older = ids.get(id);
+      if (!older || older.type !== 'turn' || turnKey(older) !== turnKey(recorded)) return false;
+      if (incoming.corrects === null || incoming.corrects === id) return true;
+      id = older.corrects;
+    }
+    return false;
+  };
   let review = false;
   for (const e of ours) {
     const existing = ids.get(e.id);
     if (existing) {
-      // A resealed copy may have gained a correction link, but its recorded values must still agree.
-      if (JSON.stringify([existing.meetingId, existing.type, existing.member, existing.values, existing.time])
-        !== JSON.stringify([e.meetingId, e.type, e.member, e.values, e.time])) throw new Error('entry id collision');
+      // Resealing may extend the correction chain. It must never change amounts or the input evidence.
+      if (identity(existing) !== identity(e) || !sameCorrection(e, existing)) throw new SyncConflictError('entry id collision');
       continue;
     }
     const { hash: _h, prevHash: _p, seq: _s, ...body } = e;
-    const previous = turns.get(`${e.meetingId}/${e.member}`);
+    const previous = turns.get(turnKey(e));
     if (e.type === 'turn' && previous && body.corrects !== previous.id) {
       body.corrects = previous.id;
       review = true;
     }
     if (closed.has(e.meetingId)) review = true;
     // A repeated start for the same meeting cannot reset the replay's meeting view.
-    if (e.type === 'start' && log.some((t) => t.type === 'start' && t.meetingId === e.meetingId)) throw new Error('meeting id collision');
+    if (e.type === 'start' && log.some((t) => t.type === 'start' && t.meetingId === e.meetingId)) throw new SyncConflictError('meeting id collision');
     const added = await seal(log, body);
     log.push(added); ids.set(e.id, added);
-    if (e.type === 'turn') turns.set(`${e.meetingId}/${e.member}`, added);
+    if (e.type === 'turn') turns.set(turnKey(e), added);
   }
   replay(group, log);
   return { act: log.length === b.length ? 'adopt' : 'push', books: { group, log }, lost: review };
@@ -214,7 +243,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
       setStatus('syncing');
       const server = await parseBackup(JSON.stringify(j.backup));
       await settle(c, local, server);
-    } catch (e) { if (c && await active(c).catch(() => false)) setStatus(e instanceof StorageFullError ? 'storage' : 'offline'); } finally { busy = false; }
+    } catch (e) { if (c && await active(c).catch(() => false)) setStatus(e instanceof StorageFullError ? 'storage' : e instanceof SyncConflictError ? 'conflict' : 'offline'); } finally { busy = false; }
   };
 
   const every = setInterval(tick, 2000);

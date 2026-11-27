@@ -17,6 +17,7 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   rejected: { te: 'సర్వర్ ఈ పుస్తకాన్ని సేవ్ చేయలేకపోయింది. ఈ ఫోన్‌లో లెక్కలు ఉన్నాయి. బ్యాకప్ తీసుకుని రికార్డులు సరిచూడండి.', hi: 'सर्वर यह खाता सेव नहीं कर सका। खाता इस फ़ोन पर है। बैकअप लेकर रिकॉर्ड जाँचें।', en: 'The server could not save these books. They remain on this device. Back up and check the records.' },
   checked: { te: 'సరిచూశాం', hi: 'जाँच लिया', en: 'I checked the records' },
   attention: { te: 'సింక్ సరిచూడండి', hi: 'सिंक जाँचें', en: 'Check sync' },
+  conflict: { te: 'ఒకే నమోదుకు రెండు ఫోన్లలో వేరే వివరాలు ఉన్నాయి. ఈ ఫోన్ పుస్తకం మార్చలేదు. రెండు పుస్తకాలూ బ్యాకప్ తీసుకుని సరిచూడండి.', hi: 'एक ही एंट्री की जानकारी दोनों फ़ोन पर अलग है। इस फ़ोन का खाता नहीं बदला। दोनों खातों का बैकअप लेकर जाँचें।', en: 'The devices disagree about a saved entry. Your local books were kept. Back up both copies and check the records.' },
   on: { te: 'ఆన్ చేయండి', hi: 'चालू करें', en: 'Turn on' },
   off: { te: 'ఆపండి', hi: 'बंद करें', en: 'Turn off' },
   copy: { te: 'లింక్ కాపీ', hi: 'लिंक कॉपी करें', en: 'Copy link' },

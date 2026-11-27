@@ -97,6 +97,41 @@ describe('sync plan', async () => {
     expect(replay(g, merged.log).members[a.id].savingsTotal).toBe(a.openingSavings + 200);
     expect(replay(g, merged.log).meetings[0].totals.savings).toBe(200);
     expect((await verifyChain(merged.log)).ok).toBe(true);
+    const retried = await plan({ group: g, log: mine }, merged);
+    expect(retried.act).toBe('adopt'); expect(retried.books!.log).toEqual(merged.log);
+  });
+
+  it('deduplicates equivalent entry values regardless of JSON key order', async () => {
+    const mine = await grow(base, body('turn', a.id, { savings: 100, principal: 0, interest: 0, fine: 0 }));
+    const theirs = await grow(base, body('turn', b.id, { savings: 200, principal: 0, interest: 0, fine: 0 }));
+    const merged = (await plan({ group: g, log: mine }, { group: g, log: theirs })).books!;
+    mine[mine.length - 1] = { ...mine.at(-1)!, values: Object.fromEntries(Object.entries(mine.at(-1)!.values).reverse()) };
+    expect((await verifyChain(mine)).ok).toBe(true);
+    const p = await plan({ group: g, log: mine }, merged);
+    expect(p.act).toBe('adopt'); expect(p.books!.log).toEqual(merged.log);
+  });
+
+  it('rejects a reused id when its transcript, alternatives or input mode changed', async () => {
+    const mine = await grow(base, body('turn', a.id, { savings: 100 }));
+    const theirs = await grow(base, body('turn', b.id, { savings: 200 }));
+    const merged = (await plan({ group: g, log: mine }, { group: g, log: theirs })).books!;
+    const { hash, seq, prevHash, ...original } = mine.at(-1)!;
+    for (const changed of [{ ...original, chosenText: 'different words' }, { ...original, alternatives: ['other words'] }, { ...original, mode: 'voice' as const }]) {
+      const altered = [...base, await seal(base, changed)];
+      await expect(plan({ group: g, log: altered }, merged)).rejects.toThrow('entry id collision');
+    }
+  });
+
+  it('keeps meeting and member ids separate when either contains a slash', async () => {
+    const group = { ...g, members: [{ ...a, id: 'b/c' }, { ...b, id: 'c' }] };
+    const start = await grow([], { ...body('start', null, { date: '2026-11-28' }), meetingId: 'meet' }, { ...body('start', null, { date: '2026-11-29' }), meetingId: 'meet/b' });
+    const vals = (savings: number) => ({ savings, principal: 0, interest: 0, fine: 0 });
+    const mine = await grow(start, { ...body('turn', 'b/c', vals(200)), meetingId: 'meet' });
+    const theirs = await grow(start, { ...body('turn', 'c', vals(100)), meetingId: 'meet/b' });
+    const merged = (await plan({ group, log: mine }, { group, log: theirs })).books!;
+    expect(merged.log.at(-1)!.corrects).toBeNull();
+    expect(replay(group, merged.log).meetings.map((m) => m.totals.savings)).toEqual([200, 100]);
+    expect((await verifyChain(merged.log)).ok).toBe(true);
   });
 
   it('refuses to reseal tampered entries or to mix different group setups', async () => {

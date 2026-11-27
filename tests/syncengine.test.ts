@@ -124,4 +124,16 @@ describe('sync request races', () => {
     run(); await vi.waitFor(() => expect(syncStatus()).toBe('rejected'));
     expect((await loadAll()).log).toEqual(mine);
   });
+
+  it('keeps both copies and reports a conflicting entry instead of a network outage', async () => {
+    const base = await initial(), mine = [...base, await entry(base, 'turn', 'm1', vals(100))]; await replaceAll(group, mine);
+    const remote = [...base, await entry(base, 'turn', 'm2', vals(200))];
+    const { hash, prevHash, seq, ...original } = mine.at(-1)!;
+    remote.push(await seal(remote, { ...original, chosenText: 'different evidence for same entry' }));
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => { expect(init?.method).not.toBe('PUT'); return response(remote); });
+    vi.stubGlobal('fetch', fetch); run();
+    await vi.waitFor(() => expect(syncStatus()).toBe('conflict'));
+    expect((await loadAll()).log).toEqual(mine);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });

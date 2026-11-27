@@ -2,6 +2,7 @@
 // Run after npm run build. Set PLAYWRIGHT_CORE and CHROME when they are not installed locally.
 // PORT defaults to 8090. Screenshots are written to OUT, or a temporary folder.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -165,6 +166,27 @@ try {
   const lockedJoin = await device(360, 800, [...code].map((digit) => String.fromCharCode('०'.charCodeAt(0) + Number(digit))).join(''));
   await lockedJoin.goto(link + '&sim&lang=en'); await lockedJoin.locator('[data-start]').waitFor();
   check((await books(lockedJoin)).log.some((e) => e.type === 'close'), 'joining locked books opens Home with the finished meeting intact');
+
+  // A peer must never silently replace an entry's input evidence while reusing its id.
+  const untouched = await books(laptop), altered = structuredClone(untouched);
+  altered.log.find((e) => e.type === 'turn').chosenText = 'changed transcript for the same saved entry';
+  const canonical = (v) => Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']'
+    : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}' : JSON.stringify(v);
+  let previous = '0'.repeat(64);
+  altered.log = altered.log.map(({ hash, prevHash, ...body }) => {
+    const next = createHash('sha256').update(previous + canonical(body)).digest('hex');
+    const entry = { ...body, prevHash: previous, hash: next }; previous = next; return entry;
+  });
+  check(verifyBackup(altered), 'conflict fixture has a valid hash chain, so the id comparison must catch it');
+  let unexpectedPushes = 0;
+  await laptop.route('**/api/sync/**', async (route) => {
+    if (route.request().method() === 'PUT') { unexpectedPushes++; await route.abort(); return; }
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ backup: altered, head: altered.log.at(-1).hash, count: altered.log.length }) });
+  });
+  await laptop.setViewportSize({ width: 360, height: 800 });
+  await laptop.locator('.syncchip.conflict').waitFor({ timeout: 10000 });
+  check(unexpectedPushes === 0 && JSON.stringify((await books(laptop)).log) === JSON.stringify(untouched.log), 'conflicting evidence preserves local books and sends no replacement');
+  await shot(laptop, 'sync-conflict-360');
 
   // A plain static host, with no server.mjs or API routes.
   staticServer = createServer((req, res) => {
