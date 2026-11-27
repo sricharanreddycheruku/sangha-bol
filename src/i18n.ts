@@ -5,7 +5,7 @@ const L = {
   language: ['భాష', 'भाषा', 'Language'],
   groupName: ['సంఘం పేరు', 'समूह का नाम', 'Group name'],
   members: ['సభ్యులు', 'सदस्य', 'Members'],
-  addName: ['పేరు చెప్పండి, "సరే" తో చేర్చండి', 'नाम बोलें, "हाँ" से जोड़ें', 'Say a name, "sare" adds it'],
+  addName: ['పేరు చెప్పండి, "సరే" తో చేర్చండి', 'नाम बोलें, "हाँ" से जोड़ें', 'Say a name, "yes" adds it'],
   savings: ['పొదుపు', 'बचत', 'Savings'],
   instalment: ['వాయిదా', 'किस्त', 'Instalment'],
   interest: ['వడ్డీ', 'ब्याज', 'Interest'],
@@ -69,14 +69,14 @@ const L = {
   withdraw: ['బ్యాంకు నుంచి తీసుకోవాల్సింది', 'बैंक से निकालने की नकद', 'Cash to withdraw'],
   banNetwork: ['సిగ్నల్ లేదు: కీప్యాడ్ మోడ్', 'सिग्नल नहीं: कीपैड मोड', 'No signal: keypad mode'],
   banMic: ['మైక్ బ్లాక్ అయింది: కీప్యాడ్ లేదా టైపింగ్ వాడండి', 'माइक बंद है: कीपैड या टाइपिंग इस्तेमाल करें', 'Microphone blocked: use the keypad or typing'],
-  banUnsupported: ['ఈ బ్రౌజర్‌లో మాట గుర్తింపు లేదు. Chrome లేదా Edge వాడండి. కీప్యాడ్, టైపింగ్ పనిచేస్తాయి',
-    'इस ब्राउज़र में आवाज़ पहचान नहीं है। Chrome या Edge इस्तेमाल करें। कीपैड और टाइपिंग चलेंगे',
-    'Speech not supported in this browser. Use Chrome or Edge. Keypad and typing still work'],
+  banUnsupported: ['ఈ బ్రౌజర్ తెలుగు మాట వినలేదు. Chrome వాడండి లేదా సర్వం వాయిస్ ఆన్ చేయండి. కీప్యాడ్ ఇప్పుడే పనిచేస్తుంది',
+    'यह ब्राउज़र इस भाषा की आवाज़ नहीं सुन पा रहा। Chrome इस्तेमाल करें या सर्वम आवाज़ चालू करें। कीपैड अभी चलेगा',
+    'This browser cannot hear this language. Use Chrome or turn on the Sarvam voice. The keypad works now'],
   banStorage: ['స్టోరేజ్ నిండింది: ఇప్పుడే ఫైల్ పంపండి', 'स्टोरेज भरा है: अभी फ़ाइल भेजें', 'Storage full: export now'],
   banNoVoice: ['ఈ భాషకు వాయిస్ లేదు, పెద్ద అంకెలు చూడండి', 'इस भाषा की आवाज़ नहीं है, बड़े अंक देखें', 'No voice for this language, read the big numbers'],
   banTampered: ['మీటింగ్ బయట రికార్డులు మారాయి', 'मीटिंग के बाहर रिकॉर्ड बदले गए', 'Records changed outside a meeting'],
   typeBox: ['మాట్లాడే బదులు టైప్ చేయండి', 'बोलने की जगह टाइप करें', 'Type instead of speaking'],
-  dueHint: ['"సరే" అంటే అన్నీ రావాల్సినంత', '"हाँ" बोलें तो सब देय अनुसार', 'Say "sare" for everything as due'],
+  dueHint: ['"సరే" అంటే అన్నీ రావాల్సినంత', '"हाँ" बोलें तो सब देय अनुसार', 'Say "yes" for everything as due'],
   demoTools: ['డెమో సాధనాలు', 'डेमो टूल', 'Demo tools'],
   tamper: ['సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి', 'सेव की गई एक राशि हाथ से बदलें', 'Edit one saved amount by hand'],
   tamperNone: ['ముందు ఒక సభ్యుని ఎంట్రీ సేవ్ చేయండి', 'पहले एक सदस्य की एंट्री सेव करें', 'Save one member entry first'],
@@ -124,6 +124,14 @@ export type HintKey = keyof typeof H;
 export const hint = (k: HintKey, lang: Lang) => H[k][IDX[lang]];
 export const HINT_KEYS = Object.keys(H) as HintKey[];
 /** A hint as a button label, in quotes. */
+/** The example under Talk on a turn, built from this member's own dues so it matches what she really owes. */
+export const turnHint = (lang: Lang, e: { savings: number; instalment: number; interest: number }) => {
+  const w = { te: ['పొదుపు', 'వాయిదా', 'వడ్డీ'], hi: ['बचत', 'किस्त', 'ब्याज'], en: ['savings', 'instalment', 'interest'] }[lang];
+  const parts = [`${w[0]} ${e.savings}`];
+  if (e.instalment > 0) parts.push(`${w[1]} ${e.instalment}`);
+  if (e.interest > 0) parts.push(`${w[2]} ${e.interest}`);
+  return `"${parts.join(lang === 'en' ? ' ' : ', ')}"`;
+};
 export const quoted = (k: HintKey, lang: Lang) => `"${hint(k, lang)}"`;
 
 const PURPOSE_NAMES: Record<string, Texts> = {

@@ -1,6 +1,7 @@
 import type { Entry, Group, Lang, MeetingView, Mode } from '../ledger';
 import type { replay } from '../ledger';
 import type { Session } from '../store';
+import { useSyncExternalStore } from 'react';
 import { setSimulated } from '../speech';
 
 export type Screen = 'setup' | 'home' | 'rollcall' | 'turn' | 'loan' | 'close' | 'records' | 'reports' | 'speechtest' | 'about';
@@ -12,6 +13,18 @@ export type Texts = Record<Lang, string>;
 export const params = new URLSearchParams(location.search);
 export const SIM = params.has('sim') || params.has('screen') || params.has('speechtest') || import.meta.env.DEV;
 setSimulated(SIM);
+
+// demo tools (typed box, sample phrases, timings, tamper): on with ?sim or ?dev, or from Settings, kept on this phone
+const DEV_KEY = 'sb-devtools';
+const readDev = () => { try { return localStorage.getItem(DEV_KEY) === '1'; } catch { return false; } };
+let dev = params.has('sim') || params.has('dev') || readDev();
+const devSubs = new Set<() => void>();
+export const setDev = (v: boolean) => {
+  dev = v;
+  try { localStorage.setItem(DEV_KEY, v ? '1' : '0'); } catch { /* private window */ }
+  devSubs.forEach((f) => f());
+};
+export const useDev = () => useSyncExternalStore((f) => { devSubs.add(f); return () => { devSubs.delete(f); }; }, () => dev);
 
 export interface Ctx {
   lang: Lang; group: Group; log: Entry[]; mode: Mode; meeting: MeetingView | undefined;

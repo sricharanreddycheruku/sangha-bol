@@ -3,7 +3,7 @@ import { absentUnpaid, cashView } from '../ledger';
 import { chooseAlternative, hasCmd } from '../parser';
 import { t, say, inr, quoted, type LabelKey } from '../i18n';
 import type { Ctx } from '../app/ctx';
-import { TalkButton, buzz } from '../app/ui';
+import { Dock, buzz } from '../app/ui';
 import { receiptsFor } from '../reports/receipts';
 import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
@@ -39,28 +39,34 @@ export default function Close({ ctx }: { ctx: Ctx }) {
   ];
   const codes = receiptsFor(meeting!);
   const unpaid = absentUnpaid(meeting!).map((id) => group.members.find((m) => m.id === id)?.name);
+  const cv = cashView(x.cash);
   return (
-    <section>
-      <h1>⏹ {t('close', lang)}</h1>
-      <div className="totals">{rows.map(([i, k, v, money]) => <div key={k} className="trow"><span>{i} {t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
-      <div className={'cashbox' + (cashView(x.cash).withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cashView(x.cash).withdraw ? 'withdraw' : 'cash',
-        lang)}</div><div className="num xl">₹{inr(cashView(x.cash).amount)}</div></div>
-      {unpaid.length > 0 && <div className="flags">⚠ {t('absent', lang)}: {unpaid.join(', ')}</div>}
-      <div className="receipts">
-        <h2>🧾 {str('receiptsTitle', lang)}</h2>
-        <p className="muted">{str('receiptsHint', lang)}</p>
-        <div className="rcgrid">{group.members.filter((m) => codes[m.id]).map((m) => <div key={m.id} className="rcrow"><span>{m.name}</span><code>{codes[m.id]}</code></div>)}</div>
+    <section className="screen two">
+      <div className="pane">
+        <h1>🔒 {t('close', lang)}</h1>
+        <div className={'cashbox' + (cv.withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cv.withdraw ? 'withdraw' : 'cash', lang)}</div><div className="num xl">₹{inr(cv.amount)}</div>
+          <div className="cbhint">{str('lockHint', lang)}</div></div>
+        <div className="totals">{rows.map(([i, k, v, money]) => <div key={k} className="trow"><span>{i} {t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
+        {unpaid.length > 0 && <div className="flags">⚠ {t('absent', lang)}: {unpaid.join(', ')}</div>}
+        <div className="readback">🔊 {say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
+        {pick.length > 0 && (
+          <div role="group" aria-label={str('whichOne', lang)}>
+            <div className="readback">❓ {str('whichOne', lang)}</div>
+            <div className="choice">{pick.map((y) => <button key={y} className="pill" onClick={() => onResult([y])}>{y}</button>)}</div>
+          </div>
+        )}
       </div>
-      <TrialCard ctx={ctx} meetingId={meeting!.id} />
-      <div className="readback">🔊 {say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
-      {pick.length > 0 && (
-        <div role="group" aria-label={str('whichOne', lang)}>
-          <div className="readback">❓ {str('whichOne', lang)}</div>
-          <div className="row">{pick.map((y) => <button key={y} className="pill" onClick={() => onResult([y])}>{y}</button>)}</div>
+      <aside className="side always">
+        <div className="receipts">
+          <div className="sidehead"><span>🧾 {str('receiptsTitle', lang)}</span></div>
+          <p className="muted">{str('receiptsHint', lang)}</p>
+          <div className="rcgrid">{group.members.filter((m) => codes[m.id]).map((m) => <div key={m.id} className="rcrow"><span>{m.name}</span><code>{codes[m.id]}</code></div>)}</div>
         </div>
-      )}
-      <TalkButton ctx={ctx} onTalk={() => ctx.listen(onResult)} label={quoted('yes', lang)} />
-      <button className="yes wide" onClick={lock}>🔒 {t('lock', lang)}</button>
+        <TrialCard ctx={ctx} meetingId={meeting!.id} />
+      </aside>
+      <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('yes', lang)}>
+        <button className="yes primary" onClick={lock}>🔒 {t('lock', lang)}</button>
+      </Dock>
     </section>
   );
 }

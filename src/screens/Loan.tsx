@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { canGiveLoan, instalmentFor, loanOk, owedOf } from '../ledger';
-import { chooseAlternative, hasCmd, matchName, parseLoanRequest, parseMonths, tokenize, PURPOSES } from '../parser';
+import { chooseAlternative, hasCmd, parseLoanRequest, parseLoanSentence, parseMonths, withoutName, PURPOSES } from '../parser';
 import { t, say, inr, quoted, purposeName, decisionName } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
-import { TalkButton, Keypad, Empty, buzz } from '../app/ui';
+import { Dock, Keypad, Empty, buzz } from '../app/ui';
 import { str, strT } from './strings';
 import './loan.css';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import type { Lang } from '../ledger';
-import { samplePhrase, type SampleStep } from '../app/samples';
+import { examples, type SampleStep } from '../app/samples';
 
 export default function Loan({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
@@ -46,6 +46,18 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const dropsRequest = (a: string) => hasCmd(a, 'next') || hasCmd(a, 'refuse') || hasCmd(a, 'no') || hasCmd(a, 'absent');
   const badLoan = () => { setErr(str('loanBad', lang)); ctx.speakT({ te: str('loanBad', 'te'), hi: str('loanBad', 'hi'), en: str('loanBad', 'en') }); };
   const cancelRequest = () => { reset(); setErr(str('loanCancelled', lang)); ctx.speakT(say.loanWho()); };
+  // amount, purpose and months from one sentence; anything missing is asked next
+  const takeRequest = (text: string, haveMonths: boolean) => {
+    const r = parseLoanRequest(text);
+    if (!r.amount || r.amount <= 0) return false;
+    setAmount(r.amount); setPurpose(r.purpose);
+    if (r.months && r.months >= 1) setMonths(r.months); else if (!haveMonths) ctx.speakT(say.askMonths());
+    return true;
+  };
+  const choose = (id: string) => {
+    setWho(id); setClose([]);
+    if (amount != null && months == null && canGiveLoan(ctx.members[id])) ctx.speakT(say.askMonths());
+  };
 
   const onResult = (alts: string[]) => {
     const best = chooseAlternative(alts, {});
@@ -59,17 +71,21 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     if (stage === 'who' || stage === 'blocked') {
       // "tarvati" finishes the loans, "sare" or "appulu" asks who wants one
       if (hasCmd(a, 'next')) { ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close'); return; }
-      if (hasCmd(a, 'yes') || tokenize(a).some((k) => k.t === 'field' && k.f === 'loan')) { ctx.speakT(say.loanWho()); return; }
-      const r = matchName(a, present.map((m) => m.name));
-      if (r.best) setWho(present.find((m) => m.name === r.best)!.id);
-      else { setClose(r.close); ctx.speakT(say.closest(r.close)); }
-    } else if (stage === 'ask') {
-      const r = parseLoanRequest(a);
-      if (r.amount && r.amount > 0) {
-        setAmount(r.amount); setPurpose(r.purpose);
-        if (r.months && r.months >= 1) setMonths(r.months); else ctx.speakT(say.askMonths());
+      // the member first ("సరస్వతికి", "Saraswathi ko"), then the rest of the same sentence is her request
+      const r = parseLoanSentence(a, present.map((m) => m.name));
+      if (r.amount && r.amount > 0) { setAmount(r.amount); setPurpose(r.purpose); setMonths(r.months && r.months >= 1 ? r.months : null); }
+      const hit = present.find((m) => m.name === r.name);
+      if (hit) {
+        setWho(hit.id); setClose([]);
+        if ((r.amount || amount != null) && !(r.amount ? r.months : months) && canGiveLoan(ctx.members[hit.id])) ctx.speakT(say.askMonths());
+        return;
       }
-      else if (dropsRequest(a)) cancelRequest();
+      // no name heard: keep what was said and ask who; close names only when a word sounded like one
+      setClose(r.close); ctx.speakT(r.close.length ? say.closest(r.close) : say.loanWho());
+    } else if (stage === 'ask') {
+      const wm = present.find((m) => m.id === who);
+      if (takeRequest(wm ? withoutName(a, wm.name) : a, months != null)) return;
+      if (dropsRequest(a)) cancelRequest();
       else ctx.speakT(say.again());
     } else if (stage === 'months') {
       const n = parseMonths(a);
@@ -110,86 +126,82 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     } finally { setBusy(false); }
   };
   const wm = group.members.find((m) => m.id === who);
-  const sampleName = present.length ? present[meeting!.loans.length % present.length].name : '';
-  const sample = () => {
-    const step: SampleStep = stage === 'who' ? 'loan-who' : stage === 'ask' ? 'loan-ask' : stage === 'months' ? 'loan-months' : pend ? 'loan-confirm' : 'loan-decide';
-    ctx.stopMic();
-    ctx.runSim(samplePhrase(lang, step, 0, undefined, sampleName));
-  };
+  const step: SampleStep = stage === 'who' || stage === 'blocked' ? 'loan-who' : stage === 'ask' ? 'loan-ask' : stage === 'months' ? 'loan-months' : pend ? 'loan-confirm' : 'loan-decide';
+  const hint = stage === 'ask' ? quoted('loanAsk', lang) : stage === 'months' ? quoted('months', lang) : stage === 'decide' ? quoted('give', lang) : quoted('loanWho', lang);
   return (
-    <section>
-      <h1>🏦 {t('loanReq', lang)}</h1>
-      {stage === 'who' && (
-        <>
-          <div className="lbl">{t('who', lang)}</div>
-          <div className="muted">{t('loanPrompt', lang)}</div>
-          {present.length === 0 && <Empty icon="🪑" text={str('emptyPresent', lang)} />}
-          <div className="namegrid">{(close.length ? present.filter((m) => close.includes(m.name)) : present).map((m) => <button key={m.id} className="pill"
-            onClick={() => setWho(m.id)}>{m.name}</button>)}</div>
-        </>
-      )}
-      {wm && <div className="bigname">{wm.name}</div>}
-      {blocked && (
-        <>
-          <div className="note warn" role="alert">⛔ {blockText()[lang]}</div>
-          <button className="primary" onClick={reset}>{str('chooseOther', lang)}</button>
-        </>
-      )}
-      {who && !blocked && (
-        <div className="grid2">
-          <div className="card"><div className="lbl">💵 {t('amount', lang)}</div><div className="num">{amount == null ? '-' : '₹' + inr(amount)}</div></div>
-          <div className="card"><div className="lbl">🐐 {t('purpose', lang)}</div><div className="num sm">{purpose ? purposeName(purpose, lang) : '-'}</div></div>
-          <div className="card"><div className="lbl">📅 {t('months', lang)}</div><div className="num">{months ?? '-'}</div></div>
-          <div className="card"><div className="lbl">📅 {t('instalment', lang)}</div><div className="num">{amount && months ? '₹' + inr(instalmentFor(amount, months)) : '-'}</div></div>
-        </div>
-      )}
-      {stage === 'months' && <div className="readback">🔊 {say.askMonths()[lang]}</div>}
-      {heardText && (stage === 'ask' || stage === 'months')
-        ? <button className="heard" onClick={() => setFix(true)}>🗣 {str('heard', lang)}: "{heardText}" <span>✎ {str('tapFix', lang)}</span></button>
-        : heardText && <div className="muted">"{heardText}"</div>}
-      {(ctx.mode === 'keypad' || fix) && (stage === 'ask' || stage === 'months') && (
-        <>
-          {stage === 'ask' && <div className="row">{[...new Set(Object.values(PURPOSES))].map((x) => <button key={x} className={'pill' + (purpose === x ? ' on' : '')}
-            onClick={() => setPurpose(x)}>{purposeName(x, lang)}</button>)}</div>}
-          <Keypad value={kp} onChange={setKp} onOk={() => {
-            const n = Number(kp) || 0;
-            if (stage === 'ask' ? n <= 0 : n < 1) { badLoan(); setKp(''); return; }
-            setErr('');
-            if (stage === 'ask') { setAmount(n); ctx.speakT(say.askMonths()); } else setMonths(n);
-            setKp(''); setFix(false);
-          }} />
-        </>
-      )}
-      {err && <div className="note" role="alert">{err}</div>}
-      {pick.length > 0 && (
-        <div role="group" aria-label={str('whichOne', lang)}>
-          <div className="readback">❓ {str('whichOne', lang)}</div>
-          <div className="picks">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
-        </div>
-      )}
-      {pend && (
-        <div className="readback" role="status">🔊 {confirmText(pend.decision)[lang]}</div>
-      )}
-      <TalkButton ctx={ctx} onTalk={() => ctx.listen(onResult)} onSample={stage === 'who' && !sampleName ? undefined : sample} label={stage === 'ask' ? quoted('loanAsk', lang) : stage === 'months' ? quoted('months', lang) : stage === 'decide'
-        ? quoted('give', lang) : quoted('loanWho', lang)} />
-      <StopSpeak lang={lang} />
-      {stage === 'decide' && (
-        <div className="row">
-          <button className={'yes' + (pend?.decision === 'given' ? ' on' : '')} disabled={busy} onClick={() => ask('given', 'keypad', [], '')}>✓ {t('given', lang)}</button>
-          <button className={'secondary' + (pend?.decision === 'next_month' ? ' on' : '')} disabled={busy} onClick={() => ask('next_month', 'keypad', [], '')}>📅 {t('nextMonth', lang)}</button>
-          <button className={'no' + (pend?.decision === 'refused' ? ' on' : '')} disabled={busy} onClick={() => ask('refused', 'keypad', [], '')}>✕ {t('refuse', lang)}</button>
-        </div>
-      )}
-      {stage === 'decide' && pend && (
-        <div className="row">
-          <button className="yes" disabled={busy} onClick={commit}>✓ {str('confirmSave', lang)}</button>
+    <section className="screen two">
+      <div className="pane">
+        <h1>🏦 {t('loanReq', lang)}</h1>
+        {stage === 'who' && (
+          <>
+            <div className="muted big">{t('loanPrompt', lang)}</div>
+            {present.length === 0 && <Empty icon="🪑" text={str('emptyPresent', lang)} />}
+            <div className="namegrid">{(close.length ? present.filter((m) => close.includes(m.name)) : present).map((m) => <button key={m.id} className="pill"
+              onClick={() => choose(m.id)}>{m.name}</button>)}</div>
+          </>
+        )}
+        {wm && <div className="who"><div className="bigname">{wm.name}</div></div>}
+        {blocked && <div className="note warn" role="alert">⛔ {blockText()[lang]}</div>}
+        {((who && !blocked) || (!who && amount != null)) && (
+          <div className="grid2">
+            <div className="card"><div className="lbl">💵 {t('amount', lang)}</div><div className="num">{amount == null ? '-' : '₹' + inr(amount)}</div></div>
+            <div className="card"><div className="lbl">🐐 {t('purpose', lang)}</div><div className="num sm">{purpose ? purposeName(purpose, lang) : '-'}</div></div>
+            <div className="card"><div className="lbl">📅 {t('months', lang)}</div><div className="num">{months ?? '-'}</div></div>
+            <div className="card"><div className="lbl">📅 {t('instalment', lang)}</div><div className="num">{amount && months ? '₹' + inr(instalmentFor(amount, months)) : '-'}</div></div>
+          </div>
+        )}
+        {stage === 'months' && <div className="readback">🔊 {say.askMonths()[lang]}</div>}
+        {heardText && (stage === 'ask' || stage === 'months')
+          ? <button className="heard" onClick={() => setFix(true)}>🗣 {str('heard', lang)}: “{heardText}” <span>✎ {str('tapFix', lang)}</span></button>
+          : heardText && <div className="heard">🗣 “{heardText}”</div>}
+        {(ctx.mode === 'keypad' || fix) && (stage === 'ask' || stage === 'months') && (
+          <div className="kpwrap">
+            {stage === 'ask' && <div className="row wrap">{[...new Set(Object.values(PURPOSES))].map((x) => <button key={x} className={'pill' + (purpose === x ? ' on' : '')}
+              onClick={() => setPurpose(x)}>{purposeName(x, lang)}</button>)}</div>}
+            <div className="lbl">⌨ {t(stage === 'ask' ? 'amount' : 'months', lang)}</div>
+            <Keypad value={kp} onChange={setKp} onOk={() => {
+              const n = Number(kp) || 0;
+              if (stage === 'ask' ? n <= 0 : n < 1) { badLoan(); setKp(''); return; }
+              setErr('');
+              if (stage === 'ask') { setAmount(n); ctx.speakT(say.askMonths()); } else setMonths(n);
+              setKp(''); setFix(false);
+            }} />
+          </div>
+        )}
+        {err && <div className="note warn" role="alert">{err}</div>}
+        {pick.length > 0 && (
+          <div role="group" aria-label={str('whichOne', lang)}>
+            <div className="readback">❓ {str('whichOne', lang)}</div>
+            <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
+          </div>
+        )}
+        {pend && <div className="readback" role="status">🔊 {confirmText(pend.decision)[lang]}</div>}
+        {stage === 'decide' && (
+          <div className="row decide">
+            <button className={'yes' + (pend?.decision === 'given' ? ' on' : '')} disabled={busy} onClick={() => ask('given', 'keypad', [], '')}>✓ {t('given', lang)}</button>
+            <button className={'secondary' + (pend?.decision === 'next_month' ? ' on' : '')} disabled={busy} onClick={() => ask('next_month', 'keypad', [], '')}>📅 {t('nextMonth', lang)}</button>
+            <button className={'no' + (pend?.decision === 'refused' ? ' on' : '')} disabled={busy} onClick={() => ask('refused', 'keypad', [], '')}>✕ {t('refuse', lang)}</button>
+          </div>
+        )}
+        <StopSpeak lang={lang} />
+      </div>
+      <aside className="side">
+        <div className="sidehead"><span>🏦 {str('loansToday', lang)}</span></div>
+        {meeting!.loans.length === 0 ? <div className="muted">{str('noLoans', lang)}</div> : <div className="mlist">{meeting!.loans.map((l) => (
+          <div key={l.id} className="mrow done"><b>{l.values.decision === 'given' ? '✓' : l.values.decision === 'refused' ? '✕' : '📅'}</b>
+            <span>{group.members.find((m) => m.id === l.member)?.name}</span>
+            <small>₹{inr(Number(l.values.amount))} · {purposeName(String(l.values.purpose), lang)} · {decisionName(String(l.values.decision), lang)}</small></div>
+        ))}</div>}
+      </aside>
+      <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={hint}
+        examples={examples(lang, step, undefined, present.filter((m) => !meeting!.loans.some((l) => l.member === m.id)).map((m) => m.name))}>
+        {pend && <>
           <button className="secondary" disabled={busy} onClick={() => setPend(null)}>✎ {str('changeIt', lang)}</button>
-        </div>
-      )}
-      {meeting!.loans.length > 0 && <ul className="plain">{meeting!.loans.map((l) => <li key={l.id}>
-        {group.members.find((m) => m.id === l.member)?.name}: ₹{inr(Number(l.values.amount))}
-        {' · '}{purposeName(String(l.values.purpose), lang)} · {decisionName(String(l.values.decision), lang)}</li>)}</ul>}
-      <button className="primary" onClick={leave}>⏹ {t('close', lang)}</button>
+          <button className="yes primary" disabled={busy} onClick={commit}>✓ {str('confirmSave', lang)}</button>
+        </>}
+        {!pend && who && <button className="secondary" onClick={reset}>↩ {str('chooseOther', lang)}</button>}
+        {!pend && !who && <button className="primary" onClick={leave}>🔒 {t('close', lang)} ▶</button>}
+      </Dock>
     </section>
   );
 }

@@ -15,13 +15,13 @@ export default function Passbook({ ctx, meetings, id, onBack }: { ctx: Ctx; meet
   // every meeting: payment turns (with fines), replaced turns struck out, and loans given
   const rows = meetings.flatMap((x) => {
     const row = (e: Entry, old: boolean) => { const v = e.values as unknown as TurnValues; return <tr key={e.id} className={old ? 'struck'
-      : ''}><td>{x.date}</td><td>{inr(v.savings)}</td><td>{inr(v.principal)}</td><td>{inr(v.interest)}</td><td>{v.fine ? inr(v.fine) : ''}</td><td><code>{receiptCode(e)}</code></td></tr>; };
+      : ''}><td>{x.date}</td><td>{inr(v.savings)}</td><td>{inr(v.principal)}</td><td>{inr(v.interest)}</td><td>{v.fine ? inr(v.fine) : ''}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>; };
     const mine = log.filter((e) => e.type === 'turn' && e.member === id && e.meetingId === x.id);
     const replaced = new Set(mine.map((e) => e.corrects));
     const loans = x.loans.filter((e) => e.member === id && e.values.decision === 'given').map((e) => (
-      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>🏦 {str('loanGiven', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code></td></tr>));
+      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>🏦 {str('loanGiven', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
     const refused = x.loans.filter((e) => e.member === id && e.values.decision === 'refused').map((e) => (
-      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>🏦 {str('loanRefusedRow', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code></td></tr>));
+      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>🏦 {str('loanRefusedRow', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
     return [...mine.filter((e) => replaced.has(e.id)).map((e) => row(e, true)), ...(x.turns[id] ? [row(x.turns[id], false)] : []), ...loans, ...refused];
   });
   return (

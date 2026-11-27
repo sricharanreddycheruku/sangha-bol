@@ -3,7 +3,7 @@ import { type MeetingView, toCSV, cashView } from '../ledger';
 import { hasCmd, matchName } from '../parser';
 import { t, say, inr, quoted } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
-import { TalkButton, Empty } from '../app/ui';
+import { Dock, Empty } from '../app/ui';
 import Passbook from './Passbook';
 import { minutes } from '../reports/minutes';
 import { checkReceipt, receiptCode, type ReceiptResult } from '../reports/receipts';
@@ -52,34 +52,40 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   if (pb) return <Passbook ctx={ctx} meetings={meetings} id={pb} onBack={() => setPb(null)} />;
 
   return (
-    <section>
-      <button className="back" onClick={() => ctx.go('home')}>← {t('home', lang)}</button>
-      <h1>📒 {t('records', lang)}</h1>
-      {meetings.length === 0 && <Empty icon="📒" text={str('emptyPast', lang)} />}
-      <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} onClick={() => setSel(x.id)}>{x.date} {x.locked ? '🔒' : '…'}</button>)}</div>
-      {M && (
-        <>
-          <div className={'cashbox' + (cashView(M.totals.cash).withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cashView(M.totals.cash).withdraw ? 'withdraw' : 'cash',
-            lang)}</div><div className="num">₹{inr(cashView(M.totals.cash).amount)}</div></div>
-          <h2>📝 {t('minutes', lang)}</h2>
-          <p className="minutes">{minutes(group, M, lang, chainOk)}</p>
-          {lang !== 'en' && <p className="minutes">{minutes(group, M, 'en', chainOk)}</p>}
-          <button className="primary" onClick={download}>⬇ {str('downloadCsv', lang)}</button>
-          <button className="secondary" onClick={share}>📤 {t('sendFile', lang)} (CSV)</button>
-          <button className="secondary" onClick={backup}>💾 {t('jsonBackup', lang)}</button>
-        </>
-      )}
-      {msg && <div className="note">{msg}</div>}
-      <TalkButton ctx={ctx} onTalk={() => ctx.listen(onResult)} label={quoted('passbook', lang)} />
-      <h2>🧾 {str('receiptTitle', lang)}</h2>
-      <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); setRc(await checkReceipt(log, code)); }}>
-        <input aria-label="receipt code" placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
-          onChange={(e) => { setCode(e.target.value); setRc(null); }} />
-        <button className="mini">{str('checkIt', lang)}</button>
-      </form>
-      {rc && <ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} />}
-      <h2>📗 {t('passbook', lang)}</h2>
-      <div className="namegrid">{group.members.map((m) => <button key={m.id} className="pill" onClick={() => setPb(m.id)}>{m.name}</button>)}</div>
+    <section className="screen two">
+      <div className="pane">
+        <button className="back" onClick={() => ctx.go('home')}>← {t('home', lang)}</button>
+        <h1>📒 {t('records', lang)}</h1>
+        {meetings.length === 0 && <Empty icon="📒" text={str('emptyPast', lang)} />}
+        <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} onClick={() => setSel(x.id)}>{x.date} {x.locked ? '🔒' : '…'}</button>)}</div>
+        {M && (
+          <>
+            <div className={'cashbox' + (cashView(M.totals.cash).withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cashView(M.totals.cash).withdraw ? 'withdraw' : 'cash',
+              lang)}</div><div className="num">₹{inr(cashView(M.totals.cash).amount)}</div></div>
+            <div className="row wrap">
+              <button className="primary" onClick={download}>⬇ {str('downloadCsv', lang)}</button>
+              <button className="secondary" onClick={share}>📤 {t('sendFile', lang)} (CSV)</button>
+              <button className="secondary" onClick={backup}>💾 {t('jsonBackup', lang)}</button>
+            </div>
+            <h2>📝 {t('minutes', lang)}</h2>
+            <p className="minutes">{minutes(group, M, lang, chainOk)}</p>
+            {lang !== 'en' && <p className="minutes">{minutes(group, M, 'en', chainOk)}</p>}
+          </>
+        )}
+      </div>
+      <aside className="side always">
+        {msg && <div className="note">{msg}</div>}
+        <h2>📗 {t('passbook', lang)}</h2>
+        <div className="namegrid">{group.members.map((m) => <button key={m.id} className="pill" onClick={() => setPb(m.id)}>{m.name}</button>)}</div>
+        <h2>🧾 {str('receiptTitle', lang)}</h2>
+        <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); setRc(await checkReceipt(log, code)); }}>
+          <input aria-label="receipt code" placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
+            onChange={(e) => { setCode(e.target.value); setRc(null); }} />
+          <button className="mini">{str('checkIt', lang)}</button>
+        </form>
+        {rc && <ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} />}
+      </aside>
+      <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('passbook', lang)} />
     </section>
   );
 }

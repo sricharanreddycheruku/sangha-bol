@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
 import { groupDigest, seal, verifyBooks } from './chain';
-import { parseSynonymLines, setExtraSynonyms } from './parser';
+import { parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
 import { hasCmd } from './parser';
 import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError } from './speech';
 import { say } from './i18n';
+import { aiRescue, needsAi, sarvamUp, setKeyterms } from './sarvam';
 import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo, saveBooks, restoreBooks } from './demo';
@@ -20,9 +21,10 @@ import Turn from './screens/Turn';
 import Loan from './screens/Loan';
 import Close from './screens/Close';
 import Records from './screens/Records';
-import Reports from './screens/Reports';
-import SpeechTest from './screens/SpeechTest';
-import About from './screens/About';
+// rarely opened screens load on demand, so the meeting screens start faster
+const Reports = lazy(() => import('./screens/Reports'));
+const SpeechTest = lazy(() => import('./screens/SpeechTest'));
+const About = lazy(() => import('./screens/About'));
 import { type Auto, newAuto, canAutoStart, newMember, tapped, byHand, autoError } from './app/auto';
 
 /** Replay that never takes the app down: if edited data trips it, the screens get an empty book and the chain warning stays. */
@@ -43,6 +45,8 @@ export default function App() {
 function Main() {
   const [ready, setReady] = useState(false);
   const [group, setGroup] = useState<Group | null>(null);
+  // member names are words, never misheard numbers, before any sentence of this group is parsed
+  useMemo(() => setMemberNames(group?.members.map((m) => m.name) ?? []), [group]);
   const [log, setLog] = useState<Entry[]>([]);
   const logRef = useRef<Entry[]>([]);
   const [chainOk, setChainOkS] = useState(true);
@@ -65,6 +69,8 @@ function Main() {
   const talkRef = useRef<(() => void) | null>(null);
   // true while the latest input came from the typed box (or a sample phrase), so new entries are marked via: 'text'
   const viaText = useRef(false);
+  // the sentence the AI backup made from the last thing heard; an entry saved from it is marked via: 'ai'
+  const aiText = useRef('');
   const typing = useRef(false);
   const queue = useRef(Promise.resolve<unknown>(null));
   const wake = useRef<any>(null);
@@ -81,6 +87,8 @@ function Main() {
   const setHands = (v: boolean) => { setHandsS(v); putKV('handsfree', v); if (v) tapped(auto.current); else stopLive(); };
   const stopMic = () => { if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); } };
   const stopLive = () => { if (auto.current.live) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); } };
+  // the mode shown is the mode used: keypad closes the mic and hands-free, voice opens hands-free again
+  const changeMode = (m: Mode) => { setMode(m); if (m === 'keypad') { byHand(auto.current); stopMic(); } else tapped(auto.current); };
   const setEasy = (v: boolean) => { setEasyS(v); putKV('easy', v); };
   useEffect(() => { document.documentElement.classList.toggle('easy', easy); }, [easy]);
   useEffect(() => {
@@ -150,7 +158,8 @@ function Main() {
   const chooseVoice = (l: Lang) => { setVoiceFb(l); putKV('voiceFb', l); setBanners((x) => x.filter((b) => b !== 'novoice')); };
 
   const append: Ctx['append'] = (b0, next) => {
-    const b = viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
+    const viaAi = !!aiText.current && b0.mode !== 'keypad' && b0.alternatives[0] === aiText.current;
+    const b = viaAi ? { ...b0, values: { ...b0.values, via: 'ai' } } : viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
     const p = queue.current.then(async () => {
       const before = logRef.current;
       const e = await seal(before, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
@@ -193,7 +202,16 @@ function Main() {
     setListening(true); setInterim('');
     const t0 = performance.now();
     let done = false;
-    const finish = (alts: string[]) => { if (!done) { done = true; a.silent = 0; onResult(alts, performance.now() - t0); } };
+    const names = group?.members.map((m) => m.name) ?? [];
+    setKeyterms(names);
+    aiText.current = '';
+    // a turn sentence the rules cannot read goes to the AI backup once; its answer is read back and confirmed like any other
+    const finish = (alts: string[]) => {
+      if (done) return;
+      done = true; a.silent = 0;
+      if (screen !== 'turn' || demoRef.current || !sarvamUp('parse') || !needsAi(alts, names)) { onResult(alts, performance.now() - t0); return; }
+      aiRescue(alts, lang, names).then((s) => { if (s) aiText.current = s; onResult(s ? [s, ...alts] : alts, performance.now() - t0); });
+    };
     a.live = isAuto;
     const l: Listener = {
       onResult: finish,
@@ -342,8 +360,8 @@ function Main() {
   if (!ready) return <div className="app" />;
 
   if (!group || screen === 'setup') {
-    return <Shell onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={setMode} simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
-      <Setup lang={lang} talkRef={talkRef} listen={(r, f) => listen(r, f)} listening={listening}
+    return <Shell onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode} simText={simText} setSimText={setSimText} runSim={runSim} offline={!online} screen="setup">
+      <Setup lang={lang} dock={{ listening, talkRef, interim, mode, stopMic, runSim }} listen={(r, f) => listen(r, f)}
         canCancel={!!group} onCancel={() => setScreen('home')} replacing={!!group && !group.sample && log.length > 0}
         onDone={async (g) => {
           try { await replaceAll(g, []); } catch { addBanner('saveFail'); return; }
@@ -364,7 +382,7 @@ function Main() {
   );
 
   return (
-    <Shell top={demoBar} onOwn={onOwn} bare={screen === 'speechtest'} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={setMode}
+    <Shell top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} bare={screen === 'speechtest'} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
       {screen === 'home' && <Home ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} settings={settings}
         onInstall={installEv ? async () => { installEv.prompt(); await installEv.userChoice?.catch(() => {}); setInstallEv(null); } : undefined}
@@ -397,9 +415,11 @@ function Main() {
       {screen === 'close' && meeting && <Close ctx={ctx} />}
       {screen === 'records' && <Records ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} verify={async () => { const r = await verifyBooks(group, logRef.current);
         setChainOk(r.ok); setCovered(r.groupCovered); return r.ok; }} />}
+      <Suspense fallback={null}>
       {screen === 'reports' && <Reports ctx={ctx} meetings={meetings} onBack={() => go('home')} />}
       {screen === 'about' && <About ctx={ctx} onBack={() => go('home')} />}
       {screen === 'speechtest' && <SpeechTest ctx={ctx} meetings={meetings} onBack={() => go('home')} />}
+      </Suspense>
       {['rollcall', 'turn', 'loan', 'close'].includes(screen) && !meeting && <Empty icon="📒" text={str('emptyMeeting', lang)} action={str('goHome', lang)} onAction={() => go('home')} />}
     </Shell>
   );

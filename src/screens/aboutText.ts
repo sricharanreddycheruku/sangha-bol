@@ -15,9 +15,10 @@ export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = 
         'మీ గ్రూప్, సభ్యులు, మీటింగ్ రికార్డులు, సెట్టింగ్స్ ఈ ఫోన్ బ్రౌజర్‌లోనే (IndexedDB) సేవ్ అవుతాయి.',
         'మా సర్వర్‌లో ఏమీ సేవ్ కాదు. సర్వర్ యాప్ ఫైళ్లను మాత్రమే పంపిస్తుంది.'] },
       { head: 'ఫోన్ నుంచి బయటకు వెళ్లేవి', body: [
-        'మైక్ వాడినప్పుడు మీ బ్రౌజర్ మీ గొంతు ఆడియోను తన ఆన్‌లైన్ స్పీచ్ సర్వీస్‌కు (Chrome లో Google ది) పంపి, అక్షరాలుగా మారుస్తుంది. ఆ సర్వీస్ మా చేతిలో లేదు.',
-        'చదివి వినిపించడానికి ఆ భాషకు బ్రౌజర్ ఇచ్చే గొంతును వాడతాం.',
-        'అకౌంట్లు లేవు, కీలు లేవు, అనలిటిక్స్ లేదు. యాప్ తన సొంత ఫైళ్లు తప్ప వేరే నెట్‌వర్క్ కాల్స్ చేయదు.'] },
+        'మీ మాట ఆన్‌లైన్‌లోనే అక్షరాలుగా మారుతుంది. సర్వర్‌లో Sarvam కీ ఉంటే (హోమ్‌లో "మైక్: సర్వం"), మీ గొంతు ఆడియో, సభ్యుల పేర్లు మా సర్వర్ ద్వారా Sarvam AI కి వెళ్తాయి. కీ లేకపోతే మీ బ్రౌజర్ ఆడియోను తన సర్వీస్‌కు (Chrome లో Google, Edge లో Microsoft) పంపుతుంది. ఆ సర్వీసులు మా చేతిలో లేవు.',
+        'చదివి వినిపించేది: కీ ఉంటే ఆ పాఠం మా సర్వర్ ద్వారా Sarvam కి వెళ్లి గొంతుగా వస్తుంది. కీ లేకపోతే బ్రౌజర్ గొంతు, కొన్ని రికార్డ్ చేసిన మాటలు.',
+        'కీ ఉండి, యాప్‌కు ఒక వాక్యం అర్థం కాకపోతే, ఆ వాక్యం, సభ్యుల పేర్లు ఒకసారి Sarvam చాట్ మోడల్‌కు వెళ్తాయి. అది ఇచ్చినది చదివి వినిపించి, మీరు సరే అన్నాకే సేవ్ అవుతుంది.',
+        'మా సర్వర్ వీటిలో ఏదీ దాచదు, లాగ్ చేయదు. అకౌంట్లు లేవు, అనలిటిక్స్ లేదు.'] },
       { head: 'ఇంటర్నెట్ లేకుండా', body: [
         'ఒకసారి యాప్ లోడ్ అయ్యాక కీప్యాడ్, పుస్తకాలు, రిపోర్టులు, రసీదు చెక్ ఇంటర్నెట్ లేకుండా పనిచేస్తాయి.',
         'మాట ద్వారా చెప్పడానికి ఇంటర్నెట్ కావాలి.'] },
@@ -42,9 +43,10 @@ export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = 
         'आपका ग्रुप, सदस्य, बैठक के रिकॉर्ड और सेटिंग इसी फोन के ब्राउज़र (IndexedDB) में सेव होते हैं।',
         'हमारे सर्वर पर कुछ सेव नहीं होता। सर्वर सिर्फ ऐप की फाइलें भेजता है।'] },
       { head: 'फोन से बाहर क्या जाता है', body: [
-        'माइक इस्तेमाल करने पर आपका ब्राउज़र आपकी आवाज़ का ऑडियो अपनी ऑनलाइन स्पीच सर्विस (Chrome में Google की) को भेजता है, जो उसे शब्दों में बदलती है। उस सर्विस पर हमारा कंट्रोल नहीं है।',
-        'बोलकर सुनाने के लिए उस भाषा की ब्राउज़र की आवाज़ चलती है।',
-        'कोई अकाउंट, कुंजी या एनालिटिक्स नहीं है। ऐप अपनी फाइलें मंगाने के अलावा कोई नेटवर्क कॉल नहीं करता।'] },
+        'आपकी बात ऑनलाइन ही शब्दों में बदलती है। सर्वर पर Sarvam कुंजी हो (होम पर "माइक: सर्वम"), तो आपकी आवाज़ का ऑडियो और सदस्यों के नाम हमारे सर्वर से होकर Sarvam AI को जाते हैं। कुंजी न हो तो आपका ब्राउज़र ऑडियो अपनी सर्विस (Chrome में Google, Edge में Microsoft) को भेजता है। उन सर्विसों पर हमारा कंट्रोल नहीं है।',
+        'बोलकर सुनाना: कुंजी हो तो वह पाठ हमारे सर्वर से Sarvam को जाता है और आवाज़ बनकर आता है। कुंजी न हो तो ब्राउज़र की आवाज़ और कुछ रिकॉर्ड की हुई बातें।',
+        'कुंजी हो और ऐप कोई वाक्य न समझे, तो वह वाक्य और सदस्यों के नाम एक बार Sarvam चैट मॉडल को जाते हैं। उसका जवाब पढ़कर सुनाया जाता है और आपके हां कहने पर ही सेव होता है।',
+        'हमारा सर्वर इनमें से कुछ नहीं रखता, न लॉग करता है। कोई अकाउंट या एनालिटिक्स नहीं है।'] },
       { head: 'बिना इंटरनेट', body: [
         'ऐप एक बार खुल जाने के बाद कीपैड, बही, रिपोर्ट और रसीद जांच बिना इंटरनेट चलते हैं।',
         'बोलकर बताने के लिए इंटरनेट चाहिए।'] },
@@ -69,9 +71,10 @@ export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = 
         "Your group, members, meeting records and settings are saved in this phone's browser storage (IndexedDB).",
         'Nothing is saved on our server. The server only sends the app files.'] },
       { head: 'What leaves the phone', body: [
-        "When you use the mic, your browser sends the audio to its online speech service (Google's, in Chrome) to turn it into text. We do not control that service.",
-        "Reading back uses the browser's voice for the language.",
-        'There are no accounts, no keys and no analytics. The app makes no network calls of its own except to load its own files.'] },
+        'Your voice is turned into text online. If this server has a Sarvam key (home shows "Mic: Sarvam"), the audio and the member names go through our server to Sarvam AI. Without the key, your browser sends the audio to its own service (Google in Chrome, Microsoft in Edge). We do not control those services.',
+        "Read-back: with the key, the text to be read goes through our server to Sarvam, which returns the voice. Without it, the browser's voice and a few recorded prompts are used.",
+        'With the key, a sentence the app cannot read is sent once, with the member names, to a Sarvam chat model. Its answer is read back and saved only after your yes.',
+        'Our server keeps and logs none of this. There are no accounts and no analytics.'] },
       { head: 'What works without internet', body: [
         'Once the app has loaded, the keypad, the books, the reports and the receipt check work without internet.',
         'Speaking to the app needs internet.'] },

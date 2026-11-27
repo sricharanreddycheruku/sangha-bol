@@ -38,3 +38,34 @@ export function samplePhrase(lang: Lang, step: SampleStep, n = 0, exp?: Expected
     case 'loan-confirm': return w.yes;
   }
 }
+
+const X = {
+  te: { all: 'అందరూ ఉన్నారు', except: (n: string) => `అందరూ వచ్చారు ${n} తప్ప`, repeat: 'మళ్ళీ చెప్పండి', no: 'కాదు', balance: 'నా బ్యాలెన్స్ ఎంత', pause: 'ఆగు',
+    fine: 'జరిమానా', ask2: 'ఐదు వేలు మేకల కోసం ఆరు నెలలు', ask3: 'రెండు వేలు చదువు కోసం', six: 'ఆరు నెలలు', refuse: 'ఇవ్వొద్దు', later: 'వచ్చే నెల', done: 'అప్పులు అయిపోయాయి, తర్వాత' },
+  hi: { all: 'सब हाज़िर हैं', except: (n: string) => `${n} को छोड़कर सब हाज़िर`, repeat: 'फिर से बोलो', no: 'नहीं', balance: 'मेरा बैलेंस कितना है', pause: 'रुको',
+    fine: 'जुर्माना', ask2: 'पाँच हज़ार बकरी के लिए छह महीने', ask3: 'दो हज़ार रुपये पढ़ाई के लिए', six: 'छह महीने', refuse: 'मत दो', later: 'अगले महीने', done: 'कर्ज़ हो गए, अगला' },
+  en: { all: 'all present', except: (n: string) => `all present except ${n}`, repeat: 'repeat', no: 'no', balance: 'my balance', pause: 'pause',
+    fine: 'fine', ask2: 'five thousand for goats six months', ask3: 'two thousand for education', six: 'six months', refuse: "don't give", later: 'next month', done: 'next' },
+} as const;
+
+/** Phrases for the "Try examples" list of one step; each one goes through the typed path like a spoken sentence. */
+export function examples(lang: Lang, step: SampleStep, exp?: Expected, names: string[] = []): string[] {
+  const w = W[lang];
+  const x = X[lang];
+  const due = (s: number) => [`${w.savings} ${s}`, ...(exp && exp.instalment > 0 ? [`${w.instalment} ${exp.instalment}`] : []), ...(exp && exp.interest > 0 ? [`${w.interest} ${exp.interest}`] : [])].join(', ');
+  const out: string[] = (() => {
+    switch (step) {
+      case 'rollcall': return [w.present, w.absent, x.all, ...(names[0] ? [x.except(names[0])] : []), x.repeat, w.next];
+      case 'turn-idle': return [w.yes, ...(exp ? [due(exp.savings), `${w.savings} ${exp.savings}`, `${w.savings} ${Math.max(10, Math.round(exp.savings / 2))}`, `${due(exp.savings)}, ${x.fine} 10`] : []),
+        ...(names[1] ? [`${names[1]} ${w.savings} ${exp?.savings ?? 100}`] : []), x.balance];
+      case 'turn-confirm': return [w.yes, x.no, `${w.savings} ${(exp?.savings ?? 100) + 50}`, x.pause];
+      case 'turn-saved': return [w.next, w.yes, x.balance];
+      case 'loan-who': return [...names.slice(0, 5), x.done];
+      case 'loan-ask': return [w.ask, x.ask2, x.ask3, x.no];
+      case 'loan-months': return [w.months, x.six, '12', x.no];
+      case 'loan-decide': return [w.give, x.later, x.refuse];
+      case 'loan-confirm': return [w.yes, x.no];
+    }
+  })();
+  return [...new Set(out)].slice(0, 8);
+}

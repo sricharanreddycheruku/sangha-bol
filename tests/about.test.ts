@@ -38,4 +38,13 @@ describe('About screen numbers', () => {
       expect(ABOUT[l].sections.filter((s) => s.unchecked)).toHaveLength(1);
     }
   });
+  it('says which voice service gets the audio, with and without the Sarvam key', () => {
+    for (const l of ['te', 'hi', 'en'] as const) {
+      const text = ABOUT[l].sections[1].body.join(' ');
+      expect(text).toContain('Sarvam');
+      expect(text).toContain('Google');
+      expect(text).toContain('Microsoft');
+    }
+    expect(ABOUT.en.sections[1].body.join(' ')).not.toMatch(/no keys|no network calls/i);
+  });
 });
