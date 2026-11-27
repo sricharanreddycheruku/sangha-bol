@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, flagsFor, outOfRange, dueValues, owedOf, loanLeftTurn } from '../ledger';
 import { chooseAlternative, correctAtConfirm, isLoanRequest, type Field } from '../parser';
-import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, type Applied, type Fix } from './turnLogic';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, correctionCue, rememberTurn, requestTurnCorrection, takeTurnCorrection, type Applied, type Fix } from './turnLogic';
 import StopSpeak from './StopSpeak';
 import { speechIn, type TakeLevel } from '../speech';
 import { t, say, inr, quoted, turnHint, shortfalls, type LabelKey } from '../i18n';
@@ -91,6 +91,14 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   useLayoutEffect(() => { setHeard({}); setStage('idle'); setReadBack(''); setFails(0); setSoft('ok'); setKpField(null); setTyped(new Set()); setGuesses([]); setCorrecting(false);
     setSpokenFlags(''); setChosen(''); setAlts([]); setShowAll(false); setSaid(new Set()); setTracked(false); setPaused(false); setLat({}); setPick([]); setTie(null); setNotice(''); setWhoAsk(null); setLooseAsk(null); setSuspect(null); saveOnce.reset(); }, [m?.id]);
   useEffect(() => { if (m && !done) ctx.speakT(say.rollName(m.name)); }, [m?.id]);
+  useEffect(() => {
+    if (!m || !done) return;
+    const r = takeTurnCorrection(meeting!.id, m.id);
+    if (!r || done.id !== r.entryId) return;
+    setCorrecting(true); setHeard(amountsOf(done.values)); setStage('idle'); setSavedNote(null);
+    const x = { name: m.name };
+    setNotice(str('correctRecent', lang, x)); ctx.speakT(strT('correctRecent', x));
+  }, [m?.id]);
   // run after the reset above has re-rendered, so the sentence sees this member's state, not the previous one's
   useEffect(() => {
     const c = carry.current;
@@ -180,6 +188,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     return ctx.rescue(a, c, (x) => { if (curId.current === id) onResultRef.current(x, listenMs); });
   };
   const onResult = (a: string[], listenMs?: number) => {
+    if (stage === 'idle' && !Object.keys(heard).length && a.length > 0 && a.every(correctionCue) && openRecent(a[0])) return;
     const skipName = nameOk.current; nameOk.current = false;
     const asked = kpField ? CHIPS.find((c) => c.f === kpField)!.pf : undefined;
     const t0 = performance.now();
@@ -259,31 +268,38 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   onResultRef.current = onResult;
 
   const save = async (h: Partial<TurnValues>) => {
-    if (stage === 'saved' || !saveOnce.take()) return;
+    if (stage === 'saved' || curId.current !== m.id || !saveOnce.take()) return;
     ctx.stopMic();
     const v = full(h);
     if (overpayOf(v.principal, owed) > 0) { saveOnce.reset(); return; }
     const flags: Flag[] = flagsFor(exp, v, owed);
     if (typed.size) flags.push('typed');
     if (CHIPS.some((c) => outOfRange(v[c.f], exp[c.ex]))) flags.push('out_of_range');
+    const j = pendingAfter();
     try {
-      await ctx.append({
+      const entry = await ctx.append({
         meetingId: meeting!.id, type: 'turn', member: m.id, values: { ...v, applied: Math.min(v.principal, owed), flags, expected: exp },
         alternatives: alts, chosenText: chosen, mode: typed.size ? 'keypad' : 'voice', corrects: correcting && done ? done.id : null,
-      });
+      }, { meetingId: meeting!.id, step: j < 0 ? 'loans' : 'turns', index: Math.max(0, j) });
+      rememberTurn(entry, queue.indexOf(m));
     } catch { saveOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     setTyped(new Set());
     const ft = shortfalls(exp, v);
     setReadBack(''); setSuspect(null);
     setSavedNote({ text: m.name + ' ₹' + inr(v.savings + v.principal + v.interest + v.fine), flags: ft[lang] });
     buzz();
-    next();
+    if (j < 0) ctx.go('loan');
   };
 
   // the next member after this one (wrapping round) who has no saved turn yet
   const qi = queue.indexOf(m);
   const pendingAfter = () => { for (let k = 1; k < queue.length; k++) { const j = (qi + k) % queue.length; if (!meeting!.turns[queue[j].id]) return j; } return -1; };
   const goTo = (i: number) => ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: i });
+  const openRecent = (text: string) => {
+    const r = requestTurnCorrection(text, meeting!.id);
+    if (!r) return false;
+    ctx.stopMic(); goTo(r.index); return true;
+  };
   const next = () => {
     const j = pendingAfter();
     if (j < 0) { ctx.setSession({ meetingId: meeting!.id, step: 'loans', index: 0 }); ctx.go('loan'); }
@@ -336,7 +352,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   return (
     <section className="screen two turn">
       <div className="pane">
-        {savedNote && <div className="savedok" role="status">✓ {str('savedOk', lang)}: {savedNote.text}{savedNote.flags && <small> · ⚠ {savedNote.flags}</small>}</div>}
+        {savedNote && <div className="savedok" role="status">✓ {str('savedOk', lang)}: {savedNote.text}{savedNote.flags && <small> · ⚠ {savedNote.flags}</small>}
+          <button className="mini" onClick={() => openRecent('correct it')}>✎ {str('correctLast', lang)}</button></div>}
         <div className="who">
           <div className="whotop">
             <span>{str('turnOf', lang, { n: qi + 1, total: queue.length })}</span>

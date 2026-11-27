@@ -45,6 +45,10 @@ try {
         if (i < 11) await page.locator('.turn .bigname', { hasText: (await data(page)).group.members[i + 1].name }).waitFor();
         if (i === 0 || i === 5) await shot(page, `${lang}-turn-${i + 1}`);
       }
+      await type(page, lang === 'te' ? 'తప్పు' : 'correct it');
+      await page.locator('.turn .bigname', { hasText: 'Bhavani' }).waitFor();
+      await type(page, lang === 'te' ? 'పొదుపు రెండు వందలు' : 'savings 200'); await type(page, yes);
+      check(await wait(async () => (await data(page)).log.filter((e) => e.type === 'turn').length === 13), `${lang}: last member can be corrected after Loans has opened`);
       await type(page, lang === 'te' ? 'వెంకాయమ్మకు వెయ్యి అప్పు మేకల కోసం పది నెలలు' : 'Venkayamma loan 1000 for goats ten months');
       await type(page, lang === 'te' ? 'ఇవ్వండి' : 'give');
       const read = await page.locator('.readback[role="status"]').boundingBox(), dock = await page.locator('.dock').boundingBox();
@@ -54,8 +58,30 @@ try {
       await type(page, lang === 'te' ? 'మీటింగ్ ముగింపు' : 'close meeting'); await shot(page, lang + '-close'); await type(page, yes);
       if (!(await wait(async () => (await data(page)).log.some((e) => e.type === 'close')))) throw new Error('meeting did not lock');
       const b = await data(page);
-      check(b.log.filter((e) => e.type === 'turn').length === 12 && b.log.filter((e) => e.type === 'loan').length === 1 && verifyBackup(b), `${lang}: twelve turns, one loan, lock and verified chain`);
+      const ts = b.log.filter((e) => e.type === 'turn');
+      check(ts.length === 13 && new Set(ts.map((e) => e.member)).size === 12 && ts.filter((e) => e.corrects).length === 1
+        && b.log.filter((e) => e.type === 'loan').length === 1 && verifyBackup(b), `${lang}: twelve member payments, one correction, one loan, lock and verified chain`);
       check(errors.length === 0, `${lang}: no page errors`); await shot(page, lang + '-records');
+
+      // A fresh meeting checks a correction after automatic advancement, and immediate next-member words.
+      await page.getByRole('button', { name: /Home|హోమ్/ }).first().click();
+      await type(page, lang === 'te' ? 'మీటింగ్ మొదలు పెట్టు' : 'start meeting');
+      await type(page, lang === 'te' ? 'అందరూ ఉన్నారు' : 'all present'); await type(page, lang === 'te' ? 'తర్వాతి' : 'next');
+      await page.locator('.turn .bigname').waitFor();
+      await type(page, yes); await type(page, yes, 0);
+      await page.locator('.turn .bigname', { hasText: 'Lakshmi' }).waitFor();
+      await type(page, lang === 'te' ? 'కాదు' : 'wrong');
+      await page.locator('.turn .bigname', { hasText: 'Saraswathi' }).waitFor();
+      await shot(page, lang + '-recent-correction');
+      await type(page, lang === 'te' ? 'పొదుపు రెండు వందలు' : 'savings 200'); await type(page, yes, 0);
+      await page.locator('.turn .bigname', { hasText: 'Lakshmi' }).waitFor();
+      await type(page, lang === 'te' ? 'పొదుపు మూడు వందలు' : 'savings 300', 0); await type(page, yes);
+      const corrected = await data(page), recent = corrected.log.filter((e) => e.type === 'turn').slice(-3);
+      check(recent.length === 3 && recent[0].member === 'm1' && recent[0].values.savings === 100
+        && recent[1].member === 'm1' && recent[1].values.savings === 200 && recent[1].corrects === recent[0].id
+        && recent[2].member === 'm2' && recent[2].values.savings === 300, `${lang}: recent correction appends a new entry and next words reach the next member`);
+      check(verifyBackup(corrected), `${lang}: original correction history and chain remain intact`);
+      await shot(page, lang + '-next-member');
     } catch (e) { check(false, `${lang}: ${e.message}`); await shot(page, lang + '-failure'); }
     await ctx.close();
   }

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf } from '../src/screens/turnLogic';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, correctionCue, rememberTurn, requestTurnCorrection, takeTurnCorrection, RECENT_TURN_MS } from '../src/screens/turnLogic';
+import { seal } from '../src/chain';
 import { chooseAlternative, hasCmd, isLoanRequest, parseUtterance } from '../src/parser';
 
 const CH = [{ f: 'savings', pf: 'savings' }, { f: 'principal', pf: 'instalment' }, { f: 'interest', pf: 'interest' }, { f: 'fine', pf: 'fine' }] as const;
@@ -46,6 +47,30 @@ describe('turn save guards (review fixes)', () => {
     expect(overpayOf(600, 500)).toBe(100);
     expect(overpayOf(500, 500)).toBe(0);
     expect(overpayOf(100, 0)).toBe(100);
+  });
+});
+
+describe('correct the recently saved turn', () => {
+  const entry = async () => seal([], { id: 'saved-turn', meetingId: 'meeting', member: 'member', time: 't', type: 'turn', values: { savings: 100, principal: 0, interest: 0, fine: 0 }, alternatives: [], chosenText: '', mode: 'voice', corrects: null });
+  it('accepts explicit Telugu, Hindi and English cues, including punctuation', () => {
+    for (const cue of ['kaadu', 'tappu', 'కాదు', 'తప్పు', 'no', 'wrong', 'correct it', 'Wrong!', 'गलत', 'नहीं']) expect(correctionCue(cue), cue).toBe(true);
+    for (const text of ['no loan', 'wrong savings 200', 'savings 100', 'yes', '100 no 200', '']) expect(correctionCue(text), text).toBe(false);
+  });
+  it('returns to the saved member once and identifies the original entry for correction', async () => {
+    const e = await entry(); rememberTurn(e, 3, 1000);
+    expect(requestTurnCorrection('tappu', 'meeting', 1200)).toMatchObject({ entryId: e.id, member: e.member, index: 3 });
+    expect(takeTurnCorrection('meeting', 'next-member')).toBeNull();
+    expect(takeTurnCorrection('meeting', 'member')?.entryId).toBe(e.id);
+    expect(takeTurnCorrection('meeting', 'member')).toBeNull();
+    expect(requestTurnCorrection('no', 'meeting', 1300)).toBeNull();
+    expect(e.corrects).toBeNull(); expect(e.values.savings).toBe(100);
+  });
+  it('never redirects another meeting or an expired cue', async () => {
+    rememberTurn(await entry(), 0, 1000);
+    expect(requestTurnCorrection('no', 'other', 1100)).toBeNull();
+    expect(requestTurnCorrection('savings 200', 'meeting', 1100)).toBeNull();
+    expect(requestTurnCorrection('no', 'meeting', 1000 + RECENT_TURN_MS + 1)).toBeNull();
+    expect(requestTurnCorrection('no', 'meeting', 900)).toBeNull();
   });
 });
 

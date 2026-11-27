@@ -11,6 +11,7 @@ import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import type { Lang } from '../ledger';
 import { examples, type SampleStep } from '../app/samples';
+import { correctionCue, requestTurnCorrection } from './turnLogic';
 
 export default function Loan({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
@@ -69,6 +70,10 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   // decision word and the confirm still come from the secretary
   const tryAi = (alts: string[]) => ctx.rescue(alts, { mode: 'loan', member: group.members.find((m) => m.id === who)?.name ?? null }, (x) => onResRef.current(x));
   const onResult = (alts: string[]) => {
+    if (stage === 'who' && alts.length > 0 && alts.every(correctionCue)) {
+      const r = requestTurnCorrection(alts[0], meeting!.id);
+      if (r) { ctx.stopMic(); ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: r.index }); ctx.go('turn'); return; }
+    }
     const best = chooseAlternative(alts, {});
     const a = stage === 'who' || stage === 'blocked' ? alts[0] ?? '' : best.text;
     setHeardText(a); setErr(''); setPick([]);

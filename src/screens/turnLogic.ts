@@ -1,8 +1,37 @@
-import type { TurnValues } from '../ledger';
+import type { Entry, TurnValues } from '../ledger';
 import { matchName, type Field, type Parsed } from '../parser';
 
 export interface ChipRef { f: keyof TurnValues; pf: Field }
 export interface Fix { from: number; to: number; field?: Field }
+
+export const RECENT_TURN_MS = 6000;
+interface RecentTurn { meetingId: string; member: string; index: number; entryId: string; savedAt: number }
+let recent: RecentTurn | null = null;
+let requested: RecentTurn | null = null;
+
+/** A short, explicit correction cue refers to the last save only before the next amounts are entered. */
+export function correctionCue(text: string): boolean {
+  const s = text.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').trim().replace(/\s+/g, ' ');
+  return ['kaadu', 'kadu', 'tappu', 'కాదు', 'తప్పు', 'no', 'wrong', 'correct it', 'गलत', 'नहीं', 'सुधारो'].includes(s);
+}
+
+export function rememberTurn(e: Entry, index: number, now = Date.now()) {
+  recent = e.type === 'turn' && e.member ? { meetingId: e.meetingId, member: e.member, entryId: e.id, index, savedAt: now } : null;
+  requested = null;
+}
+
+export function requestTurnCorrection(text: string, meetingId: string, now = Date.now()): RecentTurn | null {
+  if (!recent || recent.meetingId !== meetingId || now < recent.savedAt || now - recent.savedAt > RECENT_TURN_MS || !correctionCue(text)) return null;
+  requested = recent; recent = null;
+  return requested;
+}
+
+/** Consumed after the member changes, including when the last turn had already opened Loans. */
+export function takeTurnCorrection(meetingId: string, member: string): RecentTurn | null {
+  if (!requested || requested.meetingId !== meetingId || requested.member !== member) return null;
+  const r = requested; requested = null;
+  return r;
+}
 
 export type Applied =
   | { kind: 'ok'; h: Partial<TurnValues>; touched: (keyof TurnValues)[] }

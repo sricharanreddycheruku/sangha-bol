@@ -198,6 +198,8 @@ const S = {
   nowClose: { te: 'మొత్తాలు చూడండి, నగదు లెక్కపెట్టి లాక్ చేయండి', hi: 'कुल देखें, नकद गिनें और लॉक करें', en: 'Check the totals, count the cash, then lock' },
   fwd: { te: 'ముందుకు', hi: 'आगे', en: 'Next' },
   savedOk: { te: 'సేవ్ అయింది', hi: 'सेव हो गया', en: 'Saved' },
+  correctLast: { te: 'చివరి లెక్క సరిచేయండి', hi: 'आखिरी बारी सुधारें', en: 'Correct last turn' },
+  correctRecent: { te: '{name} గారి లెక్క సరిచేస్తున్నాం. సరైన మొత్తం చెప్పి, సరే అనండి.', hi: '{name} की बारी सुधार रहे हैं। सही रकम बोलकर हाँ कहें।', en: 'Correcting {name}\'s turn. Say the right amount, then yes to save.' },
   sending: { te: 'అర్థం చేసుకుంటున్నాను…', hi: 'समझ रहे हैं…', en: 'Sending…' },
   missHint: { te: 'వినపడలేదు. 🎤 నొక్కి, దగ్గరగా చెప్పండి', hi: 'सुनाई नहीं दिया। 🎤 दबाकर पास से बोलें', en: "Didn't hear. Tap 🎤 and speak closer" },
 } satisfies Record<string, Record<Lang, string>>;
