@@ -188,7 +188,11 @@ class SpeechIn {
     r.interimResults = true;
     r.continuous = true;
     let finals: string[] = [];
-    const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(() => r.stop(), SILENCE_MS); };
+    let sending = false;
+    const tellSending = () => { if (this.rec === r && !sending) { sending = true; this.l?.onSending?.(); } };
+    const finishAudio = () => { if (this.rec !== r) return; tellSending(); r.stop(); };
+    r.onaudioend = tellSending;
+    const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(finishAudio, SILENCE_MS); };
     let capTimer = () => {};
     r.onresult = (ev: any) => {
       if (this.rec !== r) return;
@@ -220,7 +224,7 @@ class SpeechIn {
     };
     // 8 s of quiet ends the session, but every new result restarts the count, up to a hard maximum
     const started = Date.now();
-    capTimer = () => { this.clear(0); this.timers[0] = window.setTimeout(() => r.stop(), Math.max(0, Math.min(IDLE_CAP_MS, HARD_MAX_MS - (Date.now() - started)))); };
+    capTimer = () => { this.clear(0); this.timers[0] = window.setTimeout(finishAudio, Math.max(0, Math.min(IDLE_CAP_MS, HARD_MAX_MS - (Date.now() - started)))); };
     capTimer();
     this.rec = r;
     try { r.start(); } catch { this.fail('other'); }

@@ -120,7 +120,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
   const voice = !!onTalk && ctx.mode === 'voice';
   const tools = !!onTalk && (!!examples?.length || !type.open);
   return (
-    <div className={'dock' + (two ? ' two' : '')}>
+    <div className={'dock' + (two ? ' two' : '')} data-mic-state={ctx.sending ? 'sending' : ctx.listening ? 'listening' : ctx.missed ? 'missed' : 'ready'}>
       <div className="dockin">
         {ex && examples && (
           <div className="exlist" role="group" aria-label={str('examples', lang)}>
@@ -139,7 +139,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
         )}
         <div className="drow">
           {voice && (
-            <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={onTalk} aria-label={t('talk', lang) + (hint ? ' ' + hint : '')}>
+            <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={onTalk} aria-label={ctx.missed ? str('tryAgain', lang) : t('talk', lang) + (hint ? ' ' + hint : '')}>
               <span className="mic">🎤</span>
             </button>
           )}

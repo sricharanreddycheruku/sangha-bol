@@ -1,0 +1,51 @@
+// Checks microphone UI events with a fake recogniser, not real audio or recognition accuracy.
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const repo = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const out = resolve(process.env.OUT || mkdtempSync(join(tmpdir(), 'mic-shots-'))); mkdirSync(out, { recursive: true });
+const port = process.env.PORT || '8090', base = `http://127.0.0.1:${port}/`;
+const env = { ...process.env, PORT: port }; delete env.SARVAM_API_KEY; delete env.GEMINI_API_KEY;
+const server = spawn(process.execPath, [join(repo, 'server.mjs')], { env, cwd: repo, stdio: 'ignore', windowsHide: true });
+let browser, failed = 0;
+const check = (ok, text) => { console.log((ok ? 'PASS ' : 'FAIL ') + text); if (!ok) failed++; };
+try {
+  for (let i = 0; i < 60; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} if (i === 59) throw new Error('server did not start'); await new Promise((r) => setTimeout(r, 100)); }
+  browser = await chromium.launch({ executablePath: process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined), headless: true, args: ['--mute-audio'] });
+  for (const lang of ['te', 'hi', 'en']) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => {
+      class Recognition { start() { window.testRecognizer = this; } stop() {} abort() {} }
+      window.webkitSpeechRecognition = Recognition;
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => ['te', 'hi', 'en'].map((lang) => ({ lang: lang + '-IN', name: lang, voiceURI: lang })), addEventListener() {}, cancel() {}, speaking: false, pending: false, speak(u) { queueMicrotask(() => { u.onstart?.(); u.onend?.(); }); } } });
+    });
+    const page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    const type = async (text) => { const box = page.locator('input[aria-label="simulate speech"]'); await box.fill(text); await box.press('Enter'); await page.waitForTimeout(150); };
+    const states = async (screen) => {
+      await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      await page.evaluate(() => window.testRecognizer.onaudioend()); await page.locator('.dock[data-mic-state="sending"]').waitFor();
+      check(!!await page.locator('.dhint').innerText(), `${lang} ${screen}: Listening then Sending is visible`);
+      await page.screenshot({ path: join(out, `${lang}-${screen}-sending.png`) });
+      await page.evaluate(() => window.testRecognizer.onend()); await page.locator('.dock[data-mic-state="missed"]').waitFor();
+      check(await page.locator('.talk').getAttribute('aria-label') === ({ te: 'మళ్ళీ చెప్పండి', hi: 'फिर कोशिश करें', en: 'Try again' })[lang], `${lang} ${screen}: missed take offers Try again`);
+      await page.screenshot({ path: join(out, `${lang}-${screen}-missed.png`) });
+      await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      await page.evaluate(() => window.testRecognizer.onend());
+    };
+    try {
+      await page.goto(base + '?dev&lang=' + lang); await page.locator('[data-start]').waitFor();
+      await type('start meeting'); await states('rollcall');
+      await type('all present'); await type('next'); await page.locator('.turn').waitFor(); await states('turn');
+      await page.locator('.stepper button').nth(2).click(); await states('loan');
+      check(errors.length === 0, `${lang}: no page errors`);
+    } catch (e) { check(false, `${lang}: ${e.message}; page errors: ${errors.join('; ')}`); await page.screenshot({ path: join(out, `${lang}-failure.png`) }); }
+    await ctx.close();
+  }
+} finally { await browser?.close(); if (server.exitCode === null) { const end = once(server, 'exit'); server.kill(); await end; } }
+console.log(`${failed ? failed + ' failed' : 'All checks passed'}. Fake browser recognition events only. Screenshots: ${out}`); process.exitCode = failed ? 1 : 0;

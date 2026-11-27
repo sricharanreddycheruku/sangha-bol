@@ -203,6 +203,34 @@ describe('listening cap', () => {
   });
 });
 
+describe('browser recognition sending state', () => {
+  let rec: any;
+  afterEach(() => { speechIn.stop(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const setup = () => {
+    vi.useFakeTimers();
+    class Rec { stop = vi.fn(); abort = vi.fn(); start = vi.fn(); constructor() { rec = this; } }
+    vi.stubGlobal('window', { webkitSpeechRecognition: Rec, setTimeout, speechSynthesis: undefined });
+    const events: string[] = [];
+    speechIn.start('en', { onSending: () => events.push('sending'), onResult: () => events.push('result'), onError: () => events.push('error'), onEnd: () => events.push('end') });
+    return events;
+  };
+  it('reports Sending while the captured audio waits for final recognition, once per take', () => {
+    const events = setup(); rec.onaudioend(); rec.onaudioend();
+    expect(events).toEqual(['sending']);
+    rec.onresult({ results: [Object.assign([{ transcript: 'savings 100' }], { isFinal: true })] }); rec.onend();
+    expect(events).toEqual(['sending', 'result', 'end']);
+  });
+  it('reports Sending when a silence timer ends capture, and finishes a miss once', () => {
+    const events = setup(); vi.advanceTimersByTime(8100);
+    expect(rec.stop).toHaveBeenCalledTimes(1); expect(events).toEqual(['sending']);
+    rec.onend(); rec.onend(); expect(events).toEqual(['sending', 'error', 'end']);
+  });
+  it('ignores late Sending and final-result events from a cancelled take', () => {
+    const events = setup(), old = rec; speechIn.stop();
+    old.onaudioend(); old.onend(); expect(events).toEqual([]);
+  });
+});
+
 describe('speech end hook', () => {
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   const texts = { te: 'a', hi: 'a', en: 'a' };
