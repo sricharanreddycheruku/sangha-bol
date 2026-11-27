@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { applyUtterance, amountsOf, overpayOf } from '../src/screens/turnLogic';
-import { chooseAlternative, hasCmd } from '../src/parser';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf } from '../src/screens/turnLogic';
+import { chooseAlternative, hasCmd, isLoanRequest, parseUtterance } from '../src/parser';
 
 const CH = [{ f: 'savings', pf: 'savings' }, { f: 'principal', pf: 'instalment' }, { f: 'interest', pf: 'interest' }, { f: 'fine', pf: 'fine' }] as const;
 const due = { savings: 100, principal: 1000, interest: 20, fine: 0 };
@@ -46,5 +46,68 @@ describe('turn save guards (review fixes)', () => {
     expect(overpayOf(600, 500)).toBe(100);
     expect(overpayOf(500, 500)).toBe(0);
     expect(overpayOf(100, 0)).toBe(100);
+  });
+});
+
+describe('the member a turn sentence names', () => {
+  const present = ['Saraswathi', 'Padma', 'Rani'], away = ['Lakshmi'];
+  it('an absent member is reported, not given to the member on screen', () => {
+    expect(namedIn('Lakshmi', present, away)).toEqual({ kind: 'absent', name: 'Lakshmi' });
+    expect(namedIn('లక్ష్మి గారు', present, away)).toEqual({ kind: 'absent', name: 'Lakshmi' });
+  });
+  it('a present member is matched, nobody named gives null', () => {
+    expect(namedIn('Padma', present, away)).toEqual({ kind: 'present', name: 'Padma' });
+    expect(namedIn('', present, away)).toBeNull();
+  });
+});
+
+describe('a loan asked for during turns', () => {
+  const asks = ['Saraswathi wants a loan of 10000 for a buffalo for 10 months', 'Bhavani 5000 for school fees 5 months', 'సరస్వతికి పది వేలు అప్పు గేదె కోసం పది నెలలు', 'naaku padi vela appu kavali', 'मुझे दस हज़ार का कर्ज़ चाहिए'];
+  const pays = ['appu 500', 'loan repayment 500', 'savings 100 instalment 500', 'అప్పు వాయిదా 500', 'ee nela podupu 100', 'sare'];
+  it('is a loan request', () => { for (const s of asks) expect(isLoanRequest(s), s).toBe(true); });
+  it('a payment is not', () => { for (const s of pays) expect(isLoanRequest(s), s).toBe(false); });
+});
+
+describe('a lone amount when one field is due', () => {
+  it('goes to that field', () => {
+    const due = onlyDue({ savings: 100, instalment: 0, interest: 0, fine: 0 });
+    expect(due).toBe('savings');
+    expect(loneToDue(parseUtterance('Saraswathi paid 200'), due).fields).toEqual({ savings: 200 });
+  });
+  it('is still asked about when more than one field could take it', () => {
+    expect(onlyDue({ savings: 100, instalment: 500, interest: 20, fine: 0 })).toBeUndefined();
+    expect(loneToDue(parseUtterance('200'), undefined).loose).toEqual([200]);
+    // two amounts, or a named field, are never moved
+    expect(loneToDue(parseUtterance('200, 300'), 'savings').loose).toEqual([200, 300]);
+    expect(loneToDue(parseUtterance('instalment 200'), 'savings').fields).toEqual({ instalment: 200 });
+  });
+});
+
+
+describe('did you mean the amount due (suspectOf)', () => {
+  const exp = { savings: 500, instalment: 150, interest: 50, fine: 0 };
+  it('asks about a lost or added zero', () => {
+    expect(suspectOf('savings', 5000, exp)).toBe(500);
+    expect(suspectOf('savings', 50, exp)).toBe(500);
+    expect(suspectOf('instalment', 1500, exp)).toBe(150);
+    expect(suspectOf('instalment', 15, exp)).toBe(150);
+  });
+  it('asks about a dropped or added hundred or thousand', () => {
+    expect(suspectOf('savings', 5, exp)).toBe(500);
+    expect(suspectOf('savings', 500000, exp)).toBe(500);
+    expect(suspectOf('instalment', 150000, exp)).toBe(150);
+  });
+  it('stays quiet otherwise', () => {
+    expect(suspectOf('savings', 500, exp)).toBeNull();
+    expect(suspectOf('savings', 400, exp)).toBeNull();
+    expect(suspectOf('savings', 1000, exp)).toBeNull();
+    expect(suspectOf('savings', 0, exp)).toBeNull();
+    expect(suspectOf('savings', 5000000, exp)).toBeNull();
+    expect(suspectOf('instalment', 510, exp)).toBeNull();
+    expect(suspectOf('fine', 0, exp)).toBeNull();
+    expect(suspectOf('fine', 100, { ...exp, fine: 10 })).toBeNull();
+    expect(suspectOf('interest', 500, exp)).toBeNull();
+    expect(suspectOf('instalment', 1500, { ...exp, instalment: 0 })).toBeNull();
+    expect(suspectOf('savings', 50, {})).toBeNull();
   });
 });

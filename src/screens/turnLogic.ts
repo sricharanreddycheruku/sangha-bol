@@ -1,5 +1,5 @@
 import type { TurnValues } from '../ledger';
-import type { Field } from '../parser';
+import { matchName, type Field, type Parsed } from '../parser';
 
 export interface ChipRef { f: keyof TurnValues; pf: Field }
 export interface Fix { from: number; to: number; field?: Field }
@@ -37,3 +37,41 @@ export const amountsOf = (v: Record<string, unknown>): TurnValues =>
 
 /** How much of the principal is more than the member still owes (0 when it fits). */
 export const overpayOf = (principal: number, owed: number) => Math.max(0, principal - owed);
+
+/**
+ * The member a turn sentence names. Absent members are matched too, so "Lakshmi 150" on someone
+ * else's turn is never given to the member on screen when Lakshmi is away today.
+ */
+export function namedIn(said: string, present: string[], absent: string[]):
+  { kind: 'ask'; names: string[] } | { kind: 'absent' | 'present'; name: string } | null {
+  const r = matchName(said, [...present, ...absent]);
+  if (r.ambiguous) return { kind: 'ask', names: r.close };
+  if (!r.best) return null;
+  return { kind: absent.includes(r.best) ? 'absent' : 'present', name: r.best };
+}
+
+/** The field that has an amount due when it is the only one, else undefined. */
+export function onlyDue(exp: Partial<Record<Field, number>>): Field | undefined {
+  const due = (Object.keys(exp) as Field[]).filter((f) => Number(exp[f]) > 0);
+  return due.length === 1 ? due[0] : undefined;
+}
+
+/** "Saraswathi paid 200" when only savings is due: the lone amount goes there and is read back to confirm. */
+export function loneToDue(p: Parsed, due?: Field): Parsed {
+  if (!due || p.loose.length !== 1 || Object.keys(p.fields).length || p.corrections.length || p.doubt.length) return p;
+  return { ...p, fields: { [due]: p.loose[0] }, loose: [] };
+}
+
+/**
+ * A savings or instalment amount that is the amount due with a zero lost or added, or "hundred" or
+ * "thousand" dropped or added (50 or 5,000 for 500), or an interest that is a rate said as rupees: returns the amount
+ * due to ask about, else null.
+ */
+export function suspectOf(field: Field, heard: number, exp: Partial<Record<Field, number>>): number | null {
+  const due = Number(exp[field]);
+  // "vaddi okka rupayi" is how the rate is said (1 rupee per hundred), and "noota okka" is 101: when the interest due is
+  // not that small, ask about the amount due instead of saving 1 or 101
+  if (field === 'interest' && heard !== due && due >= 0 && (due === 0 || due >= 10) && ((heard > 0 && heard <= 5) || (heard > 100 && heard <= 105))) return due;
+  if ((field !== 'savings' && field !== 'instalment') || !(due > 0) || !(heard > 0) || heard === due) return null;
+  return [10, 100, 1000].some((k) => heard === due * k || heard * k === due) ? due : null;
+}
