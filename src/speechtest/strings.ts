@@ -11,7 +11,7 @@ const S = {
   sayThis: { te: 'ఇది చెప్పండి', hi: 'यह बोलें', en: 'Say this' },
   tapMic: { te: 'నొక్కి మాట్లాడండి', hi: 'दबाकर बोलें', en: 'Tap and speak' },
   listening: { te: 'వింటున్నాను…', hi: 'सुन रहे हैं…', en: 'Listening…' },
-  simNote: { te: 'టైప్ మోడ్: యాప్ ఏమి వింటుందో టైప్ చేయండి. ఒకటి కంటే ఎక్కువ అయితే | తో వేరు చేయండి.',
+  simNote: { te: 'టైప్ చేసే పద్ధతి: యాప్ ఏమి వింటుందో టైప్ చేయండి. ఒకటి కంటే ఎక్కువ అయితే | తో వేరు చేయండి.',
     hi: 'टाइप मोड: ऐप क्या सुनेगा, वह टाइप करें। एक से ज़्यादा हों तो | से अलग करें।', en: 'Typed mode: type what the app would hear. Separate several guesses with |.' },
   enter: { te: 'నమోదు చేయండి', hi: 'दर्ज करें', en: 'Enter' },
   heardIs: { te: 'యాప్ విన్నది', hi: 'ऐप ने सुना', en: 'The app heard' },

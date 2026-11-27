@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS } from '../src/speech';
+import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, quietTake, NOISY_FLOOR } from '../src/speech';
 import { amountWords, spoken } from '../src/speechtest/numwords';
 import { say, shortfalls } from '../src/i18n';
 
@@ -304,5 +304,30 @@ describe('voice choice', () => {
     expect(pickVoice([v('Local', 'te-IN'), v('Other', 'te-US')], 'te')?.name).toBe('Local');
     expect(pickVoice([v('Neural', 'en-US'), v('Plain', 'en-GB')], 'en')?.name).toBe('Neural');
     expect(pickVoice([v('Plain', 'hi-IN')], 'te')).toBeUndefined();
+  });
+});
+
+describe('soft voice or loud room on a recording', () => {
+  it('a voice well over a quiet room is fine', () => {
+    expect(quietTake(0.005, 0.12)).toBe('ok');
+    expect(quietTake(0.01, 0.05)).toBe('ok');
+  });
+  it('speech that was heard but stayed soft asks to come closer', () => {
+    expect(quietTake(0.005, 0.02)).toBe('quiet');
+    expect(quietTake(0.02, 0.06)).toBe('quiet');
+  });
+  it('a loud room asks to come closer, heard or not', () => {
+    expect(quietTake(NOISY_FLOOR, 0.3)).toBe('noisy');
+    expect(quietTake(0.06, 0.01)).toBe('noisy');
+  });
+  it('nothing over the room level is not a soft voice', () => {
+    expect(quietTake(0.005, 0.01)).toBe('ok');
+    expect(quietTake(0, 0)).toBe('ok');
+  });
+  it('the spoken answer after a miss follows the level', () => {
+    expect(say.retry('ok')).toEqual(say.again());
+    expect(say.retry('quiet').en).toBe('Please come closer to the phone');
+    expect(say.retry('noisy').te).toBe('కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి');
+    expect(say.retry('noisy').hi).toBe('थोड़ा पास आकर बोलिए');
   });
 });
