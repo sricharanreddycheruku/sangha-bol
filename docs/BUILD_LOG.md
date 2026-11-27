@@ -6,6 +6,18 @@ and how we fixed it. Times are IST. Accuracy numbers come from [EVAL.md](EVAL.md
 We dictated our specs and the prompts we gave to the coding tool with Wispr Flow
 instead of typing them. The app itself does not run on Wispr Flow.
 
+## 28 Nov 2026
+
+- **Docs, judge README, fresh screenshots, and measured counts.** Re-ran the full
+  suite (`394 tests in 27 files`, `760/760` corpus at `100.0%`, held-out set 2
+  `122/125` = `97.6%` / `118/121` = `97.5%` non-overlapping). Synced `README.md`,
+  `docs/EVAL.md`, `docs/FACTS.md`, and `docs/DEMO.md` to `760` so they agree with
+  `src/about.ts` and `tests/about.test.ts`. Rewrote `README.md` top-to-bottom for
+  judges, added a 3-minute click-by-click video script in `docs/DEMO.md` matching
+  the current labels (`Home > Reports`, `Type`, `Go to turns`), created the
+  headings template in `docs/WISPR_FLOW.md`, and captured fresh `412 x 915`
+  screenshots in `docs/shots/` from a fresh build (`?play` and Home).
+
 ## 27 Nov 2026
 
 **Evening**
