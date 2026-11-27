@@ -122,7 +122,15 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
         </form>
         {rc && <div ref={rcRef} tabIndex={-1}><ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} /></div>}
         <h2 id="pbhead" ref={pbHeadRef}>📗 {t('passbook', lang)}</h2>
-        <div className="namegrid">{group.members.map((m) => <button key={m.id} className="pill" onClick={() => setPb(m.id)}>{m.name}</button>)}</div>
+        <div className="namegrid">{group.members.map((m) => {
+          const ms = members[m.id];
+          return (
+            <button key={m.id} className="pill pbtile" aria-label={`${m.name}, ${t('savingsTotal', lang)} ₹${inr(ms.savingsTotal)}${ms.loanOutstanding > 0 ? ', ' + t('loanLeft', lang) + ' ₹' + inr(ms.loanOutstanding) : ''}`} onClick={() => setPb(m.id)}>
+              <span className="pbname">{m.name}</span>
+              <small className="pbmoney">💰 ₹{inr(ms.savingsTotal)}{ms.loanOutstanding > 0 ? ` · 🏦 ₹${inr(ms.loanOutstanding)}` : ''}</small>
+            </button>
+          );
+        })}</div>
         <SyncPanel lang={lang} />
       </aside>
       <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('passbook', lang)} />

@@ -4,6 +4,7 @@ import { t, say, inr } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { Empty } from '../app/ui';
 import { receiptCode } from '../reports/receipts';
+import { loanBook } from '../reports/loans';
 import { rt } from '../reports/strings';
 import { str } from './strings';
 import { receiptLine, waLink, openWa } from '../reports/minutes';
@@ -23,6 +24,8 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
   const nextM = group.members.length > 1 ? group.members[(idx + 1) % group.members.length] : null;
   const read = () => ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding));
   const last = meetings.filter((x) => x.turns[m.id]).map((x) => ({ date: x.date, turn: x.turns[m.id], M: x })).at(-1);
+  const activeLoan = loanBook(group, log).find((r) => r.memberId === m.id && r.status === 'active');
+  const loanPct = activeLoan && activeLoan.principal > 0 ? Math.min(100, Math.round((activeLoan.paid / activeLoan.principal) * 100)) : 0;
   const totalDue = exp.savings + exp.instalment + exp.interest;
 
   const copyCode = async (code: string) => {
@@ -81,7 +84,16 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
       <div className="bigname">{m.name}</div>
       <div className="grid2">
         <div className="card"><div className="lbl">💰 {t('savingsTotal', lang)}</div><div className="num xl">₹{inr(s.savingsTotal)}</div></div>
-        <div className="card"><div className="lbl">🏦 {t('loanLeft', lang)}</div><div className="num xl">₹{inr(s.loanOutstanding)}</div></div>
+        <div className="card">
+          <div className="lbl">🏦 {t('loanLeft', lang)}</div>
+          <div className="num xl">₹{inr(s.loanOutstanding)}</div>
+          {activeLoan && (
+            <>
+              <div className="pbsub">{rt('colPaid', lang)} ₹{inr(activeLoan.paid)} / ₹{inr(activeLoan.principal)}</div>
+              <span className="pbtrack" aria-hidden="true"><i style={{ width: loanPct + '%' }} /></span>
+            </>
+          )}
+        </div>
       </div>
       <div className="card duecard">
         <div className="lbl">📅 {rt('dueNext', lang)}</div>

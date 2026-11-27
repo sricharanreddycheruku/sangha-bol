@@ -272,6 +272,8 @@ input, textarea, select { font: inherit; color: var(--ink); }
 /* member buttons on the loan and passbook screens: whole names, never broken mid-word */
 .namegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .namegrid .pill { font-size: 17px; padding: 10px 8px; min-width: 0; overflow-wrap: normal; word-break: keep-all; hyphens: none; }
+.namegrid .pbtile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; line-height: 1.25; }
+.namegrid .pbmoney { font-size: 13px; font-weight: 700; color: var(--muted); white-space: normal; text-align: center; }
 @media (max-width: 479px) { .namegrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .picks { display: flex; flex-wrap: wrap; gap: 8px; }
 .rp-scroll { overflow-x: auto; }
