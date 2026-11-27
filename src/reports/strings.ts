@@ -91,6 +91,12 @@ const S = {
   colFine: ['జరిమానా', 'जुर्माना', 'Fine'],
   colReceipt: ['రసీదు', 'रसीद', 'Receipt'],
   listenBalance: ['బ్యాలెన్స్ వినండి', 'बैलेंस सुनें', 'Listen to balance'],
+  todayTotals: ['మీటింగ్ మొత్తాలు', 'बैठक का कुल हिसाब', 'Meeting totals'],
+  whoShort: ['తక్కువ కట్టినవారు / రానివారు', 'कम या बिना जमा', 'Short or unpaid'],
+  allPaidFull: ['అందరూ పూర్తిగా కట్టారు', 'सभी ने पूरा जमा किया', 'Everyone paid in full'],
+  loansDueBox: ['వచ్చే మీటింగ్‌లో అప్పు వాయిదాలు', 'अगली बैठक में देय कर्ज़', 'Loans due next meeting'],
+  activeLoans: ['నడుస్తున్న అప్పులు', 'चालू कर्ज़', 'active loans'],
+  colDueNext: ['వచ్చేసారి కట్టాల్సింది', 'अगला देय', 'Due next'],
 } satisfies Record<string, Row>;
 
 export type RKey = keyof typeof S;

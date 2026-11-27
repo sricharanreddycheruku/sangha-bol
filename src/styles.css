@@ -314,6 +314,16 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .pbtable td { white-space: nowrap; }
 .shortrow td { background: var(--amber2); }
 .tag.tg-warn { background: var(--amber2); color: var(--amber); border: 1px solid var(--amber3); }
+.rp-tgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+@media (min-width: 600px) { .rp-tgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.rp-good { border-color: var(--green); background: var(--green2); }
+.rp-ok { color: var(--green); font-weight: 700; }
+.rp-shortlist { display: grid; gap: 6px; margin-top: 6px; }
+.rp-shortitem { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); padding: 8px 10px; background: var(--card); border: 1px solid var(--red); border-radius: 10px; text-align: left; }
+.rp-shortitem span { color: var(--red); font-weight: 700; font-size: 14px; text-align: right; }
+.rp-duebox { margin: 8px 0; background: var(--green2); border-color: var(--green); }
+.rp-link { all: unset; font-weight: 800; color: var(--green); text-decoration: underline; cursor: pointer; display: inline-flex; align-items: center; min-height: var(--tap); padding-right: 6px; }
+.rp-link:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; border-radius: 6px; }
 
 /* https note */
 .httpsnote { padding: 24px 16px; }

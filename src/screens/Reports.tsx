@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { cashView, type Lang, type MeetingView } from '../ledger';
+import { cashView, type Expected, type Lang, type MeetingView, type TurnValues } from '../ledger';
 import type { Ctx } from '../app/ctx';
 import { verifyBooks } from '../chain';
-import { inr } from '../i18n';
+import { inr, shortfalls, t } from '../i18n';
 import { groupHealth } from '../reports/health';
 import { loanBook } from '../reports/loans';
 import { minutes, shareText } from '../reports/minutes';
@@ -10,6 +10,7 @@ import { BackupError, MAX_BACKUP_BYTES, parseBackup, restoreBackup } from '../re
 import { rt } from '../reports/strings';
 import '../reports/reports.css';
 import TrialCard from '../reports/TrialCard';
+import { str } from './strings';
 
 const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिंदी'], ['en', 'English']];
 
@@ -25,6 +26,36 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const [note, setNote] = useState('');
   const M = meetings.find((m) => m.id === sel);
   const text = M ? minutes(group, M, mlang, chainOk) : '';
+
+  // members who paid short, missed an instalment, or were absent unpaid in the selected meeting
+  const shortList = useMemo(() => {
+    if (!M) return [];
+    const out: { memberId: string; name: string; reason: string }[] = [];
+    for (const m of group.members) {
+      const turn = M.turns[m.id];
+      const att = M.attendance[m.id];
+      if (att === 'absent' && !turn) {
+        out.push({ memberId: m.id, name: m.name, reason: t('absent', lang) });
+        continue;
+      }
+      if (turn) {
+        const v = turn.values as unknown as TurnValues & { expected?: Expected; flags?: string[] };
+        if (v.expected) {
+          const sf = shortfalls(v.expected, v)[lang];
+          if (sf) out.push({ memberId: m.id, name: m.name, reason: sf });
+        } else if (v.flags?.some((f) => f === 'savings_short' || f === 'instalment_short' || f === 'instalment_missed')) {
+          out.push({ memberId: m.id, name: m.name, reason: rt('shortTag', lang) });
+        }
+      } else if (att === 'present') {
+        out.push({ memberId: m.id, name: m.name, reason: str('stateWait', lang) });
+      }
+    }
+    return out;
+  }, [M, group.members, lang]);
+
+  const activeLoans = useMemo(() => book.filter((r) => r.status === 'active'), [book]);
+  const duePrincipal = activeLoans.reduce((s, r) => s + Math.min(r.instalment, r.balance), 0);
+  const dueInterest = activeLoans.reduce((s, r) => s + r.interestDue, 0);
 
   const share = async () => {
     if (!M) return;
@@ -54,15 +85,98 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   };
 
   const cash = cashView(health.cashTotal);
-  // the file picker sits low on the page: bring the answer into view
+  const todayCash = M ? cashView(M.totals.cash) : null;
+  // the file picker sits low on the page: bring the answer into view and focus it
   const answer = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (pending || err) answer.current?.scrollIntoView({ block: 'center' }); }, [pending, err]);
+  useEffect(() => {
+    if (pending || err) {
+      answer.current?.scrollIntoView({ block: 'center' });
+      answer.current?.focus({ preventScroll: true });
+    }
+  }, [pending, err]);
   const repay = health.repaymentPct === null ? rt('repayNone', lang) : health.repaymentPct + '%';
 
   return (
     <section className="rp">
-      <button className="back" onClick={onBack}>← {rt('back', lang)}</button>
-      <h1>📊 {rt('title', lang)}</h1>
+      <div className="innav">
+        <button className="back" aria-label={rt('back', lang)} onClick={onBack}>← {rt('back', lang)}</button>
+        <button className="mini" aria-label={t('records', lang)} onClick={() => ctx.go('records')}>📒 {t('records', lang)} →</button>
+      </div>
+      <h1><span aria-hidden="true">📊</span> {rt('title', lang)}</h1>
+
+      {M && (
+        <>
+          <div className="row wrap">
+            {meetings.map((x) => (
+              <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} aria-pressed={x.id === sel} onClick={() => setSel(x.id)}>
+                {x.date} {x.locked ? '🔒' : '…'}
+              </button>
+            ))}
+          </div>
+          <h2>📅 {rt('todayTotals', lang)} ({M.date})</h2>
+          {todayCash && (
+            <div className={'cashbox' + (todayCash.withdraw ? ' out' : '')}>
+              <div className="lbl">🏧 {t(todayCash.withdraw ? 'withdraw' : 'cash', lang)}</div>
+              <div className="num">₹{inr(todayCash.amount)}</div>
+            </div>
+          )}
+          <div className="rp-tgrid">
+            <div className="card"><div className="lbl">👥 {t('presentCount', lang)}</div><div className="num sm">{M.totals.present}/{group.members.length}</div></div>
+            <div className="card"><div className="lbl">💰 {t('savings', lang)}</div><div className="num sm">₹{inr(M.totals.savings)}</div></div>
+            <div className="card"><div className="lbl">📅 {t('principal', lang)}</div><div className="num sm">₹{inr(M.totals.principal)}</div></div>
+            <div className="card"><div className="lbl">% {t('interest', lang)}</div><div className="num sm">₹{inr(M.totals.interest)}</div></div>
+            <div className="card"><div className="lbl">⚠ {t('fines', lang)}</div><div className="num sm">₹{inr(M.totals.fines)}</div></div>
+            <div className="card"><div className="lbl">🏦 {t('loansGiven', lang)}</div><div className="num sm">₹{inr(M.totals.loansGiven)}</div></div>
+          </div>
+
+          <div className={'card rp-risk' + (shortList.length ? ' bad' : ' rp-good')}>
+            <div className="lbl">{shortList.length ? '⚠ ' : '✓ '}{rt('whoShort', lang)}</div>
+            {shortList.length === 0 ? (
+              <div className="rp-ok">{rt('allPaidFull', lang)}</div>
+            ) : (
+              <div className="rp-shortlist">
+                {shortList.map((r) => (
+                  <button key={r.memberId} type="button" className="rp-shortitem" onClick={() => ctx.openPassbook(r.memberId)}>
+                    <b>{r.name}</b>
+                    <span>{r.reason}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <h2>📒 {rt('loanBook', lang)}</h2>
+      {activeLoans.length > 0 && (
+        <div className="card rp-duebox">
+          <div className="lbl">📅 {rt('loansDueBox', lang)} ({activeLoans.length} {rt('activeLoans', lang)})</div>
+          <div className="num sm">₹{inr(duePrincipal + dueInterest)}</div>
+          <div className="muted">{t('principal', lang)} ₹{inr(duePrincipal)} + {t('interest', lang)} ₹{inr(dueInterest)}</div>
+        </div>
+      )}
+      {book.length === 0 ? <div className="muted">{rt('noLoans', lang)}</div> : (
+        <div className="rp-scroll"><table className="mtable rp-loans">
+          <thead><tr><th>{rt('colName', lang)}</th><th>{rt('colPrincipal', lang)}</th><th>{rt('colPaid', lang)}</th><th>{rt('colBalance', lang)}</th><th>{rt('colDueNext', lang)}</th><th>{rt('colMissed', lang)}</th></tr></thead>
+          <tbody>{book.map((r) => {
+            const dueNext = r.status === 'active' ? Math.min(r.instalment, r.balance) + r.interestDue : 0;
+            return (
+              <tr key={r.memberId}>
+                <td>
+                  <button type="button" className="rp-link" onClick={() => ctx.openPassbook(r.memberId)}>{r.name}</button>
+                  {r.status !== 'active' && <em className="rp-chip">{rt(r.status === 'closed' ? 'statusClosed' : 'statusEarly', lang)}</em>}
+                  {r.status === 'active' && (
+                    <small>{r.months > 0 && `${r.months} ${rt('colMonths', lang)} · `}{rt('colInstalment', lang)} ₹{inr(r.instalment)} · {rt('colInterest', lang)} ₹{inr(r.interestDue)}</small>
+                  )}
+                </td>
+                <td>{inr(r.principal)}</td><td>{inr(r.paid)}</td><td><b>{inr(r.balance)}</b></td>
+                <td>{r.status === 'active' ? <b>₹{inr(dueNext)}</b> : '-'}</td>
+                <td className={r.missed >= 2 ? 'rp-bad' : ''}>{r.missed}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table></div>
+      )}
 
       <h2>{rt('health', lang)}</h2>
       <div className="grid2">
@@ -88,35 +202,16 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
           : health.atRisk.map((r) => <div key={r.memberId}><b>{r.name}</b> · {r.missed} {rt('missedN', lang)}</div>)}
       </div>
 
-      <h2>📒 {rt('loanBook', lang)}</h2>
-      {book.length === 0 ? <div className="muted">{rt('noLoans', lang)}</div> : (
-        <div className="rp-scroll"><table className="mtable rp-loans">
-          <thead><tr><th>{rt('colName', lang)}</th><th>{rt('colPrincipal', lang)}</th><th>{rt('colPaid', lang)}</th><th>{rt('colBalance', lang)}</th><th>{rt('colMissed', lang)}</th></tr></thead>
-          <tbody>{book.map((r) => (
-            <tr key={r.memberId}>
-              <td>
-                <b>{r.name}</b>
-                {r.status !== 'active' && <em className="rp-chip">{rt(r.status === 'closed' ? 'statusClosed' : 'statusEarly', lang)}</em>}
-                <small>{r.months > 0 && `${r.months} ${rt('colMonths', lang)} · `}{rt('colInstalment', lang)} {inr(r.instalment)} · {rt('colInterest', lang)} {inr(r.interestDue)}</small>
-              </td>
-              <td>{inr(r.principal)}</td><td>{inr(r.paid)}</td><td><b>{inr(r.balance)}</b></td>
-              <td className={r.missed >= 2 ? 'rp-bad' : ''}>{r.missed}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      )}
-
       <h2>📝 {rt('minutes', lang)}</h2>
       {!M ? <div className="muted">{rt('noMeeting', lang)}</div> : (
         <>
-          <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} onClick={() => setSel(x.id)}>{x.date}</button>)}</div>
-          <div className="row">{LANGS.map(([l, name]) => <button key={l} className={'pill' + (l === mlang ? ' on' : '')} onClick={() => setMlang(l)}>{name}</button>)}</div>
+          <div className="row">{LANGS.map(([l, name]) => <button key={l} className={'pill' + (l === mlang ? ' on' : '')} aria-pressed={l === mlang} onClick={() => setMlang(l)}>{name}</button>)}</div>
           <div className="rp-print">
             <div className="minutes rp-text">{text}</div>
           </div>
           <div className="row">
-            <button className="secondary" onClick={() => window.print()}>🖨 {rt('print', lang)}</button>
-            <button className="secondary" onClick={share}>📤 {rt('share', lang)}</button>
+            <button className="secondary" aria-label={rt('print', lang)} onClick={() => window.print()}><span aria-hidden="true">🖨</span> {rt('print', lang)}</button>
+            <button className="secondary" aria-label={rt('share', lang)} onClick={share}><span aria-hidden="true">📤</span> {rt('share', lang)}</button>
           </div>
           {note && <div className="note" role="status">{note}</div>}
           <TrialCard ctx={ctx} meetingId={M.id} />
@@ -126,10 +221,10 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
       <h2>💾 {rt('restore', lang)}</h2>
       <p className="muted">{rt('restoreHint', lang)}</p>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pick(e.target.files?.[0])} data-testid="restore-file" />
-      <button className="secondary" onClick={() => fileRef.current?.click()}>📂 {rt('restore', lang)}</button>
-      {err && <div ref={answer} className="banner red rp-err" role="alert">{err}</div>}
+      <button className="secondary" aria-label={rt('restore', lang)} onClick={() => fileRef.current?.click()}><span aria-hidden="true">📂</span> {rt('restore', lang)}</button>
+      {err && <div ref={answer} tabIndex={-1} className="banner red rp-err" role="alert">{err}</div>}
       {pending && (
-        <div ref={answer} className="card rp-confirm" role="alertdialog">
+        <div ref={answer} tabIndex={-1} className="card rp-confirm" role="alertdialog">
           <p><b>{pending.group.name}</b> · {pending.log.length} {rt('entries', lang)}</p>
           <p>{rt('restoreAsk', lang)}</p>
           <div className="row">
