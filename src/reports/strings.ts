@@ -106,6 +106,8 @@ const S = {
   pRepay: ['సమయానికి వాయిదాలు', 'समय पर वापसी', 'Repayment rate'],
   pBooks: ['పుస్తకాల భద్రత', 'बही सुरक्षा', 'Books intact'],
   total: ['మొత్తం', 'कुल', 'total'],
+  copyWord: ['కాపీ', 'कॉपी', 'Copy'],
+  hearTotals: ['మళ్ళీ వినండి', 'फिर से सुनें', 'Hear again'],
 } satisfies Record<string, Row>;
 
 export type RKey = keyof typeof S;

@@ -100,6 +100,8 @@ input, textarea, select { font: inherit; color: var(--ink); }
   .phone { display: none; }
   .bigname { font-size: 42px; }
   .navrow { padding: 4px 12px; }
+  .totals .trow { padding: 8px 14px; font-size: 18px; }
+  .totals .trow b { font-size: 21px; }
   .turn .who { padding: 8px 12px; margin-bottom: 6px; }
   .turn .bigname { font-size: 36px; margin: 2px 0 4px; }
   .turn .pbar { margin: 4px 0; }
@@ -316,7 +318,7 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .rcgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 12px; }
 .rcrow { display: flex; justify-content: space-between; align-items: center; gap: 6px; background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 16px; min-height: var(--tap); }
 .rcrow span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rcrow .rccopy { flex: none; min-width: var(--tap); }
+.rcrow .rccopy { flex: none; min-width: var(--tap); white-space: nowrap; }
 .receipts code, .mtable code, .card code { font-family: ui-monospace, monospace; font-weight: 800; white-space: nowrap; }
 .rccheck { display: flex; gap: 8px; margin: 6px 0; }
 .rccheck input { flex: 1; min-width: 0; padding: 10px; font-size: 18px; border: 2px solid var(--line); border-radius: 10px; text-transform: uppercase; min-height: var(--tap); }
@@ -326,6 +328,9 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .rccheckbtn { flex: 1; min-height: var(--tap); margin: 0; padding: 8px 12px; font-size: 17px; }
 .pbnav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .pbgroup { text-align: center; font-weight: 700; margin: -4px 0 2px; }
+.pbsub { font-size: 14px; color: var(--muted); margin-top: 4px; }
+.pbtrack { display: block; background: var(--green2); border-radius: 6px; height: 8px; overflow: hidden; margin-top: 6px; }
+.pbtrack i { display: block; height: 100%; background: var(--green); }
 .printonly { display: none; }
 .pbsel { width: auto; min-width: 120px; max-width: 210px; font-size: 16px; font-weight: 700; padding: 8px 10px; min-height: var(--tap); border: 2px solid var(--line2); border-radius: var(--r); background: var(--card); }
 .setupnum::-webkit-outer-spin-button, .setupnum::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -366,6 +371,9 @@ label.check input { width: 24px; height: 24px; flex: none; }
 
 /* compact turn screen on phones, so the read-back fits above the dock */
 @media (max-width: 899px) {
+  .app:has(.navrow) main { padding-top: 8px; }
+  .now { padding: 4px 10px; font-size: 14px; line-height: 1.35; }
+  .navrow { padding: 4px 10px; }
   .home .gname { margin: 4px 0 8px; }
   .home .whatfor p { margin-bottom: 6px; }
   .home .primary.huge { padding: 18px 14px; margin: 10px 0; }
@@ -373,10 +381,11 @@ label.check input { width: 24px; height: 24px; flex: none; }
   .turn .bigname { font-size: 30px; margin: 2px 0 4px; }
   .turn .pbar { height: 8px; margin: 4px 0; }
   .turn .pnext { font-size: 15px; }
-  .turn .chips { gap: 6px; }
+  .turn .chips { gap: 5px; margin: 5px 0; }
   .turn .chip { padding: 6px 8px; border-width: 2px; gap: 0; }
   .turn .cv { font-size: 24px; }
   .turn .readback { padding: 8px 12px; font-size: 17px; margin: 6px 0; line-height: 1.4; }
+  .turn .loanleft { padding: 6px 10px; margin: 4px 0; font-size: 17px; }
   .turn .note, .turn .flags { margin: 4px 0; padding: 6px 10px; }
 }
 

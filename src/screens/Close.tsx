@@ -58,9 +58,14 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         <div className="totals">{rows.map(([i, k, v, money]) => <div key={k} className="trow"><span>{i} {t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
         {unpaid.length > 0 && <div className="flags">⚠ {t('absent', lang)}: {unpaid.join(', ')}</div>}
         <div className="readback">🔊 {say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
-        <button className="secondary" aria-label={str('whatsapp', lang)} onClick={() => openWa(waLink([minutes(group, meeting!, lang, chainOk), shortMinutes(group, meeting!, lang, chainOk)]))}>
-          <span aria-hidden="true">💬</span> {str('whatsapp', lang)}
-        </button>
+        <div className="row wrap">
+          <button type="button" className="mini" aria-label={rt('hearTotals', lang)} onClick={() => ctx.speakT(say.totals(x))}>
+            <span aria-hidden="true">🔊</span> {rt('hearTotals', lang)}
+          </button>
+          <button className="secondary" aria-label={str('whatsapp', lang)} onClick={() => openWa(waLink([minutes(group, meeting!, lang, chainOk), shortMinutes(group, meeting!, lang, chainOk)]))}>
+            <span aria-hidden="true">💬</span> {str('whatsapp', lang)}
+          </button>
+        </div>
         {pick.length > 0 && (
           <div ref={pickRef} tabIndex={-1} role="group" aria-label={str('whichOne', lang)}>
             <div className="readback">❓ {str('whichOne', lang)}</div>
@@ -77,7 +82,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
               <span>{m.name}</span>
               <code>{codes[m.id]}</code>
               <button type="button" className="mini rccopy" aria-label={`${rt('copyCode', lang)} ${m.name} ${codes[m.id]}`}
-                onClick={() => copyCode(m.id, codes[m.id])}>{copiedId === m.id ? '✓ ' + rt('copied', lang) : '📋'}</button>
+                onClick={() => copyCode(m.id, codes[m.id])}>{copiedId === m.id ? '✓ ' + rt('copied', lang) : '📋 ' + rt('copyWord', lang)}</button>
             </div>
           ))}</div>
         </div>
