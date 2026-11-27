@@ -69,6 +69,18 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | Own code | The app in `src/` (over 5,000 lines of TypeScript), `server.mjs`, `api.mjs` and `tests/` (394 tests). Libraries are listed in `THIRD_PARTY.md`. |
 | A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
 
+### How Sangha Bol compares
+
+Checked against existing SHG tools in [docs/FACTS.md](docs/FACTS.md) and public open-source repos:
+
+| Tool | What it does | Where Sangha Bol differs |
+|---|---|---|
+| LokOS (PIB, Jul 2026) | Official national SHG ERP for e-bookkeepers; no live voice meeting entry | Captures the live meeting by voice in Telugu/Hindi/English and exports LokOS-ready CSV |
+| AP Mana Dabbulu Mana Lekkalu (Feb 2026) | Member account checker; voice used for complaints only | Records roll call, savings, loans and close out loud with circle read-back |
+| `SahnawazL/SHG-maintenance` (GitHub) | React date calculator for weekly schedules, resolution text and group ID card (nothing saved) | Persistent IndexedDB ledger, SHA-256 hash chain, loan balances, printable passbooks and Panchasutra checks |
+| `lokendraparihar-9977/VoiceKhata-AI` (GitHub) | Kirana credit ledger (Hindi/Hinglish) needing a live backend and LLM | Starts with `docker compose up` and zero keys; deterministic money rules; SHG roll call, loans and circle read-back |
+| SHG Sahayak / Smart Bachat | Typed SHG tracker (voice listed as future work) / English-only tracker | Working Telugu/Hindi/English voice path today plus full keypad and typed fallback |
+
 ### How we used Wispr Flow
 
 - We used Wispr Flow to dictate our specs and the prompts we gave to the coding
@@ -99,7 +111,7 @@ sample members (not real people). Full steps with button labels are in
 [docs/DEMO.md](docs/DEMO.md).
 
 1. Open the app. Tap **English** at the top if you do not read Telugu.
-2. Tap **Settings > Demo and help > Play sample meeting** (or open
+2. Tap **Play sample meeting** on Home (or open
    `http://localhost:8080/?play&lang=en`). About a minute, no microphone and no sound:
    roll call, turns with a short-payment read-back and a spoken correction, a
    loan to Venkayamma, close with a cash withdrawal of Rs 4,850, then Records.
@@ -114,7 +126,7 @@ sample members (not real people). Full steps with button labels are in
    the last saved turn (Bhavani's) behind the app's back. The red banner
    "Records changed outside a meeting" shows on every screen. Check her code
    again: "This entry was changed after the meeting. Do not trust this record."
-5. Home > Settings > **Reports**: group health, the loan book with Venkayamma's
+5. Home (or Records) > **Reports**: meeting totals, short/unpaid list, loans due, Panchasutra check, group health, the loan book with Venkayamma's
    loan from the sample meeting, meeting minutes, restore from backup.
 6. Home > Settings > **Speech test** (or `?speechtest`, which opens it in typed
    mode): 9 phrases, the app marks each one understood or not.
@@ -188,12 +200,12 @@ Around that flow:
 - **Records.** Every meeting, each member's passbook (a corrected line is
   struck through, the original stays in the log), "Check my receipt", a CSV
   file and a JSON backup.
-- **Reports** (Home > Settings > Reports, `?screen=reports`), in Telugu, Hindi
+- **Reports** (Home or Records > **Reports**, `?screen=reports`), in Telugu, Hindi
   or English:
-  - Group health: savings pool, loans outstanding, repayment rate, attendance
+  - Group health & Panchasutra check: today's totals, short payers, loans due next meeting, savings pool, loans outstanding, repayment rate bar, attendance
     per meeting, members who missed 2 or more instalments, cash deposited or
     withdrawn.
-  - Loan book: per member, the loan, months, instalment, interest, paid, balance
+  - Loan book (mobile cards on phones, table on laptops): per member, the loan, months, instalment, interest, paid, balance, next due
     and missed meetings. A loan paid off early is marked "closed early".
   - Meeting minutes: the resolution-book text for any meeting. Print or share.
   - Restore from backup: pick the JSON file. The app checks the hash chain and
@@ -209,7 +221,7 @@ Around that flow:
 - **Sample-data banner.** While the sample group is loaded, a purple note at the
   top of every screen says "Sample group, not real data" with a button to start
   your own group (it asks first).
-- **Play sample meeting** (Home > Settings > Demo and help, `?play`): the whole
+- **Play sample meeting** (Home or Settings > Demo and help, `?play`): the whole
   meeting above on the sample group, silent, with no microphone. Your own books
   are set aside while it plays and put back when you tap the green bar, or the next
   time the app opens if the page was closed in the middle.
