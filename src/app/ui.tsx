@@ -136,16 +136,17 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
   const type = useContext(TypeBox);
   const [ex, setEx] = useState(false);
   const dactRef = useRef<HTMLDivElement>(null);
-  const dactUsed = useRef(false);
+  const dactAt = useRef(0);
   useEffect(() => {
-    if (!dactUsed.current) return;
-    dactUsed.current = false;
-    if (document.activeElement === document.body || (document.activeElement as HTMLElement | null)?.classList.contains('no')) {
+    if (!dactAt.current || Date.now() - dactAt.current > 1500) { dactAt.current = 0; return; }
+    const ae = document.activeElement as HTMLElement | null;
+    if (ae === document.body || ae?.classList.contains('no')) {
       const box = dactRef.current;
       const target = box?.querySelector<HTMLElement>('button.primary:not(:disabled)')
         ?? box?.querySelector<HTMLElement>('button.yes:not(:disabled)')
         ?? box?.querySelector<HTMLElement>('button:not(:disabled)');
       target?.focus({ preventScroll: true });
+      dactAt.current = 0;
     }
   });
   if (onTalk) ctx.talkRef.current = onTalk;
@@ -178,7 +179,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
               <span className="mic" aria-hidden="true">🎤</span>
             </button>
           )}
-          {children && <div className="dact" ref={dactRef} onClickCapture={() => { dactUsed.current = true; }}>{children}</div>}
+          {children && <div className="dact" ref={dactRef} onClickCapture={() => { dactAt.current = Date.now(); }}>{children}</div>}
         </div>
       </div>
     </div>
