@@ -73,15 +73,15 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'cmd', key: 'no', words: ['కాదు', 'కాదండి', 'kaadu', 'kadu', 'kaadandi', 'nahi', 'nahin', 'नहीं', 'नही', 'galat', 'गलत', 'no'] },
   { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'హాజరు', 'హాజరున్నాను', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
   { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'raale', 'raaledu', 'raledu', 'raaledandi', 'raledandi', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
-  { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'once more', 'say again', 'repeat'] },
+  { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'inkosari cheppandi', 'ఇంకోసారి చెప్పండి', 'फिर से', 'phir se bolo', 'say that again', 'once again', 'once more', 'say again', 'repeat'] },
   { kind: 'cmd', key: 'next', words: ['తర్వాతి', 'tarvati', 'tarvaati', 'తర్వాత', 'తరువాత', 'tarvata', 'taruvata', 'తరువాతి', 'agla', 'अगला', 'నెక్స్ట్', 'next'] },
-  { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'wait', 'stop'] },
+  { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'aagandi', 'ఆగండి', 'hold on', 'wait', 'pause', 'stop'] },
   { kind: 'cmd', key: 'balance', words: ['naa balance entha', 'నా బ్యాలెన్స్ ఎంత', 'balance', 'బ్యాలెన్స్', 'బ్యాలెన్సు', 'బాలెన్స్', 'బ్యాలన్స్', 'बैलेंस', 'बैलेन्स'] },
   { kind: 'cmd', key: 'start', words: ['meeting modalu pettu', 'మీటింగ్ మొదలు పెట్టు', 'మీటింగ్ మొదలుపెట్టు', 'మీటింగ్ స్టార్ట్', 'మీటింగ్ మొదలెట్టు', 'మొదలెట్టు', 'మొదలు పెడదాం', 'మొదలుపెడదాం', 'స్టార్ట్', 'meeting start', 'start', 'మొదలు పెట్టు', 'మొదలు పెట్టండి', 'మొదలుపెట్టు', 'మొదలుపెట్టండి', 'modalu pettandi', 'modalupettu', 'meeting shuru karo', 'meeting start karo', 'meeting shuru', 'मीटिंग शुरू करो', 'शुरू करो', 'शुरू करें', 'start meeting', 'begin meeting'] },
-  { kind: 'cmd', key: 'close', words: ['meeting mugimpu', 'meeting close', 'మీటింగ్ క్లోజ్', 'క్లోజ్', 'మీటింగ్ అయిపోయింది', 'మీటింగ్ ముగిసింది', 'మీటింగ్ ముగింపు', 'ముగింపు', 'ముగించు', 'ముగించండి', 'ముగిద్దాం', 'mugiddam', 'mugimpu', 'meeting khatam', 'meeting khatam karo', 'मीटिंग खत्म', 'मीटिंग बंद', 'खत्म करो', 'close meeting', 'end meeting', 'meeting end', 'close the meeting', 'end the meeting'] },
-  { kind: 'cmd', key: 'given', words: ['ivvandi', 'ఇవ్వండి', 'ఇవ్వు', 'ఇద్దాం', 'ఇస్తాం', 'iddam', 'istam', 'de do', 'दे दो', 'give'] },
+  { kind: 'cmd', key: 'close', words: ['meeting mugimpu', 'meeting close', 'మీటింగ్ క్లోజ్', 'క్లోజ్', 'మీటింగ్ అయిపోయింది', 'మీటింగ్ ముగిసింది', 'మీటింగ్ ముగింపు', 'meeting ayipoyindi', 'meeting aipoyindi', 'meeting mugisindi', 'meeting ayipoyindi',  'ముగింపు', 'ముగించు', 'ముగించండి', 'ముగిద్దాం', 'mugiddam', 'mugimpu', 'meeting khatam', 'meeting khatam karo', 'मीटिंग खत्म', 'मीटिंग बंद', 'खत्म करो', 'close meeting', 'end meeting', 'meeting end', 'close the meeting', 'end the meeting'] },
+  { kind: 'cmd', key: 'given', words: ['ivvandi', 'ఇవ్వండి', 'ఇవ్వు', 'ఇద్దాం', 'ఇస్తాం', 'iddam', 'istam', 'de do', 'दे दो', 'दें', 'give', 'ivvachu', 'ఇవ్వచ్చు', 'dijiye', 'दीजिए', 'दीजिये'] },
   { kind: 'cmd', key: 'nextmonth', words: ['vachhe nela', 'vache nela', 'వచ్చే నెల', 'agle mahine', 'अगले महीने', 'next month'] },
-  { kind: 'cmd', key: 'refuse', words: ['vaddu', 'వద్దు', 'cancel', 'క్యాన్సిల్', 'ivvaddu', 'ఇవ్వద్దు', 'వద్దండి', 'mat do', 'मत दो'] },
+  { kind: 'cmd', key: 'refuse', words: ['vaddu', 'వద్దు', 'cancel', 'refuse', 'క్యాన్సిల్', 'ivvoddu', 'ivvaddu', 'ఇవ్వొద్దు', 'nahi dena', 'nahin dena', 'mat dena', 'न दें', 'न दो', 'नहीं देना', 'ivvaddu', 'ఇవ్వద్దు', 'వద్దండి', 'mat do', 'मत दो', 'ivvakandi', 'ఇవ్వకండి', 'ivvaku', 'ఇవ్వకు', 'ivvoddandi', 'ఇవ్వొద్దండి', 'mat dijiye', 'मत दीजिए', 'मत दीजिये', 'mat dijie', 'मत देना', 'nahi dijiye', 'नहीं दीजिए'] },
   { kind: 'cmd', key: 'sendfile', words: ['file pampu', 'ఫైల్ పంపు', 'ఫైల్ పంపండి', 'ఫైల్ షేర్ చెయ్యి', 'file pampandi', 'file bhejo', 'फ़ाइल भेजो', 'send file'] },
   { kind: 'cmd', key: 'passbook', words: ['passbook', 'pass book', 'పాస్బుక్', 'పాస్ బుక్', 'पासबुक', 'पास बुक'] },
   { kind: 'cmd', key: 'months', words: ['nelalu', 'నెలలు', 'masalu', 'మాసాలు', 'nelala', 'నెలల', 'nela', 'నెల', 'months', 'month', 'mahine', 'महीने'] },
@@ -162,7 +162,9 @@ export function transliterate(s: string): string {
 
 export function normalise(text: string): string {
   let t = text.toLowerCase().replace(/[‌‍]/g, '');
-  t = t.replace(/[౦-౯]/g, (d) => String(TE_DIGITS.indexOf(d)));
+  t = t.replace(/[౦-౯]/g, (d) => String(TE_DIGITS.indexOf(d))).replace(/[०-९]/g, (d) => String('०१२३४५६७८९'.indexOf(d)));
+  // "-50" is a sign, not a dash: keep it as a word so the amount can be refused
+  t = t.replace(/(^|\s)[-−–]\s?(?=\d)/g, '$1minus ');
   t = t.replace(/(\d),(?=\d)/g, '$1');
   t = t.replace(/[₹]/g, ' ').replace(/\brs\b\.?/g, ' ').replace(/%/g, ' percent ');
   t = t.replace(/(\d)\.(?=\d)/g, '$1§');
@@ -204,7 +206,7 @@ let extra: Syn[] = [];
 
 export function setExtraSynonyms(list: Syn[]) { extra = list; current = null; }
 
-/** Parse editable lines like "lacchimi = Lakshmi" or "vandalu = 100". */
+/** Parse editable lines like "podhupu = savings": each line maps a spoken word to a known meaning. */
 export function parseSynonymLines(text: string): Syn[] {
   const out: Syn[] = [];
   for (const line of text.split('\n')) {
@@ -297,7 +299,11 @@ export type Tok =
 
 export function tokenize(text: string): Tok[] {
   // "she is not here", "did not come" mean absent; "present" or "here" alone must not survive them
-  const words = normalise(text).replace(/(?:\bnot|\bnt|n t) (?:here|present|come|came|coming)\b/g, 'absent').split(' ').filter(Boolean);
+  const words = normalise(text).replace(/(?:\bnot|\bnt|n t) (?:here|present|come|came|coming)\b/g, 'absent')
+    // "do not give" is a refusal; it must never read as the word "give"
+    .replace(/\b(?:do not|don t|dont|do nt|not|no|won t|wont|never|can t|cant|cannot|can not) (?:give|lend)\b/g, 'vaddu')
+    // "ivvandi kaadu", "give no": a no right beside the give word is a refusal
+    .replace(/(?:^| )(?:give|ivvandi|ఇవ్వండి|ivvachu|ఇవ్వచ్చు|de do|दे दो|dijiye|दीजिए|दीजिये) (?:kaadu|kadu|కాదు|no|not|nahi|nahin|नहीं|नही)(?= |$)/g, ' vaddu').split(' ').filter(Boolean);
   const L = lex();
   const out: Tok[] = [];
   for (let i = 0; i < words.length; i++) {
@@ -316,7 +322,14 @@ export function tokenize(text: string): Tok[] {
     // "two hundred and fifty": the "and" joins the number, it does not end it
     const last = out[out.length - 1];
     if ((w === 'and' || w === 'aur') && last && last.t === 'mult' && last.v >= 100 && words[i + 1] && (/^\d/.test(words[i + 1]) || lookup(words[i + 1])?.kind === 'num')) continue;
+    // "one and a half thousand": the half goes onto the number before it
+    if (w === 'and' && last && last.t === 'num' && Number.isInteger(last.v) && last.v < 100) {
+      const k = words[i + 1] === 'a' ? i + 2 : i + 1;
+      if (words[k] === 'half') { out[out.length - 1] = { t: 'num', v: last.v + 0.5 }; i = k; continue; }
+    }
     if (/^\d+(?:\.\d+)?$/.test(w)) { out.push({ t: 'num', v: Number(w) }); continue; }
+    // "paise" is close to "pause" by sound, so keep it as a word for the amount guard
+    if (PAISE.has(w)) { out.push({ t: 'word', w }); continue; }
     const syn = lookup(w);
     if (syn) { out.push(toTok(syn)); continue; }
     const parts = splitNumbers(w);
@@ -334,6 +347,9 @@ function toTok(s: Syn): Tok {
 
 /** Sum a run of number tokens: "rendu vandala yabhai" = 250, "padi vela" = 10000. */
 export function sumNumber(run: Tok[]): number {
+  // "ఐదు వందలు ఐదు వందలు" and "1000 1000": the same amount said twice, not added
+  const h = run.length / 2;
+  if (Number.isInteger(h) && run.slice(0, h).every((k, i) => JSON.stringify(k) === JSON.stringify(run[h + i]))) run = run.slice(0, h);
   let total = 0, cur = 0, prevUnit = false, half = false, prevMult = 0;
   for (const k of run) {
     // "vanda vanda" is one hundred said twice, not a hundred hundreds
@@ -368,6 +384,35 @@ export interface Parsed {
   loose: number[];
   cmds: Cmd[];
   words: string[];
+  /** Why the amounts cannot be trusted: 'negative', 'paise', or 'unresolved' (a money word with no amount). Ask again when set. */
+  doubt: string[];
+}
+
+const PAISE = new Set(['paise', 'paisa', 'paisalu', 'paisal', 'పైసలు', 'పైసా', 'పైసల', 'पैसे', 'पैसा']);
+const MINUS = new Set(['minus', 'negative', 'మైనస్', 'माइनस']);
+
+/** Drop an amount that has a sign or is in paise: it is not a plain rupee amount, so it is reported instead. */
+function guardAmounts(toks: Tok[]): { toks: Tok[]; doubt: string[] } {
+  const doubt: string[] = [];
+  const out = [...toks];
+  const isNum = (k?: Tok) => !!k && (k.t === 'num' || k.t === 'mult');
+  for (let i = 0; i < out.length; i++) {
+    const k = out[i];
+    if (k.t === 'word' && MINUS.has(k.w) && isNum(out[i + 1])) {
+      let j = i + 1;
+      while (isNum(out[j])) j++;
+      out.splice(i, j - i);
+      doubt.push('negative');
+      i--;
+    } else if (k.t === 'word' && PAISE.has(k.w) && isNum(out[i - 1])) {
+      let j = i;
+      while (isNum(out[j - 1])) j--;
+      out.splice(j, i - j + 1);
+      doubt.push('paise');
+      i = j - 1;
+    }
+  }
+  return { toks: out, doubt };
 }
 
 /**
@@ -395,8 +440,9 @@ function fieldFirst(toks: Tok[]): Tok[] {
  * unless exactly one field was asked for.
  */
 export function parseUtterance(text: string, asked?: Field): Parsed {
-  const toks = fieldFirst(tokenize(text));
-  const res: Parsed = { fields: {}, corrections: [], loose: [], cmds: [], words: [] };
+  const g = guardAmounts(tokenize(text));
+  const toks = fieldFirst(g.toks);
+  const res: Parsed = { fields: {}, corrections: [], loose: [], cmds: [], words: [], doubt: g.doubt };
   let field: Field | null = null;
   let run: Tok[] = [];
   let pendingWrong: { v: number; f: Field | null } | null = null;
@@ -424,6 +470,7 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
     if (k.t === 'num' || k.t === 'mult') { run.push(k); continue; }
     flush();
     if (k.t === 'field') {
+      if (field) res.doubt.push('unresolved');
       field = k.f;
     } else if (k.t === 'cmd') {
       if (k.c === 'no' && lastNum) {
@@ -437,6 +484,7 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
     } else if (k.t === 'word') res.words.push(k.w);
   }
   flush();
+  if (field && !res.doubt.includes('unresolved')) res.doubt.push('unresolved');
   if (pendingWrong) res.cmds.push('no');
 
   // one loose number and a field was asked for: the number belongs to that field
@@ -452,17 +500,37 @@ export function hasCmd(text: string, c: Cmd): boolean {
   return tokenize(text).some((k) => k.t === 'cmd' && k.c === c);
 }
 
-/** Of up to 5 recognizer guesses, pick one that parses fully and matches expected amounts. */
-export function chooseAlternative(alts: string[], expected: Partial<Record<Field, number>>, asked?: Field) {
-  let best = { text: alts[0] ?? '', parsed: parseUtterance(alts[0] ?? '', asked), score: -1 };
-  for (const a of alts) {
-    const p = parseUtterance(a, asked);
-    const fs = Object.keys(p.fields) as Field[];
-    let score = fs.length * 10 + p.cmds.length * 5 + p.corrections.length * 10 - p.loose.length * 5 - p.words.length;
-    for (const f of fs) if (expected[f] !== undefined && expected[f] === p.fields[f]) score += 3;
+/**
+ * Of up to 5 recognizer guesses, pick the one that parses best. The amount due is never used to
+ * settle a disagreement about what was paid. When the guesses disagree on an amount
+ * ('amount'), on present against absent ('attendance') or on yes against no ('consent'),
+ * `ambiguous` says so and `choices` holds the differing guesses: ask the secretary to choose.
+ */
+export function chooseAlternative(alts: string[], _expected: Partial<Record<Field, number>>, asked?: Field) {
+  let best = { text: alts[0] ?? '', parsed: parseUtterance(alts[0] ?? '', asked), score: -Infinity };
+  const all = alts.map((a) => ({ a, p: parseUtterance(a, asked) }));
+  for (const { a, p } of all) {
+    const score = Object.keys(p.fields).length * 10 + p.cmds.length * 5 + p.corrections.length * 10 - p.loose.length * 5 - p.words.length - p.doubt.length * 10;
     if (score > best.score) best = { text: a, parsed: p, score };
   }
-  return best;
+  const amount = (x: Parsed) => JSON.stringify([Object.entries(x.fields).sort(), x.corrections.map((c) => [c.from, c.to]), x.loose]);
+  const has = (c: Cmd) => all.filter((x) => x.p.cmds.includes(c));
+  let ambiguous: 'amount' | 'attendance' | 'consent' | null = null;
+  let differing = all;
+  const money = all.filter((x) => Object.keys(x.p.fields).length || x.p.loose.length || x.p.corrections.length);
+  if (new Set(money.map((x) => amount(x.p))).size > 1 && money.some((x, k) => money.some((y, l) => l > k && amountsClash(x.p, y.p)))) { ambiguous = 'amount'; differing = money; }
+  else if (has('present').length && has('absent').length) { ambiguous = 'attendance'; differing = [...has('present'), ...has('absent')]; }
+  else if (all.some((x) => x.p.cmds.includes('given') && x.p.cmds.includes('refuse')) || (has('given').length && has('refuse').length)) { ambiguous = 'consent'; differing = [...has('given'), ...has('refuse')]; }
+  else if (has('yes').length && has('no').length) { ambiguous = 'consent'; differing = [...has('yes'), ...has('no')]; }
+  const choices = [...new Set(differing.map((x) => x.a))].slice(0, 3);
+  return { ...best, ambiguous, choices };
+}
+
+/** Two readings clash when one field has two amounts, or both have only loose amounts that differ. */
+function amountsClash(a: Parsed, b: Parsed): boolean {
+  for (const f of Object.keys(a.fields) as Field[]) if (b.fields[f] !== undefined && b.fields[f] !== a.fields[f]) return true;
+  if (a.corrections.length && b.corrections.length && JSON.stringify(a.corrections) !== JSON.stringify(b.corrections)) return true;
+  return !!a.loose.length && !!b.loose.length && JSON.stringify(a.loose) !== JSON.stringify(b.loose);
 }
 
 const PARTICLES = new Set(['के', 'का', 'की', 'को', 'ke', 'ka', 'ki', 'ko', 'a', 'the']);
@@ -507,6 +575,15 @@ export function parseLoanRequest(text: string): { amount: number | null; purpose
     // not a known purpose: keep the word as said, but not a particle such as "ke"
     const w = [toks[idx - 1], toks[idx - 2]].find((k) => k && k.t === 'word' && !PARTICLES.has(k.w));
     purpose = w && w.t === 'word' ? w.w : '';
+    // "I need 10000 for repairs": the purpose follows "for"
+    if (!purpose) {
+      const after: string[] = [];
+      for (const k of toks.slice(idx + 1, idx + 4)) {
+        if (k.t !== 'word') break;
+        if (!PARTICLES.has(k.w)) after.push(k.w);
+      }
+      purpose = after.join(' ');
+    }
   }
   // "for a year" with no number in front of it
   if (months === undefined && toks.some((k) => k.t === 'cmd' && k.c === 'year')) months = 12;
@@ -547,6 +624,8 @@ function nameKey(w: string): { stem: string; full: string } {
 
 // A missing or extra letter ("Venkamma" for "Venkayamma") costs less than a wrong one ("Sunitha" for "Sujatha").
 function nameDist(a: string, b: string): number {
+  // a name cut short at the end ("Kavya" for "Kavitha") is another name, not a dropped letter
+  if (a !== b && (a.startsWith(b) || b.startsWith(a)) && Math.abs(a.length - b.length) >= 2) return Math.abs(a.length - b.length);
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j * 0.7);
   for (let i = 1; i <= a.length; i++) {
     const cur = [i * 0.7];
@@ -554,6 +633,14 @@ function nameDist(a: string, b: string): number {
     prev = cur;
   }
   return prev[b.length];
+}
+
+const VOWELS = /[aeiouy]/;
+function differentStart(a: string, b: string): boolean {
+  const x = a[0], y = b[0];
+  if (!x || !y || x === y) return false;
+  if ((x === 'h' && VOWELS.test(y)) || (y === 'h' && VOWELS.test(x)) || (VOWELS.test(x) && VOWELS.test(y))) return false;
+  return !((x === 'k' && y === 'c') || (x === 'c' && y === 'k'));
 }
 
 // Farther than this and nobody is named: better to ask again than to credit the wrong member.
@@ -583,9 +670,11 @@ export function matchName(heard: string, names: string[]): NameMatch {
         if (!cand.stem || !k.stem) continue;
         // a bare first name matches a full name only if the heard word is that name part
         const scale = cand === fullName ? 1 : 1.15;
-        d = Math.min(d, nameDist(k.stem, cand.stem) / Math.max(cand.stem.length, k.stem.length, 1) * scale);
+        // a different first sound ("Parvathi" for "Saraswathi") is rarely the same name said badly
+        const first = differentStart(k.stem, cand.stem) ? 0.1 : 0;
+        d = Math.min(d, nameDist(k.stem, cand.stem) / Math.max(cand.stem.length, k.stem.length, 1) * scale + first);
         // "-amma" on both sides is weak evidence, so matching the whole word costs extra
-        d = Math.min(d, nameDist(k.full, cand.full) / Math.max(cand.full.length, k.full.length, 1) * scale + 0.1);
+        d = Math.min(d, nameDist(k.full, cand.full) / Math.max(cand.full.length, k.full.length, 1) * scale + 0.1 + first);
       }
     }
     return { n, d };

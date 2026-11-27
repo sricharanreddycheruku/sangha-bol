@@ -267,3 +267,101 @@ describe('amount and months in one sentence', () => {
   ];
   for (const [say, amount, months] of cases) it(say, () => expect(parseLoanRequest(say)).toMatchObject({ amount, months }));
 });
+
+describe('round 3 rules', () => {
+  it('an amount said twice is one amount', () => {
+    expect(parseNumber('ఐదు వందలు ఐదు వందలు')).toBe(500);
+    expect(parseNumber('1000 1000')).toBe(1000);
+    expect(parseNumber('ఇరవై ఇరవై')).toBe(20);
+    expect(parseNumber('rendu vandalu rendu vandalu')).toBe(200);
+    expect(parseNumber('padi vela ainooru')).toBe(10500);
+  });
+  it('"and a half" goes onto the number before it', () => {
+    expect(parseNumber('one and a half thousand')).toBe(1500);
+    expect(parseNumber('two and half thousand')).toBe(2500);
+    expect(parseNumber('two thousand five hundred')).toBe(2500);
+  });
+  it('more ways to say repeat, wait and close', () => {
+    expect(hasCmd('फिर से बोलिए', 'repeat')).toBe(true);
+    expect(hasCmd('ఇంకోసారి చెప్పండి', 'repeat')).toBe(true);
+    expect(hasCmd('say that again', 'repeat')).toBe(true);
+    expect(hasCmd('ఆగండి', 'pause')).toBe(true);
+    expect(hasCmd('hold on', 'pause')).toBe(true);
+    expect(hasCmd('meeting ayipoyindi', 'close')).toBe(true);
+    expect(hasCmd('meeting mugisindi', 'close')).toBe(true);
+  });
+  it('a name with another first sound or a cut-off end is not matched to a member', () => {
+    const names = ['Saraswathi', 'Lakshmi', 'Kavitha', 'Bhavani', 'Rani'];
+    expect(matchName('Parvathi', names).best).toBeNull();
+    expect(matchName('Kavi', names).best).toBeNull();
+    expect(matchName('Kavita', names).best).toBe('Kavitha');
+    expect(matchName('ఎల్లమ్మ', ['Yellamma', 'Rani']).best).toBe('Yellamma');
+  });
+});
+
+describe('review fixes', () => {
+  it('a refusal is never read as give', () => {
+    for (const say of ['do not give', "don't give", 'dont give', 'refuse', 'vaddu', 'ivvoddu', 'mat do', 'nahi dena', 'న दें'.replace('న', 'न'), 'వద్దు', "Don't give"]) {
+      expect(hasCmd(say, 'refuse')).toBe(true);
+      expect(hasCmd(say, 'given')).toBe(false);
+    }
+    for (const say of ['ఇవ్వండి', 'दें', 'Give', 'give', 'ivvandi']) {
+      expect(hasCmd(say, 'given')).toBe(true);
+      expect(hasCmd(say, 'refuse')).toBe(false);
+    }
+  });
+  it('negated give forms are refusals, positive forms stay given', () => {
+    const no = ['ivvakandi', 'ఇవ్వకండి', 'ivvaku', 'ఇవ్వొద్దు', 'ivvoddu', 'ivvandi kaadu', 'ఇవ్వండి కాదు', 'cant give', "can't give", 'cannot give', 'no give', 'give no', 'mat do', 'मत दो', 'nahi dena', 'नहीं देना', 'मत दीजिए', 'dijiye nahi'];
+    for (const say of no) {
+      expect([say, hasCmd(say, 'refuse')]).toEqual([say, true]);
+      expect([say, hasCmd(say, 'given')]).toEqual([say, false]);
+    }
+    for (const say of ['ivvandi', 'ఇవ్వండి', 'ivvachu', 'give', 'give it', 'de do', 'दे दो', 'dijiye']) {
+      expect([say, hasCmd(say, 'given')]).toEqual([say, true]);
+      expect([say, hasCmd(say, 'refuse')]).toEqual([say, false]);
+    }
+  });
+  it('a given and a refuse in one answer is asked about', () => {
+    expect(chooseAlternative(['ivvandi', 'vaddu'], {}).ambiguous).toBe('consent');
+    expect(chooseAlternative(['ivvandi vaddu'], {}).ambiguous).toBe('consent');
+    expect(chooseAlternative(['ivvandi'], {}).ambiguous).toBeNull();
+  });
+  it('negation beside give does not flip roll call or consent words', () => {
+    for (const say of ['sare', 'avunu']) { expect(hasCmd(say, 'yes')).toBe(true); expect(hasCmd(say, 'no')).toBe(false); expect(hasCmd(say, 'refuse')).toBe(false); }
+    expect(hasCmd('kaadu', 'no')).toBe(true);
+    expect(hasCmd('kaadu', 'refuse')).toBe(false);
+    expect(hasCmd('unnanu', 'present')).toBe(true);
+    expect(hasCmd('no', 'refuse')).toBe(false);
+  });
+  it('alternatives that disagree are reported, not settled by the amount due', () => {
+    const a = chooseAlternative(['savings 50', 'savings 100'], { savings: 100 });
+    expect(a.ambiguous).toBe('amount');
+    expect(a.choices).toEqual(['savings 50', 'savings 100']);
+    expect(chooseAlternative(['absent', 'present'], {}).ambiguous).toBe('attendance');
+    expect(chooseAlternative(['no', 'yes'], {}).ambiguous).toBe('consent');
+    expect(chooseAlternative(['savings 100', 'savings 100 rupees'], {}).ambiguous).toBeNull();
+  });
+  it('signs, paise and Devanagari digits', () => {
+    expect(parseUtterance('savings -50').fields).toEqual({});
+    expect(parseUtterance('savings -50').doubt).toContain('negative');
+    expect(parseUtterance('savings minus 50').doubt).toContain('negative');
+    expect(parseUtterance('savings 50 paise').fields).toEqual({});
+    expect(parseUtterance('savings 50 paise').doubt).toContain('paise');
+    const p = parseUtterance('savings 50 instalment ५००');
+    expect(p.fields).toEqual({ savings: 50, instalment: 500 });
+    expect(p.doubt).toEqual([]);
+    expect(parseUtterance('savings 100 instalment').doubt).toContain('unresolved');
+    expect(parseUtterance('savings 100 instalment 500').doubt).toEqual([]);
+  });
+  it('an unknown purpose is kept as text', () => {
+    expect(parseLoanRequest('I need 10000 for repairs')).toMatchObject({ amount: 10000, purpose: 'repairs' });
+    expect(parseLoanRequest('I need 10000 for goats').purpose).toBe('goats');
+  });
+  it('a correction keeps the other amounts and names its field only when it is known', () => {
+    const p = parseUtterance('savings 50 instalment 300 interest 20 no 30');
+    expect(p.fields).toEqual({ savings: 50, instalment: 300 });
+    expect(p.corrections).toEqual([{ from: 20, to: 30, field: 'interest' }]);
+    expect(parseUtterance('100 kaadu 200').corrections).toEqual([{ from: 100, to: 200 }]);
+    expect(parseUtterance('999 kaadu 200').corrections).toEqual([{ from: 999, to: 200 }]);
+  });
+});
