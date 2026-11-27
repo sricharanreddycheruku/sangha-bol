@@ -72,7 +72,7 @@ const S = {
   tGuessLbl: ['రెండో అంచనా', 'दूसरा अंदाज़ा', 'Second guess'],
   tMedLbl: ['ఒక్కొక్కరికి సెకన్లు', 'सेकंड / सदस्य', 'Sec per member'],
   tShare: ['ఈ లైన్ పంపండి', 'यह लाइन भेजें', 'Share this line'],
-  addMemberPh: ['ఉదా. లక్ష్మి, పద్మ, సీత', 'जैसे: लक्ष्मी, पद्मा, सीता', 'e.g. Lakshmi, Padma, Sita'],
+  addMemberPh: ['లక్ష్మి, పద్మ, సీత', 'लक्ष्मी, पद्मा, सीता', 'Lakshmi, Padma, Sita'],
   addMemberBtn: ['చేర్చండి', 'जोड़ें', 'Add'],
   removeMember: ['తీసేయండి', 'हटाएँ', 'Remove'],
   openBalHint: ['పాత పుస్తకాల నిల్వలు ఉంటే ఇక్కడ రాయండి', 'पुराने खाते का शुरुआती बैलेंस यहाँ लिखें', 'Enter opening balances if continuing from paper books'],
@@ -97,6 +97,15 @@ const S = {
   loansDueBox: ['వచ్చే మీటింగ్‌లో అప్పు వాయిదాలు', 'अगली बैठक में देय कर्ज़', 'Loans due next meeting'],
   activeLoans: ['నడుస్తున్న అప్పులు', 'चालू कर्ज़', 'active loans'],
   colDueNext: ['వచ్చేసారి కట్టాల్సింది', 'अगला देय', 'Due next'],
+  pickMember: ['సభ్యురాలిని ఎంచుకోండి', 'सदस्य चुनें', 'Jump to member'],
+  printPassbook: ['పాస్‌బుక్ ప్రింట్', 'पासबुक प्रिंट', 'Print passbook'],
+  panchaTitle: ['పంచసూత్రాల స్థితి (5 అంశాలు)', 'पंचसूत्र स्थिति (5 जाँच)', 'Panchasutra check (5 points)'],
+  pMeetings: ['నెలవారీ మీటింగ్‌లు', 'नियमित बैठकें', 'Meetings logged'],
+  pSavings: ['క్రమమైన పొదుపు', 'नियमित बचत', 'Savings collected'],
+  pLending: ['అంతర్గత అప్పులు', 'आपसी कर्ज़', 'Internal lending'],
+  pRepay: ['సమయానికి వాయిదాలు', 'समय पर वापसी', 'Repayment rate'],
+  pBooks: ['పుస్తకాల భద్రత', 'बही सुरक्षा', 'Books intact'],
+  total: ['మొత్తం', 'कुल', 'total'],
 } satisfies Record<string, Row>;
 
 export type RKey = keyof typeof S;

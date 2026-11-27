@@ -103,6 +103,11 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
               <input id="savnum" type="number" min={0} step={10} inputMode="numeric" className="setupnum" aria-label={t('savings', lang)}
                 value={savings || ''} onChange={(e) => setSavings(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
             </div>
+            <div className="presetchips" role="group" aria-label={t('savings', lang)}>
+              {[50, 100, 200].map((v) => (
+                <button key={v} type="button" className={'mini' + (savings === v ? ' on' : '')} aria-pressed={savings === v} onClick={() => setSavings(v)}>₹{v}</button>
+              ))}
+            </div>
             <button type="button" className="mini" aria-label={`${t('talk', lang)}: ${t('savings', lang)}`}
               onClick={() => talk('savings')}>🎤 {quoted('savingsAmt', lang)}</button>
           </div>
@@ -117,6 +122,11 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
                   if (Number.isFinite(n) && n >= 0) setRate(Math.round(n * 100) / 10000);
                 }} />
               <span className="num">%</span>
+            </div>
+            <div className="presetchips" role="group" aria-label={t('rate', lang)}>
+              {[[0.01, '1%'], [0.02, '2%']].map(([rv, lbl]) => (
+                <button key={lbl} type="button" className={'mini' + (Math.abs(rate - Number(rv)) < 0.001 ? ' on' : '')} aria-pressed={Math.abs(rate - Number(rv)) < 0.001} onClick={() => setRateVal(Number(rv))}>{lbl}</button>
+              ))}
             </div>
             <button type="button" className="mini" aria-label={`${t('talk', lang)}: ${t('rate', lang)}`}
               onClick={() => talk('rate')}>🎤 {quoted('rate', lang)}</button>

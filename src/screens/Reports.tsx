@@ -156,7 +156,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         </div>
       )}
       {book.length === 0 ? <div className="muted">{rt('noLoans', lang)}</div> : (
-        <div className="rp-scroll"><table className="mtable rp-loans">
+        <><div className="rp-scroll"><table className="mtable rp-loans">
           <thead><tr><th>{rt('colName', lang)}</th><th>{rt('colPrincipal', lang)}</th><th>{rt('colPaid', lang)}</th><th>{rt('colBalance', lang)}</th><th>{rt('colDueNext', lang)}</th><th>{rt('colMissed', lang)}</th></tr></thead>
           <tbody>{book.map((r) => {
             const dueNext = r.status === 'active' ? Math.min(r.instalment, r.balance) + r.interestDue : 0;
@@ -176,13 +176,40 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
             );
           })}</tbody>
         </table></div>
+        <div className="rp-loancards">
+          {book.map((r) => {
+            const dueNext = r.status === 'active' ? Math.min(r.instalment, r.balance) + r.interestDue : 0;
+            return (
+              <div key={r.memberId} className="rp-lcard">
+                <div className="rp-lhead">
+                  <button type="button" className="rp-link" onClick={() => ctx.openPassbook(r.memberId)}>{r.name}</button>
+                  {r.status !== 'active' && <em className="rp-chip">{rt(r.status === 'closed' ? 'statusClosed' : 'statusEarly', lang)}</em>}
+                  {r.missed > 0 && <span className={r.missed >= 2 ? 'rp-bad' : 'muted'}>{rt('colMissed', lang)}: {r.missed}</span>}
+                </div>
+                {r.status === 'active' && (
+                  <div className="rp-lmeta">{r.months > 0 && `${r.months} ${rt('colMonths', lang)} · `}{rt('colInstalment', lang)} ₹{inr(r.instalment)} · {rt('colInterest', lang)} ₹{inr(r.interestDue)}</div>
+                )}
+                <div className="rp-lgrid">
+                  <div><span className="muted">{rt('colPrincipal', lang)}</span><b>₹{inr(r.principal)}</b></div>
+                  <div><span className="muted">{rt('colPaid', lang)}</span><b>₹{inr(r.paid)}</b></div>
+                  <div><span className="muted">{rt('colBalance', lang)}</span><b>₹{inr(r.balance)}</b></div>
+                  <div><span className="muted">{rt('colDueNext', lang)}</span><b>{r.status === 'active' ? '₹' + inr(dueNext) : '-'}</b></div>
+                </div>
+              </div>
+            );
+          })}
+        </div></>
       )}
 
       <h2>{rt('health', lang)}</h2>
       <div className="grid2">
         <div className="card"><div className="lbl">💰 {rt('pool', lang)}</div><div className="num sm">₹{inr(health.savingsPool)}</div></div>
         <div className="card"><div className="lbl">🏦 {rt('outstanding', lang)}</div><div className="num sm">₹{inr(health.loansOutstanding)}</div></div>
-        <div className="card"><div className="lbl">↩ {rt('repay', lang)}</div><div className="num sm">{repay}</div></div>
+        <div className="card">
+          <div className="lbl">↩ {rt('repay', lang)}</div>
+          <div className="num sm">{repay}</div>
+          {health.repaymentPct !== null && <span className="rp-track" aria-hidden="true"><i style={{ width: Math.min(100, health.repaymentPct) + '%' }} /></span>}
+        </div>
         <div className="card"><div className="lbl">🏧 {rt(cash.withdraw ? 'cashOut' : 'cashIn', lang)}</div><div className="num sm">₹{inr(cash.amount)}</div></div>
       </div>
       <div className="card">
@@ -200,6 +227,14 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         <div className="lbl">⚠ {rt('atRisk', lang)}</div>
         {health.atRisk.length === 0 ? <div className="muted">{rt('nobody', lang)}</div>
           : health.atRisk.map((r) => <div key={r.memberId}><b>{r.name}</b> · {r.missed} {rt('missedN', lang)}</div>)}
+      </div>
+      <div className="card rp-pancha">
+        <div className="lbl">📋 {rt('panchaTitle', lang)}</div>
+        <div className="rp-prow"><span>{rt('pMeetings', lang)}</span><b className={health.meetings.length > 0 ? 'rp-pok' : 'rp-pwarn'}>{health.meetings.length}</b></div>
+        <div className="rp-prow"><span>{rt('pSavings', lang)}</span><b className={health.savingsPool > 0 ? 'rp-pok' : 'rp-pwarn'}>₹{inr(health.savingsPool)}</b></div>
+        <div className="rp-prow"><span>{rt('pLending', lang)}</span><b className={book.length > 0 ? 'rp-pok' : 'rp-pwarn'}>{activeLoans.length} / {book.length} {rt('total', lang)}</b></div>
+        <div className="rp-prow"><span>{rt('pRepay', lang)}</span><b className={health.repaymentPct !== null ? 'rp-pok' : 'rp-pwarn'}>{repay}</b></div>
+        <div className="rp-prow"><span>{rt('pBooks', lang)}</span><b className={chainOk ? 'rp-pok' : 'rp-pbad'}>{chainOk ? '✓ ' + rt('chainOk', lang) : '⚠ ' + rt('chainBad', lang)}</b></div>
       </div>
 
       <h2>📝 {rt('minutes', lang)}</h2>

@@ -6,6 +6,7 @@
   --r: 14px; --gap: 12px; --tap: 48px; --simh: 0px;
 }
 * { box-sizing: border-box; }
+html { scroll-padding-top: 88px; scroll-padding-bottom: 184px; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Noto Sans Telugu', 'Noto Sans', system-ui, sans-serif; }
 .app { max-width: 480px; margin: 0 auto; min-height: 100vh; }
 .app.withsim { --simh: 64px; }
@@ -29,9 +30,10 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .pill { background: var(--card); border: 2px solid var(--line); padding: 10px 14px; font-size: 18px; min-height: var(--tap); }
 .pill.on { background: var(--green); color: #fff; border-color: var(--green); }
 .mini { background: var(--green2); color: var(--green); padding: 8px 12px; font-size: 16px; font-weight: 700; min-height: var(--tap); }
+.mini.on { background: var(--green); color: #fff; }
 .primary { display: block; width: 100%; background: var(--green); color: #fff; font-size: 22px; font-weight: 800; padding: 16px; margin: 12px 0; min-height: 56px; }
 .primary.huge { font-size: 30px; padding: 24px 16px; border-radius: 20px; box-shadow: 0 4px 0 #0f3d13; }
-.primary:disabled, .yes:disabled { opacity: .45; cursor: default; }
+.primary:disabled, .yes:disabled { background: #4e6b50; color: #fff; opacity: 1; box-shadow: none; cursor: default; }
 .secondary { background: var(--card); border: 2px solid var(--line2); padding: 12px 14px; font-size: 18px; font-weight: 700; width: 100%; margin: 6px 0; min-height: var(--tap); }
 .yes { background: var(--green); color: #fff; font-size: 22px; font-weight: 800; padding: 14px; min-height: 56px; }
 .no { background: var(--red); color: #fff; font-size: 22px; font-weight: 800; padding: 14px; min-height: 56px; }
@@ -92,11 +94,20 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .pane > h1:first-child, .pane > .back:first-child { margin-top: 0; }
 @media (min-width: 900px) {
   .app { max-width: 1200px; }
-  main { padding: 16px 24px 24px; }
+  main { padding: 10px 24px 24px; }
   .screen.two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 28px; align-items: start; }
   .screen.two > .side { display: block; position: sticky; top: 72px; max-height: calc(100vh - 260px); overflow: auto; background: var(--card); border: 2px solid var(--line); border-radius: var(--r); padding: 12px 16px; }
   .phone { display: none; }
-  .bigname { font-size: 46px; }
+  .bigname { font-size: 42px; }
+  .navrow { padding: 4px 12px; }
+  .turn .who { padding: 8px 12px; margin-bottom: 6px; }
+  .turn .bigname { font-size: 36px; margin: 2px 0 4px; }
+  .turn .pbar { margin: 4px 0; }
+  .turn .chips { margin: 6px 0; gap: 6px; }
+  .turn .chip { padding: 6px 10px; }
+  .turn .cv { font-size: 24px; }
+  .turn .readback { margin: 6px 0; padding: 8px 12px; font-size: 17px; }
+  .turn .loanleft { margin: 4px 0; padding: 6px 12px; font-size: 17px; }
 }
 
 /* the fixed bottom bar: hint line, then the mic and the main action */
@@ -131,6 +142,10 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .wave b:nth-child(3) { animation-delay: .3s; }
 .wave b:nth-child(4) { animation-delay: .45s; }
 @keyframes bar { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .talk.live .mic { animation: none; box-shadow: 0 0 0 6px rgba(255,255,255,.45); }
+  .wave b { animation: none; }
+}
 .interim { font-size: 17px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; flex-basis: 100%; }
 
 /* typed box: under the dock; opened from "Type", always shown with the demo tools on */
@@ -309,7 +324,17 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .rchint { margin: 4px 0 8px; font-size: 15px; line-height: 1.4; }
 .rcbig { font-size: 28px; margin: 4px 0; }
 .rccheckbtn { flex: 1; min-height: var(--tap); margin: 0; padding: 8px 12px; font-size: 17px; }
-.pbnav { display: flex; gap: 6px; flex-wrap: wrap; }
+.pbnav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pbsel { width: auto; min-width: 120px; max-width: 210px; font-size: 16px; font-weight: 700; padding: 8px 10px; min-height: var(--tap); border: 2px solid var(--line2); border-radius: var(--r); background: var(--card); }
+.setupnum::-webkit-outer-spin-button, .setupnum::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.setupnum[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.presetchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.presetchips .mini { flex: 1 0 auto; min-width: var(--tap); text-align: center; }
+@media print {
+  .topstick, .now, .navrow, .sampleban, .banner, .dock, .sim, .innav, .pbnav, .noprint { display: none !important; }
+  .app, main { max-width: none; padding: 0; margin: 0; }
+  .app:has(.dock) main { padding-bottom: 0; }
+}
 .duecard { margin: 10px 0; background: var(--green2); border-color: var(--green); }
 .duegrid { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 17px; margin: 4px 0; }
 .duetot { font-size: 20px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line2); }

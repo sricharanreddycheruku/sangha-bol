@@ -69,6 +69,9 @@ export default function Passbook({ ctx, meetings, id, onBack, onSelect, onCheckR
         {onSelect && prevM && nextM && (
           <div className="pbnav">
             <button className="mini" aria-label={`${rt('back', lang)}: ${prevM.name}`} onClick={() => { setCopied(false); onSelect(prevM.id); }}>← {prevM.name}</button>
+            <select className="pbsel" aria-label={rt('pickMember', lang)} value={m.id} onChange={(e) => { setCopied(false); onSelect(e.target.value); }}>
+              {group.members.map((gm, gi) => <option key={gm.id} value={gm.id}>{gm.name} ({gi + 1}/{group.members.length})</option>)}
+            </select>
             <button className="mini" aria-label={`${str('fwd', lang)}: ${nextM.name}`} onClick={() => { setCopied(false); onSelect(nextM.id); }}>{nextM.name} →</button>
           </div>
         )}
@@ -94,15 +97,20 @@ export default function Passbook({ ctx, meetings, id, onBack, onSelect, onCheckR
         </div>
         <div className="duetot">{rt('dueTotal', lang)}: <b>₹{inr(totalDue)}</b></div>
       </div>
-      <button className="secondary" aria-label={rt('listenBalance', lang)} onClick={read}>
-        <span aria-hidden="true">🔊 ▶</span> {rt('listenBalance', lang)}
-      </button>
+      <div className="row wrap noprint">
+        <button className="secondary" aria-label={rt('listenBalance', lang)} onClick={read}>
+          <span aria-hidden="true">🔊 ▶</span> {rt('listenBalance', lang)}
+        </button>
+        <button type="button" className="mini" aria-label={rt('printPassbook', lang)} onClick={() => window.print()}>
+          <span aria-hidden="true">🖨</span> {rt('printPassbook', lang)}
+        </button>
+      </div>
       {last && (
         <div className="card">
           <div className="lbl">🧾 {str('receiptLatest', lang)} ({last.date})</div>
           <div className="rcbig"><code>{receiptCode(last.turn)}</code></div>
           <p className="muted rchint">{rt('receiptUseHint', lang)}</p>
-          <div className="row wrap">
+          <div className="row wrap noprint">
             <button className="mini" aria-label={`${rt('copyCode', lang)} ${receiptCode(last.turn)}`} onClick={() => copyCode(receiptCode(last.turn))}>
               {copied ? '✓ ' + rt('copied', lang) : '📋 ' + rt('copyCode', lang)}
             </button>
@@ -112,7 +120,7 @@ export default function Passbook({ ctx, meetings, id, onBack, onSelect, onCheckR
               </button>
             )}
           </div>
-          <button className="secondary" aria-label={str('whatsapp', lang)} onClick={() => openWa(waLink([receiptLine(group, last.M, m.id, lang)]))}>
+          <button className="secondary noprint" aria-label={str('whatsapp', lang)} onClick={() => openWa(waLink([receiptLine(group, last.M, m.id, lang)]))}>
             <span aria-hidden="true">💬</span> {str('whatsapp', lang)}
           </button>
         </div>
