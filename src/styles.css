@@ -383,6 +383,15 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .setupadd .mini { flex: none; }
 .setupval { display: flex; align-items: center; gap: 4px; margin: 4px 0 8px; }
 .setupnum { width: 100%; min-width: 0; font-size: 24px; font-weight: 800; padding: 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); min-height: var(--tap); }
+.setupmems { display: grid; gap: 8px; margin-top: 8px; }
+.setupmem { background: var(--bg); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.smhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.smhead b { font-size: 18px; min-width: 0; overflow-wrap: anywhere; }
+.smhead .mini { flex: none; min-width: var(--tap); min-height: var(--tap); }
+.smcols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.smcols label { margin: 0; font-size: 13px; }
+.smcols label span { display: block; margin-bottom: 2px; }
+.smcols input { width: 100%; font-size: 16px; padding: 6px; border: 1px solid var(--line2); border-radius: 8px; background: var(--card); min-height: var(--tap); }
 .savedok { background: var(--green); color: #fff; font-size: 19px; font-weight: 800; padding: 12px 14px; border-radius: 12px; margin: 8px 0; }
 .dhint.live { font-size: 20px; }
 

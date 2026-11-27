@@ -141,7 +141,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
     if (!dactUsed.current) return;
     dactUsed.current = false;
     if (document.activeElement === document.body) {
-      dactRef.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+      dactRef.current?.querySelector<HTMLElement>('button.primary:not(:disabled), button.yes:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
     }
   });
   if (onTalk) ctx.talkRef.current = onTalk;

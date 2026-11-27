@@ -130,18 +130,19 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
       {members.length > 0 && (
       <aside className="side always">
           <div className="muted">{rt('openBalHint', lang)}</div>
-          <div className="rp-scroll">
-          <table className="mtable">
-            <thead><tr><th>{rt('colName', lang)}</th><th>{t('savings', lang)}</th><th>{t('loanLeft', lang)}</th><th>{str('principalCol', lang)}</th><th></th></tr></thead>
-            <tbody>{members.map((m, i) => (
-              <tr key={m.id}><td>{m.name}</td>
-                <td><input inputMode="numeric" aria-label={`${m.name} ${t('savings', lang)}`} value={m.openingSavings || ''} onChange={(e) => upd(i, 'openingSavings', e.target.value)} /></td>
-                <td><input inputMode="numeric" aria-label={`${m.name} ${t('loanLeft', lang)}`} value={m.openingLoan || ''} onChange={(e) => upd(i, 'openingLoan', e.target.value)} /></td>
-                <td><input inputMode="numeric" aria-label={`${m.name} ${str('principalCol', lang)}`} value={m.instalment || ''} onChange={(e) => upd(i, 'instalment', e.target.value)} /></td>
-                <td><button type="button" className="mini" aria-label={`${rt('removeMember', lang)} ${m.name}`} onClick={() => setMembers((x) => x.filter((y) => y.id !== m.id))}>✕</button></td></tr>
-            ))}</tbody>
-          </table>
-          </div>
+          <div className="setupmems">{members.map((m, i) => (
+            <div key={m.id} className="setupmem">
+              <div className="smhead">
+                <b>{m.name}</b>
+                <button type="button" className="mini" aria-label={`${rt('removeMember', lang)} ${m.name}`} onClick={() => setMembers((x) => x.filter((y) => y.id !== m.id))}>✕</button>
+              </div>
+              <div className="smcols">
+                <label><span>{t('savings', lang)}</span><input inputMode="numeric" aria-label={`${m.name} ${t('savings', lang)}`} value={m.openingSavings || ''} onChange={(e) => upd(i, 'openingSavings', e.target.value)} /></label>
+                <label><span>{t('loanLeft', lang)}</span><input inputMode="numeric" aria-label={`${m.name} ${t('loanLeft', lang)}`} value={m.openingLoan || ''} onChange={(e) => upd(i, 'openingLoan', e.target.value)} /></label>
+                <label><span>{str('principalCol', lang)}</span><input inputMode="numeric" aria-label={`${m.name} ${str('principalCol', lang)}`} value={m.instalment || ''} onChange={(e) => upd(i, 'instalment', e.target.value)} /></label>
+              </div>
+            </div>
+          ))}</div>
       </aside>
       )}
       <Dock ctx={{ ...p.dock, lang }} two onTalk={() => talk('name')} hint={ready ? undefined : str('setupNeed', lang)}>
