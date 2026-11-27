@@ -4,7 +4,7 @@ import { chooseAlternative, hasCmd, parseLoanRequest, parseLoanSentence, parseMo
 import { fmtPct } from '../app/setup';
 import { t, say, inr, quoted, purposeName, decisionName } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
-import { Dock, Keypad, Empty, buzz } from '../app/ui';
+import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
 import { str, strT } from './strings';
 import './loan.css';
 import StopSpeak from './StopSpeak';
@@ -31,6 +31,8 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const [busy, setBusy] = useState(false);
   const saveOnce = useRef(oneShot()).current;
   const onResRef = useRef<(a: string[]) => void>(() => {});
+  const confirmRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (pend) showAboveDock(confirmRef.current); }, [pend]);
   const present = group.members.filter((m) => meeting!.attendance[m.id] === 'present');
   const owed = who ? owedOf(ctx.members[who]) : 0;
   // one active loan per member: someone who still owes gets no new loan
@@ -196,7 +198,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
             <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
           </div>
         )}
-        {pend && <div className="readback" role="status">🔊 {confirmText(pend.decision)[lang]}</div>}
+        {pend && <div ref={confirmRef} className="readback" role="status">🔊 {confirmText(pend.decision)[lang]}</div>}
         {pend?.decision === 'given' && who && (() => { const l = loanLeftGive(ctx.members[who], amount ?? 0, months ?? 0);
           return <div className="loanleft" role="status">📈 {str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
         {stage === 'decide' && (
