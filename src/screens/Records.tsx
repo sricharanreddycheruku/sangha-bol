@@ -133,7 +133,8 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
         })}</div>
         <SyncPanel lang={lang} />
       </aside>
-      <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('passbook', lang)} />
+      <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)}
+        hint={group.members[0]?.name ? `“${group.members[0].name} ${lang === 'en' ? t('passbook', lang).toLowerCase() : t('passbook', lang)}”` : quoted('passbook', lang)} />
     </section>
   );
 }
