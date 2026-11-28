@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
-import { staticPath } from './static-path.mjs';
+import { isWithin, staticPath } from './static-path.mjs';
 import { fileURLToPath } from 'node:url';
 import { makeApi } from './api.mjs';
 import { makeSync } from './sync.mjs';
@@ -73,7 +73,7 @@ createServer(async (req, res) => {
     res.end('Not found');
     return;
   }
-  const hashed = hit.file.startsWith(join(root, 'assets'));
+  const hashed = isWithin(join(root, 'assets'), hit.file);
   res.writeHead(200, {
     ...security,
     'Content-Type': types[extname(hit.file)] ?? 'application/octet-stream',

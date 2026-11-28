@@ -13,3 +13,9 @@ export function staticPath(root, urlPath) {
   if (rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) return null;
   return { file: rel ? file : join(resolve(root), 'index.html') };
 }
+
+/** True only for the root itself or a descendant, not a sibling with a shared prefix. */
+export function isWithin(root, candidate) {
+  const rel = relative(resolve(root), resolve(candidate));
+  return rel === '' || (rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel));
+}
