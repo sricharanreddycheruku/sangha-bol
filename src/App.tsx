@@ -621,7 +621,7 @@ function Main() {
             if (existing) { go(session?.step === 'turns' ? 'turn' : session?.step === 'loans' ? 'loan' : session?.step === 'close' ? 'close' : 'rollcall'); return; }
             const id = crypto.randomUUID();
           try {
-            await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), financialRules: 1, groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null },
+            await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), financialRules: 2, groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null },
               { meetingId: id, step: 'rollcall', index: 0 });
           } catch { return; } // the failure note is already on screen
             go('rollcall');

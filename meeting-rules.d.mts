@@ -11,3 +11,7 @@ export function validEntryValues(e: Entry, ids: Set<string>): boolean;
 export function validReceiptOrigin(e: Entry): boolean;
 
 export function checkFinancialEvents(group: Group, log: readonly Entry[]): { ok: boolean; index: number; reason: string | null };
+
+export type Reconciliation = { status: 'not_counted' } | { status: 'matched' | 'difference'; actual: number; difference: number; note: string };
+export function makeReconciliation(expected: number, amountText: string, direction: 'deposit' | 'withdraw', reason?: string): Reconciliation | null;
+export function validReconciliation(value: unknown, expected: number): value is Reconciliation;

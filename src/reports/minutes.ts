@@ -1,9 +1,20 @@
 import { absentUnpaid, cashView, loanRate, meetingGaps, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
 import { inr, purposeName } from '../i18n';
 import { rt } from './strings';
+import { str } from '../screens/strings';
 import { receiptCode } from './receipts';
 
 const dash = '-';
+
+/** Report what was actually recorded; never infer a physical count from ledger totals. */
+export function reconciliationLine(M: MeetingView, lang: Lang, includeReason = true): string {
+  const r = M.reconciliation;
+  if (!r || r.status === 'not_counted') return str('cashNotCounted', lang);
+  const counted = cashView(r.actual);
+  const amount = `${str('cashCounted', lang)}: ${counted.withdraw ? '−' : ''}₹${inr(counted.amount)}`;
+  const status = r.status === 'matched' ? str('cashMatched', lang) : str(r.difference > 0 ? 'cashExtra' : 'cashShort', lang, { x: inr(Math.abs(r.difference)) });
+  return [amount, status, ...(includeReason && r.note ? [`${str('cashReason', lang)}: ${r.note}`] : [])].join(' · ');
+}
 
 /** Resolution-book text for one meeting, one line per point. */
 export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): string {
@@ -36,6 +47,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `పొదుపు ${n(x.savings)}, అసలు ${n(x.principal)}, వడ్డీ ${n(x.interest)}, జరిమానాలు ${n(x.fines)}`,
     `ఇచ్చిన అప్పులు: ${loans}`,
     `${cash.withdraw ? 'బ్యాంకు నుంచి తీసుకోవాల్సిన నగదు' : 'బ్యాంకులో జమ చేయాల్సిన నగదు'}: ${n(cash.amount)}`,
+    reconciliationLine(M, lang),
     chain,
   ].join('\n');
   if (lang === 'hi') return [
@@ -45,6 +57,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `बचत ${n(x.savings)}, मूलधन ${n(x.principal)}, ब्याज ${n(x.interest)}, जुर्माना ${n(x.fines)}`,
     `दिए गए कर्ज़: ${loans}`,
     `${cash.withdraw ? 'बैंक से निकालने की राशि' : 'बैंक में जमा करने की राशि'}: ${n(cash.amount)}`,
+    reconciliationLine(M, lang),
     chain,
   ].join('\n');
   return [
@@ -54,6 +67,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `Savings ${n(x.savings)}, principal ${n(x.principal)}, interest ${n(x.interest)}, fines ${n(x.fines)}`,
     `Loans given: ${loans}`,
     `${cash.withdraw ? 'Cash to withdraw from bank' : 'Cash to deposit in bank'}: ${n(cash.amount)}`,
+    reconciliationLine(M, lang),
     chain,
   ].join('\n');
 }
@@ -73,13 +87,13 @@ export function shortMinutes(g: Group, M: MeetingView, lang: Lang, chainOk = tru
   const chain = rt(chainOk ? 'chainOk' : 'chainBad', lang);
   if (lang === 'te') return [`${g.name}: నెలవారీ మీటింగ్, ${M.date}`, `హాజరు ${x.present}/${g.members.length}`,
     `పొదుపు ${n(x.savings)}, అసలు ${n(x.principal)}, వడ్డీ ${n(x.interest)}, జరిమానాలు ${n(x.fines)}, అప్పులు ${n(x.loansGiven)}`,
-    `${cash.withdraw ? 'బ్యాంకు నుంచి తీసుకోవాల్సిన నగదు' : 'బ్యాంకులో జమ చేయాల్సిన నగదు'}: ${n(cash.amount)}`, `తక్కువ కట్టినవారు, కట్టనివారు: ${names}`, chain].join('\n');
+    `${cash.withdraw ? 'బ్యాంకు నుంచి తీసుకోవాల్సిన నగదు' : 'బ్యాంకులో జమ చేయాల్సిన నగదు'}: ${n(cash.amount)}`, `తక్కువ కట్టినవారు, కట్టనివారు: ${names}`, reconciliationLine(M, lang, false), chain].join('\n');
   if (lang === 'hi') return [`${g.name}: मासिक बैठक, ${M.date}`, `उपस्थित ${x.present}/${g.members.length}`,
     `बचत ${n(x.savings)}, मूलधन ${n(x.principal)}, ब्याज ${n(x.interest)}, जुर्माना ${n(x.fines)}, कर्ज़ ${n(x.loansGiven)}`,
-    `${cash.withdraw ? 'बैंक से निकालने की राशि' : 'बैंक में जमा करने की राशि'}: ${n(cash.amount)}`, `कम या बिना जमा: ${names}`, chain].join('\n');
+    `${cash.withdraw ? 'बैंक से निकालने की राशि' : 'बैंक में जमा करने की राशि'}: ${n(cash.amount)}`, `कम या बिना जमा: ${names}`, reconciliationLine(M, lang, false), chain].join('\n');
   return [`${g.name}: monthly meeting, ${M.date}`, `Present ${x.present} of ${g.members.length}`,
     `Savings ${n(x.savings)}, principal ${n(x.principal)}, interest ${n(x.interest)}, fines ${n(x.fines)}, loans ${n(x.loansGiven)}`,
-    `${cash.withdraw ? 'Cash to withdraw from bank' : 'Cash to deposit in bank'}: ${n(cash.amount)}`, `Paid short or not paid: ${names}`, chain].join('\n');
+    `${cash.withdraw ? 'Cash to withdraw from bank' : 'Cash to deposit in bank'}: ${n(cash.amount)}`, `Paid short or not paid: ${names}`, reconciliationLine(M, lang, false), chain].join('\n');
 }
 
 /** One member's payment in a meeting and its receipt code, or '' when she has no turn there. */

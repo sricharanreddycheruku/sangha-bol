@@ -7,7 +7,7 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeSync, verifyBackup } from '../sync.mjs';
-import { checkMeetingEvents, validGroup, validEntryValues } from '../meeting-rules.mjs';
+import { checkMeetingEvents, validGroup, validEntryValues, makeReconciliation, validReconciliation } from '../meeting-rules.mjs';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const canonical = (v) => Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']'
@@ -150,4 +150,26 @@ test('policy 1 closes incomplete records only with accurate gap lists and acknow
   assert.equal(verifyBackup({ group, log: close(summary) }), true);
   assert.equal(verifyBackup({ group, log: close({ ...summary, unmarked: [] }) }), false);
   assert.equal(verifyBackup({ group, log: close({ ...summary, incompleteAcknowledged: false }) }), false);
+});
+
+test('cash reconciliation distinguishes zero, absent count, matched deposit/withdraw and explained difference', () => {
+  assert.deepEqual(makeReconciliation(0, '', 'deposit'), { status: 'not_counted' });
+  assert.deepEqual(makeReconciliation(0, '0', 'withdraw'), { status: 'matched', actual: 0, difference: 0, note: '' });
+  assert.deepEqual(makeReconciliation(-100, '100', 'withdraw'), { status: 'matched', actual: -100, difference: 0, note: '' });
+  assert.deepEqual(makeReconciliation(100, '90', 'deposit', ' Count short '), { status: 'difference', actual: 90, difference: -10, note: 'Count short' });
+  for (const text of ['-1', '1.5', '1e3', '9999999999999999']) assert.equal(makeReconciliation(0, text, 'deposit'), null);
+  assert.equal(makeReconciliation(100, '90', 'deposit'), null);
+  assert.equal(validReconciliation({ status: 'matched', actual: 90, difference: 0, note: '' }, 100), false);
+  assert.equal(validReconciliation({ status: 'not_counted', actual: 0 }, 0), false);
+});
+test('policy 2 requires an honest cash status and protects attendance after a payment', () => {
+  const s = seal([], { id: 'start2', type: 'start', member: null, values: { date: '2026-11-29', financialRules: 2 } });
+  const marked = seal(s, { id: 'mark2', type: 'attendance', member: 'a', values: { status: 'present' } });
+  const paid = seal(marked, { id: 'pay2', type: 'turn', member: 'a', values });
+  const summary = { totals: { present: 1, savings: 100, principal: 0, interest: 0, fines: 0, loansGiven: 0, cash: 100 }, absentUnpaid: [], unmarked: [], unpaidPresent: [], incompleteAcknowledged: false };
+  const close = reconciliation => seal(paid, { id: 'close2', type: 'close', member: null, values: { ...summary, ...(reconciliation === undefined ? {} : { reconciliation }) } });
+  assert.equal(verifyBackup({ group, log: close(undefined) }), false);
+  for (const rec of [makeReconciliation(100, '', 'deposit'), makeReconciliation(100, '100', 'deposit'), makeReconciliation(100, '95', 'deposit', 'Count short')]) assert.equal(verifyBackup({ group, log: close(rec) }), true);
+  assert.equal(verifyBackup({ group, log: close({ status: 'difference', actual: 95, difference: 5, note: 'wrong sign' }) }), false);
+  assert.equal(verifyBackup({ group, log: seal(paid, { id: 'mark3', type: 'attendance', member: 'a', values: { status: 'absent' } }) }), false);
 });

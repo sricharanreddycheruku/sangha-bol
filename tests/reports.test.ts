@@ -6,7 +6,7 @@ import { sampleGroup } from '../src/sample';
 import { loadAll } from '../src/store';
 import { loanBook } from '../src/reports/loans';
 import { groupHealth } from '../src/reports/health';
-import { minutes, shareText, shortMinutes, receiptLine, waLink, WA, WA_MAX } from '../src/reports/minutes';
+import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, waLink, WA, WA_MAX } from '../src/reports/minutes';
 import { receiptCode } from '../src/reports/receipts';
 import { BackupError, parseBackup, restoreBackup } from '../src/reports/restore';
 
@@ -220,4 +220,17 @@ describe('meeting completeness and export wording', () => {
     expect(csv.split('\n').find((line) => line.includes(',Saraswathi,'))).toContain('payment_unrecorded');
     expect(csv.split('\n').find((line) => line.includes(',Ramanamma,'))).not.toContain('payment_unrecorded');
   });
+});
+
+it('cash count is preserved in replay and the minutes without changing member-ledger CSV', async () => {
+  const log: Entry[] = [];
+  await addMeeting(log, 'M1', '2026-11-29', { close: false });
+  const M = replay(g, log).meetings[0];
+  const actual = M.totals.cash - 5;
+  log.push(await seal(log, { ...base, id: 'cash-close', meetingId: 'M1', time: 't', type: 'close', member: null, values: { reconciliation: { status: 'difference', actual, difference: -5, note: 'Count short' } } }));
+  const closed = replay(g, log).meetings[0];
+  expect(reconciliationLine(closed, 'en')).toContain('Count short');
+  expect(minutes(g, closed, 'en')).toContain('₹5 below expected net settlement');
+  expect(shortMinutes(g, closed, 'en')).not.toContain('Count short');
+  expect(toCSV(g, M, true)).toEqual(toCSV(g, closed, true));
 });

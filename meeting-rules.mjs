@@ -6,6 +6,30 @@ const str = (v) => typeof v === 'string';
 export const money = (v) => Number.isSafeInteger(v) && v >= 0 && v <= MAX_MONEY;
 const rate = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1;
 export const loanTerms = (amount, months) => money(amount) && amount > 0 && Number.isSafeInteger(months) && months >= 1;
+/** A count is an operator observation of the net bank settlement, not proof
+ * that a bank transaction occurred. Positive = deposit, negative = withdraw. */
+export function makeReconciliation(expected, amountText, direction, reason = '') {
+  if (!Number.isSafeInteger(expected) || typeof amountText !== 'string' || typeof reason !== 'string') return null;
+  if (amountText === '') return { status: 'not_counted' };
+  if (!/^\d{1,16}$/.test(amountText) || !['deposit', 'withdraw'].includes(direction)) return null;
+  const amount = Number(amountText);
+  if (!Number.isSafeInteger(amount)) return null;
+  const actual = amount === 0 ? 0 : direction === 'withdraw' ? -amount : amount;
+  const difference = actual - expected;
+  const note = reason.trim();
+  if (!Number.isSafeInteger(difference) || note.length > 240 || (difference !== 0 && !note)) return null;
+  return { status: difference === 0 ? 'matched' : 'difference', actual, difference, note };
+}
+
+export function validReconciliation(value, expected) {
+  if (!isObj(value) || !Number.isSafeInteger(expected)) return false;
+  if (value.status === 'not_counted') return Object.keys(value).length === 1;
+  if (!Number.isSafeInteger(value.actual) || typeof value.note !== 'string') return false;
+  const computed = makeReconciliation(expected, String(Math.abs(value.actual)), value.actual < 0 ? 'withdraw' : 'deposit', value.note);
+  return !!computed && Object.keys(value).length === 4 && value.status === computed.status
+    && value.actual === computed.actual && value.difference === computed.difference && value.note === computed.note;
+}
+
 // Some historical UI dictionaries are ordinary objects; these keys cannot
 // safely be used as member identifiers. Normal application-generated IDs are unaffected.
 const memberId = (id) => str(id) && id.trim().length > 0 && !Object.prototype.hasOwnProperty.call(Object.prototype, id);
@@ -48,9 +72,9 @@ export function validEntryValues(e, ids) {
     && ['given', 'refused', 'next_month'].includes(v.decision);
   if (e.type === 'attendance') return ['present', 'absent', 'unmarked'].includes(v.status);
   if (e.type === 'start') return str(v.date) && v.date.length > 0
-    && (v.financialRules === undefined || v.financialRules === 1)
+    && (v.financialRules === undefined || v.financialRules === 1 || v.financialRules === 2)
     && (v.groupHash === undefined || (str(v.groupHash) && /^[a-f0-9]{64}$/.test(v.groupHash)));
-  return e.type === 'close';
+  return e.type === 'close' && (v.reconciliation === undefined || (isObj(v.totals) && validReconciliation(v.reconciliation, v.totals.cash)));
 }
 
 // Shared between the browser, backup importer and Node sync server.
@@ -98,18 +122,20 @@ export function checkMeetingEvents(log) {
 // against actual balances, attendance and the final effective entries.
 export function checkFinancialEvents(group, log) {
   const ok = { ok: true, index: -1, reason: null };
-  if (!log.some(e => e.type === 'start' && e.values.financialRules === 1)) return ok;
+  if (!log.some(e => e.type === 'start' && [1, 2].includes(e.values.financialRules))) return ok;
   const balances = new Map(group.members.map(m => [m.id, m.openingLoan]));
-  let strict = false, attendance = new Map(), turns = new Map(), given = new Set(), loans = 0;
+  let policy = 0, strict = false, attendance = new Map(), turns = new Map(), given = new Set(), loans = 0;
   const bad = (index, reason) => ({ ok: false, index, reason });
   const sameIds = (actual, expected) => Array.isArray(actual) && actual.length === expected.length
     && new Set(actual).size === actual.length && expected.every(id => actual.includes(id));
   for (let i = 0; i < log.length; i++) {
     const e = log[i], v = e.values, id = e.member;
     if (e.type === 'start') {
-      strict = v.financialRules === 1;
+      policy = v.financialRules ?? 0;
+      strict = policy >= 1;
       attendance = new Map(); turns = new Map(); given = new Set(); loans = 0;
     } else if (e.type === 'attendance') {
+      if (policy >= 2 && (turns.has(id) || given.has(id)) && v.status !== attendance.get(id)) return bad(i, 'attendance-after-payment');
       if (v.status === 'unmarked') attendance.delete(id); else attendance.set(id, v.status);
     } else if (e.type === 'turn') {
       const previous = turns.get(id);
@@ -140,6 +166,7 @@ export function checkFinancialEvents(group, log) {
           || !sameIds(v.unmarked, unmarked) || !sameIds(v.unpaidPresent, unpaidPresent)
           || !sameIds(v.absentUnpaid, absentUnpaid)
           || v.incompleteAcknowledged !== (unmarked.length + unpaidPresent.length > 0)) return bad(i, 'closing-summary');
+      if ((policy >= 2 || v.reconciliation !== undefined) && !validReconciliation(v.reconciliation, totals.cash)) return bad(i, 'cash-reconciliation');
     }
   }
   return ok;

@@ -1,5 +1,5 @@
 // Plain ledger rules. Code, not a model, decides money.
-import { loanTerms } from '../meeting-rules.mjs';
+import { loanTerms, validReconciliation, type Reconciliation } from '../meeting-rules.mjs';
 export type Lang = 'te' | 'hi' | 'en';
 export type Mode = 'voice' | 'keypad';
 
@@ -145,6 +145,7 @@ export interface MeetingView {
   turns: Record<string, Entry>;
   loans: Entry[];
   totals: Totals;
+  reconciliation?: Reconciliation;
 }
 
 /** Replay the whole log from opening balances. */
@@ -189,7 +190,11 @@ export function replay(g: Group, log: Entry[]) {
       members[e.member] = giveLoan(members[e.member], Number(e.values.amount), Number(e.values.months), loanRate(e.values));
       M.loans.push(e);
     } else if (e.type === 'loan') M.loans.push(e);
-    if (e.type === 'close') M.locked = true;
+    if (e.type === 'close') {
+      M.locked = true;
+      const expected = totalsOf(M).cash;
+      if (validReconciliation(e.values.reconciliation, expected)) M.reconciliation = e.values.reconciliation;
+    }
   }
   for (const M of meetings) M.totals = totalsOf(M);
   return { members, meetings };
