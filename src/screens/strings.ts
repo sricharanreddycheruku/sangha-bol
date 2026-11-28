@@ -60,6 +60,7 @@ const S = {
   emptyQueue: { te: 'అందరూ రాలేదు, వంతులు లేవు', hi: 'कोई उपस्थित नहीं, कोई बारी नहीं', en: 'Nobody is present, so no turns' },
   goHome: { te: 'హోమ్కు వెళ్లండి', hi: 'होम पर जाएं', en: 'Go home' },
   demoPlay: { te: 'నమూనా మీటింగ్ ప్లే చేయండి', hi: 'नमूना बैठक चलाएं', en: 'Play sample meeting' },
+  sampleInUse: { te: 'ఈ ఫోన్‌లో మరో ట్యాబ్‌లో నమూనా మీటింగ్ నడుస్తోంది. ముందు దాన్ని ఆపండి.', hi: 'इस डिवाइस के दूसरे टैब में नमूना बैठक चल रही है। पहले उसे रोकें।', en: 'A sample is running in another tab on this device. Stop it first.' },
   demoBar: { te: 'డెమో నడుస్తోంది, ఆపడానికి నొక్కండి', hi: 'डेमो चल रहा है, रोकने के लिए दबाएं', en: 'Demo playing, tap to stop' },
   demoDone: { te: 'నమూనా మీటింగ్ అయింది (నమూనా డేటా). మీ రికార్డులకు వెళ్లడానికి నొక్కండి', hi: 'नमूना बैठक पूरी हुई (नमूना डेटा)। अपनी बही पर लौटने के लिए दबाएं',
     en: 'Sample meeting done (sample data). Tap to go back to your books' },

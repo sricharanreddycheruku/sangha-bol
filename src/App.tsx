@@ -12,9 +12,9 @@ const MEETING_WORDS: Record<Lang, string[]> = {
   hi: ['बचत', 'किस्त', 'ब्याज', 'जुर्माना', 'कर्ज', 'नहीं', 'हाँ', 'सौ', 'हज़ार', 'bachat', 'kist', 'byaaj'],
   en: ['loan', 'yes', 'no', 'hundred', 'thousand'],
 };
-import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
+import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, beginSampleBooks, restoreSampleBooks, BooksChangedError, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
-import { seedDemo, saveBooks, restoreBooks } from './demo';
+import { seedDemo } from './demo';
 import { PLAY_SCRIPT } from './app/play';
 import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
 import { Shell, Empty, HttpsNote } from './app/ui';
@@ -98,7 +98,7 @@ function Main() {
   const queue = useRef(Promise.resolve<unknown>(null));
   const wake = useRef<any>(null);
   // set while the sample meeting is on screen: speech output stays silent
-  const demoRef = useRef<{ stopped: boolean } | null>(null);
+  const demoRef = useRef<{ stopped: boolean; owner: string } | null>(null);
   const syncRef = useRef<Engine | null>(null);
   const [demo, setDemo] = useState<'off' | 'playing' | 'done'>('off');
   const [caption, setCaption] = useState('');
@@ -145,7 +145,7 @@ function Main() {
           if (code !== null && !(await joinFromCode(jc, jl, code, cur))) alert(SYNC_TEXT[syncIssue()][jl]);
         }
       }
-      await restoreBooks(); // a sample meeting that was cut short by a reload
+      await restoreSampleBooks(sampleGroup()); // a sample meeting that was cut short by a reload
       const wanted = params.get('screen') ?? (params.has('speechtest') ? 'speechtest' : null);
       const scr = SCREENS.find((s) => s === wanted) ?? null;
       let d = await loadAll();
@@ -193,6 +193,12 @@ function Main() {
 
   const chooseVoice = (l: Lang) => { setVoiceFb(l); putKV('voiceFb', l); setBanners((x) => x.filter((b) => b !== 'novoice')); };
 
+  const sampleOwner = demoRef.current?.owner;
+  const finishSample = (owner: string) => {
+    if (demoRef.current?.owner !== owner) return;
+    demoRef.current.stopped = true; demoRef.current = null;
+    setDemo('off'); setCaption(''); setScreen('home');
+  };
   const append: Ctx['append'] = (b0, next) => {
     const viaAi = !!aiText.current && b0.mode !== 'keypad' && b0.alternatives[0] === aiText.current;
     const b = viaAi ? { ...b0, values: { ...b0.values, via: 'ai', heard: aiHeard.current } } : viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
@@ -202,7 +208,8 @@ function Main() {
       logRef.current = [...before, e];
       setLog(logRef.current);
       try {
-        if (next === undefined) await appendLog(e); else await appendEntryWithSession(e, next);
+        const scope = { group: group!, sampleOwner };
+        if (next === undefined) await appendLog(e, scope); else await appendEntryWithSession(e, next, scope);
         setBanners((x) => x.filter((k) => k !== 'saveFail'));
         syncRef.current?.nudge();
         // a new meeting carries the group fingerprint, so the opening balances are covered from here on
@@ -211,7 +218,8 @@ function Main() {
       } catch (err) {
         // nothing was saved: take the entry back out, show why, and show what the phone really holds
         logRef.current = before; setLog(before);
-        if (err instanceof StorageFullError) { addBanner('storage'); speakT(say.exportNow()); }
+        if (err instanceof BooksChangedError && sampleOwner) finishSample(sampleOwner);
+        else if (err instanceof StorageFullError) { addBanner('storage'); speakT(say.exportNow()); }
         else { addBanner('saveFail'); speakT({ te: str('saveFail', 'te'), hi: str('saveFail', 'hi'), en: str('saveFail', 'en') }); }
         await loadBooks().catch(() => {});
         throw new SaveError('not saved');
@@ -366,7 +374,11 @@ function Main() {
   // another tab saved something: take its books so this tab does not write on old ones
   useEffect(() => {
     if (!ready) return;
-    const reload = () => { if (!demoRef.current) queue.current.then(loadBooks).catch(() => {}); };
+    const reload = () => { queue.current.then(async () => {
+      const run = demoRef.current;
+      if (run && (await getKV<{ owner?: string }>('demoBackup'))?.owner !== run.owner) finishSample(run.owner);
+      if (!demoRef.current) await loadBooks();
+    }).catch(() => {}); };
     const stop = onOtherTab(reload);
     const vis = () => { if (document.visibilityState === 'visible' && typeof BroadcastChannel === 'undefined') reload(); };
     document.addEventListener('visibilitychange', vis);
@@ -387,16 +399,18 @@ function Main() {
   /** Play the scripted sample meeting on the sample group; the real books are put back when it is stopped. */
   const startDemo = async () => {
     if (demoRef.current) return;
-    const run = { stopped: false };
+    const run = { stopped: false, owner: crypto.randomUUID() };
+    try {
+      if (!(await beginSampleBooks({ ...sampleGroup(), lang }, run.owner))) { alert(str('sampleInUse', lang)); return; }
+    } catch (err) { addBanner(err instanceof StorageFullError ? 'storage' : 'saveFail'); return; }
     demoRef.current = run;
     window.speechSynthesis?.cancel();
-    await saveBooks();
-    await replaceAll({ ...sampleGroup(), lang }, []);
     await loadBooks();
     setMode('voice'); setBanners((x) => x.filter((b) => b !== 'network')); setScreen('home'); setDemo('playing');
     await sleep(1200);
     for (const st of PLAY_SCRIPT) {
       if (run.stopped) return;
+      if ((await getKV<{ owner?: string }>('demoBackup'))?.owner !== run.owner) { finishSample(run.owner); await loadBooks(); return; }
       setCaption(st.say); runSim(st.say);
       await sleep(st.wait);
     }
@@ -404,11 +418,11 @@ function Main() {
   };
   const stopDemo = async () => {
     if (!demoRef.current) return;
-    demoRef.current.stopped = true;
+    const run = demoRef.current; run.stopped = true;
     await queue.current; await sleep(150); await queue.current; // let a half-written entry land before the books are swapped back
-    await restoreBooks();
+    await restoreSampleBooks(sampleGroup(), run.owner);
     await loadBooks();
-    demoRef.current = null; setDemo('off'); setCaption(''); setScreen('home');
+    finishSample(run.owner);
   };
   useEffect(() => { if (ready && params.has('play')) startDemo(); }, [ready]);
 
