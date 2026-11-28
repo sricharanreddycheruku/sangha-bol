@@ -12,6 +12,7 @@ import { BackupError, parseBackup, restoreBackup } from '../reports/restore';
 import { rt } from '../reports/strings';
 import '../reports/reports.css';
 import TrialCard from '../reports/TrialCard';
+import EvidenceReport from '../reports/EvidenceReport';
 
 const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिंदी'], ['en', 'English']];
 
@@ -27,6 +28,9 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const [sel, setSel] = useState(meetings.filter((m) => m.locked).at(-1)?.id ?? meetings.at(-1)?.id ?? null);
   const [mlang, setMlang] = useState<Lang>(lang);
   const [note, setNote] = useState('');
+  const [printEvidence, setPrintEvidence] = useState<string | null>(null);
+  const printRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!printEvidence) return; window.print(); setPrintEvidence(null); }, [printEvidence]);
   const M = meetings.find((m) => m.id === sel) ?? meetings.filter((m) => m.locked).at(-1) ?? meetings.at(-1);
   const text = M ? minutes(group, M, mlang, chainOk) : '';
 
@@ -99,7 +103,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const repay = health.repaymentPct === null ? rt('repayNone', lang) : health.repaymentPct + '%';
 
   return (
-    <section className="rp">
+    <section className={'rp' + (printEvidence ? ' printing-evidence' : '')}>
       <button className="back" onClick={onBack}>← {rt('back', lang)}</button>
       <h1>📊 {rt('title', lang)}</h1>
 
@@ -127,6 +131,10 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
           : health.atRisk.map((r) => <div key={r.memberId}><b>{r.name}</b> · {r.missed} {rt('missedN', lang)}</div>)}
       </div>
 
+      <h2>{rt('evidenceTitle', lang)}</h2>
+      <EvidenceReport ctx={ctx} checked={chainOk} onPrint={setPrintEvidence} />
+      {printEvidence && <div ref={printRef} className="evidence-print rp-print"><div className="rp-text">{printEvidence}</div></div>}
+
       <h2>📒 {rt('loanBook', lang)}</h2>
       {book.length === 0 ? <div className="muted">{rt('noLoans', lang)}</div> : (
         <div className="rp-scroll"><table className="mtable rp-loans">
@@ -150,7 +158,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         <>
           <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === M.id ? ' on' : '')} aria-pressed={x.id === M.id} onClick={() => setSel(x.id)}>{x.date}</button>)}</div>
           <div className="row">{LANGS.map(([l, name]) => <button key={l} className={'pill' + (l === mlang ? ' on' : '')} aria-pressed={l === mlang} onClick={() => setMlang(l)}>{name}</button>)}</div>
-          <div className="rp-print">
+          <div className="rp-print minutes-print">
             <div className="minutes rp-text">{checkCurrent ? text : rt('checkingBooks', mlang)}</div>
           </div>
           <div className="row">

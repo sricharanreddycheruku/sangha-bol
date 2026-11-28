@@ -6,6 +6,7 @@ import { sampleGroup } from '../src/sample';
 import { loadAll } from '../src/store';
 import { loanBook } from '../src/reports/loans';
 import { groupHealth } from '../src/reports/health';
+import { closedEvidence, evidenceText } from '../src/reports/evidence-report';
 import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, waLink, WA, WA_MAX } from '../src/reports/minutes';
 import { receiptCode } from '../src/reports/receipts';
 import { BackupError, parseBackup, restoreBackup } from '../src/reports/restore';
@@ -233,4 +234,16 @@ it('cash count is preserved in replay and the minutes without changing member-le
   expect(minutes(g, closed, 'en')).toContain('₹5 below expected net settlement');
   expect(shortMinutes(g, closed, 'en')).not.toContain('Count short');
   expect(toCSV(g, M, true)).toEqual(toCSV(g, closed, true));
+});
+
+it('financial evidence uses the closed prefix and excludes open meeting cash and balances', async () => {
+  const log = await twoMeetings();
+  const first = closedEvidence(g, log)!;
+  await addMeeting(log, 'open', '2026-12-14', { close: false });
+  expect(closedEvidence(g, log)).toEqual(first);
+  expect(first.entries).toBeLessThan(log.length);
+  expect(first.summary.closedMeetings).toBe(2);
+  expect(evidenceText(g, first, 'en')).toContain(first.head);
+  expect(evidenceText(g, first, 'en')).toContain('not a credit score');
+  expect(closedEvidence(g, log.filter(e => e.meetingId === 'open'))).toBeNull();
 });

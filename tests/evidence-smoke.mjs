@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { evidenceSummary, percentage } from '../src/reports/evidence.mjs';
+const group = { members: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
+const members = { a: { savingsTotal: 100, loanOutstanding: 0 }, b: { savingsTotal: 200, loanOutstanding: 20 }, c: { savingsTotal: 300, loanOutstanding: 30 } };
+const meeting = (date, patch = {}) => ({ date, locked: true, attendance: { a: 'present', b: 'absent' }, turns: { a: { values: { savings: 0 } } }, totals: { savings: 0, principal: 10, interest: 5, fines: 0, loansGiven: 20, cash: -5 }, ...patch });
+const repayment = { due: 20, got: 10 };
+test('closed meeting evidence excludes open meetings and keeps unknown attendance separate', () => {
+  const a = meeting('2026-11-01'), b = meeting('2026-12-01', { locked: false });
+  const result = evidenceSummary(group, [a,b], members, repayment);
+  assert.equal(result.closedMeetings, 1);
+  assert.equal(result.lastDate, a.date);
+  assert.deepEqual(result.counts, { present: 1, absent: 1, unmarked: 1, paidPresent: 1 });
+  assert.equal(result.flow.principal, 10);
+  assert.equal(result.savingsBalance, 600);
+  assert.equal(result.loanBalance, 50);
+  assert.equal(result.principalDue, 20);
+  assert.equal(result.principalCollectedAgainstDue, 10);
+  assert.equal(result.cash.planned, -5);
+});
+test('unrecorded payments are not counted as explicit zero and no count is not a match', () => {
+  const a = meeting('2026-11-01', { attendance: { a: 'present', b: 'present' }, reconciliation: { status: 'not_counted' } });
+  const result = evidenceSummary(group, [a], members, repayment);
+  assert.equal(result.counts.paidPresent, 1);
+  assert.equal(result.counts.present, 2);
+  assert.equal(result.cash.notCounted, 1);
+  assert.equal(result.cash.counted, 0);
+  assert.equal(result.cash.matched, 0);
+});
+test('absolute differences cannot cancel between meetings and no data means no evidence', () => {
+  const data = [meeting('a', { reconciliation: { status: 'difference', difference: -10 } }), meeting('b', { reconciliation: { status: 'difference', difference: 10 } }), meeting('c', { reconciliation: { status: 'matched', difference: 0 } }), meeting('d')];
+  const result = evidenceSummary(group, data, members, repayment);
+  assert.deepEqual(result.cash, { planned: -20, counted: 3, matched: 1, difference: 2, notCounted: 1, absoluteDifference: 20 });
+  assert.equal(evidenceSummary(group, [], members, repayment), null);
+  assert.equal(evidenceSummary(group, [meeting('x', { locked: false })], members, repayment), null);
+});
+test('percentages retain denominators and never invent zero for missing evidence', () => {
+  assert.equal(percentage(1, 3), 33.3);
+  assert.equal(percentage(2, 3), 66.7);
+  assert.equal(percentage(0, 3), 0);
+  assert.equal(percentage(0, 0), null);
+  assert.equal(percentage(4, 3), null);
+  assert.equal(percentage(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), 100);
+});

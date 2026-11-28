@@ -342,7 +342,7 @@ What is not built: direct bank or LokOS integration. Optional device sync is sup
   if the device has no Telugu voice.
 - **Understanding:** a plain parser in `src/parser.ts`. One word table covers
   Telugu script, Telugu typed in English letters, Hindi and English. The same
-  words always give the same result. Without the Sarvam key no AI service is called.
+  words always give the same result. Cloud speech and AI are off by default and require device-local consent.
 - **Optional Sarvam voice:** set `SARVAM_API_KEY` on the server (a Render
   environment variable, or `SARVAM_API_KEY=... node server.mjs`). The key stays
   on the server; the page calls `/api/tts`, `/api/stt` and `/api/parse` on its own
@@ -350,7 +350,7 @@ What is not built: direct bank or LokOS integration. Optional device sync is sup
   `priya` by default, others in Settings), the mic uses Saaras v4 in the app's
   language, with member names sent as key terms. Without the key the app uses the
   browser voice and works fully, and `docker compose up` needs no key.
-- **AI backup:** only when the parser misses (no amount, command or correction,
+- **AI backup:** only with cloud consent and when the parser misses (no amount, command or correction,
   or a "not that" at the read-back it cannot place), the text, the field names,
   the member list and what is on screen (step, current member, dues, the
   read-back amounts) go to Gemini (`gemini-2.5-flash`, when the server has
@@ -363,13 +363,18 @@ What is not built: direct bank or LokOS integration. Optional device sync is sup
   and a name only if the name matcher finds her in it. The result is read back
   and waits for "yes" like any other sentence; the saved entry is marked
   `via: "ai"`. Money is never saved from AI output without that step.
-- **Privacy:** all data stays on the device in IndexedDB unless live sync is
-  turned on (then one copy per group sits on our server). There is no server
-  database and no account. Without the Sarvam key the only server is a tiny
-  static file server. With it, spoken audio, read-back text and unread turn
-  sentences (with member names) pass through our server to Sarvam; the server
-  keeps none of it and logs none of it. The minutes or a member's receipt go to
-  WhatsApp only when someone taps "Send on WhatsApp" and then sends it there.
+- **Privacy:** books are stored locally unless device sync is enabled, which stores
+  a server-side JSON copy. A shared invite authorizes reads and writes; rotating
+  it revokes the old token. App cloud speech and AI default off, with a separate
+  consent control in Settings. Browser speech may use its own online service.
+  Encrypted backup export protects the file, not the live database or server
+  sync. Opening a WhatsApp share link passes the selected text to WhatsApp;
+  sending it to a contact still requires the user's action. No account or
+  analytics system is built into this app.
+- **Financial evidence:** the Reports screen produces a printable, shareable
+  summary of closed meetings with explicit denominators, cash-count coverage,
+  recorded financial flows and the verified closing ledger head. It is not
+  a bank eligibility decision or proof of bank settlement.
 - **Money rules** (`src/ledger.ts`): monthly interest = loan still owed x
   monthly rate (1 percent in the sample group), rounded to the nearest rupee.
   A new loan's monthly instalment = amount / months, rounded to Rs 10, and never
@@ -378,7 +383,7 @@ What is not built: direct bank or LokOS integration. Optional device sync is sup
 
 ## Run it
 
-You need Node 20 or newer.
+You need Node 22 or newer.
 
     npm ci
     npm test
