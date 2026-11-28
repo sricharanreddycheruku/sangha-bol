@@ -24,6 +24,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
   const [target, setTarget] = useState<'name' | 'savings' | 'rate'>('name');
   const memRef = useRef<HTMLInputElement>(null);
   const warnRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const setRateVal = (r: number) => { setRate(r); setRateInput(fmtPct(r)); };
   useEffect(() => {
     if (confirm || bad) {
@@ -140,11 +141,18 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
       {members.length > 0 && (
       <aside className="side always">
           <div className="muted">{rt('openBalHint', lang)}</div>
-          <div className="setupmems">{members.map((m, i) => (
+          <div ref={listRef} className="setupmems">{members.map((m, i) => (
             <div key={m.id} className="setupmem">
               <div className="smhead">
                 <b>{m.name}</b>
-                <button type="button" className="mini" aria-label={`${rt('removeMember', lang)} ${m.name}`} onClick={() => setMembers((x) => x.filter((y) => y.id !== m.id))}>✕</button>
+                <button type="button" className="mini" aria-label={`${rt('removeMember', lang)} ${m.name}`} onClick={() => {
+                  const next = members.filter((y) => y.id !== m.id);
+                  setMembers(next);
+                  requestAnimationFrame(() => {
+                    const btns = listRef.current?.querySelectorAll<HTMLButtonElement>('.smhead .mini');
+                    (btns && btns.length > 0 ? btns[Math.min(i, btns.length - 1)] : memRef.current)?.focus();
+                  });
+                }}>✕</button>
               </div>
               <div className="smcols">
                 <label><span>{t('savings', lang)}</span><input inputMode="numeric" aria-label={`${m.name} ${t('savings', lang)}`} value={m.openingSavings || ''} onChange={(e) => upd(i, 'openingSavings', e.target.value)} /></label>

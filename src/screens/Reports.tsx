@@ -65,6 +65,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
 
   // restore: pick a file, check it, ask, then replace
   const fileRef = useRef<HTMLInputElement>(null);
+  const restoreBtnRef = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof parseBackup>> | null>(null);
   const [err, setErr] = useState('');
   const pick = async (f: File | undefined) => {
@@ -256,14 +257,14 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
       <h2>💾 {rt('restore', lang)}</h2>
       <p className="muted">{rt('restoreHint', lang)}</p>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pick(e.target.files?.[0])} data-testid="restore-file" />
-      <button className="secondary" aria-label={rt('restore', lang)} onClick={() => fileRef.current?.click()}><span aria-hidden="true">📂</span> {rt('restore', lang)}</button>
+      <button ref={restoreBtnRef} className="secondary" aria-label={rt('restore', lang)} onClick={() => fileRef.current?.click()}><span aria-hidden="true">📂</span> {rt('restore', lang)}</button>
       {err && <div ref={answer} tabIndex={-1} className="banner red rp-err" role="alert">{err}</div>}
       {pending && (
-        <div ref={answer} tabIndex={-1} className="card rp-confirm" role="alertdialog">
+        <div ref={answer} tabIndex={-1} className="card rp-confirm" role="alertdialog" aria-label={rt('restore', lang)}>
           <p><b>{pending.group.name}</b> · {pending.log.length} {rt('entries', lang)}</p>
           <p>{rt('restoreAsk', lang)}</p>
           <div className="row">
-            <button className="no" onClick={() => setPending(null)}>{rt('cancel', lang)}</button>
+            <button className="no" onClick={() => { setPending(null); requestAnimationFrame(() => restoreBtnRef.current?.focus()); }}>{rt('cancel', lang)}</button>
             <button className="yes" onClick={replace}>{rt('restoreYes', lang)}</button>
           </div>
         </div>

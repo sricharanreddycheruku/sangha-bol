@@ -20,7 +20,7 @@ h3 { font-size: 18px; margin: 16px 0 6px; }
 label, .lbl { display: block; font-weight: 700; font-size: 16px; margin: 12px 0 6px; color: var(--muted); }
 button { font: inherit; cursor: pointer; border: 0; border-radius: var(--r); color: var(--ink); }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
-main:focus, h1:focus, .bigname:focus { outline: none; }
+main:focus, h1:focus, h2:focus, .bigname:focus { outline: none; }
 input, textarea, select { font: inherit; color: var(--ink); }
 .field, textarea, select { width: 100%; font-size: 20px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); min-height: var(--tap); }
 .row { display: flex; gap: 8px; margin: 10px 0; align-items: center; }
@@ -101,7 +101,8 @@ input, textarea, select { font: inherit; color: var(--ink); }
   .phone { display: none; }
   .bigname { font-size: 42px; }
   .navrow { padding: 4px 12px; }
-  .totals .trow { padding: 8px 14px; font-size: 18px; }
+  .cashbox { padding: 8px 14px; margin: 6px 0; }
+  .totals .trow { padding: 6px 14px; font-size: 18px; line-height: 1.35; }
   .totals .trow b { font-size: 21px; }
   .turn .who { padding: 8px 12px; margin-bottom: 6px; }
   .turn .bigname { font-size: 36px; margin: 2px 0 4px; }

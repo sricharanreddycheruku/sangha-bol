@@ -83,12 +83,12 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
           <button className="mini" aria-label={rt('title', lang)} onClick={() => ctx.go('reports')}>📊 {rt('title', lang)} →</button>
         </div>
         <h1><span aria-hidden="true">📒</span> {t('records', lang)}</h1>
-        <div className="row phone">
-          <button type="button" className="mini" onClick={() => { codeRef.current?.scrollIntoView({ block: 'center' }); codeRef.current?.focus(); }}>🧾 {str('receiptTitle', lang)}</button>
-          <button type="button" className="mini" onClick={() => { pbHeadRef.current?.scrollIntoView({ block: 'start' }); }}>📗 {t('passbook', lang)}</button>
-        </div>
         {meetings.length === 0 && <Empty icon="📒" text={str('emptyPast', lang)} />}
         <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} aria-pressed={x.id === sel} onClick={() => setSel(x.id)}>{x.date} {x.locked ? '🔒' : '…'}</button>)}</div>
+        <div className="row phone">
+          <button type="button" className="mini" onClick={() => { codeRef.current?.scrollIntoView({ block: 'center' }); codeRef.current?.focus(); }}>🧾 {str('receiptTitle', lang)}</button>
+          <button type="button" className="mini" onClick={() => { pbHeadRef.current?.scrollIntoView({ block: 'start' }); pbHeadRef.current?.focus({ preventScroll: true }); }}>📗 {t('passbook', lang)}</button>
+        </div>
         {M && (
           <>
             <div className={'cashbox' + (cashView(M.totals.cash).withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cashView(M.totals.cash).withdraw ? 'withdraw' : 'cash',
@@ -116,12 +116,12 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
         <h2>🧾 {str('receiptTitle', lang)}</h2>
         <p className="muted rchint">{rt('receiptCheckHelp', lang)}</p>
         <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); setRc(await checkReceipt(log, code)); }}>
-          <input ref={codeRef} id="rccode" aria-label="receipt code" placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
+          <input ref={codeRef} id="rccode" aria-label={str('receiptTitle', lang)} placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
             onFocus={(e) => e.target.scrollIntoView({ block: 'center' })} onChange={(e) => { setCode(e.target.value); setRc(null); }} />
           <button className="mini" aria-label={str('checkIt', lang)}>{str('checkIt', lang)}</button>
         </form>
         {rc && <div ref={rcRef} tabIndex={-1}><ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} /></div>}
-        <h2 id="pbhead" ref={pbHeadRef}>📗 {t('passbook', lang)}</h2>
+        <h2 id="pbhead" ref={pbHeadRef} tabIndex={-1}>📗 {t('passbook', lang)}</h2>
         <div className="namegrid">{group.members.map((m) => {
           const ms = members[m.id];
           return (

@@ -101,10 +101,10 @@ export function Shell(p: {
           )}
         </div>
       )}
-      {!p.chainOk && <div className="banner red">⚠ {t('banTampered', p.lang)}{p.lang !== 'en' && <small>Records changed outside a meeting</small>}</div>}
+      {!p.chainOk && <div className="banner red" role="alert">⚠ {t('banTampered', p.lang)}{p.lang !== 'en' && <small>Records changed outside a meeting</small>}</div>}
       {p.offline && <div className="banner amber" role="status">📴 {str('offline', p.lang)}</div>}
       {p.banners.filter((b) => b !== 'novoice' || (!hideVoice && (!p.screen || p.screen === 'home' || p.screen === 'setup'))).map((b) => (
-        <div key={b} className={'banner ' + (b === 'storage' || b === 'saveFail' ? 'red' : b === 'novoice' && quiet ? 'quiet' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
+        <div key={b} role={b === 'novoice' ? 'status' : 'alert'} className={'banner ' + (b === 'storage' || b === 'saveFail' ? 'red' : b === 'novoice' && quiet ? 'quiet' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
           {b === 'novoice' ? <span>{quiet ? '🔈 ' + str('noVoiceQuiet', p.lang) : text[b]}</span> : text[b]}
           {b === 'novoice' && p.onVoice && (
             <div className="row">{(['hi', 'en'] as Lang[]).filter((l) => l !== p.lang).map((l) => <button key={l} className="mini" onClick={() => p.onVoice!(l)}>{t(l === 'hi'
