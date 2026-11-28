@@ -2,10 +2,26 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { seal, GENESIS } from '../src/chain';
 import { sampleGroup } from '../src/sample';
-import { adoptBooks, appendLog, appendEntryWithSession, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
+import { adoptBooks, beginDemo, endDemo, appendLog, appendEntryWithSession, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
 import { getKV } from '../src/app/prefs';
 
 describe('sync recovery', () => {
+  it('preserves the original books and meeting cursor across an interrupted sample demo', async () => {
+    const group = { ...sampleGroup(), sample: false, name: 'Real group' };
+    const demo = sampleGroup();
+    const body = { id: 'start', meetingId: 'meeting', time: '2026-11-28', type: 'start' as const, member: null, values: { date: '2026-11-28' }, alternatives: [], chosenText: '', mode: 'keypad' as const, corrects: null };
+    const entry = await seal([], body);
+    const session = { meetingId: 'meeting', step: 'rollcall' as const, index: 2 };
+    await replaceAll(group, [entry], true);
+    await putKV('session', session);
+    expect(await beginDemo(demo)).toBe(true);
+    expect(await loadAll()).toMatchObject({ group: demo, log: [], demoActive: true });
+    expect(await beginDemo(demo)).toBe(false);
+    await appendLog(await seal([], { ...body, id: 'sample' }));
+    expect(await endDemo(demo)).toBe(true);
+    expect(await loadAll()).toMatchObject({ group, log: [entry], session, demoActive: false });
+    expect(await endDemo(demo)).toBe(false);
+  });
   it('refuses an append prepared against a replaced ledger of the same length', async () => {
     const group = sampleGroup();
     const body = { id: 'start', meetingId: 'meeting', time: '2026-11-28', type: 'start' as const, member: null, values: { date: '2026-11-28' }, alternatives: [], chosenText: '', mode: 'keypad' as const, corrects: null };

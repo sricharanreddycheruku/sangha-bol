@@ -23,14 +23,15 @@ export async function loadAll() {
   const d = await db();
   const tx = d.transaction(['kv', 'log'], 'readonly');
   const kv = tx.objectStore('kv');
-  const [group, session, settings, log] = await Promise.all([
+  const [group, session, settings, log, demo] = await Promise.all([
     kv.get('group') as Promise<Group | undefined>,
     kv.get('session') as Promise<Session | undefined>,
     kv.get('settings') as Promise<Settings | undefined>,
     tx.objectStore('log').getAll() as Promise<Entry[]>,
+    kv.get(DEMO_BACKUP),
     tx.done,
   ]);
-  return { group, session, settings: settings ?? { synonyms: '' }, log };
+  return { group, session, settings: settings ?? { synonyms: '' }, log, demoActive: !!demo };
 }
 export const putKV = async (k: string, v: unknown) => guard((await db()).put('kv', v, k));
 export const delKV = async (k: string) => (await db()).delete('kv', k);
@@ -73,6 +74,41 @@ export async function appendLog(e: Entry) {
 }
 /** Key that holds the real books while the sample meeting runs. */
 export const DEMO_BACKUP = 'demoBackup';
+interface DemoSnapshot { group: Group | null; log: Entry[]; session: Session | null }
+
+/** The original books and the sample swap must commit together, or not at all. */
+export async function beginDemo(sample: Group): Promise<boolean> {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
+  const kv = tx.objectStore('kv'), logs = tx.objectStore('log');
+  const [group, log, session, previous] = await Promise.all([
+    kv.get('group') as Promise<Group | undefined>,
+    logs.getAll() as Promise<Entry[]>,
+    kv.get('session') as Promise<Session | undefined>,
+    kv.get(DEMO_BACKUP),
+  ]);
+  if (previous) { await tx.done; return false; }
+  const snapshot: DemoSnapshot = { group: group ?? null, log, session: session ?? null };
+  await guard(Promise.all([
+    kv.put(snapshot, DEMO_BACKUP), logs.clear(), kv.put(sample, 'group'), kv.delete('session'), tx.done,
+  ]));
+  tell();
+  return true;
+}
+
+/** Restore the original group, ledger and meeting cursor in the same transaction. */
+export async function endDemo(fallback: Group): Promise<boolean> {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
+  const kv = tx.objectStore('kv'), logs = tx.objectStore('log');
+  const b = await kv.get(DEMO_BACKUP) as DemoSnapshot | undefined;
+  if (!b) { await tx.done; return false; }
+  await guard(Promise.all([
+    logs.clear(), ...b.log.map((e) => logs.add(e)),
+    kv.put(b.group ?? fallback, 'group'), b.session ? kv.put(b.session, 'session') : kv.delete('session'),
+    kv.delete(DEMO_BACKUP), tx.done,
+  ]));
+  tell();
+  return true;
+}
 
 /** Swap the books in one transaction. clearDemo also drops the books set aside for the sample meeting (a restore must win over them). */
 export async function replaceAll(group: Group, log: Entry[], clearDemo = false, detachSync = clearDemo) {

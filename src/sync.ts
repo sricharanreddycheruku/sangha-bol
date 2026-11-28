@@ -2,7 +2,7 @@
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
 import { GENESIS, seal, hashEntry, groupDigest } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
-import { loadAll, putKV, delKV, adoptBooks } from './store';
+import { loadAll, putKV, delKV, adoptBooks, DEMO_BACKUP } from './store';
 import { getKV } from './app/prefs';
 import { parseBackup, restoreBackup } from './reports/restore';
 
@@ -39,7 +39,7 @@ async function put(c: SyncCfg, b: Books): Promise<Response> {
 /** Turns sync on for this phone's books. Resolves false when the server could not take them. */
 export async function enableSync(): Promise<SyncCfg | null> {
   const d = await loadAll();
-  if (!d.group) return null;
+  if (!d.group || d.demoActive) return null;
   const c = { groupId: randomId(9), token: randomId(16) };
   try {
     const r = await put(c, { group: d.group, log: d.log });
@@ -107,8 +107,8 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
 
   const active = async (c: SyncCfg) => {
     if (stopped || o.paused()) return false;
-    const current = await getSync();
-    return !stopped && !o.paused() && current?.groupId === c.groupId && current?.token === c.token;
+    const [current, demo] = await Promise.all([getSync(), getKV(DEMO_BACKUP)]);
+    return !demo && !stopped && !o.paused() && current?.groupId === c.groupId && current?.token === c.token;
   };
   const adopt = async (c: SyncCfg, base: string, books: Books, recover = false) => {
     let applied = false;
@@ -147,7 +147,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
       if (stopped || o.paused()) return;
       if (!c) { setStatus('off', false); return; }
       const d = await loadAll();
-      if (!d.group) return;
+      if (!d.group || d.demoActive) return;
       const local = { group: d.group, log: d.log };
       if (!(await active(c))) return;
       const r = await fetch(`${url(c)}?have=${headOf(d.log)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(12000) });

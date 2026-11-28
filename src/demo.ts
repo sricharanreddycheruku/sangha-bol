@@ -1,8 +1,7 @@
 import { groupDigest, seal } from './chain';
-import { expectedFor, replay, type Entry, type Group } from './ledger';
+import { expectedFor, replay, type Entry } from './ledger';
 import { sampleGroup } from './sample';
-import { replaceAll, putKV, delKV, loadAll, DEMO_BACKUP as BACKUP, type Session } from './store';
-import { getKV } from './app/prefs';
+import { replaceAll, putKV, delKV, endDemo } from './store';
 
 /** Sample states for the ?screen= parameter (screenshots and demos only). */
 export async function seedDemo(screen: string) {
@@ -45,19 +44,5 @@ async function save(g: ReturnType<typeof sampleGroup>, log: Entry[], session: un
   if (session) await putKV('session', session);
 }
 
-/** Keep the real books while the sample meeting runs on the sample group. */
-export async function saveBooks() {
-  const d = await loadAll();
-  await putKV(BACKUP, { group: d.group ?? null, log: d.log, session: d.session ?? null });
-}
-
-/** Put the saved books back, if a sample meeting left them aside. Returns false when there was nothing to restore. */
-export async function restoreBooks(): Promise<boolean> {
-  await loadAll();
-  const b = await getKV<{ group: Group | null; log: Entry[]; session: Session | null }>(BACKUP);
-  if (!b) return false;
-  await replaceAll(b.group ?? sampleGroup(), b.log);
-  if (b.session) await putKV('session', b.session);
-  await delKV(BACKUP);
-  return true;
-}
+/** Recover an interrupted sample meeting atomically. */
+export const restoreBooks = () => endDemo(sampleGroup());
