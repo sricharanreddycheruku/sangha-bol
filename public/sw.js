@@ -1,5 +1,5 @@
 // Bump VERSION when this file or the app shell changes; old caches are deleted on activate.
-const VERSION = '8';
+const VERSION = '9';
 const PREFIX = 'sangha-bol-v';
 const CACHE = PREFIX + VERSION;
 const SHELL = ['/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
@@ -28,6 +28,31 @@ self.addEventListener('install', (e) => e.waitUntil(precache().then(() => self.s
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ));
+
+// Audio elements often request a byte range. A full cached clip can answer that
+// request offline without ever caching a partial response.
+async function audioRange(req, key) {
+  const c = await caches.open(CACHE).catch(() => null);
+  const hit = await c?.match(key).catch(() => undefined);
+  const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('Range') || '');
+  if (!hit || !match || (!match[1] && !match[2])) return fetch(req);
+  const data = await hit.arrayBuffer();
+  const size = data.byteLength;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || end < start) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } });
+  }
+  return new Response(data.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': hit.headers.get('Content-Type') || 'audio/mpeg',
+      'Content-Range': `bytes ${start}-${end}/${size}`,
+      'Content-Length': String(end - start + 1),
+      'Accept-Ranges': 'bytes',
+    },
+  });
+}
 
 async function respond(request, url) {
   const key = url.pathname;
@@ -60,9 +85,13 @@ async function respond(request, url) {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || req.headers.has('Range') || req.headers.has('Authorization')) return;
+  if (req.method !== 'GET' || req.headers.has('Authorization')) return;
   const url = new URL(req.url);
   // Financial books, speech APIs and health probes must never be served from the offline cache.
   if (url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
+  if (req.headers.has('Range')) {
+    if (url.pathname.startsWith('/voice/') && url.pathname.endsWith('.mp3')) e.respondWith(audioRange(req, url.pathname));
+    return;
+  }
   e.respondWith(respond(req, url));
 });

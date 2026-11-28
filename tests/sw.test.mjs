@@ -26,11 +26,24 @@ function worker(network) {
 }
 
 describe('offline service worker', () => {
-  it('does not intercept financial APIs, health checks, or partial audio requests', () => {
+  it('does not intercept financial APIs, health checks, or authorized requests', () => {
     const w = worker(() => new Response('network'));
     for (const path of ['/api', '/api/sync/group', '/healthz']) expect(w.send(path)).toBeUndefined();
-    expect(w.send('/voice/a.mp3', { headers: new Headers({ Range: 'bytes=0-10' }) })).toBeUndefined();
+    expect(w.send('/assets/a.js', { headers: new Headers({ Range: 'bytes=0-10' }) })).toBeUndefined();
     expect(w.send('/private', { headers: new Headers({ Authorization: 'Bearer secret' }) })).toBeUndefined();
+    expect(w.calls).toHaveLength(0);
+  });
+  it('plays a cached voice clip offline using byte ranges', async () => {
+    const w = worker(() => { throw new Error('offline'); });
+    await w.cache.put('/voice/a.mp3', new Response('0123456789', { headers: { 'Content-Type': 'audio/mpeg' } }));
+    const part = await w.send('/voice/a.mp3', { headers: new Headers({ Range: 'bytes=2-5' }) });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('Content-Range')).toBe('bytes 2-5/10');
+    expect(await part.text()).toBe('2345');
+    const tail = await w.send('/voice/a.mp3', { headers: new Headers({ Range: 'bytes=-3' }) });
+    expect(await tail.text()).toBe('789');
+    const bad = await w.send('/voice/a.mp3', { headers: new Headers({ Range: 'bytes=20-' }) });
+    expect(bad.status).toBe(416);
     expect(w.calls).toHaveLength(0);
   });
   it('serves a cached hashed asset without hitting the network', async () => {
