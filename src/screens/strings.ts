@@ -106,6 +106,7 @@ const S = {
   statementHead: { te: "మూల పుస్తక హాష్", hi: "मूल बही हैश", en: "Source ledger head" },
   statementShared: { te: "పంచుకున్నారు", hi: "साझा किया", en: "Shared" },
   statementCopied: { te: "పాఠం కాపీ అయింది", hi: "पाठ कॉपी हुआ", en: "Statement copied to clipboard" },
+  statementNoTransactions: { te: "ఇంకా లావాదేవీలు నమోదు కాలేదు. ప్రారంభ నిల్వలు పైన ఉన్నాయి.", hi: "अभी कोई लेनदेन दर्ज नहीं है। शुरुआती शेष ऊपर है।", en: "No transactions recorded yet. Opening balances are shown above." },
   receiptAmbiguous: { te: 'ఈ కోడ్ ఒకటి కంటే ఎక్కువ రసీదులకు సరిపోయింది. పాస్‌బుక్‌లో వివరాలు చూడండి.', hi: 'यह कोड एक से अधिक रसीदों से मेल खाता है। पासबुक में विवरण देखें।', en: 'This code matches more than one receipt. Check the member passbook instead.' },
   receiptBooksUnverified: { te: 'ఈ కోడ్ సరిపోయింది, కానీ మొత్తం పుస్తకాల తనిఖీ విజయవంతం కాలేదు.', hi: 'कोड मेल खाया, लेकिन पूरी बही की जाँच सफल नहीं हुई।', en: 'This code matches, but the full books did not pass verification.' },
   receiptLoan: { te: '{name}, {date}: అప్పు అభ్యర్థన ₹{amt}, {months} నెలలు. నిర్ణయం: {decision}.', hi: '{name}, {date}: ऋण अनुरोध ₹{amt}, {months} महीने। निर्णय: {decision}।', en: '{name}, {date}: loan request ₹{amt}, {months} months. Decision: {decision}.' },

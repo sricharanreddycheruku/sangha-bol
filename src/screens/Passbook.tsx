@@ -19,6 +19,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
   const [shareNotice, setShareNotice] = useState('');
   const statementText = statement ? [
     group.name + ' — ' + str('memberStatement', lang), m.name,
+    ...(group.sample ? [str('sampleBanner', lang)] : []),
     str('statementPrivate', lang),
     str('statementOpening', lang) + ': ' + t('savingsTotal', lang) + ' ₹' + inr(statement.openingSavings) + ', ' + t('loanLeft', lang) + ' ₹' + inr(statement.openingLoan),
     ...statement.rows.map(row => [row.date, row.kind === 'payment' ? str('statementPayment', lang) : str('statementLoanGiven', lang),
@@ -33,7 +34,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
   const statementCsv = () => {
     if (!statement) return '';
     const rows = [
-      ['group', group.name], ['member', m.name], ['opening_savings', statement.openingSavings], ['opening_loan', statement.openingLoan], [],
+      ['group', group.name], ['member', m.name], ['data_class', group.sample ? 'SAMPLE DATA — NOT REAL' : 'RECORDED GROUP DATA'], ['opening_savings', statement.openingSavings], ['opening_loan', statement.openingLoan], [],
       ['date', 'activity', 'savings', 'principal_recorded', 'principal_applied', 'interest', 'fine', 'loan_disbursed', 'loan_term_months', 'instalment', 'savings_balance', 'loan_balance', 'receipt_code', 'entry_hash', 'meeting_status', 'correction'],
       ...statement.rows.map(row => [row.date, row.kind, row.savings, row.principalRecorded, row.principalApplied, row.interest, row.fine, row.loanGiven, row.months || '', row.instalment || '', row.savingsBalance, row.loanBalance, receiptCode(row.entry), row.entry.hash, row.closed ? 'closed' : 'open', row.corrected ? 'corrected' : 'original']),
       [], ['closing_savings', statement.closingSavings], ['closing_loan', statement.closingLoan],
@@ -45,7 +46,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
   };
   const downloadStatement = () => {
     if (!exportAllowed || !statement) return;
-    const filename = (group.name + '_' + m.name + '_statement').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '.csv';
+    const filename = (group.name + '_' + m.name + (group.sample ? '_SAMPLE' : '') + '_statement').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '.csv';
     const file = new File([statementCsv()], filename, { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -94,7 +95,9 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
         {shareNotice && <p role="status">{shareNotice}</p>}
         {!chainOk && <p className="note warn">{str('statementUnverified', lang)}</p>}
         {!statement.allMeetingsClosed && <p className="note warn">{str('statementOpenWarning', lang)}</p>}
+        {group.sample && <p className="note warn">{str('sampleBanner', lang)}</p>}
         <p className="muted">{str('statementPrivate', lang)}</p>
+        {statement.rows.length === 0 && <Empty icon="📒" text={str('statementNoTransactions', lang)} />}
         <div className="rp-scroll"><table className="mtable statement-table">
           <thead><tr><th>{str('hist', lang)}</th><th>{str('statementActivity', lang)}</th><th>{t('savings', lang)}</th><th>{t('principal', lang)} ({str('statementApplied', lang)}/{str('statementRecorded', lang)})</th><th>{t('interest', lang)}</th><th>{t('fine', lang)}</th><th>{str('statementLoanGiven', lang)}</th><th>{str('statementBalances', lang)}</th><th>{str('statementReceipt', lang)}</th></tr></thead>
           <tbody>{statement.rows.map(row => <tr key={row.entry.id} className={row.closed ? '' : 'statement-open'}>

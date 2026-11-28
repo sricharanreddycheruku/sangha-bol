@@ -109,13 +109,14 @@ try {
   await statement.locator('.statement-table').waitFor({ timeout: 10000 });
   check(await statement.locator('.statement-table tbody tr').count() > 0, 'member statement lists effective financial entries');
   check((await statement.locator('body').innerText()).includes('Source ledger head'), 'member statement identifies its source ledger head');
+  check((await statement.locator('body').innerText()).includes('Sample group, not real data'), 'sample member statement is visibly marked as synthetic');
   const exportButton = statement.locator('button', { hasText: 'Export CSV' });
   await exportButton.waitFor({ state: 'visible' });
   await statement.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent?.includes('Export CSV') && !b.disabled), null, { timeout: 10000 });
   const statementDownload = statement.waitForEvent('download');
   await exportButton.click();
   const statementFile = await statementDownload;
-  check(/_statement\.csv$/i.test(statementFile.suggestedFilename()), 'verified member statement downloads as a separate CSV');
+  check(/_SAMPLE_statement\.csv$/i.test(statementFile.suggestedFilename()), 'verified member statement downloads as a separate CSV');
   check(statement.errs.length === 0, 'no page errors on the member statement');
   await statement.context().close();
 

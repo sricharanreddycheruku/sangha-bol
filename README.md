@@ -180,7 +180,7 @@ One core flow: run the monthly meeting by voice.
 
 Around that flow:
 
-- **Records.** Every meeting, each member's passbook with a replay-checked member statement (opening/closing balances, running savings and loan balances, receipt codes and a private CSV export when all meetings are closed). A corrected line is struck through, the original stays in the log. Also includes "Check my receipt", a CSV file and a JSON backup.
+- **Records.** Every meeting, each member's passbook with a replay-checked member statement (opening/closing balances, running savings and loan balances, receipt codes and a private CSV export when all meetings are closed; sample exports are marked SAMPLE / NOT REAL). A corrected line is struck through, the original stays in the log. Also includes "Check my receipt", a CSV file and a JSON backup.
 - **Reports** (Home > Reports, `?screen=reports`), in Telugu, Hindi
   or English:
   - Group health: savings pool, loans outstanding, repayment rate, attendance
