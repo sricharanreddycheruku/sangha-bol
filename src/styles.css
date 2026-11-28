@@ -11,7 +11,7 @@ h1, h2, .receipts, .card, .rp-loans, .rp-pancha { scroll-margin-top: 20px; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Noto Sans Telugu', 'Noto Sans', system-ui, sans-serif; }
 .app { max-width: 480px; margin: 0 auto; min-height: 100vh; }
 .app.withsim { --simh: 64px; }
-.app.typehint { --simh: 104px; }
+.app.typehint { --simh: 116px; }
 main { padding: 12px 16px 24px; }
 .app:has(.dock) main { padding-bottom: calc(184px + var(--simh)); }
 h1 { font-size: 26px; margin: 8px 0 12px; }
@@ -153,8 +153,8 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .interim { font-size: 17px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; flex-basis: 100%; }
 
 /* typed box: under the dock; opened from "Type", always shown with the demo tools on */
-.sim { position: fixed; bottom: 0; left: 0; right: 0; z-index: 31; max-width: 480px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; background: #e9e4d6; border-top: 2px solid var(--line2); }
-@media (min-width: 900px) { .sim { max-width: 1200px; padding: 8px 24px; } }
+.sim { position: fixed; bottom: 0; left: 0; right: 0; z-index: 31; max-width: 480px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 12px; background: #e9e4d6; border-top: 2px solid var(--line2); }
+@media (min-width: 900px) { .sim { max-width: 1200px; padding: 6px 24px; } }
 .sim input { flex: 1; min-width: 0; padding: 8px 10px; font-size: 17px; border: 2px solid var(--line2); border-radius: 10px; background: var(--card); min-height: var(--tap); }
 .sim button { padding: 6px 14px; background: var(--dark); color: #fff; min-height: var(--tap); min-width: var(--tap); }
 .simhint { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
