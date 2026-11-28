@@ -19,17 +19,18 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const health = useMemo(() => groupHealth(group, log), [group, log]);
   const book = useMemo(() => loanBook(group, log), [group, log]);
   const [checked, setChecked] = useState<{ group: typeof group; log: typeof log; ok: boolean } | null>(null);
-  const chainOk = checked?.group === group && checked.log === log && checked.ok;
+  const checkCurrent = checked?.group === group && checked.log === log;
+  const chainOk = checkCurrent && checked.ok;
   useEffect(() => { let active = true; verifyBooks(group, log).then((r) => { if (active) setChecked({ group, log, ok: r.ok }); }).catch(() => { if (active) setChecked({ group, log, ok: false }); }); return () => { active = false; }; }, [group, log]);
 
   const [sel, setSel] = useState(meetings.filter((m) => m.locked).at(-1)?.id ?? meetings.at(-1)?.id ?? null);
   const [mlang, setMlang] = useState<Lang>(lang);
   const [note, setNote] = useState('');
-  const M = meetings.find((m) => m.id === sel);
+  const M = meetings.find((m) => m.id === sel) ?? meetings.filter((m) => m.locked).at(-1) ?? meetings.at(-1);
   const text = M ? minutes(group, M, mlang, chainOk) : '';
 
   const share = async () => {
-    if (!M) return;
+    if (!M || !checkCurrent) return;
     const r = await shareText(`${group.name} ${M.date}`, text);
     setNote(r === 'copied' ? rt('copied', lang) : '');
   };
@@ -124,14 +125,14 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
       <h2>📝 {rt('minutes', lang)}</h2>
       {!M ? <div className="muted">{rt('noMeeting', lang)}</div> : (
         <>
-          <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} onClick={() => setSel(x.id)}>{x.date}</button>)}</div>
-          <div className="row">{LANGS.map(([l, name]) => <button key={l} className={'pill' + (l === mlang ? ' on' : '')} onClick={() => setMlang(l)}>{name}</button>)}</div>
+          <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === M.id ? ' on' : '')} aria-pressed={x.id === M.id} onClick={() => setSel(x.id)}>{x.date}</button>)}</div>
+          <div className="row">{LANGS.map(([l, name]) => <button key={l} className={'pill' + (l === mlang ? ' on' : '')} aria-pressed={l === mlang} onClick={() => setMlang(l)}>{name}</button>)}</div>
           <div className="rp-print">
-            <div className="minutes rp-text">{text}</div>
+            <div className="minutes rp-text">{checkCurrent ? text : rt('checkingBooks', mlang)}</div>
           </div>
           <div className="row">
-            <button className="secondary" onClick={() => window.print()}>🖨 {rt('print', lang)}</button>
-            <button className="secondary" onClick={share}>📤 {rt('share', lang)}</button>
+            <button className="secondary" disabled={!checkCurrent} onClick={() => window.print()}>🖨 {rt('print', lang)}</button>
+            <button className="secondary" disabled={!checkCurrent} onClick={share}>📤 {rt('share', lang)}</button>
           </div>
           {note && <div className="note" role="status">{note}</div>}
           <TrialCard ctx={ctx} meetingId={M.id} />
@@ -153,7 +154,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
           </div>
         </div>
       )}
-      <div className="muted rp-foot">{rt(chainOk ? 'chainOk' : 'chainBad', lang)}</div>
+      <div className="muted rp-foot">{rt(!checkCurrent ? 'checkingBooks' : chainOk ? 'chainOk' : 'chainBad', lang)}</div>
     </section>
   );
 }

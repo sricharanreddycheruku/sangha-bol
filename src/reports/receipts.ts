@@ -1,5 +1,5 @@
-import type { Entry, MeetingView } from '../ledger';
-import { verifyChain } from '../chain';
+import type { Entry, Group, MeetingView } from '../ledger';
+import { verifyChain, verifyBooks } from '../chain';
 
 // Receipt code: 6 characters taken from the SHA-256 hash of a member's turn
 // entry, shown as "7K2-9QF". No letters that look like digits (I, L, O, U).
@@ -26,7 +26,7 @@ export type ReceiptResult =
   | { status: 'unknown' }
   | { status: 'ambiguous' }
   | { status: 'ok'; entry: Entry; date: string; chainIntact: boolean }
-  | { status: 'replaced'; entry: Entry; date: string; by: Entry }
+  | { status: 'replaced'; entry: Entry; date: string; by: Entry; chainIntact: boolean }
   | { status: 'changed'; entry: Entry; date: string };
 
 /**
@@ -34,16 +34,17 @@ export type ReceiptResult =
  * A code that is not in the log, an entry that was corrected later, and an
  * entry that no longer matches its hash each give a different answer.
  */
-export async function checkReceipt(log: Entry[], code: string): Promise<ReceiptResult> {
+export async function checkReceipt(log: Entry[], code: string, group?: Group): Promise<ReceiptResult> {
   const want = cleanCode(code);
   if (want.length !== 6) return { status: 'unknown' };
-  const matches = log.filter((e) => e.type === 'turn' && cleanCode(receiptCode(e)) === want);
+  const matches = log.filter((e) => (e.type === 'turn' || e.type === 'loan') && cleanCode(receiptCode(e)) === want);
   if (matches.length === 0) return { status: 'unknown' };
   if (matches.length !== 1) return { status: 'ambiguous' };
   const entry = matches[0];
   const date = String(log.find((e) => e.type === 'start' && e.meetingId === entry.meetingId)?.values.date ?? '');
   const v = await verifyChain(log);
   if (!v.ok && v.brokenAt <= log.indexOf(entry)) return { status: 'changed', entry, date };
+  const chainIntact = v.ok && (!group || (await verifyBooks(group, log)).ok);
   // A correction cannot prove anything if its part of the chain is damaged.
   let latest = entry;
   for (const candidate of log.slice(log.indexOf(entry) + 1)) {
@@ -52,6 +53,6 @@ export async function checkReceipt(log: Entry[], code: string): Promise<ReceiptR
     if (candidate.type !== 'turn' || candidate.member !== entry.member || candidate.meetingId !== entry.meetingId) return { status: 'changed', entry, date };
     latest = candidate;
   }
-  if (latest !== entry) return { status: 'replaced', entry, date, by: latest };
-  return { status: 'ok', entry, date, chainIntact: v.ok };
+  if (latest !== entry) return { status: 'replaced', entry, date, by: latest, chainIntact };
+  return { status: 'ok', entry, date, chainIntact };
 }

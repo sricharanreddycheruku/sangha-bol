@@ -21,8 +21,8 @@ export default function Passbook({ ctx, meetings, id, onBack }: { ctx: Ctx; meet
     const replaced = new Set(mine.map((e) => e.corrects));
     const loans = x.loans.filter((e) => e.member === id && e.values.decision === 'given').map((e) => (
       <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>🏦 {str('loanGiven', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
-    const refused = x.loans.filter((e) => e.member === id && e.values.decision === 'refused').map((e) => (
-      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>🏦 {str('loanRefusedRow', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
+    const refused = x.loans.filter((e) => e.member === id && (e.values.decision === 'refused' || e.values.decision === 'next_month')).map((e) => (
+      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>🏦 {str(e.values.decision === 'next_month' ? 'loanDeferredRow' : 'loanRefusedRow', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
     return [...mine.filter((e) => replaced.has(e.id)).map((e) => row(e, true)), ...(x.turns[id] ? [row(x.turns[id], false)] : []), ...loans, ...refused];
   });
   return (

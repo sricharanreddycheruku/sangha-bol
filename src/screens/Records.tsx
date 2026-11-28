@@ -3,7 +3,7 @@ import { verifyBooks } from '../chain';
 import { localDate } from '../app/prefs';
 import { type MeetingView, toCSV, cashView } from '../ledger';
 import { hasCmd, matchName } from '../parser';
-import { t, say, inr, quoted } from '../i18n';
+import { t, say, inr, quoted, decisionName } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
 import { Dock, Empty, showAboveDock } from '../app/ui';
 import Passbook from './Passbook';
@@ -36,7 +36,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   const [code, setCode] = useState('');
   const [rc, setRc] = useState<ReceiptResult | null>(null);
   const receiptRequest = useRef(0);
-  useEffect(() => { receiptRequest.current++; setRc(null); }, [log]);
+  useEffect(() => { receiptRequest.current++; setRc(null); }, [group, log]);
   // the result sits low in the right column (laptop) or under the dock (phone): bring it into view
   const rcRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (rc && rcRef.current) { rcRef.current.scrollIntoView({ block: 'center' }); showAboveDock(rcRef.current); } }, [rc]);
@@ -70,7 +70,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     else { setMsg(r.close.join(', ')); ctx.speakT(say.closest(r.close)); }
   };
 
-  if (pb) return <Passbook ctx={ctx} meetings={meetings} id={pb} onBack={() => setPb(null)} />;
+  if (pb && group.members.some((m) => m.id === pb) && members[pb]) return <Passbook ctx={ctx} meetings={meetings} id={pb} onBack={() => setPb(null)} />;
 
   return (
     <section className="screen two">
@@ -105,8 +105,8 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
         <h2>📗 {t('passbook', lang)}</h2>
         <div className="namegrid">{group.members.map((m) => <button key={m.id} className="pill" onClick={() => setPb(m.id)}>{m.name}</button>)}</div>
         <h2>🧾 {str('receiptTitle', lang)}</h2>
-        <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); const request = ++receiptRequest.current; const result = await checkReceipt(log, code); if (request === receiptRequest.current) setRc(result); }}>
-          <input aria-label="receipt code" placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
+        <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); const request = ++receiptRequest.current; const result = await checkReceipt(log, code, group); if (request === receiptRequest.current) setRc(result); }}>
+          <input aria-label={str('receiptTitle', lang)} placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
             onFocus={(e) => e.target.scrollIntoView({ block: 'center' })} onChange={(e) => { receiptRequest.current++; setCode(e.target.value); setRc(null); }} />
           <button className="mini">{str('checkIt', lang)}</button>
         </form>
@@ -121,12 +121,17 @@ function ReceiptNote({ r, lang, name, openNot }: { r: ReceiptResult; lang: Ctx['
   if (r.status === 'ambiguous') return <div className="note warn" role="alert">{str('receiptAmbiguous', lang)}</div>;
   if (r.status === 'unknown') return <div className="note bad" role="alert">❌ {str('receiptUnknown', lang)}</div>;
   if (r.status === 'changed') return <div className="note bad" role="alert">{str('receiptChanged', lang)}</div>;
-  if (r.status === 'replaced') return <div className="note" role="status">↻ {str('receiptReplaced', lang, { name, date: r.date, code: receiptCode(r.by) })}</div>;
+  if (r.status === 'replaced') return <div className={r.chainIntact ? 'note' : 'note warn'} role="status">↻ {str('receiptReplaced', lang, { name, date: r.date, code: receiptCode(r.by) })}{!r.chainIntact && <div>{str('receiptBooksUnverified', lang)}</div>}</div>;
+  if (r.entry.type === 'loan') return <div className={r.chainIntact ? 'note' : 'note warn'} role="status">
+    {str('receiptLoan', lang, { name, date: r.date, amt: inr(Number(r.entry.values.amount)), months: Number(r.entry.values.months), decision: decisionName(String(r.entry.values.decision), lang) })}
+    <div>{str(r.chainIntact ? 'receiptLoanIntact' : 'receiptBooksUnverified', lang)}</div>
+    {r.chainIntact && openNot && <div className="muted">{str('receiptOpenNot', lang)}</div>}
+  </div>;
   const v = r.entry.values as Record<string, number>;
   return (
     <div className={r.chainIntact ? 'note' : 'note warn'} role="status">
       {str(receiptKey(r.chainIntact), lang, { name, date: r.date, s: inr(v.savings), p: inr(v.principal), i: inr(v.interest), f: inr(v.fine) })}
-      {!r.chainIntact && <div className="bad">{str('receiptElsewhere', lang)}</div>}
+      {!r.chainIntact && <div className="bad">{str('receiptBooksUnverified', lang)}</div>}
       {r.chainIntact && openNot && <div className="muted">{str('receiptOpenNot', lang)}</div>}
     </div>
   );

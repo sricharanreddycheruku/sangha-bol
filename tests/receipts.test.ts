@@ -176,3 +176,19 @@ describe('receipt verification edge cases', () => {
     expect(await checkReceipt(log, receiptCode(a))).toMatchObject({ status: 'replaced', by: { id: final.id } });
   });
 });
+
+
+describe('loan receipt and full-book verification', () => {
+  it('looks up loan decisions, including a deferred loan, without treating them as payments', async () => {
+    const { log, add } = await closed();
+    const open = log.slice(0, -1);
+    const loan = await seal(open, { ...base, id: 'loan', time: 't', meetingId: 'M1', type: 'loan', member: padma.id, values: { amount: 1000, months: 3, decision: 'next_month' } });
+    const result = await checkReceipt([...open, loan], receiptCode(loan), g);
+    expect(result).toMatchObject({ status: 'ok', chainIntact: true, entry: { type: 'loan', values: { decision: 'next_month' } } });
+  });
+  it('warns when a matching receipt belongs to books with invalid meeting semantics', async () => {
+    const { log, a } = await closed();
+    const late = await seal(log, { ...base, id: 'late', time: 't', meetingId: 'M1', type: 'turn', member: lakshmi.id, values: turn(50), corrects: a.id });
+    expect(await checkReceipt([...log, late], receiptCode(a), g)).toMatchObject({ status: 'replaced', chainIntact: false });
+  });
+});

@@ -28,6 +28,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Recognition capability discovery retries after network recovery and does not permanently disable voice on recorder-only browsers. Cancelled recordings abort the local transcription request and snapshot recognition vocabulary before async conversion; cancellation cannot undo an upload that has already reached the server.
 
+- Loan receipt codes are now verifiable alongside payment codes, including deferred requests, and matching codes no longer imply that the full books passed verification. Reports distinguish an in-progress check from invalid records and prevent sharing before the current snapshot has been checked.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:
