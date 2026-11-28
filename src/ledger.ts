@@ -122,6 +122,17 @@ export const cashView = (n: number) => ({ withdraw: n < 0, amount: Math.abs(n) }
 /** All four amounts exactly as due (the leader says only "sare"). */
 export const dueValues = (e: Expected): TurnValues => ({ savings: e.savings, principal: e.instalment, interest: e.interest, fine: e.fine });
 
+/** Balance at the opening of this meeting, before payments or loan decisions. */
+export function openingState(g: Group, log: Entry[], meetingId: string): Record<string, MemberState> {
+  const i = log.findIndex(e => e.type === 'start' && e.meetingId === meetingId);
+  return replay(g, i < 0 ? log : log.slice(0, i)).members;
+}
+
+/** A new payment cannot retroactively change the basis of an already disbursed loan. */
+export function paymentLocked(M: MeetingView, member: string): boolean {
+  return M.loans.some(e => e.member === member && e.values.decision === 'given');
+}
+
 /** Entries that count: a correction replaces the entry it points to; both stay in the log. */
 export function effective(log: Entry[]): Entry[] {
   const replaced = new Set(log.map((e) => e.corrects).filter(Boolean) as string[]);

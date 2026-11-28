@@ -89,3 +89,5 @@ Sync is optional but not end-to-end encrypted; use HTTPS and restrict access to 
 
 - Loan readback now captures member, amount, term, rate, purpose, meeting and ledger head; the queued save checks the captured head again and rejects an ineligible disbursement. Changing a quoted interest rate requires a new confirmation. Cross-tab reloads use the same serial queue as writes.
 - Isolated validation at c898300: 15 client receipt/merge/verifier/export tests passed against exact source blobs, and strict TypeScript checking of the ledger, chain, sync planner and receipt modules passed. This is not a full app build or browser test.
+
+- Payment and close confirmation now bind to the current chain head; payment amounts are captured during readback. Keypad zero is explicit rather than treated as an untouched due amount. New disbursements require a recorded payment for that member (zero is valid); payment edits after a new loan is disbursed are blocked to protect its accounting basis. Historical books are not rewritten. Local app state is published after durable writes.

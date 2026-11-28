@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, flagsFor, outOfRange, dueValues, owedOf, loanLeftTurn } from '../ledger';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, flagsFor, outOfRange, dueValues, owedOf, loanLeftTurn, openingState, paymentLocked } from '../ledger';
 import { chooseAlternative, correctAtConfirm, isLoanRequest, type Field } from '../parser';
 import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, type Applied, type Fix } from './turnLogic';
 import StopSpeak from './StopSpeak';
@@ -8,6 +8,8 @@ import { t, say, inr, quoted, turnHint, shortfalls, type LabelKey } from '../i18
 import { params, useDev, type Ctx } from '../app/ctx';
 import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
 import { str, strT, type StrKey } from './strings';
+import { money } from '../../meeting-rules.mjs';
+import { samePayment, type PaymentSnapshot } from '../confirmation.mjs';
 import { examples } from '../app/samples';
 import { oneShot, MAX_MISSES } from '../app/auto';
 import { correctionMiss, type AiContext } from '../sarvam';
@@ -30,7 +32,9 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   const st = members[m?.id];
   const done = m ? meeting!.turns[m.id] : undefined;
   // expected is from the balance before this meeting's entry
-  const before = done ? { ...st, savingsTotal: st.savingsTotal - Number(done.values.savings), loanOutstanding: st.loanOutstanding + appliedOf(done.values) } : st;
+  const opening = useMemo(() => openingState(group, ctx.log, meeting!.id), [group, ctx.log, meeting!.id]);
+  const before = m ? opening[m.id] ?? st : st;
+  const lockedPayment = !!m && paymentLocked(meeting!, m.id);
   const exp = m ? expectedFor(group, before) : null;
   // what she still owes before this turn; paying more than this is an error to correct
   const owed = m ? owedOf(before) : 0;
@@ -65,6 +69,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   const [lat, setLat] = useState<{ listen?: number; understand?: number; speak?: number }>({});
   // one save per read-back, even when a stale mic result or a double tap arrives
   const saveOnce = useRef(oneShot()).current;
+  const confirmed = useRef<PaymentSnapshot | null>(null);
   // a sentence that names another member: it is applied once that member's turn is open
   const carry = useRef<{ id: string; alts: string[] } | null>(null);
   // two members sound like the name that was said: the secretary picks, the sentence then goes to that member
@@ -89,7 +94,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
 
   // layout effect: reset before any new event can reach the previous member's handler
   useLayoutEffect(() => { setHeard({}); setStage('idle'); setReadBack(''); setFails(0); setSoft('ok'); setKpField(null); setTyped(new Set()); setGuesses([]); setCorrecting(false);
-    setSpokenFlags(''); setChosen(''); setAlts([]); setShowAll(false); setSaid(new Set()); setTracked(false); setPaused(false); setLat({}); setPick([]); setTie(null); setNotice(''); setWhoAsk(null); setLooseAsk(null); setSuspect(null); saveOnce.reset(); }, [m?.id]);
+    setSpokenFlags(''); setChosen(''); setAlts([]); setShowAll(false); setSaid(new Set()); setTracked(false); setPaused(false); setLat({}); setPick([]); setTie(null); setNotice(''); setWhoAsk(null); setLooseAsk(null); setSuspect(null); confirmed.current = null; saveOnce.reset(); }, [m?.id, meeting?.id]);
   useEffect(() => { if (m && !done) ctx.speakT(say.rollName(m.name)); }, [m?.id]);
   // run after the reset above has re-rendered, so the sentence sees this member's state, not the previous one's
   useEffect(() => {
@@ -120,7 +125,13 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
 
   // anything the member did not say is the amount due
   const full = (h: Partial<TurnValues>): TurnValues => ({ ...dueValues(exp), ...h });
+  const paymentSnapshot = (v: TurnValues): PaymentSnapshot => ({ head: ctx.log.at(-1)?.hash ?? null, member: m.id, meetingId: meeting!.id, corrects: done?.id ?? null, values: { ...v } });
   const doReadBack = (h: Partial<TurnValues>, checked = false) => {
+    confirmed.current = null;
+    if (lockedPayment || !Object.values(full(h)).every(money)) {
+      const k = lockedPayment ? 'paymentAfterLoan' : 'paymentInvalid';
+      setReadBack(''); setNotice(str(k, lang)); ctx.speakT(strT(k)); setStage('idle'); return;
+    }
     const tx = say.readBack(m.name, full(h), exp);
     const big = CHIPS.some((c) => outOfRange(full(h)[c.f], exp[c.ex]));
     setSuspect(null);
@@ -143,6 +154,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     const t0 = performance.now();
     const onStart = () => setLat((x) => ({ ...x, speak: performance.now() - t0 }));
     ctx.speakT({ te: tx.te + warn('te'), hi: tx.hi + warn('hi'), en: tx.en + warn('en') }, onStart);
+    confirmed.current = paymentSnapshot(full(h));
     setStage('confirm');
     saveOnce.reset();
   };
@@ -232,6 +244,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       return;
     }
     if (p.corrections.length || Object.keys(p.fields).length) {
+      if (lockedPayment) { setNotice(str('paymentAfterLoan', lang)); ctx.speakT(strT('paymentAfterLoan')); return; }
       setAlts(a); setChosen(best.text);
       applyAndRead(base, p.fields, p.corrections, []);
       return;
@@ -259,9 +272,12 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   onResultRef.current = onResult;
 
   const save = async (h: Partial<TurnValues>) => {
-    if (stage === 'saved' || !saveOnce.take()) return;
+    if (stage !== 'confirm' || lockedPayment || !saveOnce.take()) return;
     ctx.stopMic();
     const v = full(h);
+    if (!samePayment(confirmed.current, paymentSnapshot(v))) {
+      saveOnce.reset(); confirmed.current = null; setStage('idle'); setReadBack(''); setNotice(str('paymentReviewAgain', lang)); ctx.speakT(strT('paymentReviewAgain')); return;
+    }
     if (overpayOf(v.principal, owed) > 0) { saveOnce.reset(); return; }
     const flags: Flag[] = flagsFor(exp, v, owed);
     if (typed.size) flags.push('typed');
@@ -269,8 +285,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     try {
       await ctx.append({
         meetingId: meeting!.id, type: 'turn', member: m.id, values: { ...v, applied: Math.min(v.principal, owed), flags, expected: exp },
-        alternatives: alts, chosenText: chosen, mode: typed.size ? 'keypad' : 'voice', corrects: correcting && done ? done.id : null,
-      });
+        alternatives: alts, chosenText: chosen, mode: typed.size ? 'keypad' : 'voice', corrects: confirmed.current!.corrects,
+      }, undefined, confirmed.current!.head);
     } catch { saveOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     setTyped(new Set());
     const ft = shortfalls(exp, v);
@@ -346,7 +362,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
           <div className="bigname">{m.name}</div>
           <div className="pnext">{nextUp ? <>{str('upNext', lang)}: <b>{nextUp.name}</b></> : <b>{str('lastOne', lang)}</b>}</div>
         </div>
-        {showDone && stage !== 'saved' && <div className="note">✓ {t('done1', lang)} <button className="mini" onClick={() => { setCorrecting(true); setStage('idle'); setHeard(amountsOf(done.values));
+        {lockedPayment && <div className="note warn" role="status">{str('paymentAfterLoan', lang)}</div>}
+        {showDone && stage !== 'saved' && <div className="note">✓ {t('done1', lang)} <button disabled={lockedPayment} className="mini" onClick={() => { setCorrecting(true); setStage('idle'); setHeard(amountsOf(done.values));
           }}>✎ {t('correct', lang)}</button></div>}
         {chosen && stage !== 'saved' && !showDone && (
           <button className="heard" onClick={() => { ctx.stopAuto(true); setKpField(firstEmpty()); setKpVal(''); }}>🗣 {str('heard', lang)}: “{chosen}” <span>✎ {str('tapFix', lang)}</span></button>
@@ -359,7 +376,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
             const short = v !== undefined && v < exp[c.ex];
             const how = typed.has(c.f) ? 'tg-typed' : said.has(c.f) ? 'tg-heard' : 'tg-due';
             return (
-              <button key={c.f} className={'chip' + (red ? ' red' : short ? ' short' : v !== undefined ? ' ok' : '') + (kpField === c.f ? ' sel' : '')}
+              <button key={c.f} disabled={lockedPayment} className={'chip' + (red ? ' red' : short ? ' short' : v !== undefined ? ' ok' : '') + (kpField === c.f ? ' sel' : '')}
                 onClick={() => { ctx.stopAuto(true); setKpField(c.f); setKpVal(''); }}>
                 <span className="ci">{c.icon} {t(c.label, lang)}</span>
                 <span className="cv">{v === undefined ? '-' : (ctx.easy ? c.icon + ' ' : '') + '₹' + inr(v)}</span>
@@ -464,7 +481,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
         </>}
         {(stage === 'saved' || showDone) && <button className="primary" onClick={next}>{nextUp ? str('nextName', lang, { name: nextUp.name }) : str('toLoans', lang)} ▶</button>}
         {over && <button className="primary" onClick={fixOver}>✓ {str('useOwed', lang, { owed: inr(owed) })}</button>}
-        {stage === 'idle' && !showDone && !over && !suspect && <button className="primary" onClick={allDue}>✓ {str('allDue', lang)}</button>}
+        {stage === 'idle' && !lockedPayment && !showDone && !over && !suspect && <button className="primary" onClick={allDue}>✓ {str('allDue', lang)}</button>}
       </Dock>
     </section>
   );

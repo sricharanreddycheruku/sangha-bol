@@ -114,7 +114,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       else ctx.speakT(say.askMonths());
     } else {
       // a refusal is checked before a give: "don't give" must never save a loan
-      if (pend && hasCmd(a, 'yes')) commit();
+      if (pend && hasCmd(a, 'yes') && !hasCmd(a, 'no') && !hasCmd(a, 'refuse') && !hasCmd(a, 'given') && !hasCmd(a, 'nextmonth') && !best.parsed.loose.length && !best.parsed.corrections.length && !Object.keys(best.parsed.fields).length && !best.parsed.doubt.length) commit();
       else if (hasCmd(a, 'refuse')) ask('refused', 'voice', alts, a);
       else if (hasCmd(a, 'given')) ask('given', 'voice', alts, a);
       else if (hasCmd(a, 'nextmonth')) ask('next_month', 'voice', alts, a);
@@ -138,6 +138,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   // read member, amount, months and decision back; nothing is saved until the secretary confirms
   const ask = (decision: string, mode: 'voice' | 'keypad', alts: string[], text: string) => {
     if (busy || !who || blocked) return;
+    if (decision === 'given' && !meeting!.turns[who]) { setErr(str('loanPaymentFirst', lang)); ctx.speakT(strT('loanPaymentFirst')); return; }
     if (!loanOk(amount ?? 0, months ?? 0)) { badLoan(); return; }
     if (decision === 'given' && !canGiveLoan(ctx.members[who!])) { setErr(blockText()[lang]); ctx.speakT(blockText()); return; }
     const terms = currentTerms();
@@ -202,6 +203,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           </div>
         )}
         {err && <div className="note warn" role="alert">{err}</div>}
+        {who && !blocked && !meeting!.turns[who] && <div className="note">{str('loanPaymentFirst', lang)} <button className="mini" onClick={() => { ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: present.findIndex(m => m.id === who) }); ctx.go('turn'); }}>{str('reviewPayments', lang)}</button></div>}
         {pick.length > 0 && (
           <div role="group" aria-label={str('whichOne', lang)}>
             <div className="readback">❓ {str('whichOne', lang)}</div>

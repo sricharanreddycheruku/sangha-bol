@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Lang, Mode } from '../ledger';
+import { appendDigit } from '../confirmation.mjs';
 import { t } from '../i18n';
 import { useDev, type BannerKind, type Ctx, type Screen } from './ctx';
 import { str, type StrKey } from '../screens/strings';
@@ -187,9 +188,9 @@ export function Keypad({ value, onChange, onOk, lang, empty }: { value: string; 
       const el = e.target as HTMLElement | null;
       if (e.ctrlKey || e.metaKey || e.altKey || (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable))) return;
       const k = live.current;
-      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); k.onChange((k.value + e.key).replace(/^0+/, '')); }
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); k.onChange(appendDigit(k.value, e.key)); }
       else if (e.key === 'Backspace') { e.preventDefault(); k.onChange(k.value.slice(0, -1)); }
-      else if (e.key === 'Enter') { e.preventDefault(); k.onOk(); }
+      else if (e.key === 'Enter' && !el?.closest('button, a, select')) { e.preventDefault(); k.onOk(); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -198,7 +199,7 @@ export function Keypad({ value, onChange, onOk, lang, empty }: { value: string; 
     <div className="keypad" ref={ref}>
       <div className="kpval">{value ? '₹ ' + value : empty ?? '₹ 0'}</div>
       {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].map((k) => (
-        <button key={k} className={k === '✓' ? 'ok' : ''} aria-label={k === '⌫' ? str('backspace', lg) : k === '✓' ? t('done', lg) : undefined} onClick={() => (k === '⌫' ? onChange(value.slice(0, -1)) : k === '✓' ? onOk() : onChange((value + k).replace(/^0+/, '')))}>{k}</button>
+        <button key={k} className={k === '✓' ? 'ok' : ''} aria-label={k === '⌫' ? str('backspace', lg) : k === '✓' ? t('done', lg) : undefined} onClick={() => (k === '⌫' ? onChange(value.slice(0, -1)) : k === '✓' ? onOk() : onChange(appendDigit(value, k)))}>{k}</button>
       ))}
     </div>
   );

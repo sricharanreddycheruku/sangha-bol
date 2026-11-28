@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay, canGiveLoan } from './ledger';
+import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay, canGiveLoan, openingState, paymentLocked } from './ledger';
 import { checkMeetingEvents } from '../meeting-rules.mjs';
 import { goodValues } from './validate';
 import { GENESIS, groupDigest, seal, verifyBooks } from './chain';
@@ -65,7 +65,8 @@ function Main() {
   const [chainOk, setChainOkS] = useState(true);
   // false when the books have start entries without a group fingerprint (older books): opening balances are then not covered
   const [covered, setCovered] = useState(true);
-  const setChainOk = setChainOkS;
+  const chainOkRef = useRef(true);
+  const setChainOk = (ok: boolean) => { chainOkRef.current = ok; setChainOkS(ok); };
   const [screen, setScreen] = useState<Screen>('setup');
   const screenRef = useRef(screen);
   screenRef.current = screen;
@@ -231,24 +232,30 @@ function Main() {
     const context = group ? { group, demo: !!demoRef.current } : null;
     const p = queue.current.then(async () => {
       const before = logRef.current;
-      const e = await seal(before, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
       try {
-        if (!context || !chainOk || !goodValues(e, new Set(context.group.members.map((m) => m.id))) || !checkMeetingEvents([...before, e]).ok) throw new Error('Invalid meeting event');
+        const e = await seal(before, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
+        if (!context || !chainOkRef.current || !goodValues(e, new Set(context.group.members.map((m) => m.id))) || !checkMeetingEvents([...before, e]).ok) throw new Error('Invalid meeting event');
         if (expectedHead !== undefined && (before.at(-1)?.hash ?? null) !== expectedHead) throw new Error('Confirmation expired');
-        if (e.type === 'loan' && e.values.decision === 'given') {
+        if (e.type === 'turn' || (e.type === 'loan' && e.values.decision === 'given')) {
           const state = replay(context.group, before);
           const member = e.member && state.members[e.member];
           const meeting = state.meetings.find(m => m.id === e.meetingId);
-          if (!member || !canGiveLoan(member) || meeting?.attendance[e.member!] !== 'present') throw new Error('Loan no longer eligible');
+          if (!member || !meeting || !e.member || meeting.attendance[e.member] !== 'present') throw new Error('Member no longer eligible');
+          if (e.type === 'loan' && (!canGiveLoan(member) || !meeting.turns[e.member])) throw new Error('Loan no longer eligible');
+          if (e.type === 'turn') {
+            const initial = openingState(context.group, before, e.meetingId)[e.member];
+            if (!initial || paymentLocked(meeting, e.member) || Number(e.values.principal) > initial.loanOutstanding || Number(e.values.applied ?? e.values.principal) !== Number(e.values.principal)) throw new Error('Payment no longer eligible');
+          }
         }
+        if (next === undefined) await appendLog(e, context); else await appendEntryWithSession(e, next, context);
         logRef.current = [...before, e];
         setLog(logRef.current);
-        if (next === undefined) await appendLog(e, context); else await appendEntryWithSession(e, next, context);
         setBanners((x) => x.filter((k) => k !== 'saveFail'));
         syncRef.current?.nudge();
         // a new meeting carries the group fingerprint, so the opening balances are covered from here on
         if (e.type === 'start' && typeof e.values.groupHash === 'string') setCovered(true);
         if (next !== undefined) { newMember(auto.current); setSessionS(next); }
+        return e;
       } catch (err) {
         // nothing was saved: take the entry back out, show why, and show what the phone really holds
         logRef.current = before; setLog(before);
@@ -257,7 +264,6 @@ function Main() {
         await loadBooks().catch(() => {});
         throw new SaveError('not saved');
       }
-      return e;
     });
     queue.current = p.catch(() => null);
     return p;
@@ -405,8 +411,9 @@ function Main() {
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const checkBooks = async (g: Group | undefined, l: Entry[]) => {
-    const r = g ? await verifyBooks(g, l) : null;
-    setChainOkS(r ? r.ok : true); setCovered(r ? r.groupCovered : true);
+    chainOkRef.current = false;
+    const r = g ? await verifyBooks(g, l).catch(() => ({ ok: false, groupCovered: false })) : null;
+    setChainOk(r ? r.ok : true); setCovered(r ? r.groupCovered : true);
   };
   const loadBooks = async () => {
     const d = await loadAll();

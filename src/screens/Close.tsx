@@ -21,7 +21,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   const reviewed = reviewHead === head;
   const names = (ids: string[]) => ids.map((id) => group.members.find((m) => m.id === id)?.name ?? id).join(', ');
   const reviewText = () => strT('lockIncomplete', { attendance: gaps.unmarked.length, payments: gaps.unpaidPresent.length });
-  useEffect(() => { ctx.speakT(say.totals(x)); }, []);
+  useEffect(() => { ctx.speakT(say.totals(x)); }, [head]);
   // one lock per tap or word, even when a stale result or a double tap arrives
   const lockOnce = useRef(oneShot()).current;
   const [pick, setPick] = useState<string[]>([]);
@@ -31,7 +31,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     if (!lockOnce.take()) return;
     try {
       await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!), unmarked: gaps.unmarked, unpaidPresent: gaps.unpaidPresent, incompleteAcknowledged: incomplete }, alternatives: [], chosenText: '',
-        mode: ctx.mode, corrects: null }, null);
+        mode: ctx.mode, corrects: null }, null, head);
     } catch { lockOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     buzz();
     ctx.go('records');
@@ -41,7 +41,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     // "yes" and "no" among the guesses: the secretary picks, nothing is locked
     if (best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     setPick([]);
-    if (hasCmd(best.text, 'yes')) lock(); else { setReviewHead(null); ctx.speakT(say.totals(x)); }
+    if (hasCmd(best.text, 'yes') && !hasCmd(best.text, 'no') && !best.parsed.doubt.length && !best.parsed.loose.length && !best.parsed.corrections.length && !Object.keys(best.parsed.fields).length) lock(); else { setReviewHead(null); ctx.speakT(say.totals(x)); }
   };
   const rows: [string, LabelKey, number, boolean][] = [
     ['👥', 'presentCount', x.present, false], ['💰', 'savings', x.savings, true], ['📅', 'principal', x.principal, true],
