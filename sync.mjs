@@ -1,5 +1,5 @@
 // Live sync of one group's books between devices. Off until a device turns it on.
-// PUT /api/sync/<groupId> {token, backup} stores the books; GET /api/sync/<groupId>?token=...&have=<head> reads them.
+// PUT /api/sync/<groupId> {token, backup} stores the books; GET /api/sync/<groupId>?have=<head> with Authorization: Bearer <token> reads them.
 // The first PUT for a group sets its token; the server keeps only a SHA-256 of it.
 // A PUT is kept only when its hash chain holds and it extends the stored books; otherwise 409 with the stored copy.
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -119,10 +119,12 @@ export function makeSync(opts = {}) {
   };
   const copy = (rec) => ({ backup: rec.backup, count: rec.backup.log.length, head: headOf(rec.backup.log) });
 
-  const get = async (id, url) => {
+  const get = async (id, url, authorization) => {
     const rec = await load(id);
     if (!rec) throw new HttpError(404, 'no such group');
-    if (!tokenOk(rec, url.searchParams.get('token'))) throw new HttpError(403, 'wrong token');
+    // Keep old installed clients working; new clients never send tokens in query strings.
+    const token = authorization === undefined ? url.searchParams.get('token') : /^Bearer ([A-Za-z0-9_-]+)$/i.exec(authorization)?.[1];
+    if (!tokenOk(rec, token)) throw new HttpError(403, 'wrong token');
     const c = copy(rec);
     return url.searchParams.get('have') === c.head ? { count: c.count, head: c.head } : c;
   };
@@ -158,7 +160,7 @@ export function makeSync(opts = {}) {
       if (!ID.test(id)) throw new HttpError(404, 'not found');
       const xff = String(req.headers['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
       if (limited(xff[xff.length - 1] ?? req.socket.remoteAddress ?? '?')) throw new HttpError(429, 'too many requests');
-      if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x')));
+      if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x'), req.headers.authorization));
       else if (req.method === 'PUT') send(res, 200, await put(id, req));
       else throw new HttpError(405, 'method');
     } catch (e) {

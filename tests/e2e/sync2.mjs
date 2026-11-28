@@ -87,7 +87,7 @@ try {
   const linkBox = phone.locator('.card.sync input.synclink');
   check(await linkBox.waitFor({ timeout: 5000 }).then(() => true, () => false), 'phone: sync turned on and shows a link');
   const link = await linkBox.inputValue();
-  check(/\?join=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(link), `link has a join code (${link.replace(/\.[^.]+$/, '.<token>')})`);
+  check(/#join=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(link), `link has a join code (${link.replace(/\.[^.]+$/, '.<token>')})`);
   await phone.screenshot({ path: join(out, 'sync-1-phone-link.png') });
   await type(phone, 'start meeting');
   await type(phone, 'all present');
@@ -96,7 +96,9 @@ try {
 
   // laptop: open the link and land on the same meeting
   const laptop = await device(1280, 800);
-  await laptop.goto(link + '&lang=en');
+  const invite = new URL(link);
+  invite.searchParams.set('lang', 'en');
+  await laptop.goto(invite.toString());
   await laptop.waitForTimeout(1500);
   check(!(await laptop.url()).includes('join='), 'laptop: join code removed from the address bar');
   const lapText = await laptop.locator('body').innerText();

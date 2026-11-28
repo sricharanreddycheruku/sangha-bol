@@ -21,7 +21,7 @@ function randomId(bytes: number): string {
 
 export const getSync = () => getKV<SyncCfg>(KEY);
 export const joinCode = (c: SyncCfg) => `${c.groupId}.${c.token}`;
-export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}?join=${joinCode(c)}`;
+export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}#join=${joinCode(c)}`;
 
 // status for the chip, plus a short note when this device's last change was set aside
 let status: SyncStatus = 'off';
@@ -117,7 +117,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
       const d = await loadAll();
       if (!d.group) return;
       const local = { group: d.group, log: d.log };
-      const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store' });
+      const r = await fetch(`${url(c)}?have=${headOf(d.log)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` } });
       if (r.status === 404) { setStatus('syncing'); const p = await put(c, local); setStatus(p.ok ? 'synced' : 'offline'); return; }
       if (!r.ok) { setStatus('offline'); return; }
       const j = await r.json();
@@ -148,7 +148,7 @@ export async function joinFromCode(code: string, lang?: Lang): Promise<boolean> 
   if (!c) return false;
   let books: Books;
   try {
-    const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}`, { cache: 'no-store' });
+    const r = await fetch(url(c), { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` } });
     if (!r.ok) return false;
     books = await parseBackup(JSON.stringify((await r.json()).backup));
   } catch { return false; }

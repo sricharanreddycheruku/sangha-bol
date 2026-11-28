@@ -69,6 +69,7 @@ describe('join code', () => {
     const c = { groupId: 'abcDEF123_-x', token: 'tok_0123456789abcdefXY' };
     expect(readCode(`${c.groupId}.${c.token}`)).toEqual(c);
     expect(readCode(`https://x.example/?join=${c.groupId}.${c.token}`)).toEqual(c);
+    expect(readCode(`https://x.example/#join=${c.groupId}.${c.token}`)).toEqual(c);
     expect(readCode('nonsense')).toBeNull();
   });
 });

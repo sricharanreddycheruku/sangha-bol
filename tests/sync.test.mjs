@@ -40,6 +40,11 @@ describe('sync server', () => {
     expect(g.count).toBe(2);
     expect(g.head).toBe(log[1].hash);
     expect(g.backup.log).toEqual(log);
+    const authenticated = await fetch(base + 'group0001', { headers: { Authorization: `Bearer ${TOKEN}` } });
+    expect(authenticated.status).toBe(200);
+    expect((await authenticated.json()).backup.log).toEqual(log);
+    expect((await fetch(base + 'group0001')).status).toBe(403);
+    expect((await fetch(base + 'group0001?token=' + TOKEN, { headers: { Authorization: 'Bearer wrong_token_wrong_token' } })).status).toBe(403);
     // same head: only the count and head come back
     expect((await (await get('group0001', TOKEN, log[1].hash)).json()).backup).toBeUndefined();
     expect((await get('nosuchgroup', TOKEN)).status).toBe(404);

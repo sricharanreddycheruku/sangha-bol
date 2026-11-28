@@ -133,11 +133,14 @@ function Main() {
 
   useEffect(() => {
     (async () => {
-      // ?join=<code> opens the books another device shares; the code leaves the address bar at once
-      const jc = params.get('join');
+      // New invite links use a fragment so the secret never reaches the web server in a URL.
+      // Accept old query links too, and remove both forms before doing any network work.
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const jc = fragment.get('join') ?? params.get('join');
       if (jc) {
         params.delete('join');
-        history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
+        fragment.delete('join');
+        history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : '') + (fragment.toString() ? '#' + fragment.toString() : ''));
         const cur = await loadAll();
         const jl = cur.group?.lang ?? 'te';
         if (!cur.group || cur.group.sample || !cur.log.length || confirm(SYNC_TEXT.joinAsk[jl])) {
