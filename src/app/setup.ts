@@ -34,11 +34,15 @@ export function splitNames(text: string): string[] {
 }
 
 /** "savings 100 interest 1 percent": the savings amount and the monthly rate named in one sentence. */
+export function typedNames(text: string): string[] {
+  return text.split(/[,;\n]+/).map((name) => name.trim()).filter(Boolean);
+}
+
 export function setupFields(text: string): { savings?: number; rate?: number } {
   const r = splitRate(text);
   const p = parseUtterance(r.rest);
   const out: { savings?: number; rate?: number } = {};
-  if (p.fields.savings) out.savings = p.fields.savings;
+  if (p.fields.savings !== undefined) out.savings = p.fields.savings;
   if (r.rate !== null) out.rate = r.rate;
   return out;
 }
@@ -49,5 +53,5 @@ export function rateAnswer(text: string): number | null {
   const r = splitRate(text).rate ?? splitRate('vaddi ' + text).rate;
   if (r !== null) return r;
   const n = parseNumber(text);
-  return n !== null && n > 0 && n <= 5 ? Math.round(n * 100) / 10000 : null;
+  return n !== null && n >= 0 && n <= 5 ? Math.round(n * 100) / 10000 : null;
 }

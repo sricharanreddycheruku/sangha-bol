@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { fmtPct, moneyText, setupOk, splitNames, setupFields } from '../src/app/setup';
+import { fmtPct, moneyText, setupOk, splitNames, setupFields, typedNames, rateAnswer } from '../src/app/setup';
 import { sampleGroup } from '../src/sample';
 
 describe('setup helpers', () => {
+  it('accepts typed names in all three languages without speech parsing', () => {
+    expect(typedNames(' Lakshmi Devi, పద్మ;\n सुनीता, ')).toEqual(['Lakshmi Devi', 'పద్మ', 'सुनीता']);
+    expect(typedNames(' , ; ')).toEqual([]);
+    expect(rateAnswer('0')).toBe(0);
+  });
   it('keeps the rate precision', () => {
     expect(fmtPct(0.015)).toBe('1.5');
     expect(fmtPct(0.01)).toBe('1');

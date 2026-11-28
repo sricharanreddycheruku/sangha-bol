@@ -231,7 +231,7 @@ function Main() {
     else { setMissed(true); speakT(say.retry(takeRef.current)); onFail?.(); }
   };
 
-  const listen: Ctx['listen'] = (onResult, onFail) => {
+  const listen: Ctx['listen'] = (onResult, onFail, language = lang) => {
     const a = auto.current;
     const isAuto = a.next; a.next = false;
     if (!typing.current) viaText.current = false;
@@ -244,7 +244,7 @@ function Main() {
     let done = false;
     const names = group?.members.map((m) => m.name) ?? [];
     // the meeting words help the recogniser as much as the names do
-    setKeyterms([...names, ...MEETING_WORDS[lang], 'savings', 'instalment', 'interest', 'fine'].slice(0, 50));
+    setKeyterms([...names, ...MEETING_WORDS[language], 'savings', 'instalment', 'interest', 'fine'].slice(0, 50));
     aiTried.current = ''; listenGen.current++; setThinking(false);
     const finish = (alts: string[]) => {
       if (done) return;
@@ -273,7 +273,7 @@ function Main() {
         if (hasCmd(text, 'pause')) { speechIn.stop(); setListening(false); setInterim(''); finish([text]); }
       },
     };
-    speechIn.start(lang, l);
+    speechIn.start(language, l);
   };
 
   const AUTO_SCREENS: Screen[] = ['rollcall', 'turn'];

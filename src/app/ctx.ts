@@ -37,7 +37,7 @@ export interface Ctx {
    */
   append(b: Omit<Entry, 'hash' | 'prevHash' | 'seq' | 'id' | 'time'>, next?: Session | null): Promise<Entry>;
   /** onResult also gets the milliseconds from mic start to the final result */
-  listen(onResult: (alts: string[], listenMs: number) => void, onFail?: () => void): void;
+  listen(onResult: (alts: string[], listenMs: number) => void, onFail?: () => void, language?: Lang): void;
   listening: boolean; talkRef: React.MutableRefObject<(() => void) | null>;
   speakT(x: Texts, onStart?: () => void): void; session: Session | null; setSession(s: Session | null): void;
   interim: string;
