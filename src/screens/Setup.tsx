@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { Group, Lang } from '../ledger';
 import { chooseAlternative, hasCmd, parseNumber } from '../parser';
 import { speak } from '../speech';
-import { t, inr, quoted } from '../i18n';
+import { t, quoted } from '../i18n';
 import { sampleGroup } from '../sample';
 import type { Ctx } from '../app/ctx';
 import { fmtPct, setupOk, moneyText, splitNames, setupFields, rateAnswer, typedNames } from '../app/setup';
@@ -14,7 +14,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
   const [name, setName] = useState('');
   const [members, setMembers] = useState<Group['members']>([]);
   const [typed, setTyped] = useState('');
-  const [nextId, setNextId] = useState(1);
+  const nextId = useRef(1);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const labels = {
@@ -36,8 +36,8 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
 
   const addMembers = (names: string[]) => {
     if (!names.length) return;
-    setMembers((m) => [...m, ...names.map((n, i) => ({ id: 'm' + (nextId + i), name: n, code: 'M' + String(nextId + i).padStart(2, '0'), openingSavings: 0, openingLoan: 0, instalment: 0 }))]);
-    setNextId((n) => n + names.length);
+    const first = nextId.current; nextId.current += names.length;
+    setMembers((m) => [...m, ...names.map((n, i) => ({ id: 'm' + (first + i), name: n, code: 'M' + String(first + i).padStart(2, '0'), openingSavings: 0, openingLoan: 0, instalment: 0 }))]);
     setConfirm(false);
     setHeard([]);
   };
@@ -47,12 +47,13 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
     const f = setupFields(best);
     // one sentence can set both: "savings 100 interest 1 percent"
     if (f.savings !== undefined || f.rate !== undefined) {
+      setConfirm(false);
       if (f.savings !== undefined) setSavings(f.savings);
       if (f.rate !== undefined) setRate(f.rate);
       setTarget('name'); return;
     }
-    if (tg === 'savings') { const n = parseNumber(best); if (n !== null) setSavings(n); setTarget('name'); return; }
-    if (tg === 'rate') { const r = rateAnswer(best); if (r !== null) setRate(r); setTarget('name'); return; }
+    if (tg === 'savings') { const n = parseNumber(best); if (n !== null) { setSavings(n); setConfirm(false); } setTarget('name'); return; }
+    if (tg === 'rate') { const r = rateAnswer(best); if (r !== null) { setRate(r); setConfirm(false); } setTarget('name'); return; }
     if (hasCmd(alts[0] ?? '', 'yes') && heard.length) { addMembers(heard); return; }
     const a = alts[0] ?? '';
     const names = splitNames(a);
@@ -61,7 +62,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
   };
   const talk = (tg: typeof target) => { setTarget(tg); p.listen((a) => onResult(tg, a), undefined, lang); };
   const upd = (i: number, k: 'openingSavings' | 'openingLoan' | 'instalment', v: string) =>
-    setMembers((m) => m.map((x, j) => (j === i ? { ...x, [k]: moneyText(v) } : x)));
+    { setConfirm(false); setMembers((m) => m.map((x, j) => (j === i ? { ...x, [k]: moneyText(v) } : x))); };
 
   const ready = !!name.trim() && members.length > 0;
   return (
@@ -109,10 +110,10 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
       <Dock ctx={{ ...p.dock, lang }} two onTalk={() => talk('name')} hint={ready ? undefined : str('setupNeed', lang)}>
         <button className="primary yes" disabled={!ready || busy} onClick={() => {
           const g: Group = { name: name.trim(), lang, savingsAmount: savings, rate, absenceFine: 0, members };
-          if (!setupOk(g)) { setBad(true); return; }
+          if (!setupOk(g) || rate >= 1 || !Number.isSafeInteger(savings)) { setBad(true); return; }
           setBad(false);
           if (p.replacing && !confirm) { setConfirm(true); return; }
-          p.onDone(g);
+          void finish(g);
         }}>{busy ? labels.saving : confirm ? str('replaceYes', lang) : '✓ ' + t('done', lang)}</button>
       </Dock>
     </section>

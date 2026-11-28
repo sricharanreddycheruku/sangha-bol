@@ -37,7 +37,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   const onResult = (alts: string[]) => {
     const a = alts.join(' ');
     setMiss('');
-    if (hasCmd(a, 'start')) onStart();
+    if (hasCmd(a, 'start')) { if (meeting) resume(); else if (chainOk) onStart(); }
     else if (hasCmd(a, 'balance') || hasCmd(a, 'passbook')) {
       // "naa balance entha" alone asks who; a name opens that member
       const r = matchName(a, group.members.map((m) => m.name));
@@ -60,7 +60,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
     <section className="screen two home">
       <div className="pane">
         <div className="row langsw">{(['te', 'hi', 'en'] as Lang[]).map((x) => <button key={x} className={'pill' + (x === lang ? ' on' : '')}
-          onClick={() => onLang(x)}>{{ te: 'తెలుగు', hi: 'हिंदी', en: 'English' }[x]}</button>)}
+          aria-pressed={x === lang} onClick={() => onLang(x)}>{{ te: 'తెలుగు', hi: 'हिंदी', en: 'English' }[x]}</button>)}
           <button className="pill help" aria-expanded={tips} aria-label={str('help', lang)} onClick={() => setTips(!tips)}>?</button></div>
         <h1 className="gname">{group.name}</h1>
         <div className={'chain ' + (chainOk ? 'ok' : 'bad')}>{chainOk ? '🔒 ' + (!covered && ctx.log.some((e) => e.type === 'start') ? str('booksOpenNot', lang) : t('chainOk', lang)) : '⚠ ' + t('banTampered', lang)}
@@ -76,7 +76,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
             <button className="mini" onClick={() => setTips(false)}>{str('gotIt', lang)}</button>
           </div>
         )}
-        <button className="primary huge" data-start onClick={meeting ? resume : onStart}>▶ {t(meeting ? 'resume' : 'start', lang)}</button>
+        <button className="primary huge" data-start disabled={!chainOk && !meeting} onClick={meeting ? resume : onStart}>▶ {t(meeting ? 'resume' : 'start', lang)}</button>
         {onPlay && group.sample && !meeting && <button className="mini sample" onClick={onPlay}>▶ {str('demoPlay', lang)}</button>}
         {miss && <div className="note warn" role="alert">⚠ {miss}</div>}
         {which.length > 0 && (

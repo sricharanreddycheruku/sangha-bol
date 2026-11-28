@@ -96,6 +96,7 @@ function Main() {
   const [thinking, setThinking] = useState(false);
   const typing = useRef(false);
   const queue = useRef(Promise.resolve<unknown>(null));
+  const starting = useRef(false);
   const wake = useRef<any>(null);
   // set while the sample meeting is on screen: speech output stays silent
   const demoRef = useRef<{ stopped: boolean } | null>(null);
@@ -430,7 +431,7 @@ function Main() {
 
   if (!group || screen === 'setup') {
     return <Shell onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode} simText={simText} setSimText={setSimText} runSim={runSim} offline={!online} screen="setup">
-      <Setup lang={lang} dock={{ listening, talkRef, interim, mode, stopMic, runSim }} listen={(r, f) => listen(r, f)}
+      <Setup lang={lang} dock={{ listening, talkRef, interim, mode, stopMic, runSim }} listen={listen}
         canCancel={!!group} onCancel={() => setScreen('home')} replacing={!!group && !group.sample && log.length > 0}
         onDone={async (g) => {
           try { await replaceAll(g, [], false, true); } catch { addBanner('saveFail'); return; }
@@ -489,12 +490,19 @@ function Main() {
         onSettings={async (s) => { setSettings(s); await putKV('settings', s); setExtraSynonyms(parseSynonymLines(s.synonyms)); }}
         onLang={async (l) => { setUiLang(null); const g = { ...group, lang: l }; setGroup(g); await putKV('group', g); }}
         onStart={async () => {
-          const id = crypto.randomUUID();
+          if (starting.current || !chainOk) return;
+          starting.current = true;
+          try {
+            await queue.current;
+            const existing = safeReplay(group, logRef.current).meetings.find((m) => !m.locked);
+            if (existing) { go(session?.step === 'turns' ? 'turn' : session?.step === 'loans' ? 'loan' : session?.step === 'close' ? 'close' : 'rollcall'); return; }
+            const id = crypto.randomUUID();
           try {
             await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null },
               { meetingId: id, step: 'rollcall', index: 0 });
           } catch { return; } // the failure note is already on screen
-          go('rollcall');
+            go('rollcall');
+          } finally { starting.current = false; }
         }} />}
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       {screen === 'turn' && meeting && <Turn ctx={ctx} />}

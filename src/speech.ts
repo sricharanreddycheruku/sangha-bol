@@ -89,21 +89,24 @@ class SpeechIn {
     this.stop();
     window.speechSynthesis?.cancel();
     this.l = l;
-    if (this.forcedError) { const e = this.forcedError; queueMicrotask(() => this.fail(e)); return; }
+    if (this.forcedError) { const e = this.forcedError; queueMicrotask(() => { if (this.l === l) this.fail(e); }); return; }
     if (simulated) return;
-    if (micPath() === 'sarvam') { this.record(lang, l); return; }
+    if (micPath() === 'sarvam') {
+      try { this.record(lang, l); } catch { this.stop(); this.startBrowser(lang, l); }
+      return;
+    }
     this.startBrowser(lang, l);
   }
 
   /** Records with the mic, ends after a pause, and sends the audio to Sarvam in the app's language. */
   private record(lang: Lang, l: Listener) {
     let stream: MediaStream | null = null, ctx: AudioContext | null = null, mr: MediaRecorder | null = null;
-    let tick = 0;
+    let tick = 0, permissionTimer = 0;
     let sending = false;
     let level: TakeLevel = 'ok';
     const tell = (l2: Listener) => { if (level !== 'ok') l2.onQuiet?.(level); };
     const release = () => {
-      clearInterval(tick);
+      clearInterval(tick); clearTimeout(permissionTimer);
       try { if (mr && mr.state !== 'inactive') mr.stop(); } catch { /* already stopped */ }
       stream?.getTracks().forEach((t) => t.stop());
       ctx?.close().catch(() => {});
@@ -115,12 +118,15 @@ class SpeechIn {
     // made inside the tap, so the browser lets it run; it measures the level for the pause check
     ctx = new AudioContext();
     ctx.resume().catch(() => {});
+    permissionTimer = window.setTimeout(() => { if (this.rec === token) this.fail('not-allowed'); }, 20000);
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then((s) => {
       if (this.rec !== token) { s.getTracks().forEach((t) => t.stop()); return; }
+      clearTimeout(permissionTimer);
       stream = s;
       const type = REC_TYPES.find((t) => MediaRecorder.isTypeSupported?.(t));
       mr = type ? new MediaRecorder(s, { mimeType: type }) : new MediaRecorder(s);
       const chunks: Blob[] = [];
+      mr.onerror = () => { if (this.rec === token) this.fail('other'); };
       mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       mr.onstop = () => {
         if (this.rec !== token || !sending) return;
@@ -146,7 +152,7 @@ class SpeechIn {
       const buf = new Float32Array(an.fftSize);
       const started = Date.now();
       let floor = 0, n = 0, heard = false, loudAt = 0, peak = 0;
-      const finish = () => { level = quietTake(floor, peak); sending = true; this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { /* stopped */ } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
+      const finish = () => { level = quietTake(floor, peak); sending = true; this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { this.fail('other'); return; } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
       mr.start(250);
       tick = window.setInterval(() => {
         an.getFloatTimeDomainData(buf);
@@ -169,11 +175,11 @@ class SpeechIn {
         }
         else if (now - started > REC_MAX_MS) finish();
       }, 100);
-    }, (e) => {
+    }).catch((e) => {
       if (this.rec !== token) return;
       if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { this.fail('not-allowed'); return; }
       // no usable mic recorder here: the browser recogniser takes over, as before
-      this.rec = null;
+      this.stop();
       this.startBrowser(lang, l);
     });
   }
@@ -181,8 +187,9 @@ class SpeechIn {
   private startBrowser(lang: Lang, l: Listener) {
     this.l = l;
     const C = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
-    if (!C) { queueMicrotask(() => this.fail('unsupported')); return; }
-    const r = new C();
+    if (!C) { queueMicrotask(() => { if (this.l === l) this.fail('unsupported'); }); return; }
+    let r: any;
+    try { r = new C(); } catch { this.fail('other'); return; }
     r.lang = LOCALE[lang];
     r.maxAlternatives = 5;
     r.interimResults = true;
@@ -229,14 +236,14 @@ class SpeechIn {
   /** Feed typed text as if heard; "a | b" gives two alternatives. */
   simulate(text: string) {
     const l = this.l;
-    this.cleanup();
+    this.stop();
     if (!l) return false;
     l.onResult(text.split('|').map((s) => s.trim()).filter(Boolean));
     l.onEnd();
     return true;
   }
 
-  stop() { try { this.rec?.abort(); } catch { /* already stopped */ } this.cleanup(); }
+  stop() { const rec = this.rec; this.cleanup(); try { rec?.abort(); } catch { /* already stopped */ } }
   private clear(i: number) { if (this.timers[i]) clearTimeout(this.timers[i]); }
   private cleanup() { this.timers.forEach((t) => clearTimeout(t)); this.timers = []; this.rec = null; this.l = null; }
   private fail(e: SpeechError) { const l = this.l; this.stop(); l?.onError(e); l?.onEnd(); }
