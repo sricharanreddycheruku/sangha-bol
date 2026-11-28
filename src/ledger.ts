@@ -198,6 +198,14 @@ export function totalsOf(M: Pick<MeetingView, 'attendance' | 'turns' | 'loans'>)
   return t;
 }
 
+/** Incomplete recording is different from an explicitly recorded zero payment. */
+export function meetingGaps(g: Group, M: Pick<MeetingView, 'attendance' | 'turns'>) {
+  return {
+    unmarked: g.members.filter((m) => !M.attendance[m.id]).map((m) => m.id),
+    unpaidPresent: g.members.filter((m) => M.attendance[m.id] === 'present' && !M.turns[m.id]).map((m) => m.id),
+  };
+}
+
 /** Absent members with no payment this meeting. */
 export function absentUnpaid(M: MeetingView): string[] {
   return Object.entries(M.attendance).filter(([id, s]) => s === 'absent' && !M.turns[id]).map(([id]) => id);
@@ -215,12 +223,16 @@ export function toCSV(g: Group, M: MeetingView, chainOk: boolean): string {
   const head = ['group', 'date', 'member', 'member code', 'attendance', 'savings', 'principal', 'interest', 'fine', 'new loan', 'purpose', 'flags'];
   const rows = [head.join(',')];
   const unpaid = new Set(absentUnpaid(M));
+  const gaps = meetingGaps(g, M);
+  const unmarked = new Set(gaps.unmarked), missing = new Set(gaps.unpaidPresent);
   for (const m of g.members) {
     const t = M.turns[m.id];
     const v = (t?.values ?? {}) as Partial<TurnValues> & { flags?: string[] };
     const given = M.loans.filter((l) => l.member === m.id && l.values.decision === 'given');
     const flags = [...(v.flags ?? [])];
     if (unpaid.has(m.id)) flags.push('absent_unpaid');
+    if (unmarked.has(m.id)) flags.push('attendance_unmarked');
+    if (missing.has(m.id)) flags.push('payment_unrecorded');
     if (!chainOk) flags.push('records_changed');
     rows.push([g.name, M.date, m.name, m.code, M.attendance[m.id] ?? '', v.savings ?? 0, v.principal ?? 0, v.interest ?? 0, v.fine ?? 0,
       given.reduce((n, l) => n + Number(l.values.amount), 0), given.map((l) => l.values.purpose).filter(Boolean).join('; '), flags.join(' ')].map(csvCell).join(','));

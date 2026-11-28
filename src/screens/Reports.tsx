@@ -18,8 +18,9 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const { group, log, lang } = ctx;
   const health = useMemo(() => groupHealth(group, log), [group, log]);
   const book = useMemo(() => loanBook(group, log), [group, log]);
-  const [chainOk, setChainOk] = useState(true);
-  useEffect(() => { verifyBooks(group, log).then((r) => setChainOk(r.ok)); }, [group, log]);
+  const [checked, setChecked] = useState<{ group: typeof group; log: typeof log; ok: boolean } | null>(null);
+  const chainOk = checked?.group === group && checked.log === log && checked.ok;
+  useEffect(() => { let active = true; verifyBooks(group, log).then((r) => { if (active) setChecked({ group, log, ok: r.ok }); }).catch(() => { if (active) setChecked({ group, log, ok: false }); }); return () => { active = false; }; }, [group, log]);
 
   const [sel, setSel] = useState(meetings.filter((m) => m.locked).at(-1)?.id ?? meetings.at(-1)?.id ?? null);
   const [mlang, setMlang] = useState<Lang>(lang);

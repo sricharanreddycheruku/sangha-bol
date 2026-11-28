@@ -24,6 +24,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Sync invitations are hidden by default and explicitly described as read/write credentials. Disconnecting a device checks the currently stored connection, not a stale tab. Recovery copies can be downloaded or individually deleted after explicit confirmation; no automatic deletion or server-side revocation is implied. Resetting the sample group also preserves the previous books.
 
+- Meeting closure now distinguishes unmarked attendance, missing payments, explicit zero payments and absences. Incomplete books require an additional voice/tap acknowledgment tied to the current ledger head; the secretary can jump back to review the missing members. Minutes and CSV identify gaps, and bank cash is described as a planned deposit/withdrawal rather than a bank transfer the app has not verified.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:

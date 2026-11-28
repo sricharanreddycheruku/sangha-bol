@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { absentUnpaid, cashView } from '../ledger';
+import { absentUnpaid, cashView, meetingGaps } from '../ledger';
 import { chooseAlternative, hasCmd } from '../parser';
 import { t, say, inr, quoted, type LabelKey } from '../i18n';
 import type { Ctx } from '../app/ctx';
@@ -14,14 +14,23 @@ import { minutes, shortMinutes, waLink, openWa } from '../reports/minutes';
 export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
   const { meeting, lang, group } = ctx;
   const x = meeting!.totals;
+  const gaps = meetingGaps(group, meeting!);
+  const incomplete = gaps.unmarked.length + gaps.unpaidPresent.length > 0;
+  const head = ctx.log.at(-1)?.hash ?? '';
+  const [reviewHead, setReviewHead] = useState<string | null>(null);
+  const reviewed = reviewHead === head;
+  const names = (ids: string[]) => ids.map((id) => group.members.find((m) => m.id === id)?.name ?? id).join(', ');
+  const reviewText = () => strT('lockIncomplete', { attendance: gaps.unmarked.length, payments: gaps.unpaidPresent.length });
   useEffect(() => { ctx.speakT(say.totals(x)); }, []);
   // one lock per tap or word, even when a stale result or a double tap arrives
   const lockOnce = useRef(oneShot()).current;
   const [pick, setPick] = useState<string[]>([]);
   const lock = async () => {
+    if (!chainOk) return;
+    if (incomplete && !reviewed) { setReviewHead(head); ctx.speakT(reviewText()); return; }
     if (!lockOnce.take()) return;
     try {
-      await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!) }, alternatives: [], chosenText: '',
+      await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!), unmarked: gaps.unmarked, unpaidPresent: gaps.unpaidPresent, incompleteAcknowledged: incomplete }, alternatives: [], chosenText: '',
         mode: ctx.mode, corrects: null }, null);
     } catch { lockOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     buzz();
@@ -32,7 +41,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     // "yes" and "no" among the guesses: the secretary picks, nothing is locked
     if (best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     setPick([]);
-    if (hasCmd(best.text, 'yes')) lock(); else ctx.speakT(say.totals(x));
+    if (hasCmd(best.text, 'yes')) lock(); else { setReviewHead(null); ctx.speakT(say.totals(x)); }
   };
   const rows: [string, LabelKey, number, boolean][] = [
     ['👥', 'presentCount', x.present, false], ['💰', 'savings', x.savings, true], ['📅', 'principal', x.principal, true],
@@ -48,6 +57,16 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         <div className={'cashbox' + (cv.withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cv.withdraw ? 'withdraw' : 'cash', lang)}</div><div className="num xl">₹{inr(cv.amount)}</div>
           <div className="cbhint">{str('lockHint', lang)}</div></div>
         <div className="totals">{rows.map(([i, k, v, money]) => <div key={k} className="trow"><span>{i} {t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
+        {incomplete && <div className="note warn" role="alert">
+          <b>{str('lockReview', lang)}</b>
+          {gaps.unmarked.length > 0 && <div>{str('missingAttendance', lang)}: {names(gaps.unmarked)}
+            <button className="mini" onClick={() => { ctx.setSession({ meetingId: meeting!.id, step: 'rollcall', index: group.members.findIndex((m) => m.id === gaps.unmarked[0]) }); ctx.go('rollcall'); }}>{str('reviewAttendance', lang)}</button>
+          </div>}
+          {gaps.unpaidPresent.length > 0 && <div>{str('missingPayments', lang)}: {names(gaps.unpaidPresent)}
+            <button className="mini" onClick={() => { ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: group.members.filter((m) => meeting!.attendance[m.id] === 'present').findIndex((m) => m.id === gaps.unpaidPresent[0]) }); ctx.go('turn'); }}>{str('reviewPayments', lang)}</button>
+          </div>}
+          {reviewed && <p>{reviewText()[lang]}</p>}
+        </div>}
         {unpaid.length > 0 && <div className="flags">⚠ {t('absent', lang)}: {unpaid.join(', ')}</div>}
         <div className="readback">🔊 {say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
         <button className="secondary" onClick={() => openWa(waLink([minutes(group, meeting!, lang, chainOk), shortMinutes(group, meeting!, lang, chainOk)]))}>💬 {str('whatsapp', lang)}</button>
@@ -67,7 +86,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         <TrialCard ctx={ctx} meetingId={meeting!.id} />
       </aside>
       <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('yes', lang)}>
-        <button className="yes primary" onClick={lock}>🔒 {t('lock', lang)}</button>
+        <button className="yes primary" disabled={!chainOk} onClick={lock}>🔒 {incomplete ? str(reviewed ? 'lockAnyway' : 'lockReview', lang) : t('lock', lang)}</button>
       </Dock>
     </section>
   );

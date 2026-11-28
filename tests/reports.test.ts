@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import { seal } from '../src/chain';
-import { expectedFor, replay, type Entry, type Group } from '../src/ledger';
+import { expectedFor, meetingGaps, toCSV, replay, type Entry, type Group } from '../src/ledger';
 import { sampleGroup } from '../src/sample';
 import { loadAll } from '../src/store';
 import { loanBook } from '../src/reports/loans';
@@ -104,7 +104,7 @@ describe('minutes', () => {
     const en = minutes(g, M1, 'en');
     expect(en).toContain('Present 12 of 12');
     expect(en).toContain('Saraswathi: ₹1,000, 10 months, 1% interest a month (goats)');
-    expect(en).toContain('Cash deposited in bank');
+    expect(en).toContain('Cash to deposit in bank');
     expect(en).toContain('Records intact');
     expect(minutes(g, M1, 'te')).toContain('10 నెలలు, నెలకు 1% వడ్డీ');
     expect(minutes(g, M1, 'hi')).toContain('10 महीने, 1% प्रति माह ब्याज');
@@ -114,7 +114,7 @@ describe('minutes', () => {
   it('says withdrawn when the loans are bigger than the money coming in', async () => {
     const log: Entry[] = [];
     await addMeeting(log, 'M1', '2026-10-14', { loans: [['Anjamma', 90000, 10]] });
-    expect(minutes(g, replay(g, log).meetings[0], 'en')).toContain('Cash withdrawn from bank');
+    expect(minutes(g, replay(g, log).meetings[0], 'en')).toContain('Cash to withdraw from bank');
   });
 });
 
@@ -197,5 +197,27 @@ describe('restore from backup', () => {
     for (const text of ['not json', '{}', '[]', JSON.stringify({ group: g }), JSON.stringify({ group: { ...g, rate: 'x' }, log: [] }), JSON.stringify({ group: g, log: [{ id: 1 }] })]) {
       await expect(parseBackup(text)).rejects.toMatchObject({ kind: 'file' });
     }
+  });
+});
+
+
+describe('meeting completeness and export wording', () => {
+  it('distinguishes absent, unmarked, missing and explicit zero payments', async () => {
+    const log: Entry[] = [];
+    await addMeeting(log, 'M1', '2026-11-14', { absent: ['Padma'], close: false });
+    const M = replay(g, log).meetings[0];
+    delete M.attendance[id('Lakshmi')];
+    delete M.turns[id('Lakshmi')];
+    delete M.turns[id('Saraswathi')];
+    M.turns[id('Ramanamma')].values = { savings: 0, principal: 0, interest: 0, fine: 0 };
+    expect(meetingGaps(g, M)).toEqual({ unmarked: [id('Lakshmi')], unpaidPresent: [id('Saraswathi')] });
+    const report = minutes(g, M, 'en');
+    expect(report).toContain('Attendance not marked: Lakshmi');
+    expect(report).toContain('Payment not recorded: Saraswathi');
+    expect(report).not.toMatch(/Cash deposited|Cash withdrawn/);
+    const csv = toCSV(g, M, true);
+    expect(csv.split('\n').find((line) => line.includes(',Lakshmi,'))).toContain('attendance_unmarked');
+    expect(csv.split('\n').find((line) => line.includes(',Saraswathi,'))).toContain('payment_unrecorded');
+    expect(csv.split('\n').find((line) => line.includes(',Ramanamma,'))).not.toContain('payment_unrecorded');
   });
 });
