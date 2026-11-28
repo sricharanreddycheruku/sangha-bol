@@ -1,5 +1,6 @@
 // Live sync of one group's books with other devices through the app's own server (sync.mjs).
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
+import { appendCandidate, isHash, makeDelta, prefixHead } from '../sync-delta.mjs';
 import { GENESIS, groupDigest, verifyBooks } from './chain';
 import { type Entry, type Lang } from './ledger';
 import { plan, bookVerifier, type Books } from './sync-plan';
@@ -35,6 +36,22 @@ export function onSyncStatus(f: () => void): () => void { subs.add(f); return ()
 
 async function put(c: SyncCfg, b: Books, signal?: AbortSignal): Promise<Response> {
   return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000), body: JSON.stringify({ token: c.token, backup: { group: b.group, log: b.log } }) });
+}
+
+async function pushDelta(c: SyncCfg, b: Books, baseCount: number, baseHead: string, setup: string, signal: AbortSignal): Promise<Response> {
+  const delta = makeDelta(b.log, baseCount, baseHead);
+  if (!delta) throw new Error('Cannot append to a different prefix');
+  const r = await fetch(url(c), { method: 'PATCH', cache: 'no-store', headers: {
+    Authorization: 'Bearer ' + c.token, 'Content-Type': 'application/json'
+  }, signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]), body: JSON.stringify({ ...delta, setup }) });
+  return r.status === 405 ? put(c, b, signal) : r;
+}
+
+async function acknowledged(r: Response, b: Books): Promise<boolean> {
+  try {
+    const j = await r.json();
+    return j.count === b.log.length && j.head === headOf(b.log);
+  } catch { return false; }
 }
 
 /** Turns sync on for this phone's books. Resolves false when the server could not take them. */
@@ -114,7 +131,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
     return applied;
   };
 
-  const settle = async (c: SyncCfg, local: Books, server: Books) => {
+  const settle = async (c: SyncCfg, local: Books, server: Books, deltaSupported = false) => {
     const p = await plan(local, server);
     if (!(await active(c))) return;
     if (p.act === 'adopt') {
@@ -125,10 +142,13 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
     }
     if (p.act === 'same') { succeed(); return; }
     const send = p.books ?? local;
-    const r = await put(c, send, lifetime.signal);
+    const r = deltaSupported && makeDelta(send.log, server.log.length, headOf(server.log))
+      ? await pushDelta(c, send, server.log.length, headOf(server.log), await groupDigest(server.group), lifetime.signal)
+      : await put(c, send, lifetime.signal);
     if (!(await active(c))) return;
     if (r.status === 409) return; // the other device pushed first; the next round merges again
     if (!r.ok) { fail(httpStatus(r.status)); return; }
+    if (!(await acknowledged(r, send))) { fail('blocked'); return; }
     if (p.books && !(await adopt(c, local, p.books))) return;
     if (await active(c)) succeed();
   };
@@ -152,7 +172,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
       if (!(await active(c))) return;
       // A corrupt entry can retain its old head. Ask for the full remote books
       // rather than accepting a head-only acknowledgment for unverified data.
-      const query = localOK ? `?have=${headOf(d.log)}&setup=${setup}` : '';
+      const query = localOK ? `?have=${headOf(d.log)}&setup=${setup}&delta=1&count=${d.log.length}` : '';
       const r = await fetch(url(c) + query, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.any([AbortSignal.timeout(12000), lifetime.signal]) });
       if (!(await active(c))) return;
       if (r.status === 404) {
@@ -163,13 +183,37 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
         return;
       }
       if (!r.ok) { fail(httpStatus(r.status)); return; }
-      const j = await r.json();
+      let j = await r.json();
       if (!(await active(c))) return;
-      if (localOK && j.head === headOf(d.log) && !j.backup && (j.setup === undefined || j.setup === setup)) { succeed(); return; }
+      const deltaSupported = j.protocol === 1;
+      if (localOK && j.count === d.log.length && j.head === headOf(d.log) && !j.backup && !j.delta && !j.probe && (j.setup === undefined || j.setup === setup)) { succeed(); return; }
       setStatus('syncing');
+      if (localOK && deltaSupported && j.probe === true && j.setup === setup && isHash(j.head) &&
+          j.count < d.log.length && prefixHead(d.log, j.count) === j.head) {
+        const pushed = await pushDelta(c, local, j.count, j.head, setup!, lifetime.signal);
+        if (!(await active(c))) return;
+        if (pushed.status === 409) return;
+        if (!pushed.ok) { fail(httpStatus(pushed.status)); return; }
+        if (!(await acknowledged(pushed, local))) { fail('blocked'); return; }
+        if (await active(c)) succeed();
+        return;
+      }
+      // A divergent chain needs the complete remote history for the conflict planner.
+      if (deltaSupported && j.probe === true) {
+        const full = await fetch(url(c), { cache: 'no-store', headers: { Authorization: 'Bearer ' + c.token },
+          signal: AbortSignal.any([AbortSignal.timeout(12000), lifetime.signal]) });
+        if (!(await active(c))) return;
+        if (!full.ok) { fail(httpStatus(full.status)); return; }
+        j = await full.json();
+      }
       let remote: Books;
       try {
-        remote = await parseBackup(JSON.stringify(j.backup));
+        if (j.delta !== undefined) {
+          if (!localOK || !deltaSupported || j.setup !== setup || j.backup) throw new Error('Unexpected delta');
+          const log = appendCandidate(d.log, j.delta);
+          if (!log) throw new Error('Invalid delta prefix');
+          remote = await parseBackup(JSON.stringify({ group: local.group, log }));
+        } else remote = await parseBackup(JSON.stringify(j.backup));
         if (headOf(remote.log) !== j.head || remote.log.length !== j.count) throw new Error('Inconsistent sync response');
       } catch { if (await active(c)) fail('blocked'); return; }
       if (!(await active(c))) return;
@@ -177,7 +221,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
         if (await adopt(c, local, { ...remote, group: { ...remote.group, lang: local.group.lang } }, true) && await active(c)) succeed(true);
         return;
       }
-      await settle(c, local, remote);
+      await settle(c, local, remote, deltaSupported);
     } catch {
       if (cfg && await active(cfg).catch(() => false)) fail('offline');
     } finally { busy = false; }

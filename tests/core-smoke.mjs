@@ -205,3 +205,42 @@ test('invite rotation revokes old credentials, is retryable and leaves the books
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('delta protocol transfers suffixes, protects prefixes and remains compatible with old clients', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'sangha-delta-'));
+  const handle = makeSync({ dir });
+  const server = createServer((req, res) => handle(req, res, new URL(req.url, 'http://localhost').pathname));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/sync/delta123';
+  const digest = sha(canonical(setup));
+  const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const get = (q = '') => fetch(url + q, { headers });
+  const query = log => '?delta=1&count=' + log.length + '&have=' + (log.at(-1)?.hash ?? genesis) + '&setup=' + digest;
+  const patch = (base, entries, h = headers) => fetch(url, { method: 'PATCH', headers: h,
+    body: JSON.stringify({ baseCount: base.length, baseHead: base.at(-1)?.hash ?? genesis, setup: digest, entries }) });
+  try {
+    assert.equal((await fetch(url, { method: 'PUT', body: JSON.stringify({ token, backup: { group, log: turn } }) })).status, 200);
+    const suffix = await (await get(query(start))).json();
+    assert.equal(suffix.protocol, 1);
+    assert.equal(suffix.backup, undefined);
+    assert.deepEqual(suffix.delta, { baseCount: 1, baseHead: start[0].hash, entries: turn.slice(1) });
+    assert.equal((await (await get(query(fixed))).json()).probe, true);
+    assert.equal((await (await get(query(turn))).json()).delta, undefined);
+    assert.deepEqual((await (await get()).json()).backup.log, turn);
+    assert.equal((await patch(turn, fixed.slice(2), {})).status, 403);
+    assert.equal((await patch(turn, duplicate.slice(2))).status, 422);
+    assert.equal((await patch(turn, [{ ...fixed[2], values: { ...values, savings: 999 } }])).status, 422);
+    const writes = await Promise.all([patch(turn, fixed.slice(2)), patch(turn, fixed.slice(2))]);
+    assert.deepEqual(writes.map(r => r.status).sort(), [200, 409]);
+    assert.equal((await patch(fixed, closed.slice(3))).status, 200);
+    assert.equal((await patch(turn, fixed.slice(2))).status, 409);
+    assert.equal((await patch(closed, late.slice(4))).status, 422);
+    assert.deepEqual((await (await get()).json()).backup.log, closed);
+    const fromEmpty = await (await get(query([]))).json();
+    assert.deepEqual(fromEmpty.delta.entries, closed);
+    assert.equal((await (await get(query(turn).replace(digest, 'wrong'))).json()).backup.log.length, closed.length);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+  }
+});

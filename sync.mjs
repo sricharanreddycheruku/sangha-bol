@@ -5,6 +5,7 @@
 // A PUT is kept only when its hash chain holds and it extends the stored books; otherwise 409 with the stored copy.
 import { checkFinancialEvents, checkMeetingEvents, isObj, validGroup, validEntryValues } from './meeting-rules.mjs';
 import { clientAddress, sameOriginRequest, requestBudget, positiveLimit } from './http-guard.mjs';
+import { isHash, makeDelta, appendCandidate } from './sync-delta.mjs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -140,6 +141,19 @@ export function makeSync(opts = {}) {
     const c = copy(rec);
     const expected = url.searchParams.get('setup');
     const setup = setupDigest(rec.backup.group);
+    const have = url.searchParams.get('have');
+    if (url.searchParams.get('delta') === '1' && expected === setup) {
+      const raw = url.searchParams.get('count');
+      if (raw !== null && /^(0|[1-9][0-9]*)$/.test(raw) && isHash(have)) {
+        const count = Number(raw);
+        if (Number.isSafeInteger(count)) {
+          const meta = { count: c.count, head: c.head, setup, protocol: 1 };
+          if (have === c.head && count === c.count) return meta;
+          const delta = makeDelta(rec.backup.log, count, have);
+          return delta ? { ...meta, delta } : { ...meta, probe: true };
+        }
+      }
+    }
     return url.searchParams.get('have') === c.head && (expected === null || expected === setup)
       ? { count: c.count, head: c.head, setup }
       : { ...c, setup };
@@ -162,6 +176,35 @@ export function makeSync(opts = {}) {
       if (!tokenOk(rec, current)) throw new HttpError(403, 'wrong token');
       await save(id, { ...rec, tokenHash: sha(body.token), updated: new Date(now()).toISOString() });
       return { rotated: true };
+    });
+  };
+
+  const patch = async (id, req) => {
+    const token = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(req.headers.authorization ?? '')?.[1];
+    if (!token || !TOKEN.test(token)) throw new HttpError(403, 'wrong token');
+    let body;
+    try { body = JSON.parse((await readBody(req, maxBytes)).toString('utf8')); }
+    catch (e) { throw e instanceof HttpError ? e : new HttpError(400, 'bad json'); }
+    if (!isObj(body) || !Number.isSafeInteger(body.baseCount) || body.baseCount < 0 ||
+        !isHash(body.baseHead) || !isHash(body.setup) || !Array.isArray(body.entries) || !body.entries.length)
+      throw new HttpError(400, 'bad delta');
+    return locked(id, async () => {
+      const rec = await load(id);
+      if (!rec) throw new HttpError(404, 'no such group');
+      if (!tokenOk(rec, token)) throw new HttpError(403, 'wrong token');
+      const old = rec.backup.log;
+      const setup = setupDigest(rec.backup.group);
+      if (body.baseCount !== old.length || body.baseHead !== headOf(old) || body.setup !== setup)
+        throw new HttpError(409, 'pull first', { count: old.length, head: headOf(old), setup });
+      const log = appendCandidate(old, body);
+      if (!log) throw new HttpError(422, 'invalid delta');
+      const backup = { group: rec.backup.group, log };
+      if (Buffer.byteLength(JSON.stringify({ token, backup })) > maxBytes) throw new HttpError(413, 'too large');
+      let valid = false;
+      try { valid = verifyBackup(backup); } catch { /* malformed delta */ }
+      if (!valid) throw new HttpError(422, 'books do not verify');
+      await save(id, { ...rec, backup, updated: new Date(now()).toISOString() });
+      return { count: log.length, head: headOf(log), setup };
     });
   };
 
@@ -208,12 +251,13 @@ export function makeSync(opts = {}) {
     try {
       if (!ID.test(id)) throw new HttpError(404, 'not found');
       if (!sameOriginRequest(req)) throw new HttpError(403, 'cross-origin request');
-      if (rotating ? req.method !== 'POST' : !['GET', 'PUT'].includes(req.method)) throw new HttpError(405, 'method');
+      if (rotating ? req.method !== 'POST' : !['GET', 'PUT', 'PATCH'].includes(req.method)) throw new HttpError(405, 'method');
       if (inFlight >= maxConcurrent || !take(clientAddress(req, trustProxy))) throw new HttpError(429, 'too many requests');
       inFlight++;
       try {
         if (rotating) send(res, 200, await rotate(id, req));
         else if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x'), req.headers.authorization));
+        else if (req.method === 'PATCH') send(res, 200, await patch(id, req));
         else send(res, 200, await put(id, req));
       } finally { inFlight--; }
     } catch (e) {
