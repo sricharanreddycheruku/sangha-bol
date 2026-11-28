@@ -12,8 +12,15 @@ export type BannerKind = 'network' | 'mic' | 'unsupported' | 'storage' | 'novoic
 export type Texts = Record<Lang, string>;
 
 export const params = new URLSearchParams(location.search);
-export const SIM = params.has('sim') || params.has('screen') || params.has('speechtest') || import.meta.env.DEV;
+export let SIM = params.has('sim') || params.has('screen') || params.has('speechtest') || import.meta.env.DEV;
 setSimulated(SIM);
+
+/** A URL may demonstrate the sample, but must never automate a real or existing ledger. */
+export function restrictDemoQuery() {
+  for (const key of ['say', 'play', 'member', 'error', 'sim', 'dev']) params.delete(key);
+  SIM = false;
+  setSimulated(false);
+}
 
 // demo tools (typed box, sample phrases, timings, tamper): on with ?sim or ?dev, or from Settings, kept on this phone
 const DEV_KEY = 'sb-devtools';

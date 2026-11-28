@@ -18,6 +18,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - All book-verification views now include event semantics. Local writes, language changes and cursor updates guard the actual group and demo context, even when two groups have empty ledgers. Closing a meeting clears its cursor in the same transaction. Loan reports use the ledger's minimum instalment and applied principal rules.
 
+- Automatic URL speech, error injection and demo playback are restricted to unused sample books, never an existing or joined ledger. Startup failures show a recoverable error instead of a blank screen. Replacing a configured group preserves its previous books in recovery storage.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:

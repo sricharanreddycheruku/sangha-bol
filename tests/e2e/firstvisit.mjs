@@ -120,6 +120,16 @@ try {
   const moved = own.locator('.readback', { hasText: /Lakshmi, savings 200, instalment 1,000, interest 70/ });
   check(await moved.first().waitFor({ timeout: 5000 }).then(() => true, () => false), 'another member named at the read-back gets her own dues');
   check(own.errs.length === 0, `no page errors on the typed turn (${own.errs.length})`);
+  const count = (page) => page.evaluate(() => new Promise((done, fail) => {
+    const open = indexedDB.open('sangha-bol');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => { const db = open.result; const q = db.transaction('log').objectStore('log').count(); q.onsuccess = () => { db.close(); done(q.result); }; q.onerror = () => { db.close(); fail(q.error); }; };
+  }));
+  const before = await count(own);
+  await own.goto(base + '?screen=close&say=yes%7C%7Cyes&play&error=network&lang=en');
+  await own.waitForTimeout(1800);
+  check(await count(own) === before, 'URL simulation cannot modify an existing sample ledger');
+  check(await own.locator('.demobar').count() === 0, 'URL playback is disabled for existing books');
 } catch (e) {
   check(false, 'run: ' + e.message);
 } finally {

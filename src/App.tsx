@@ -14,15 +14,15 @@ const MEETING_WORDS: Record<Lang, string[]> = {
   hi: ['बचत', 'किस्त', 'ब्याज', 'जुर्माना', 'कर्ज', 'नहीं', 'हाँ', 'सौ', 'हज़ार', 'bachat', 'kist', 'byaaj'],
   en: ['loan', 'yes', 'no', 'hundred', 'thousand'],
 };
-import { loadAll, putKV, delKV, beginDemo, updateGroupLanguage, saveSession, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
+import { loadAll, putKV, delKV, beginDemo, installBooks, updateGroupLanguage, saveSession, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo, restoreBooks } from './demo';
 import { PLAY_SCRIPT } from './app/play';
-import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
+import { params, SIM, restrictDemoQuery, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
 import { Shell, Empty, HttpsNote } from './app/ui';
 import { backStep, fwdStep } from './app/back';
 import { getKV, localDate } from './app/prefs';
-import { startSync, joinFromCode, disableSync, getSync, type Engine } from './sync';
+import { startSync, joinFromCode, disableSync, type Engine } from './sync';
 import { SyncChip, SYNC_TEXT } from './app/SyncPanel';
 import { str } from './screens/strings';
 import Setup from './screens/Setup';
@@ -55,6 +55,8 @@ export default function App() {
 
 function Main() {
   const [ready, setReady] = useState(false);
+  const [bootFailed, setBootFailed] = useState(false);
+  const urlDemoAllowed = useRef(false);
   const [group, setGroup] = useState<Group | null>(null);
   // member names are words, never misheard numbers, before any sentence of this group is parsed
   useMemo(() => setMemberNames(group?.members.map((m) => m.name) ?? []), [group]);
@@ -144,11 +146,13 @@ function Main() {
       // Accept old query links too, and remove both forms before doing any network work.
       const fragment = new URLSearchParams(location.hash.slice(1));
       const jc = fragment.get('join') ?? params.get('join');
-      await restoreBooks(); // recover real books before asking about an invite
       if (jc) {
         params.delete('join');
         fragment.delete('join');
         history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : '') + (fragment.toString() ? '#' + fragment.toString() : ''));
+      }
+      await restoreBooks(); // recover real books before asking about an invite
+      if (jc) {
         const cur = await loadAll();
         const jl = cur.group?.lang ?? 'te';
         if (!cur.group || (cur.group.sample && !cur.log.length) || confirm(SYNC_TEXT.joinAsk[jl])) {
@@ -158,8 +162,10 @@ function Main() {
       const wanted = params.get('screen') ?? (params.has('speechtest') ? 'speechtest' : null);
       const scr = SCREENS.find((s) => s === wanted) ?? null;
       let d = await loadAll();
-      // a link only opens a screen; sample fixtures are written only when the phone holds no real group
-      if (scr && !['speechtest', 'setup', 'about'].includes(scr) && (!d.group || (d.group.sample && !d.log.length)) && !(await getSync())) { await seedDemo(scr); d = await loadAll(); }
+      urlDemoAllowed.current = !jc && !d.sync && (!d.group || (d.group.sample === true && d.log.length === 0));
+      if (!urlDemoAllowed.current) restrictDemoQuery();
+      // A link can open a screen, but sample fixtures and simulated actions are limited to unused sample books.
+      if (scr && !['speechtest', 'setup', 'about'].includes(scr) && urlDemoAllowed.current) { await seedDemo(scr); d = await loadAll(); }
       // first visit: start with the sample group so the voice flow works at once
       if (!d.group && scr !== 'setup') { await replaceAll(sampleGroup(), []); d = await loadAll(); }
       const fb = (await getKV<Lang>('voiceFb')) ?? null; // before the group, so the no-voice banner is not shown for a saved choice
@@ -184,7 +190,7 @@ function Main() {
       if (err === 'network') speechIn.forcedError = 'network';
       if (err === 'mic') speechIn.forcedError = 'not-allowed';
       setReady(true);
-    })();
+    })().catch(() => setBootFailed(true));
     if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
 
@@ -438,31 +444,39 @@ function Main() {
     catch { addBanner('saveFail'); return; }
     demoRef.current = null; setDemo('off'); setCaption(''); setScreen('home');
   };
-  useEffect(() => { if (ready && params.has('play')) startDemo(); }, [ready]);
+  useEffect(() => { if (ready && urlDemoAllowed.current && params.has('play')) startDemo(); }, [ready]);
 
   useEffect(() => {
     const s = params.get('say');
-    if (!ready || !s) return;
+    if (!ready || !s || !urlDemoAllowed.current || params.has('play')) return;
     const parts = s.split('||');
     let i = 0;
-    const step = () => { if (i < parts.length) { runSim(parts[i++]); setTimeout(step, 400); } };
-    setTimeout(step, 400);
+    let timer: ReturnType<typeof setTimeout>;
+    const step = () => { if (i < parts.length) { runSim(parts[i++]); timer = setTimeout(step, 400); } };
+    timer = setTimeout(step, 400);
+    return () => clearTimeout(timer);
   }, [ready]);
 
   // member= and say= apply to the first screen only; later screens and Next taps must not see them again
   useEffect(() => { if (ready) { params.delete('member'); params.delete('say'); } }, [ready]);
 
-  if (!ready) return <div className="app" />;
+  if (!ready) return <main className="app"><section className="screen"><h1>Sangha Bol</h1>
+    {bootFailed ? <div role="alert" className="note bad"><p>{{ te: 'పుస్తకాలు తెరవలేకపోయాం. మీ డేటాను తొలగించవద్దు.', hi: 'खाते नहीं खुल सके। अपना डेटा न मिटाएँ।', en: 'Could not open your books. Do not clear your data.' }[lang]}</p><button className="secondary" onClick={() => location.reload()}>{{ te: 'మళ్లీ ప్రయత్నించండి', hi: 'फिर कोशिश करें', en: 'Retry' }[lang]}</button></div> : <div role="status">{{ te: 'పుస్తకాలు తెరుస్తున్నాం…', hi: 'खाते खोल रहे हैं…', en: 'Opening your books…' }[lang]}</div>}
+  </section></main>;
 
   if (!group || screen === 'setup') {
     return <Shell onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode} simText={simText} setSimText={setSimText} runSim={runSim} offline={!online} screen="setup">
       <Setup lang={lang} dock={{ listening, talkRef, interim, mode, stopMic, runSim }} listen={listen}
-        canCancel={!!group} onCancel={() => setScreen('home')} replacing={!!group && !group.sample && log.length > 0}
+        canCancel={!!group} onCancel={() => go('home')} replacing={!!group && (!group.sample || log.length > 0)}
         onDone={async (g) => {
           if (demoRef.current) { addBanner('saveFail'); return; }
-          try { await replaceAll(g, [], false, true); } catch { addBanner('saveFail'); return; }
-          await disableSync(); // a new group is not the one the other device shares
-          setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true); setScreen('home');
+          try {
+            const expected = await loadAll();
+            if (expected.log.length !== logRef.current.length || expected.log.at(-1)?.hash !== logRef.current.at(-1)?.hash || JSON.stringify(expected.group ?? null) !== JSON.stringify(group)) throw new Error('Books changed');
+            if (!(await installBooks(g, [], null, expected))) throw new Error('Books changed');
+            await disableSync();
+            setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true); setCovered(false); go('home');
+          } catch { addBanner('saveFail'); await loadBooks().catch(() => {}); }
         }} />
     </Shell>;
   }
