@@ -3,14 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seal } from '../src/chain';
 import type { Entry } from '../src/ledger';
 import { sampleGroup } from '../src/sample';
-import { appendLog, joinBooks, loadAll, loadSyncSnapshot, putKV, replaceAll } from '../src/store';
-import { disableSync, getSync, joinFromCode, syncIssue } from '../src/sync';
+import { appendLog, delKV, joinBooks, loadAll, loadSyncSnapshot, putKV, replaceAll } from '../src/store';
+import { getKV } from '../src/app/prefs';
+import { disableSync, getSync, joinFromCode, syncIssue, syncNote } from '../src/sync';
 const group = sampleGroup(), remoteGroup = { ...group, name: 'Joined group' };
 const cfg = { groupId: 'joining01', token: 'joining_token_123456789', code: '654321' }, invite = `${cfg.groupId}.${cfg.token}`;
 const add = async (log: Entry[], type: Entry['type'], member: string | null, values: Record<string, unknown>) => {
   log.push(await seal(log, { id: crypto.randomUUID(), meetingId: 'remote', time: '2026-11-28', type, member, values, alternatives: [], chosenText: '', mode: 'keypad', corrects: null }));
 };
-const begin = async () => { await disableSync(); await replaceAll(group, [], true); };
+const begin = async () => { await disableSync(); await replaceAll(group, [], true); await delKV('syncReview:' + cfg.groupId); await delKV('syncChecked:' + cfg.groupId); };
 const remoteBooks = async (complete = false, closed = false) => {
   const log: Entry[] = []; await add(log, 'start', null, { date: '2026-11-28' });
   for (const m of complete ? group.members : group.members.slice(0, 1)) {
@@ -91,7 +92,30 @@ describe('joining books atomically', () => {
     await begin(); await putKV('sync', { old: true }); await putKV('session', { meetingId: 'old', step: 'rollcall', index: 0 });
     await putKV('demoBackup', { held: 'old books' }); const before = await loadSyncSnapshot(), remote = await remoteBooks();
     const invalid = [remote.log[0], { ...remote.log[1], seq: 0 }];
-    await expect(joinBooks(remote.group, invalid, cfg, null, before)).rejects.toBeTruthy();
+    await expect(joinBooks(remote.group, invalid, cfg, null, before, { key: 'syncReview:' + cfg.groupId, head: remote.log.at(-1)!.hash })).rejects.toBeTruthy();
     expect(await loadSyncSnapshot()).toEqual(before);
+    expect(await getKV('syncReview:' + cfg.groupId)).toBeUndefined();
+  });
+
+  it('stores a pending merge review during the join without needing another network request', async () => {
+    await begin(); const remote = await remoteBooks(), marker = remote.log.at(-1)!.hash;
+    const fetch = vi.fn(async (url: string) => Response.json(url === '/api/sync/status' ? { sync: true, protocol: 2 } : { backup: remote, review: marker }));
+    vi.stubGlobal('fetch', fetch);
+    expect(await joinFromCode(invite, 'en', cfg.code)).toBe(true);
+    expect(syncNote()).toBe(true); expect(await getKV('syncReview:' + cfg.groupId)).toBe(marker); expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps this device acknowledgement when rejoining the same reviewed merge', async () => {
+    await begin(); const remote = await remoteBooks(), marker = remote.log.at(-1)!.hash; await putKV('syncChecked:' + cfg.groupId, marker);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url === '/api/sync/status' ? { sync: true, protocol: 2 } : { backup: remote, review: marker })));
+    expect(await joinFromCode(invite, 'en', cfg.code)).toBe(true);
+    expect(await getKV('syncReview:' + cfg.groupId)).toBe(marker); expect(syncNote()).toBe(false);
+  });
+
+  it('refuses malformed merge metadata without replacing the local books', async () => {
+    await begin(); const before = await loadSyncSnapshot(), remote = await remoteBooks();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(url === '/api/sync/status' ? { sync: true, protocol: 2 } : { backup: remote, review: { changed: true } })));
+    expect(await joinFromCode(invite, 'en', cfg.code)).toBe(false); expect(await loadSyncSnapshot()).toEqual(before);
+    expect(await getKV('syncReview:' + cfg.groupId)).toBeUndefined();
   });
 });

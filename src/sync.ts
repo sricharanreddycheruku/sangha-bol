@@ -62,10 +62,15 @@ export function onSyncStatus(f: () => void): () => void { subs.add(f); return ()
 
 const reviewKey = (c: SyncCfg) => 'syncReview:' + c.groupId;
 const checkedKey = (c: SyncCfg) => 'syncChecked:' + c.groupId;
+function reviewMarker(remote: unknown): string | undefined {
+  if (remote === undefined || remote === null) return undefined;
+  if (typeof remote !== 'string' || !/^[0-9a-f]{64}$/.test(remote)) throw new Error('bad review marker');
+  return remote;
+}
 async function reviewPending(c: SyncCfg, remote?: unknown): Promise<boolean> {
-  if (remote !== undefined && remote !== null && (typeof remote !== 'string' || !/^[0-9a-f]{64}$/.test(remote))) throw new Error('bad review marker');
+  const marker = reviewMarker(remote);
   let last = await getKV<string>(reviewKey(c));
-  if (typeof remote === 'string' && remote !== last) { await putKV(reviewKey(c), remote); last = remote; }
+  if (marker && marker !== last) { await putKV(reviewKey(c), marker); last = marker; }
   return !!last && last !== await getKV<string>(checkedKey(c));
 }
 
@@ -301,6 +306,7 @@ export async function joinFromCode(code: string, lang?: Lang, groupCode = '', ex
   if (!c) return false;
   c.code = normalized;
   let books: Books;
+  let marker: string | undefined;
   let before: SyncSnapshot;
   try {
     before = await loadSyncSnapshot();
@@ -308,7 +314,8 @@ export async function joinFromCode(code: string, lang?: Lang, groupCode = '', ex
     if (!(await hasServer())) return false;
     const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code }, signal: AbortSignal.timeout(10000) });
     if (!r.ok) { issue = responseIssue(r); return false; }
-    books = await parseBackup(JSON.stringify((await r.json()).backup));
+    const j = await r.json(); marker = reviewMarker(j.review);
+    books = await parseBackup(JSON.stringify(j.backup));
   } catch { return false; }
   // carry on where the meeting is: the first member not yet marked, else the first without a turn
   const open = replay(books.group, books.log).meetings.find((m) => !m.locked);
@@ -321,9 +328,11 @@ export async function joinFromCode(code: string, lang?: Lang, groupCode = '', ex
     session = un >= 0 ? { meetingId: open.id, step: 'rollcall', index: un }
       : next >= 0 ? { meetingId: open.id, step: 'turns', index: next } : { meetingId: open.id, step: 'loans', index: 0 };
   }
+  let pending = false;
   try {
-    if (!(await joinBooks(lang ? { ...books.group, lang } : books.group, books.log, c, session, before))) { issue = 'localChanged'; return false; }
+    pending = marker ? marker !== await getKV<string>(checkedKey(c)) : await reviewPending(c);
+    if (!(await joinBooks(lang ? { ...books.group, lang } : books.group, books.log, c, session, before, marker ? { key: reviewKey(c), head: marker } : undefined))) { issue = 'localChanged'; return false; }
   } catch (e) { issue = e instanceof StorageFullError ? 'storage' : 'saveFailed'; return false; }
-  setStatus('synced', false);
+  setStatus('synced', pending);
   return true;
 }

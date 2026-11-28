@@ -112,7 +112,7 @@ export async function loadSyncSnapshot(): Promise<SyncSnapshot> {
 }
 
 /** Join replaces books, sync credentials and meeting position together, or changes nothing. */
-export async function joinBooks(group: Group, log: Entry[], sync: unknown, session: Session | null, expected: SyncSnapshot): Promise<boolean> {
+export async function joinBooks(group: Group, log: Entry[], sync: unknown, session: Session | null, expected: SyncSnapshot, review?: { key: string; head: string }): Promise<boolean> {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite'), kv = tx.objectStore('kv'), logs = tx.objectStore('log');
   const [oldGroup, oldLog, oldSync, oldSession, oldDemo] = await Promise.all([
     kv.get('group'), logs.getAll(), kv.get('sync'), kv.get('session'), kv.get(DEMO_BACKUP),
@@ -123,7 +123,7 @@ export async function joinBooks(group: Group, log: Entry[], sync: unknown, sessi
   }
   await guard(Promise.all([
     logs.clear(), ...log.map((e) => logs.add(e)), kv.put(group, 'group'), kv.put(sync, 'sync'),
-    session ? kv.put(session, 'session') : kv.delete('session'), kv.delete(DEMO_BACKUP), tx.done,
+    session ? kv.put(session, 'session') : kv.delete('session'), kv.delete(DEMO_BACKUP), review ? kv.put(review.head, review.key) : null, tx.done,
   ]));
   tell(); return true;
 }

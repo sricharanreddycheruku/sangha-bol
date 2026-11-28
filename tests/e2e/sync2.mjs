@@ -159,6 +159,13 @@ try {
     const b = await books(p);
     check(verifyBackup(b) && new Set(b.log.map((e) => e.id)).size === b.log.length, 'merged entries are unique and the chain verifies');
   }
+  const offlineJoin = await device(360, 800, code);
+  await offlineJoin.route('**/api/sync/**', (route) => new URL(route.request().url()).searchParams.has('have') ? route.abort() : route.continue());
+  await offlineJoin.goto(link + '&sim&lang=en');
+  await offlineJoin.getByRole('button', { name: 'I checked the records', exact: true }).waitFor();
+  await offlineJoin.locator('.syncchip.offline').waitFor();
+  check((await turns(offlineJoin)).length === 4, 'joining receives the merge review before background sync, even if the next poll fails');
+  await shot(offlineJoin, 'sync-offline-join-review-360'); await offlineJoin.context().close();
   await stop(); await start();
   await phone.reload(); await laptop.reload();
   await phone.locator('.syncchip.synced').waitFor(); await laptop.locator('.syncchip.synced').waitFor();
