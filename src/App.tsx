@@ -110,8 +110,12 @@ function Main() {
   const auto = useRef<Auto>(newAuto());
   const autoRef = useRef<() => void>(() => {});
   const setHands = (v: boolean) => { setHandsS(v); putKV('handsfree', v); if (v) tapped(auto.current); else stopLive(); };
-  const stopMic = () => { if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); } };
-  const stopLive = () => { if (auto.current.live) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); } };
+  const stopMic = () => {
+    listenGen.current++;
+    speechIn.stop(); auto.current.live = false;
+    setListening(false); setInterim(''); setSending(false); setThinking(false);
+  };
+  const stopLive = () => { if (auto.current.live) stopMic(); };
   // the mode shown is the mode used: keypad closes the mic and hands-free, voice opens hands-free again
   const changeMode = (m: Mode) => { setMode(m); if (m === 'keypad') { byHand(auto.current); stopMic(); } else tapped(auto.current); };
   const setEasy = (v: boolean) => { setEasyS(v); putKV('easy', v); };
@@ -246,9 +250,11 @@ function Main() {
     const names = group?.members.map((m) => m.name) ?? [];
     // the meeting words help the recogniser as much as the names do
     setKeyterms([...names, ...MEETING_WORDS[language], 'savings', 'instalment', 'interest', 'fine'].slice(0, 50));
-    aiTried.current = ''; listenGen.current++; setThinking(false);
+    aiTried.current = ''; const generation = ++listenGen.current; setThinking(false);
+    const origin = screenRef.current, head = logRef.current.at(-1)?.hash;
+    const current = () => generation === listenGen.current && origin === screenRef.current && head === logRef.current.at(-1)?.hash;
     const finish = (alts: string[]) => {
-      if (done) return;
+      if (done || !current()) return;
       done = true; a.silent = 0; setSending(false);
       onResult(alts, performance.now() - t0);
     };
@@ -256,19 +262,21 @@ function Main() {
     const l: Listener = {
       onResult: finish,
       onError: (e) => {
+        if (!current()) return;
         setSending(false);
         // nothing said on an auto listen: try once more, then leave the tap button; a refused start goes quiet
         if (isAuto) {
           const act = autoError(a, e);
-          if (act === 'retry') setTimeout(() => autoRef.current(), 300);
+          if (act === 'retry') setTimeout(() => { if (current()) autoRef.current(); }, 300);
           if (act !== 'report') return;
         }
         onSpeechError(e, onFail);
       },
-      onEnd: () => { a.live = false; setListening(false); setInterim(''); setSending(false); },
-      onSending: () => setSending(true),
-      onQuiet: (lv) => { takeRef.current = lv; setTake(lv); },
+      onEnd: () => { if (generation !== listenGen.current) return; a.live = false; setListening(false); setInterim(''); setSending(false); },
+      onSending: () => { if (current()) setSending(true); },
+      onQuiet: (lv) => { if (current()) { takeRef.current = lv; setTake(lv); } },
       onInterim: (text) => {
+        if (!current()) return;
         setInterim(text);
         // the pause word stops listening at once, without waiting for the speaker to go quiet
         if (hasCmd(text, 'pause')) { speechIn.stop(); setListening(false); setInterim(''); finish([text]); }
@@ -292,16 +300,17 @@ function Main() {
   // leaving the meeting screens closes an auto listen
   useEffect(() => { if (!AUTO_SCREENS.includes(screen)) stopLive(); }, [screen]);
 
-  const setSession = (s: Session | null) => { newMember(auto.current); setSessionS(s); s ? putKV('session', s) : delKV('session'); };
+  const setSession = (s: Session | null) => { stopMic(); newMember(auto.current); setSessionS(s); s ? putKV('session', s) : delKV('session'); };
 
   const go = (s: Screen) => {
+    if (s !== screenRef.current) { stopMic(); screenRef.current = s; }
     setScreen(s); setPbStart(null); setRecSel(null);
     if (s === 'rollcall' && 'wakeLock' in navigator) (navigator as any).wakeLock.request('screen').then((w: any) => (wake.current = w)).catch(() => {});
     if (s === 'records' || s === 'home') { wake.current?.release?.(); wake.current = null; }
   };
 
-  const openPassbook = (id: string | null) => { setPbStart({ id }); setScreen('records'); };
-  const openRecords = (id: string) => { setRecSel(id); setScreen('records'); };
+  const openPassbook = (id: string | null) => { go('records'); setPbStart({ id }); };
+  const openRecords = (id: string) => { go('records'); setRecSel(id); };
 
   // first error state from URL, so the banner shows without a mic
   useEffect(() => {
@@ -332,7 +341,8 @@ function Main() {
     typing.current = false;
     viaText.current = true;
     if (!demoRef.current) byHand(auto.current); // typing takes over from hands-free
-    setTimeout(() => speechIn.simulate(text), 0);
+    const generation = listenGen.current;
+    setTimeout(() => { if (generation === listenGen.current) speechIn.simulate(text); }, 0);
   };
 
   // a sentence a screen could not read goes to the AI backup once, with what is on screen; its answer
@@ -341,12 +351,12 @@ function Main() {
     const heard = alts[0] ?? '';
     if (demoRef.current || !group || !sarvamUp('parse') || !heard.trim() || heard === aiText.current || heard === aiTried.current) return false;
     aiTried.current = heard;
-    const gen = listenGen.current, scr = screen;
+    const gen = listenGen.current, scr = screen, head = logRef.current.at(-1)?.hash;
     setThinking(true);
     aiRescue(alts, lang, group.members.map((m) => m.name), c).then((s) => {
       if (gen !== listenGen.current || demoRef.current) return;
       setThinking(false);
-      if (screenRef.current !== scr) return;
+      if (screenRef.current !== scr || head !== logRef.current.at(-1)?.hash) return;
       if (s) { aiText.current = s; aiHeard.current = heard; again([s]); } else again(alts);
     });
     return true;
@@ -360,6 +370,7 @@ function Main() {
   };
   const loadBooks = async () => {
     const d = await loadAll();
+    if (logRef.current.at(-1)?.hash !== d.log.at(-1)?.hash) stopMic();
     setGroup(d.group ?? null); logRef.current = d.log; setLog(d.log);
     const open = d.group ? safeReplay(d.group, d.log).meetings.find((m) => !m.locked) : undefined;
     setSessionS(d.session && open?.id === d.session.meetingId ? d.session : null);
@@ -392,6 +403,7 @@ function Main() {
     if (demoRef.current) return;
     const run = { stopped: false };
     demoRef.current = run;
+    stopMic();
     window.speechSynthesis?.cancel();
     try {
       await queue.current;
@@ -410,6 +422,7 @@ function Main() {
   const stopDemo = async () => {
     if (!demoRef.current) return;
     demoRef.current.stopped = true;
+    stopMic();
     await queue.current; await sleep(150); await queue.current; // let a half-written entry land before the books are swapped back
     try { await restoreBooks(); await loadBooks(); }
     catch { addBanner('saveFail'); return; }

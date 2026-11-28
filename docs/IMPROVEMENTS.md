@@ -10,6 +10,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 - Ledger appends compare the persisted previous hash. Restoring or replacing a group detaches its previous sync connection in the same transaction.
 - The sync server refuses to replace corrupt/unreadable records and reserves group capacity safely for concurrent requests. Newly created sync files use restrictive permissions on platforms that support them.
 
+- Receipt lookup detects short-code collisions and validates correction chains before reporting a replacement. The scripted demo swaps and restores books atomically, with sync paused while sample books are active. Speech and AI callbacks are scoped to the active screen and ledger state.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:
