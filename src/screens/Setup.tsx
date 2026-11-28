@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Group, Lang } from '../ledger';
 import { chooseAlternative, hasCmd, parseNumber } from '../parser';
 import { speak } from '../speech';
-import { t, quoted } from '../i18n';
+import { t, quoted, inr } from '../i18n';
 import { sampleGroup } from '../sample';
 import type { Ctx } from '../app/ctx';
 import { fmtPct, setupOk, moneyText, splitNames, setupFields, rateAnswer } from '../app/setup';
@@ -138,9 +138,13 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
         {confirm && <div ref={warnRef} tabIndex={-1} className="note warn" role="alert">{str('replaceWarn', lang)}</div>}
         <button className="secondary" onClick={() => { if (p.replacing && !confirm) { setConfirm(true); return; } p.onDone({ ...sampleGroup(), lang }); }}>{confirm ? str('replaceYes', lang) + ': ' : ''}{t('sample', lang)}</button>
       </div>
-      {members.length > 0 && (
+      {members.length > 0 && (() => {
+        const totSav = members.reduce((a, x) => a + x.openingSavings, 0);
+        const totLoan = members.reduce((a, x) => a + x.openingLoan, 0);
+        return (
       <aside className="side always">
           <div className="muted">{rt('openBalHint', lang)}</div>
+          <div className="vstat" role="status">👥 {members.length} · 💰 ₹{inr(totSav)} · 🏦 ₹{inr(totLoan)}</div>
           <div ref={listRef} className="setupmems">{members.map((m, i) => (
             <div key={m.id} className="setupmem">
               <div className="smhead">
@@ -157,12 +161,13 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
               <div className="smcols">
                 <label><span>{t('savings', lang)}</span><input inputMode="numeric" aria-label={`${m.name} ${t('savings', lang)}`} value={m.openingSavings || ''} onChange={(e) => upd(i, 'openingSavings', e.target.value)} /></label>
                 <label><span>{t('loanLeft', lang)}</span><input inputMode="numeric" aria-label={`${m.name} ${t('loanLeft', lang)}`} value={m.openingLoan || ''} onChange={(e) => upd(i, 'openingLoan', e.target.value)} /></label>
-                <label><span>{str('principalCol', lang)}</span><input inputMode="numeric" aria-label={`${m.name} ${str('principalCol', lang)}`} value={m.instalment || ''} onChange={(e) => upd(i, 'instalment', e.target.value)} /></label>
+                <label><span>{t('instalment', lang)}</span><input inputMode="numeric" aria-label={`${m.name} ${t('instalment', lang)}`} value={m.instalment || ''} onChange={(e) => upd(i, 'instalment', e.target.value)} /></label>
               </div>
             </div>
           ))}</div>
       </aside>
-      )}
+        );
+      })()}
       <Dock ctx={{ ...p.dock, lang }} two onTalk={() => talk('name')} hint={ready ? undefined : str('setupNeed', lang)}>
         <button className="primary yes" disabled={!ready} aria-label={confirm ? str('replaceYes', lang) : t('done', lang)} onClick={() => {
           const g: Group = { name: name.trim(), lang, savingsAmount: savings, rate, absenceFine: 0, members };
