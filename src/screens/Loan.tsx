@@ -30,6 +30,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const [pend, setPend] = useState<{ decision: string; alts: string[]; text: string; mode: 'voice' | 'keypad' } | null>(null);
   const [pick, setPick] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const saveOnce = useRef(oneShot()).current;
   const onResRef = useRef<(a: string[]) => void>(() => {});
   const confirmRef = useRef<HTMLDivElement>(null);
@@ -45,6 +46,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   // closing with a loan waiting for confirm: the first try only warns, the second leaves
   const warned = useRef(false);
   const leave = () => {
+    if (saving.current) return;
     if (pend && !warned.current) { warned.current = true; setErr(str('loanPending', lang)); ctx.speakT(strT('loanPending')); return; }
     ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close');
   };
@@ -70,6 +72,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   // decision word and the confirm still come from the secretary
   const tryAi = (alts: string[]) => ctx.rescue(alts, { mode: 'loan', member: group.members.find((m) => m.id === who)?.name ?? null }, (x) => onResRef.current(x));
   const onResult = (alts: string[]) => {
+    if (saving.current) return;
     if (stage === 'who' && alts.length > 0 && alts.every(correctionCue)) {
       const r = requestTurnCorrection(alts[0], meeting!.id);
       if (r) { ctx.stopMic(); ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: r.index }); ctx.go('turn'); return; }
@@ -143,14 +146,16 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     ctx.speakT(confirmText(decision));
   };
   const commit = async () => {
-    if (!pend || !saveOnce.take()) return;
+    if (!pend || saving.current || !saveOnce.take()) return;
+    saving.current = true; ctx.stopMic();
     setBusy(true);
     try {
       await ctx.append({ meetingId: meeting!.id, type: 'loan', member: who, values: { amount, purpose, months, decision: pend.decision, instalment: instalmentFor(amount ?? 0, months ?? 1), rate: rate ?? group.rate },
         alternatives: pend.alts, chosenText: pend.text, mode: pend.mode, corrects: null });
       reset();
       buzz();
-    } finally { setBusy(false); }
+    } catch { saveOnce.reset(); } // The save-failed banner explains; keep the request ready for a retry.
+    finally { saving.current = false; setBusy(false); }
   };
   const wm = group.members.find((m) => m.id === who);
   const step: SampleStep = stage === 'who' || stage === 'blocked' ? 'loan-who' : stage === 'ask' ? 'loan-ask' : stage === 'months' ? 'loan-months' : pend ? 'loan-confirm' : 'loan-decide';
