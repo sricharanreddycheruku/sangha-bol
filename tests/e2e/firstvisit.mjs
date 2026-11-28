@@ -103,7 +103,23 @@ try {
   check(play.errs.length === 0, `no page errors during the sample (${play.errs.length})`);
   await play.context().close();
 
-  // 2. a typed turn on the ordinary page ends in a read-back
+  // 2. a verified member statement exports only after replay and closed meetings
+  const statement = await fresh();
+  await statement.goto(base + '?screen=records&member=Bhavani&lang=en');
+  await statement.locator('.statement-table').waitFor({ timeout: 10000 });
+  check(await statement.locator('.statement-table tbody tr').count() > 0, 'member statement lists effective financial entries');
+  check((await statement.locator('body').innerText()).includes('Source ledger head'), 'member statement identifies its source ledger head');
+  const exportButton = statement.locator('button', { hasText: 'Export CSV' });
+  await exportButton.waitFor({ state: 'visible' });
+  await statement.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent?.includes('Export CSV') && !b.disabled), null, { timeout: 10000 });
+  const statementDownload = statement.waitForEvent('download');
+  await exportButton.click();
+  const statementFile = await statementDownload;
+  check(/_statement\\.csv$/i.test(statementFile.suggestedFilename()), 'verified member statement downloads as a separate CSV');
+  check(statement.errs.length === 0, 'no page errors on the member statement');
+  await statement.context().close();
+
+  // 3. a typed turn on the ordinary page ends in a read-back
   const own = await fresh();
   await own.goto(base + '?lang=en');
   await own.waitForTimeout(800);
@@ -117,7 +133,7 @@ try {
   const text = heard ? await read.first().innerText() : '';
   await own.screenshot({ path: join(out, 'firstvisit-turn.png') });
   check(heard, `typed turn read back the amounts ("${text.replace(/\s+/g, ' ').slice(0, 80)}")`);
-  // 3. naming another member at the open read-back moves the sentence to her, with her own dues
+  // 4. naming another member at the open read-back moves the sentence to her, with her own dues
   await type(own, 'Lakshmi savings 200');
   const moved = own.locator('.readback', { hasText: /Lakshmi, savings 200, instalment 1,000, interest 70/ });
   check(await moved.first().waitFor({ timeout: 5000 }).then(() => true, () => false), 'another member named at the read-back gets her own dues');

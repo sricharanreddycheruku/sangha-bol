@@ -183,7 +183,7 @@ Around that flow:
 - **Records.** Every meeting, each member's passbook (a corrected line is
   struck through, the original stays in the log), "Check my receipt", a CSV
   file and a JSON backup.
-- **Reports** (Home > Settings > Reports, `?screen=reports`), in Telugu, Hindi
+- **Reports** (Home > Reports, `?screen=reports`), in Telugu, Hindi
   or English:
   - Group health: savings pool, loans outstanding, repayment rate, attendance
     per meeting, members who missed 2 or more instalments, cash deposited or
@@ -431,7 +431,7 @@ major version upgrades, left for after this round.
     src/i18n.ts     labels and spoken lines
     src/App.tsx     app shell and routing
     src/screens/    one file per screen
-    src/reports/    loan book, group health, minutes, backup restore, receipts
+    src/reports/    loan book, group health, minutes, member statements, evidence, backup restore, receipts
     src/speechtest/ speech-test phrases, verdicts, CSV
     src/app/play.ts the sample meeting script
     server.mjs      static server for the container (also serves /healthz)
