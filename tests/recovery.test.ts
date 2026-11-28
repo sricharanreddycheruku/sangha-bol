@@ -2,10 +2,28 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { seal, GENESIS } from '../src/chain';
 import { sampleGroup } from '../src/sample';
-import { adoptBooks, detachSync, removeRecovery, attachSync, installBooks, updateGroupLanguage, saveSession, beginDemo, endDemo, appendLog, appendEntryWithSession, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
+import { adoptBooks, detachSync, removeRecovery, attachSync, installBooks, updateGroupLanguage, saveSession, beginDemo, endDemo, appendLog, appendEntryWithSession, appendEntries, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
 import { getKV } from '../src/app/prefs';
 
 describe('sync recovery', () => {
+  it('persists every entry in an attendance batch and its cursor together, or none on stale or invalid input', async () => {
+    const group = sampleGroup();
+    const common = { time: 't', meetingId: 'meeting', alternatives: [], chosenText: '', mode: 'keypad' as const, corrects: null };
+    const start = await seal([], { ...common, id: 'start', type: 'start', member: null, values: { date: '2026-11-29' } });
+    const first = await seal([start], { ...common, id: 'first', type: 'attendance', member: group.members[0].id, values: { status: 'present' } });
+    const second = await seal([start, first], { ...common, id: 'second', type: 'attendance', member: group.members[1].id, values: { status: 'absent' } });
+    const before = { meetingId: 'meeting', step: 'rollcall' as const, index: 0 };
+    const after = { ...before, index: 2 };
+    await replaceAll(group, [start], true);
+    await putKV('session', before);
+    await expect(appendEntries([first, { ...second, prevHash: GENESIS }], after, { group, demo: false })).rejects.toThrow('invalid batch');
+    expect(await loadAll()).toMatchObject({ log: [start], session: before });
+    await appendEntries([first, second], after, { group, demo: false });
+    expect(await loadAll()).toMatchObject({ log: [start, first, second], session: after });
+    await expect(appendEntries([first, second], before, { group, demo: false })).rejects.toThrow('Ledger changed');
+    expect(await loadAll()).toMatchObject({ log: [start, first, second], session: after });
+  });
+
   it('disconnects only the selected connection and leaves a newer connection intact', async () => {
     const a = { groupId: 'firstgroup', token: 'first-secret-token' };
     const b = { groupId: 'secondgroup', token: 'second-secret-token' };

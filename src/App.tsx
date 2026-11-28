@@ -14,7 +14,7 @@ const MEETING_WORDS: Record<Lang, string[]> = {
   hi: ['बचत', 'किस्त', 'ब्याज', 'जुर्माना', 'कर्ज', 'नहीं', 'हाँ', 'सौ', 'हज़ार', 'bachat', 'kist', 'byaaj'],
   en: ['loan', 'yes', 'no', 'hundred', 'thousand'],
 };
-import { loadAll, putKV, delKV, beginDemo, installBooks, updateGroupLanguage, saveSession, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
+import { loadAll, putKV, delKV, beginDemo, installBooks, updateGroupLanguage, saveSession, appendLog, appendEntryWithSession, appendEntries, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo, restoreBooks } from './demo';
 import { PLAY_SCRIPT } from './app/play';
@@ -263,6 +263,44 @@ function Main() {
         else { addBanner('saveFail'); speakT({ te: str('saveFail', 'te'), hi: str('saveFail', 'hi'), en: str('saveFail', 'en') }); }
         await loadBooks().catch(() => {});
         throw new SaveError('not saved');
+      }
+    });
+    queue.current = p.catch(() => null);
+    return p;
+  };
+
+  const appendAttendance: Ctx['appendAttendance'] = (batch, next) => {
+    const context = group ? { group, demo: !!demoRef.current } : null;
+    const provenance = batch.mode !== 'keypad' && aiText.current && batch.alternatives[0] === aiText.current
+      ? { via: 'ai', heard: aiHeard.current } : batch.mode !== 'keypad' && viaText.current ? { via: 'text' } : {};
+    const p = queue.current.then(async () => {
+      try {
+        const before = logRef.current;
+        if (!context || !chainOkRef.current || batch.head !== (before.at(-1)?.hash ?? null)) throw new Error('Attendance snapshot changed');
+        const state = replay(context.group, before);
+        if (!state.meetings.some(m => m.id === batch.meetingId && !m.locked)) throw new Error('Meeting changed');
+        const ids = new Set(context.group.members.map(m => m.id));
+        if (new Set(batch.changes.map(c => c.member)).size !== batch.changes.length) throw new Error('Duplicate attendance change');
+        const log = before.slice(), entries: Entry[] = [];
+        for (const change of batch.changes) {
+          const e = await seal(log, { id: crypto.randomUUID(), time: new Date().toISOString(), meetingId: batch.meetingId,
+            type: 'attendance', member: change.member, values: { status: change.status, ...provenance },
+            alternatives: [...batch.alternatives], chosenText: batch.text, mode: batch.mode, corrects: null });
+          if (!goodValues(e, ids)) throw new Error('Invalid attendance');
+          log.push(e); entries.push(e);
+        }
+        if (!checkMeetingEvents(log).ok || !checkFinancialEvents(context.group, log).ok) throw new Error('Invalid meeting history');
+        if (entries.length) {
+          await appendEntries(entries, next, context);
+          logRef.current = log; setLog(log); syncRef.current?.nudge();
+        } else if (next !== undefined && !(await saveSession(next, context, before.at(-1)?.hash ?? GENESIS))) throw new Error('Meeting cursor changed');
+        if (next !== undefined) { newMember(auto.current); setSessionS(next); }
+        setBanners(x => x.filter(k => k !== 'saveFail'));
+      } catch (err) {
+        if (err instanceof StorageFullError) { addBanner('storage'); speakT(say.exportNow()); }
+        else { addBanner('saveFail'); speakT({ te: str('saveFail', 'te'), hi: str('saveFail', 'hi'), en: str('saveFail', 'en') }); }
+        await loadBooks().catch(() => {});
+        throw new SaveError('attendance not saved');
       }
     });
     queue.current = p.catch(() => null);
@@ -520,7 +558,7 @@ function Main() {
 
   // while the sample plays or has just played, the demo bar already says it is sample data
   const onOwn = group.sample && demo === 'off' ? () => setScreen('setup') : undefined;
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart, openRecords, recSel, runSim, rescue, fromAi };
+  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, appendAttendance, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart, openRecords, recSel, runSim, rescue, fromAi };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>

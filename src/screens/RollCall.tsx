@@ -3,7 +3,8 @@ import { chooseAlternative, hasCmd } from '../parser';
 import { t, say, quoted } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import type { TakeLevel } from '../speech';
-import type { Lang } from '../ledger';
+import type { Lang, Mode } from '../ledger';
+import type { Session } from '../store';
 import { Dock } from '../app/ui';
 import { MAX_MISSES, oneShot } from '../app/auto';
 import { namedRoll, parseBulkRoll, type Bulk, type Status } from '../rollcall';
@@ -41,7 +42,8 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const lead = useRef<Record<Lang, string> | null>(null);
   // the last spoken marking, so "kaadu" after its read-back takes it back: each member's mark before it,
   // and the name the roll call was on
-  const last = useRef<{ prev: [string, Status | undefined][]; idx: number } | null>(null);
+  const last = useRef<{ prev: [string, Status | undefined, Status][]; idx: number } | null>(null);
+  const writing = useRef(false);
   // a missed take that the recorder measured as soft or noisy
   const [soft, setSoft] = useState<TakeLevel>('ok');
   // marks the AI backup read from a sentence: read back first, marked only after a yes
@@ -61,27 +63,34 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     ctx.speakT(pre ? { te: pre.te + '. ' + nm.te, hi: pre.hi + '. ' + nm.hi, en: pre.en + '. ' + nm.en } : nm);
   }, [idx]);
   const go = () => { ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: 0 }); ctx.go('turn'); };
-  // also: members marked by the same answer, whose marks are not in this render's meeting yet
-  const mark = async (status: 'present' | 'absent' | null, keep: typeof last.current = null, also: string[] = []) => {
-    if (!markOnce.take()) return;
-    last.current = keep;
-    aiPend.current = null;
-    if (status) {
-      try { await ctx.append({ meetingId: meeting!.id, type: 'attendance', member: m.id, values: { status }, alternatives: aiSaid.current ? [aiSaid.current] : [], chosenText: '', mode: ctx.mode, corrects: null }); }
-      catch { markOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
-    }
-    // members already marked by name ("Mary absent") are not called again
-    let n = idx + 1;
-    const done = (id: string) => !!meeting!.attendance[id] || also.includes(id);
-    while (n < group.members.length && done(group.members[n].id)) n++;
-    if (n >= group.members.length) {
-      const left = group.members.filter((x) => !(x.id === m.id && status) && !done(x.id));
-      if (left.length) { ctx.stopAuto(); ctx.talkRef.current = null; setReview(true); ctx.speakT(strT('rollReview')); }
-      else go();
-    }
-    else ctx.setSession({ meetingId: meeting!.id, step: 'rollcall', index: n });
-  };
   const att = meeting!.attendance;
+  const writeMarks = async (marks: [string, Status | 'unmarked'][], how: Mode, text: string, next?: Session | null) => {
+    if (writing.current) throw new Error('Attendance write in progress');
+    writing.current = true;
+    try {
+      await ctx.appendAttendance({ meetingId: meeting!.id, head: ctx.log.at(-1)?.hash ?? null, mode: how,
+        text, alternatives: aiSaid.current ? [aiSaid.current] : text ? [text] : [],
+        changes: marks.filter(([id, st]) => (att[id] ?? 'unmarked') !== st).map(([member, status]) => ({ member, status })) }, next);
+    } finally { writing.current = false; }
+  };
+  // Compute the post-instruction attendance and cursor before saving any of it.
+  const mark = async (status: Status | null, keep: typeof last.current = null, marks: [string, Status][] = [], how: Mode = ctx.mode, text = '') => {
+    if (!markOnce.take()) return;
+    aiPend.current = null;
+    const all: [string, Status][] = marks.length ? marks : status ? [[m.id, status]] : [];
+    const after = { ...att, ...Object.fromEntries(all) };
+    let n = idx + 1;
+    while (n < group.members.length && after[group.members[n].id]) n++;
+    const reviewNeeded = n >= group.members.length && group.members.some(x => !after[x.id]);
+    const next: Session | undefined = reviewNeeded ? undefined : n >= group.members.length
+      ? { meetingId: meeting!.id, step: 'turns', index: 0 }
+      : { meetingId: meeting!.id, step: 'rollcall', index: n };
+    try { await writeMarks(all, how, text, next); }
+    catch { markOnce.reset(); return; }
+    last.current = keep;
+    if (reviewNeeded) { ctx.stopAuto(); ctx.talkRef.current = null; setReview(true); ctx.speakT(strT('rollReview')); }
+    else if (next?.step === 'turns') ctx.go('turn');
+  };
   const lineFor = (a: Record<string, Status>) => {
     const out = group.members.filter((x) => a[x.id] === 'absent').map((x) => x.name);
     const v = { p: group.members.filter((x) => a[x.id] === 'present').length, a: out.length, names: out.join(', ') };
@@ -92,10 +101,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     if (b.ask) { setAsk({ ...b.ask, text, chosen }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
     setAsk(null); setPick([]); aiPend.current = null;
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
-    last.current = before(marks);
-    try {
-      for (const [id, st] of marks) if (att[id] !== st) await setOne(id, st, how);
-    } catch { return; } // the save-failed banner explains; the secretary can try again
+    const keep = before(marks);
+    try { await writeMarks(marks, how, text); } catch { return; }
+    last.current = keep; // the save-failed banner explains; the secretary can try again
     const next: Record<string, Status> = { ...att, ...Object.fromEntries(marks) };
     ctx.stopAuto();
     setSummary(true);
@@ -122,9 +130,6 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     if (b.ask) { setAsk({ ...b.ask, text, chosen, one: true }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
     setAsk(null); setPick([]);
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
-    try {
-      for (const [id, st] of marks) if (id !== m.id && att[id] !== st) await setOne(id, st, ctx.mode);
-    } catch { return; } // the save-failed banner explains; the secretary can try again
     const nameList = (st: Status) => group.members.filter((x) => marks.some(([id, s]) => id === x.id && s === st)).map((x) => x.name).join(', ');
     const line = (l: Lang) => [nameList('absent') && str('rollSaidAbsent', l, { names: nameList('absent') }), nameList('present') && str('rollSaidPresent', l, { names: nameList('present') })].filter(Boolean).join('. ');
     // a sentence that named most of the group: the names it missed are listed, to mark by voice or tap
@@ -134,24 +139,25 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     setNote(said[lang]);
     const keep = before(marks);
     const cur = marks.find(([id]) => id === m.id);
-    if (cur) { lead.current = said; mark(cur[1], keep, marks.map(([id]) => id)); return; }
+    if (cur) { lead.current = said; await mark(cur[1], keep, marks, ctx.mode, text); return; }
+    try { await writeMarks(marks, ctx.mode, text); } catch { return; }
     last.current = keep;
     const nm = say.rollName(m.name);
     ctx.speakT({ te: said.te + '. ' + nm.te, hi: said.hi + '. ' + nm.hi, en: said.en + '. ' + nm.en });
   };
   // each member's mark before these marks; only members whose mark changes
-  const before = (marks: [string, Status][]) => ({ prev: marks.filter(([id, st]) => att[id] !== st).map(([id]): [string, Status | undefined] => [id, att[id]]), idx });
+  const before = (marks: [string, Status][]) => ({ prev: marks.filter(([id, st]) => att[id] !== st).map(([id, st]): [string, Status | undefined, Status] => [id, att[id], st]), idx });
   // "kaadu" after a read-back: every mark it made goes back to what it was, and the roll call asks again from that name
   const undo = async () => {
     const l = last.current!;
-    last.current = null;
-    try {
-      for (const [id, st] of l.prev) await setOne(id, st ?? 'unmarked', ctx.mode);
-    } catch { return; } // the save-failed banner explains; the secretary can try again
+    if (l.prev.some(([id, , st]) => att[id] !== st)) { last.current = null; ctx.speakT(strT('paymentReviewAgain')); return; }
+    try { await writeMarks(l.prev.map(([id, st]) => [id, st ?? 'unmarked']), ctx.mode, '', { meetingId: meeting!.id, step: 'rollcall', index: l.idx }); }
+    catch { return; }
+    last.current = null; // the save-failed banner explains; the secretary can try again
     setSummary(false); setReview(false); reviewIds.current = null; setAsk(null); setPick([]);
     setNote(str('rollUndone', lang));
     const back = strT('rollUndone');
-    if (l.idx !== idx) { lead.current = back; ctx.setSession({ meetingId: meeting!.id, step: 'rollcall', index: l.idx }); return; }
+    if (l.idx !== idx) { lead.current = back; return; }
     markOnce.reset(); misses.current = 0;
     const nm = say.rollName(group.members[l.idx].name);
     ctx.speakT({ te: back.te + '. ' + nm.te, hi: back.hi + '. ' + nm.hi, en: back.en + '. ' + nm.en });
@@ -199,9 +205,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     setPick([]);
     const named = namedRoll(a, group.members);
     if (named) { applyNamed(named, a, {}); return; }
-    const one = () => ({ prev: [[m.id, att[m.id]]] as [string, Status | undefined][], idx });
-    if (hasCmd(a, 'present')) mark('present', one());
-    else if (hasCmd(a, 'absent')) { lead.current = strT('rollSaidAbsent', { names: m.name }); setNote(str('rollSaidAbsent', lang, { names: m.name })); mark('absent', one()); }
+    const one = () => ({ prev: [[m.id, att[m.id], hasCmd(a, 'present') ? 'present' : 'absent']] as [string, Status | undefined, Status][], idx });
+    if (hasCmd(a, 'present')) mark('present', one(), [], ctx.mode, a);
+    else if (hasCmd(a, 'absent')) { lead.current = strT('rollSaidAbsent', { names: m.name }); setNote(str('rollSaidAbsent', lang, { names: m.name })); mark('absent', one(), [], ctx.mode, a); }
     else if (hasCmd(a, 'no') && last.current) undo();
     else if (hasCmd(a, 'repeat')) ctx.speakT(say.rollName(m.name));
     else if (hasCmd(a, 'next')) mark(null);
@@ -210,12 +216,12 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   };
   onResRef.current = onResult;
   if (!m) return null;
-  function setOne(id: string, status: Status | 'unmarked', how: 'voice' | 'keypad' = 'keypad') { return ctx.append({ meetingId: meeting!.id, type: 'attendance', member: id, values: { status }, alternatives: aiSaid.current ? [aiSaid.current] : [], chosenText: '', mode: how, corrects: null }); }
+  function setOne(id: string, status: Status | 'unmarked', how: Mode = 'keypad') { return writeMarks([[id, status]], how, ''); }
   // tap a name: unmarked becomes present, then present and absent swap; the current name also moves the roll call on
   const toggle = (id: string) => {
     const st: Status = att[id] === 'present' ? 'absent' : 'present';
     last.current = null; aiSaid.current = ''; aiPend.current = null; setNote('');
-    if (!summary && !review && id === m.id) mark(st); else setOne(id, st).catch(() => {});
+    if (!summary && !review && id === m.id) mark(st, null, [], 'keypad'); else setOne(id, st).catch(() => {});
   };
   const names = group.members.filter((x) => x.id !== m.id).map((x) => x.name);
   const chips = (
@@ -274,8 +280,8 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         {aiReview || (note && <div className="readback" role="status">🔊 {note}</div>)}
         {quietNote}
         <div className="row answer">
-          <button className="yes" onClick={() => mark('present')}>✓ {t('present', lang)}</button>
-          <button className="no" onClick={() => mark('absent')}>✕ {t('absent', lang)}</button>
+          <button className="yes" onClick={() => mark('present', null, [], 'keypad')}>✓ {t('present', lang)}</button>
+          <button className="no" onClick={() => mark('absent', null, [], 'keypad')}>✕ {t('absent', lang)}</button>
         </div>
         <div className="row">
           <button className="secondary" onClick={() => ctx.speakT(say.rollName(m.name))}>🔁 {t('repeat', lang)}</button>

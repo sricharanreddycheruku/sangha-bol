@@ -48,34 +48,33 @@ export function onOtherTab(cb: () => void): () => void {
   return () => chan.removeEventListener('message', f);
 }
 
-/**
- * Saves the entry and the session position in one transaction: both land or neither does.
- * Rejects when it fails, and also when another tab already used this entry number.
- */
-export async function appendEntryWithSession(e: Entry, session: Session | null, expected?: WriteContext) {
+/** Atomically append a contiguous batch and optionally its next UI cursor.
+ * No write begins until the whole batch and the stored context are checked. */
+export async function appendEntries(entries: readonly Entry[], session?: Session | null, expected?: WriteContext) {
+  if (!entries.length) throw new Error('Empty ledger batch');
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
   const kv = tx.objectStore('kv'), logs = tx.objectStore('log');
   const last = (await logs.openCursor(null, 'prev'))?.value as Entry | undefined;
   if (expected && !(await contextMatches(kv, expected))) { await tx.done; throw new Error('Group changed in another tab'); }
-  if (e.seq !== (last ? last.seq + 1 : 0) || e.prevHash !== (last?.hash ?? GENESIS)) {
-    await tx.done;
-    throw new Error('Ledger changed in another tab');
+  let seq = last ? last.seq + 1 : 0, prev = last?.hash ?? GENESIS;
+  for (const e of entries) {
+    if (e.seq !== seq || e.prevHash !== prev) {
+      await tx.done; throw new Error('Ledger changed in another tab or invalid batch');
+    }
+    seq++; prev = e.hash;
   }
-  await guard(Promise.all([logs.add(e), session ? kv.put(session, 'session') : kv.delete('session'), tx.done]));
+  const writes: Promise<unknown>[] = entries.map(e => logs.add(e));
+  if (session !== undefined) writes.push(session ? kv.put(session, 'session') : kv.delete('session'));
+  await guard(Promise.all([...writes, tx.done]));
   tell();
 }
 
+export async function appendEntryWithSession(e: Entry, session: Session | null, expected?: WriteContext) {
+  await appendEntries([e], session, expected);
+}
+
 export async function appendLog(e: Entry, expected?: WriteContext) {
-  const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
-  const logs = tx.objectStore('log'), kv = tx.objectStore('kv');
-  const last = (await logs.openCursor(null, 'prev'))?.value as Entry | undefined;
-  if (expected && !(await contextMatches(kv, expected))) { await tx.done; throw new Error('Group changed in another tab'); }
-  if (e.seq !== (last ? last.seq + 1 : 0) || e.prevHash !== (last?.hash ?? GENESIS)) {
-    await tx.done;
-    throw new Error('Ledger changed in another tab');
-  }
-  await guard(Promise.all([logs.add(e), tx.done]));
-  tell();
+  await appendEntries([e], undefined, expected);
 }
 /** Key that holds the real books while the sample meeting runs. */
 export const DEMO_BACKUP = 'demoBackup';

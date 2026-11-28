@@ -34,6 +34,10 @@ export const setDev = (v: boolean) => {
 };
 export const useDev = () => useSyncExternalStore((f) => { devSubs.add(f); return () => { devSubs.delete(f); }; }, () => dev);
 
+export interface AttendanceBatch {
+  meetingId: string; head: string | null; mode: Mode; text: string; alternatives: string[];
+  changes: { member: string; status: 'present' | 'absent' | 'unmarked' }[];
+}
 export interface Ctx {
   lang: Lang; group: Group; log: Entry[]; mode: Mode; meeting: MeetingView | undefined;
   members: ReturnType<typeof replay>['members'];
@@ -43,6 +47,8 @@ export interface Ctx {
    * Pass `next` to save the session position in the same transaction.
    */
   append(b: Omit<Entry, 'hash' | 'prevHash' | 'seq' | 'id' | 'time'>, next?: Session | null, expectedHead?: string | null): Promise<Entry>;
+  /** One spoken/tapped attendance instruction is committed atomically. */
+  appendAttendance(batch: AttendanceBatch, next?: Session | null): Promise<void>;
   /** onResult also gets the milliseconds from mic start to the final result */
   listen(onResult: (alts: string[], listenMs: number) => void, onFail?: () => void, language?: Lang): void;
   listening: boolean; talkRef: React.MutableRefObject<(() => void) | null>;
