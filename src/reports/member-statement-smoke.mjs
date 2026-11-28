@@ -25,6 +25,8 @@ test('excludes superseded turns and marks the effective correction', () => {
   assert.equal(result.rows.length,1);
   assert.equal(result.rows[0].entry.id,'new');
   assert.equal(result.rows[0].corrected,true);
+  assert.equal(result.rows[0].corrects,'old');
+  assert.equal(result.rows[0].replacedEntry.id,'old');
   assert.equal(result.correctionCount,1);
 });
 test('reports recorded overpayment separately from principal actually applied', () => {

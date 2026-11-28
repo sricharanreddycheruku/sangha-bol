@@ -27,7 +27,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
       t('interest', lang) + ' ₹' + inr(row.interest), t('fine', lang) + ' ₹' + inr(row.fine),
       row.loanGiven ? str('statementLoanGiven', lang) + ' ₹' + inr(row.loanGiven) + ' (' + row.months + 'm, ₹' + inr(row.instalment) + '/m)' + (row.purpose ? ' · ' + row.purpose : '') : '',
       str('statementBalances', lang) + ': ₹' + inr(row.savingsBalance) + ' / ₹' + inr(row.loanBalance), str('statementReceipt', lang) + ' ' + receiptCode(row.entry),
-      row.corrected ? str('statementCorrection', lang) : '', row.closed ? str('statementStatusClosed', lang) : str('statementStatusOpen', lang)].filter(Boolean).join(' · ')),
+      row.corrected ? str('statementCorrection', lang) + ' ' + receiptCode(row.replacedEntry) : '', row.closed ? str('statementStatusClosed', lang) : str('statementStatusOpen', lang)].filter(Boolean).join(' · ')),
     str('statementClosing', lang) + ': ' + t('savingsTotal', lang) + ' ₹' + inr(statement.closingSavings) + ', ' + t('loanLeft', lang) + ' ₹' + inr(statement.closingLoan),
     str('statementHead', lang) + ': ' + statement.sourceHead
   ].join('\n') : '';
@@ -35,8 +35,8 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
     if (!statement) return '';
     const rows = [
       ['group', group.name], ['member', m.name], ['data_class', group.sample ? 'SAMPLE DATA — NOT REAL' : 'RECORDED GROUP DATA'], ['opening_savings', statement.openingSavings], ['opening_loan', statement.openingLoan], [],
-      ['date', 'activity', 'savings', 'principal_recorded', 'principal_applied', 'interest', 'fine', 'loan_disbursed', 'loan_term_months', 'instalment', 'loan_purpose', 'savings_balance', 'loan_balance', 'receipt_code', 'entry_hash', 'meeting_status', 'correction'],
-      ...statement.rows.map(row => [row.date, row.kind, row.savings, row.principalRecorded, row.principalApplied, row.interest, row.fine, row.loanGiven, row.months || '', row.instalment || '', row.purpose, row.savingsBalance, row.loanBalance, receiptCode(row.entry), row.entry.hash, row.closed ? 'closed' : 'open', row.corrected ? 'corrected' : 'original']),
+      ['date', 'activity', 'savings', 'principal_recorded', 'principal_applied', 'interest', 'fine', 'loan_disbursed', 'loan_term_months', 'instalment', 'loan_purpose', 'savings_balance', 'loan_balance', 'receipt_code', 'entry_hash', 'meeting_status', 'correction', 'corrects_entry_id', 'corrects_entry_hash', 'corrects_receipt_code'],
+      ...statement.rows.map(row => [row.date, row.kind, row.savings, row.principalRecorded, row.principalApplied, row.interest, row.fine, row.loanGiven, row.months || '', row.instalment || '', row.purpose, row.savingsBalance, row.loanBalance, receiptCode(row.entry), row.entry.hash, row.closed ? 'closed' : 'open', row.corrected ? 'corrected' : 'original', row.corrects ?? '', row.replacedEntry?.hash ?? '', row.replacedEntry ? receiptCode(row.replacedEntry) : '']),
       [], ['closing_savings', statement.closingSavings], ['closing_loan', statement.closingLoan],
       ['total_savings_collected', statement.totals.savings], ['principal_recorded', statement.totals.principalRecorded], ['principal_applied', statement.totals.principalApplied],
       ['interest_collected', statement.totals.interest], ['fines_collected', statement.totals.fine], ['loans_disbursed', statement.totals.loansDisbursed],
@@ -101,7 +101,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
         <div className="rp-scroll"><table className="mtable statement-table">
           <thead><tr><th>{str('hist', lang)}</th><th>{str('statementActivity', lang)}</th><th>{t('savings', lang)}</th><th>{t('principal', lang)} ({str('statementApplied', lang)}/{str('statementRecorded', lang)})</th><th>{t('interest', lang)}</th><th>{t('fine', lang)}</th><th>{str('statementLoanGiven', lang)}</th><th>{str('statementBalances', lang)}</th><th>{str('statementReceipt', lang)}</th></tr></thead>
           <tbody>{statement.rows.map(row => <tr key={row.entry.id} className={row.closed ? '' : 'statement-open'}>
-            <td>{row.date}</td><td>{row.kind === 'payment' ? str('statementPayment', lang) : str('statementLoanGiven', lang)}{row.corrected && <small>{str('statementCorrection', lang)}</small>}{!row.closed && <small>{str('statementStatusOpen', lang)}</small>}</td>
+            <td>{row.date}</td><td>{row.kind === 'payment' ? str('statementPayment', lang) : str('statementLoanGiven', lang)}{row.corrected && <small>{str('statementCorrection', lang)} · {receiptCode(row.replacedEntry)}</small>}{!row.closed && <small>{str('statementStatusOpen', lang)}</small>}</td>
             <td>{row.kind === 'payment' ? inr(row.savings) : '—'}</td><td>{row.kind === 'payment' ? inr(row.principalApplied) + ' / ' + inr(row.principalRecorded) : '—'}</td>
             <td>{row.kind === 'payment' ? inr(row.interest) : '—'}</td><td>{row.kind === 'payment' ? inr(row.fine) : '—'}</td><td>{row.kind === 'loan' ? <>{inr(row.loanGiven)}<small>{row.months}m · ₹{inr(row.instalment)}/m {row.purpose}</small></> : '—'}</td>
             <td>{inr(row.savingsBalance)} / {inr(row.loanBalance)}</td><td><code>{receiptCode(row.entry)}</code></td>

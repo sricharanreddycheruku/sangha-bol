@@ -13,6 +13,7 @@ export function memberStatement(group, log, memberId, finalState) {
   if (!member || !safe(member.openingSavings) || !safe(member.openingLoan)
       || !finalState || !safe(finalState.savingsTotal) || !safe(finalState.loanOutstanding)) return null;
 
+  const byId = new Map(log.map(e => [e.id, e]));
   const replaced = new Set(log.filter(e => e.type === 'turn' && e.corrects).map(e => e.corrects));
   const dates = new Map(), starts = new Set(), closed = new Set();
   for (const e of log) {
@@ -31,6 +32,8 @@ export function memberStatement(group, log, memberId, finalState) {
       const requested = v.applied ?? v.principal;
       if (!safe(requested) || requested > v.principal) return null;
       const applied = Math.min(requested, loan);
+      const replacedEntry = e.corrects ? byId.get(e.corrects) ?? null : null;
+      if (e.corrects && (!replacedEntry || replacedEntry.type !== 'turn' || replacedEntry.member !== memberId)) return null;
       const nextSavings = add(savings, v.savings);
       const nextTotalSavings = add(totals.savings, v.savings);
       const nextRecorded = add(totals.principalRecorded, v.principal);
@@ -45,6 +48,7 @@ export function memberStatement(group, log, memberId, finalState) {
         kind: 'payment', savings: v.savings, principalRecorded: v.principal,
         principalApplied: applied, interest: v.interest, fine: v.fine, loanGiven: 0,
         months: 0, instalment: 0, purpose: '', corrected: !!e.corrects,
+        corrects: e.corrects ?? null, replacedEntry,
         closed: closed.has(e.meetingId), savingsBalance: savings, loanBalance: loan });
     } else if (e.type === 'loan' && e.values?.decision === 'given') {
       const amount = e.values.amount, months = e.values.months;
@@ -58,7 +62,7 @@ export function memberStatement(group, log, memberId, finalState) {
         kind: 'loan', savings: 0, principalRecorded: 0, principalApplied: 0,
         interest: 0, fine: 0, loanGiven: amount, months, instalment,
         purpose: typeof e.values.purpose === 'string' ? e.values.purpose : '',
-        corrected: false, closed: closed.has(e.meetingId), savingsBalance: savings, loanBalance: loan });
+        corrected: false, corrects: null, replacedEntry: null, closed: closed.has(e.meetingId), savingsBalance: savings, loanBalance: loan });
     }
   }
   if (savings !== finalState.savingsTotal || loan !== finalState.loanOutstanding) return null;
