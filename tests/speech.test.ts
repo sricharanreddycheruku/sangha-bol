@@ -440,6 +440,36 @@ describe('soft voice or loud room on a recording', () => {
   });
 });
 
+describe('recorder capture failures', () => {
+  afterEach(() => { speechIn.stop(); resetSarvam(null); setSimulated(false); vi.useRealTimers(); vi.unstubAllGlobals(); });
+  it.each(['stop throws', 'no stop event', 'device error'])('releases capture and offers a retry after %s', async (failure) => {
+    vi.useFakeTimers(); resetSarvam({ sarvam: true, voices: [] }); setSimulated(false);
+    const began = Date.now(), close = vi.fn(async () => {}), stopTrack = vi.fn(); let recorder: any;
+    class Context {
+      resume = async () => {}; close = close;
+      createAnalyser() { return { fftSize: 1024, getFloatTimeDomainData: (data: Float32Array) => data.fill(Date.now() - began < 1000 ? 0.12 : 0.005) }; }
+      createMediaStreamSource() { return { connect() {} }; }
+    }
+    class Recorder {
+      static isTypeSupported() { return true; }
+      state = 'inactive'; mimeType = 'audio/webm'; onerror?: () => void; onstop?: () => void;
+      constructor() { recorder = this; }
+      start() { this.state = 'recording'; }
+      stop() { if (failure === 'stop throws') throw new Error('cannot stop'); this.state = 'inactive'; if (failure !== 'no stop event') this.onstop?.(); }
+    }
+    vi.stubGlobal('AudioContext', Context); vi.stubGlobal('MediaRecorder', Recorder); vi.stubGlobal('window', { AudioContext: Context, setTimeout, setInterval });
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop: stopTrack }] }) } });
+    const fetch = vi.fn(), onError = vi.fn(), onEnd = vi.fn(), onResult = vi.fn(), onSending = vi.fn(); vi.stubGlobal('fetch', fetch);
+    speechIn.start('en', { onResult, onError, onEnd, onSending }); await vi.advanceTimersByTimeAsync(1000);
+    if (failure === 'device error') { expect(typeof recorder.onerror).toBe('function'); recorder.onerror(); recorder.onerror(); }
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(onError).toHaveBeenCalledTimes(1); expect(onError).toHaveBeenCalledWith('other'); expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(onResult).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled(); expect(speechIn.listening).toBe(false);
+    expect(stopTrack).toHaveBeenCalledTimes(1); expect(close).toHaveBeenCalledTimes(1);
+    expect(onSending).toHaveBeenCalledTimes(failure === 'device error' ? 0 : 1);
+  });
+});
+
 describe('recorder startup recovery', () => {
   afterEach(() => { speechIn.stop(); resetSarvam(null); setSimulated(false); vi.unstubAllGlobals(); });
   const setup = (failure: string) => {

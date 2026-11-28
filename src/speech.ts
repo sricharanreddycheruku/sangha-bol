@@ -139,9 +139,11 @@ class SpeechIn {
       const type = REC_TYPES.find((t) => MediaRecorder.isTypeSupported?.(t));
       mr = type ? new MediaRecorder(s, { mimeType: type }) : new MediaRecorder(s);
       const chunks: Blob[] = [];
+      mr.onerror = () => { if (this.rec === token) this.fail('other'); };
       mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       mr.onstop = () => {
         if (this.rec !== token || !sending) return;
+        this.clear(0);
         const blob = new Blob(chunks, { type: mr?.mimeType || type || 'audio/webm' });
         transcribe(blob, lang).then((text) => {
           if (this.rec !== token) return;
@@ -165,7 +167,16 @@ class SpeechIn {
       const started = Date.now();
       let floor = 0, n = 0, heard = false, loudAt = 0, peak = 0;
       const roomSamples: number[] = [];
-      const finish = () => { level = quietTake(roomFloor(roomSamples), peak); sending = true; this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { /* stopped */ } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
+      const finish = () => {
+        if (this.rec !== token || sending) return;
+        level = quietTake(roomFloor(roomSamples), peak); sending = true;
+        this.timers[0] = window.setTimeout(() => { if (this.rec === token) this.fail('other'); }, RESULT_WAIT_MS);
+        this.l?.onSending?.();
+        if (this.rec !== token) return;
+        clearInterval(tick);
+        try { mr?.stop(); } catch { this.fail('other'); return; }
+        release();
+      };
       mr.start(250);
       tick = window.setInterval(() => {
         an.getFloatTimeDomainData(buf);

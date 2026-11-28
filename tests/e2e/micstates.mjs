@@ -82,7 +82,7 @@ try {
     } catch (e) { check(false, `${lang}: ${e.message}; page errors: ${errors.join('; ')}`); await page.screenshot({ path: join(out, `${lang}-failure.png`) }); }
     await ctx.close();
   }
-  for (const failure of ['context', 'recorder']) {
+  for (const failure of ['context', 'recorder', 'stop', 'no-stop', 'device-error']) {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
     await ctx.addInitScript((failure) => {
       window.testReleasedTracks = 0; window.testClosedContexts = 0;
@@ -90,11 +90,18 @@ try {
       class Recognition { start() { window.testRecognizer = this; } stop() {} abort() {} }
       window.webkitSpeechRecognition = Recognition;
       window.AudioContext = class {
-        constructor() { if (failure === 'context') throw new Error('test audio context failure'); }
+        constructor() { this.started = Date.now(); if (failure === 'context') throw new Error('test audio context failure'); }
         resume() { return Promise.resolve(); }
         close() { window.testClosedContexts++; return Promise.resolve(); }
+        createAnalyser() { const started = this.started; return { fftSize: 1024, getFloatTimeDomainData(data) { data.fill(Date.now() - started < 800 ? 0.12 : 0.005); } }; }
+        createMediaStreamSource() { return { connect() {} }; }
       };
-      window.MediaRecorder = class { static isTypeSupported() { return true; } constructor() { throw new Error('test recorder failure'); } };
+      window.MediaRecorder = class {
+        static isTypeSupported() { return true; }
+        constructor() { if (failure === 'recorder') throw new Error('test recorder failure'); this.state = 'inactive'; this.mimeType = 'audio/webm'; }
+        start() { this.state = 'recording'; if (failure === 'device-error') setTimeout(() => this.onerror?.(), 400); }
+        stop() { if (failure === 'stop') throw new Error('test stop failure'); this.state = 'inactive'; if (failure !== 'no-stop') this.onstop?.(); }
+      };
       Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => ({ getTracks: () => [{ stop() { window.testReleasedTracks++; } }] }) });
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
       Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ lang: 'en-IN', name: 'en', voiceURI: 'en' }], addEventListener() {}, cancel() {}, speaking: false, pending: false, speak(u) { queueMicrotask(() => { u.onstart?.(); u.onend?.(); }); } } });
@@ -104,12 +111,19 @@ try {
     try {
       const caps = page.waitForResponse((r) => r.url().endsWith('/api/caps'));
       await page.goto(base + '?dev&lang=en'); await page.locator('[data-start]').waitFor(); await caps;
+      await page.getByRole('button', { name: /Settings/ }).first().click();
+      await page.getByRole('checkbox', { name: /Hands-free/ }).uncheck();
       const input = page.locator('input[aria-label="simulate speech"]'); await input.fill('start meeting'); await input.press('Enter'); await page.locator('.bigname').waitFor();
       await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
-      check(await page.evaluate(() => !!window.testRecognizer), `${failure}: recorder setup failure falls back to a usable browser recogniser`);
-      if (failure === 'recorder') check(await page.evaluate(() => window.testReleasedTracks === 1 && window.testClosedContexts === 1), 'recorder: setup failure releases its stream and audio context');
-      check(errors.length === 0, `${failure}: setup failure produces no page error`);
-      await page.screenshot({ path: join(out, `recorder-${failure}-fallback.png`), fullPage: true });
+      if (failure === 'context' || failure === 'recorder') check(await page.evaluate(() => !!window.testRecognizer), `${failure}: recorder setup failure falls back to a usable browser recogniser`);
+      else {
+        if (failure === 'no-stop') await page.locator('.dock[data-mic-state="sending"]').waitFor({ timeout: 5000 });
+        await page.locator('.dock[data-mic-state="missed"]').waitFor({ timeout: 10000 });
+        check(await page.locator('.talk').getAttribute('aria-label') === 'Try again', `${failure}: a broken capture returns to Try again`);
+      }
+      if (failure !== 'context') check(await page.evaluate(() => window.testReleasedTracks === 1 && window.testClosedContexts === 1), `${failure}: failed capture releases its stream and audio context once`);
+      check(errors.length === 0, `${failure}: recorder failure produces no page error`);
+      await page.screenshot({ path: join(out, `recorder-${failure}-recovery.png`), fullPage: true });
     } catch (e) { check(false, `${failure}: setup recovery: ${e.message}`); await page.screenshot({ path: join(out, `recorder-${failure}-failure.png`), fullPage: true }); }
     await ctx.close();
   }
