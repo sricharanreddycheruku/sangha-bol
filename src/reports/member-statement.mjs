@@ -13,7 +13,7 @@ export function memberStatement(group, log, memberId, finalState) {
   if (!member || !safe(member.openingSavings) || !safe(member.openingLoan)
       || !finalState || !safe(finalState.savingsTotal) || !safe(finalState.loanOutstanding)) return null;
 
-  const byId = new Map(log.map(e => [e.id, e]));
+  const byId = new Map(log.map((entry, index) => [entry.id, { entry, index }]));
   const replaced = new Set(log.filter(e => e.type === 'turn' && e.corrects).map(e => e.corrects));
   const dates = new Map(), starts = new Set(), closed = new Set();
   for (const e of log) {
@@ -24,7 +24,8 @@ export function memberStatement(group, log, memberId, finalState) {
   let savings = member.openingSavings, loan = member.openingLoan;
   const totals = { savings: 0, principalRecorded: 0, principalApplied: 0, interest: 0, fine: 0, loansDisbursed: 0 };
   const rows = [];
-  for (const e of log) {
+  for (let index = 0; index < log.length; index++) {
+    const e = log[index];
     if (e.member !== memberId) continue;
     if (e.type === 'turn' && !replaced.has(e.id)) {
       const v = e.values ?? {};
@@ -32,8 +33,9 @@ export function memberStatement(group, log, memberId, finalState) {
       const requested = v.applied ?? v.principal;
       if (!safe(requested) || requested > v.principal) return null;
       const applied = Math.min(requested, loan);
-      const replacedEntry = e.corrects ? byId.get(e.corrects) ?? null : null;
-      if (e.corrects && (!replacedEntry || replacedEntry.type !== 'turn' || replacedEntry.member !== memberId)) return null;
+      const prior = e.corrects ? byId.get(e.corrects) : null;
+      const replacedEntry = prior?.entry ?? null;
+      if (e.corrects && (!prior || prior.index >= index || replacedEntry.type !== 'turn' || replacedEntry.member !== memberId || replacedEntry.meetingId !== e.meetingId)) return null;
       const nextSavings = add(savings, v.savings);
       const nextTotalSavings = add(totals.savings, v.savings);
       const nextRecorded = add(totals.principalRecorded, v.principal);

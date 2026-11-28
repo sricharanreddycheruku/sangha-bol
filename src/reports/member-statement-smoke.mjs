@@ -50,3 +50,14 @@ test('keeps loan history separate from refused or deferred requests', () => {
   assert.equal(result.rows.length,0);
   assert.equal(result.totals.loansDisbursed,0);
 });
+
+test('refuses orphan, forward and cross-meeting correction references', () => {
+  const current = entry('turn','new',{savings:50,principal:50,interest:0,fine:0},{corrects:'missing'});
+  assert.equal(memberStatement(group,[start,current,close],'a',{savingsTotal:100,loanOutstanding:150}),null);
+  const later = entry('turn','later',{savings:100,principal:100,interest:0,fine:0});
+  const earlier = entry('turn','earlier',{savings:50,principal:50,interest:0,fine:0},{corrects:'later'});
+  assert.equal(memberStatement(group,[start,earlier,later,close],'a',{savingsTotal:150,loanOutstanding:100}),null);
+  const otherMeeting = entry('turn','old2',{savings:100,principal:100,interest:0,fine:0},{meetingId:'m2'});
+  const cross = entry('turn','new2',{savings:50,principal:50,interest:0,fine:0},{corrects:'old2'});
+  assert.equal(memberStatement(group,[start,otherMeeting,cross,close],'a',{savingsTotal:100,loanOutstanding:150}),null);
+});
