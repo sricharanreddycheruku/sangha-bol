@@ -180,9 +180,7 @@ One core flow: run the monthly meeting by voice.
 
 Around that flow:
 
-- **Records.** Every meeting, each member's passbook (a corrected line is
-  struck through, the original stays in the log), "Check my receipt", a CSV
-  file and a JSON backup.
+- **Records.** Every meeting, each member's passbook with a replay-checked member statement (opening/closing balances, running savings and loan balances, receipt codes and a private CSV export when all meetings are closed). A corrected line is struck through, the original stays in the log. Also includes "Check my receipt", a CSV file and a JSON backup.
 - **Reports** (Home > Reports, `?screen=reports`), in Telugu, Hindi
   or English:
   - Group health: savings pool, loans outstanding, repayment rate, attendance
@@ -191,6 +189,8 @@ Around that flow:
   - Loan book: per member, the loan, months, instalment, interest, paid, balance
     and missed meetings. A loan paid off early is marked "closed early".
   - Meeting minutes: the resolution-book text for any meeting. Print or share.
+  - Financial evidence: closed-meeting denominators, payment-record completeness and cash-count coverage.
+  - Settlement preview: a read-only proportional allocation illustration using independently checked cash; it does not make payments.
   - Restore from backup: pick the JSON file. The app checks the hash chain and
     the group setup first, and checks that every entry names a member of the
     group and has usable numbers. A changed or non-backup file is refused and

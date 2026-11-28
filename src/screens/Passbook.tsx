@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { csvCell, type Entry, type MeetingView, type TurnValues } from '../ledger';
 import { t, say, inr } from '../i18n';
 import type { Ctx } from '../app/ctx';
@@ -5,7 +6,6 @@ import { Empty } from '../app/ui';
 import { receiptCode } from '../reports/receipts';
 import { memberStatement } from '../reports/member-statement.mjs';
 import { shareText, receiptLine, waLink, openWa } from '../reports/minutes';
-import { useState } from 'react';
 import { str } from './strings';
 
 /** One member: savings total, loan left and every meeting's entries. */
@@ -52,7 +52,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
   const shareStatement = async () => {
     if (!exportAllowed || !statement) return;
     const result = await shareText(str('memberStatement', lang) + ' — ' + m.name, statementText);
-    setShareNotice(result === 'shared' ? str('statementShared', lang) : result === 'copied' ? str('copied', lang) : '');
+    setShareNotice(result === 'shared' ? str('statementShared', lang) : result === 'copied' ? str('statementCopied', lang) : '');
   };
   const last = meetings.filter((x) => x.turns[id]).map((x) => ({ date: x.date, turn: x.turns[id], M: x })).at(-1);
   // every meeting: payment turns (with fines), replaced turns struck out, and loans given

@@ -115,7 +115,7 @@ try {
   const statementDownload = statement.waitForEvent('download');
   await exportButton.click();
   const statementFile = await statementDownload;
-  check(/_statement\\.csv$/i.test(statementFile.suggestedFilename()), 'verified member statement downloads as a separate CSV');
+  check(/_statement\.csv$/i.test(statementFile.suggestedFilename()), 'verified member statement downloads as a separate CSV');
   check(statement.errs.length === 0, 'no page errors on the member statement');
   await statement.context().close();
 
