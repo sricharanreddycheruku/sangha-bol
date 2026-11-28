@@ -120,10 +120,19 @@ class SpeechIn {
     // stop() and a new start() call abort(); the mic is always released, so two mics are never open
     const token = { abort: release };
     this.rec = token;
+    const recover = (e: any) => {
+      if (this.rec !== token) return;
+      if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { this.fail('not-allowed'); return; }
+      token.abort(); this.rec = null;
+      this.startBrowser(lang, l);
+    };
     // made inside the tap, so the browser lets it run; it measures the level for the pause check
-    ctx = new AudioContext();
-    ctx.resume().catch(() => {});
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then((s) => {
+    try { ctx = new AudioContext(); ctx.resume().catch(recover); }
+    catch (e) { recover(e); return; }
+    let capture: Promise<MediaStream>;
+    try { capture = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { recover(e); return; }
+    capture.then((s) => {
       if (this.rec !== token) { s.getTracks().forEach((t) => t.stop()); return; }
       stream = s;
       const type = REC_TYPES.find((t) => MediaRecorder.isTypeSupported?.(t));
@@ -179,14 +188,7 @@ class SpeechIn {
         }
         else if (now - started > REC_MAX_MS) finish();
       }, 100);
-    }, (e) => {
-      if (this.rec !== token) return;
-      if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { this.fail('not-allowed'); return; }
-      // no usable mic recorder here: the browser recogniser takes over, as before
-      token.abort();
-      this.rec = null;
-      this.startBrowser(lang, l);
-    });
+    }).catch(recover);
   }
 
   private startBrowser(lang: Lang, l: Listener) {

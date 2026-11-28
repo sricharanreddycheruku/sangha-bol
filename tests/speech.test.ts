@@ -414,6 +414,54 @@ describe('soft voice or loud room on a recording', () => {
   });
 });
 
+describe('recorder startup recovery', () => {
+  afterEach(() => { speechIn.stop(); resetSarvam(null); setSimulated(false); vi.unstubAllGlobals(); });
+  const setup = (failure: string) => {
+    resetSarvam({ sarvam: true, voices: [] }); setSimulated(false);
+    const close = vi.fn(async () => {}), stopTrack = vi.fn(), browserStart = vi.fn();
+    class Context {
+      constructor() { if (failure === 'context') throw new Error('no context'); }
+      close = close;
+      resume() { return failure === 'resume' ? Promise.reject(new Error('suspended')) : Promise.resolve(); }
+      createAnalyser() { if (failure === 'analyser') throw new Error('no analyser'); return { fftSize: 1024 }; }
+      createMediaStreamSource() { return { connect() {} }; }
+    }
+    class Recorder {
+      static isTypeSupported() { return true; }
+      state = 'inactive';
+      constructor() { if (failure === 'recorder') throw new Error('no recorder'); }
+      start() { if (failure === 'start') throw new Error('cannot record'); this.state = 'recording'; }
+      stop() { this.state = 'inactive'; }
+    }
+    class Browser { start = browserStart; stop() {} abort() {} }
+    vi.stubGlobal('AudioContext', Context); vi.stubGlobal('MediaRecorder', Recorder);
+    vi.stubGlobal('window', { AudioContext: Context, webkitSpeechRecognition: Browser, setTimeout, setInterval });
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => {
+      if (failure === 'capture') throw new Error('capture failed');
+      if (failure === 'permission') return Promise.reject(new DOMException('denied', 'NotAllowedError'));
+      return Promise.resolve({ getTracks: () => [{ stop: stopTrack }] });
+    } } });
+    return { close, stopTrack, browserStart };
+  };
+
+  it.each(['context', 'resume', 'capture', 'recorder', 'analyser', 'start'])('falls back after a %s failure and releases acquired resources', async (failure) => {
+    const r = setup(failure), onError = vi.fn(), onEnd = vi.fn();
+    expect(() => speechIn.start('en', { onResult() {}, onError, onEnd })).not.toThrow();
+    await vi.waitFor(() => expect(r.browserStart).toHaveBeenCalledTimes(1));
+    expect(onError).not.toHaveBeenCalled(); expect(onEnd).not.toHaveBeenCalled(); expect(speechIn.listening).toBe(true);
+    if (failure !== 'context') expect(r.close).toHaveBeenCalled();
+    if (['resume', 'recorder', 'analyser', 'start'].includes(failure)) expect(r.stopTrack).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports denied permission once without starting another recogniser', async () => {
+    const r = setup('permission'), onError = vi.fn(), onEnd = vi.fn();
+    speechIn.start('en', { onResult() {}, onError, onEnd });
+    await vi.waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(onError).toHaveBeenCalledTimes(1); expect(onError).toHaveBeenCalledWith('not-allowed');
+    expect(r.browserStart).not.toHaveBeenCalled(); expect(r.close).toHaveBeenCalled(); expect(speechIn.listening).toBe(false);
+  });
+});
+
 describe('noise measured through the recorder', () => {
   afterEach(() => { speechIn.stop(); resetSarvam(null); setSimulated(false); vi.useRealTimers(); vi.unstubAllGlobals(); });
   const record = async (levelAt: (ms: number) => number) => {

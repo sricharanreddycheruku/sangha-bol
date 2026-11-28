@@ -78,5 +78,36 @@ try {
     } catch (e) { check(false, `${lang}: ${e.message}; page errors: ${errors.join('; ')}`); await page.screenshot({ path: join(out, `${lang}-failure.png`) }); }
     await ctx.close();
   }
+  for (const failure of ['context', 'recorder']) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
+    await ctx.addInitScript((failure) => {
+      window.testReleasedTracks = 0; window.testClosedContexts = 0;
+      localStorage.setItem('sangha-voice-en', 'browser:en');
+      class Recognition { start() { window.testRecognizer = this; } stop() {} abort() {} }
+      window.webkitSpeechRecognition = Recognition;
+      window.AudioContext = class {
+        constructor() { if (failure === 'context') throw new Error('test audio context failure'); }
+        resume() { return Promise.resolve(); }
+        close() { window.testClosedContexts++; return Promise.resolve(); }
+      };
+      window.MediaRecorder = class { static isTypeSupported() { return true; } constructor() { throw new Error('test recorder failure'); } };
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => ({ getTracks: () => [{ stop() { window.testReleasedTracks++; } }] }) });
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ lang: 'en-IN', name: 'en', voiceURI: 'en' }], addEventListener() {}, cancel() {}, speaking: false, pending: false, speak(u) { queueMicrotask(() => { u.onstart?.(); u.onend?.(); }); } } });
+    }, failure);
+    const page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/api/caps', (route) => route.fulfill({ contentType: 'application/json', body: '{"sarvam":true,"voices":[],"parse":false}' }));
+    try {
+      const caps = page.waitForResponse((r) => r.url().endsWith('/api/caps'));
+      await page.goto(base + '?dev&lang=en'); await page.locator('[data-start]').waitFor(); await caps;
+      const input = page.locator('input[aria-label="simulate speech"]'); await input.fill('start meeting'); await input.press('Enter'); await page.locator('.bigname').waitFor();
+      await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      check(await page.evaluate(() => !!window.testRecognizer), `${failure}: recorder setup failure falls back to a usable browser recogniser`);
+      if (failure === 'recorder') check(await page.evaluate(() => window.testReleasedTracks === 1 && window.testClosedContexts === 1), 'recorder: setup failure releases its stream and audio context');
+      check(errors.length === 0, `${failure}: setup failure produces no page error`);
+      await page.screenshot({ path: join(out, `recorder-${failure}-fallback.png`), fullPage: true });
+    } catch (e) { check(false, `${failure}: setup recovery: ${e.message}`); await page.screenshot({ path: join(out, `recorder-${failure}-failure.png`), fullPage: true }); }
+    await ctx.close();
+  }
 } finally { await browser?.close(); if (server.exitCode === null) { const end = once(server, 'exit'); server.kill(); await end; } }
 console.log(`${failed ? failed + ' failed' : 'All checks passed'}. Fake browser recognition events only. Screenshots: ${out}`); process.exitCode = failed ? 1 : 0;
