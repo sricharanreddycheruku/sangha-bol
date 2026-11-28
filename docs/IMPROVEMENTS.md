@@ -20,6 +20,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Automatic URL speech, error injection and demo playback are restricted to unused sample books, never an existing or joined ledger. Startup failures show a recoverable error instead of a blank screen. Replacing a configured group preserves its previous books in recovery storage.
 
+- Browser imports, local confirmation and the sync server share one schema for whole-rupee amounts, rates, loan terms and optional financial metadata. The maximum single money field is ₹1 billion; amounts outside that range or fractional rupees are rejected, not rounded. Reserved object-property member IDs are rejected; replay uses prototype-free dictionaries and indexed meeting lookup. Older fractional or out-of-range backups need manual reconciliation rather than silent rounding.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:

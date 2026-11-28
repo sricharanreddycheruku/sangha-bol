@@ -24,7 +24,7 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
   let dueAll = 0, gotAll = 0;
   const { meetings } = replay(g, log);
   const rows = new Map<string, LoanRow & { since: number }>();
-  const cur: Record<string, { bal: number; inst: number; rate: number }> = {};
+  const cur: Record<string, { bal: number; inst: number; rate: number }> = Object.create(null);
   for (const m of g.members) {
     cur[m.id] = { bal: m.openingLoan, inst: m.instalment, rate: g.rate };
     rows.set(m.id, {

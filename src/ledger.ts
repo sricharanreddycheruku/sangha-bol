@@ -1,4 +1,5 @@
 // Plain ledger rules. Code, not a model, decides money.
+import { loanTerms } from '../meeting-rules.mjs';
 export type Lang = 'te' | 'hi' | 'en';
 export type Mode = 'voice' | 'keypad';
 
@@ -53,7 +54,7 @@ export function expectedFor(g: Group, m: MemberState): Expected {
 export const appliedOf = (v: { principal?: unknown; applied?: unknown }) => Number(v.applied ?? v.principal) || 0;
 
 /** A loan needs an amount above zero and at least one month. */
-export const loanOk = (amount: number, months: number) => Number.isFinite(amount) && Number.isFinite(months) && amount > 0 && months >= 1;
+export const loanOk = (amount: number, months: number) => loanTerms(amount, months);
 
 export type Flag = 'savings_short' | 'instalment_short' | 'instalment_missed' | 'interest_off_rate' | 'absent_unpaid' | 'typed' | 'out_of_range' | 'overpaid';
 
@@ -133,18 +134,20 @@ export interface MeetingView {
 
 /** Replay the whole log from opening balances. */
 export function replay(g: Group, log: Entry[]) {
-  const members: Record<string, MemberState> = {};
+  const members: Record<string, MemberState> = Object.create(null);
   for (const m of g.members) members[m.id] = { savingsTotal: m.openingSavings, loanOutstanding: m.openingLoan, instalment: m.instalment };
   const eff = new Set(effective(log).map((e) => e.id));
   const byId = new Map(log.map((e) => [e.id, e]));
   // principal each turn really took off the loan, so a correction gives back exactly that
   const applied = new Map<string, number>();
   const meetings: MeetingView[] = [];
-  const mv = (id: string) => meetings.find((x) => x.id === id)!;
+  const byMeeting = new Map<string, MeetingView>();
+  const mv = (id: string) => byMeeting.get(id);
 
   for (const e of log) {
     if (e.type === 'start') {
-      meetings.push({ id: e.meetingId, date: String(e.values.date), locked: false, attendance: {}, turns: {}, loans: [], totals: zero() });
+      const view: MeetingView = { id: e.meetingId, date: String(e.values.date), locked: false, attendance: Object.create(null), turns: Object.create(null), loans: [], totals: zero() };
+      meetings.push(view); byMeeting.set(e.meetingId, view);
       continue;
     }
     const M = mv(e.meetingId);

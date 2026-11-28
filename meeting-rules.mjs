@@ -1,3 +1,46 @@
+// The app records whole rupees, not paise. The per-field ceiling keeps even
+// a large imported ledger within exact integer arithmetic.
+export const MAX_MONEY = 1_000_000_000;
+export const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const str = (v) => typeof v === 'string';
+export const money = (v) => Number.isSafeInteger(v) && v >= 0 && v <= MAX_MONEY;
+const rate = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1;
+export const loanTerms = (amount, months) => money(amount) && amount > 0 && Number.isSafeInteger(months) && months >= 1;
+// Some historical UI dictionaries are ordinary objects; these keys cannot
+// safely be used as member identifiers. Normal application-generated IDs are unaffected.
+const memberId = (id) => str(id) && id.trim().length > 0 && !Object.prototype.hasOwnProperty.call(Object.prototype, id);
+
+export function validGroup(g) {
+  if (!isObj(g) || !str(g.name) || !g.name.trim() || !['te', 'hi', 'en'].includes(g.lang)
+      || !money(g.savingsAmount) || !rate(g.rate) || !money(g.absenceFine)
+      || !Array.isArray(g.members) || !g.members.length
+      || (g.sample !== undefined && typeof g.sample !== 'boolean')) return false;
+  const ids = new Set();
+  return g.members.every((m) => {
+    if (!isObj(m) || !memberId(m.id) || !str(m.name) || !m.name.trim() || !str(m.code) || ids.has(m.id)) return false;
+    ids.add(m.id);
+    return money(m.openingSavings) && money(m.openingLoan) && money(m.instalment);
+  });
+}
+
+export function validEntryValues(e, ids) {
+  if (e.member !== null && !ids.has(e.member)) return false;
+  const v = e.values;
+  if (!isObj(v)) return false;
+  if (e.type === 'turn') return ['savings', 'principal', 'interest', 'fine'].every((k) => money(v[k]))
+    && (v.applied === undefined || (money(v.applied) && v.applied <= v.principal))
+    && (v.flags === undefined || (Array.isArray(v.flags) && v.flags.every(str)))
+    && (v.expected === undefined || (isObj(v.expected) && ['savings', 'instalment', 'interest', 'fine'].every((k) => money(v.expected[k]))));
+  if (e.type === 'loan') return loanTerms(v.amount, v.months)
+    && (v.rate === undefined || rate(v.rate)) && (v.purpose === undefined || str(v.purpose))
+    && (v.instalment === undefined || money(v.instalment))
+    && ['given', 'refused', 'next_month'].includes(v.decision);
+  if (e.type === 'attendance') return ['present', 'absent', 'unmarked'].includes(v.status);
+  if (e.type === 'start') return str(v.date) && v.date.length > 0
+    && (v.groupHash === undefined || (str(v.groupHash) && /^[a-f0-9]{64}$/.test(v.groupHash)));
+  return e.type === 'close';
+}
+
 // Shared between the browser, backup importer and Node sync server.
 // Hashes authenticate the event order against a known head; these rules check
 // whether that order represents a coherent set of meeting books.

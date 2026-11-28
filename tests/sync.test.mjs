@@ -31,6 +31,19 @@ const put = (id, body) => fetch(base + id, { method: 'PUT', body: JSON.stringify
 const get = (id, token, have = '') => fetch(`${base}${id}?token=${token}${have ? '&have=' + have : ''}`);
 
 describe('sync server', () => {
+  it('uses the same whole-rupee and safe-identifier policy as local imports', async () => {
+    const log = await books(2);
+    const { hash, prevHash, seq, ...body } = log[1];
+    for (const patch of [{ savings: 0.5 }, { savings: 1e12 }, { flags: false }, { applied: 1 }]) {
+      const fix = await seal(log, { ...body, id: 'fix', corrects: body.id, values: { ...body.values, ...patch } });
+      expect(verifyBackup({ group, log: [...log, fix] })).toBe(false);
+    }
+    for (const id of ['__proto__', 'constructor', 'toString']) {
+      expect(verifyBackup({ group: { ...group, members: [{ ...group.members[0], id }] }, log: [] })).toBe(false);
+    }
+    expect(verifyBackup({ group, log })).toBe(true);
+  });
+
   it('creates a group and gives the books back to the right token only', async () => {
     const log = await books(2);
     const r = await put('group0001', { token: TOKEN, backup: { group, log } });

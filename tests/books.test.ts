@@ -159,3 +159,23 @@ describe('crafted backups', () => {
     expect(() => replay(g, log)).not.toThrow();
   });
 });
+
+
+describe('shared monetary input policy', () => {
+  it('rejects fractional or unsafe money, malformed flags, invalid loan terms and prototype identifiers', async () => {
+    const log = await books();
+    const { hash, prevHash, seq, ...body } = log.at(-1)!;
+    for (const patch of [{ savings: 0.5 }, { savings: Number.MAX_SAFE_INTEGER }, { flags: { bad: true } }, { applied: 1001 }, { expected: { savings: 100 } }]) {
+      const fix = await seal(log, { ...body, id: 'fix', corrects: body.id, values: { ...body.values, ...patch } });
+      await expect(parseBackup(backup(g, [...log, fix]))).rejects.toMatchObject({ kind: 'file' });
+    }
+    for (const id of ['__proto__', 'constructor', 'toString']) {
+      const invalid = { ...g, members: [{ ...g.members[0], id }] };
+      await expect(parseBackup(backup(invalid, []))).rejects.toMatchObject({ kind: 'file' });
+      expect(() => replay(invalid, [])).not.toThrow();
+    }
+    expect(loanOk(1000, 1.5)).toBe(false);
+    expect(loanOk(1000.5, 3)).toBe(false);
+    expect(loanOk(1000, 3)).toBe(true);
+  });
+});
