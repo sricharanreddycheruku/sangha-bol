@@ -41,6 +41,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   // the last spoken marking, so "kaadu" after its read-back takes it back: each member's mark before it,
   // and the name the roll call was on
   const last = useRef<{ prev: [string, Status | undefined][]; idx: number } | null>(null);
+  const bulkRetry = useRef<{ key: string; prior: NonNullable<typeof last.current> } | null>(null);
   // a missed take that the recorder measured as soft or noisy
   const [soft, setSoft] = useState<TakeLevel>('ok');
   // marks the AI backup read from a sentence: read back first, marked only after a yes
@@ -70,6 +71,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   // also: members marked by the same answer, whose marks are not in this render's meeting yet
   const markCurrent = async (status: 'present' | 'absent' | null, keep: typeof last.current = null, also: string[] = []) => {
     if (!markOnce.take()) return;
+    bulkRetry.current = null;
     last.current = keep;
     // members already marked by name ("Mary absent") are not called again
     let n = idx + 1;
@@ -98,10 +100,13 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     if (b.ask) { setAsk({ ...b.ask, text, chosen }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
     setAsk(null); setPick([]);
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
-    last.current = before(marks);
+    const key = JSON.stringify([meeting!.id, marks]);
+    const prior = bulkRetry.current?.key === key ? bulkRetry.current.prior : before(marks);
+    last.current = prior;
     try {
       for (const [id, st] of marks) if (att[id] !== st) await setOne(id, st, how);
-    } catch { return; } // the save-failed banner explains; the secretary can try again
+    } catch { bulkRetry.current = { key, prior }; return; } // Keep the original marks through a retry.
+    bulkRetry.current = null;
     const next: Record<string, Status> = { ...att, ...Object.fromEntries(marks) };
     ctx.stopAuto();
     setSummary(true);
@@ -127,6 +132,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const applyNamed = async (b: Bulk, text: string, chosen: Record<string, string>) => write(async () => {
     if (b.ask) { setAsk({ ...b.ask, text, chosen, one: true }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
     setAsk(null); setPick([]);
+    bulkRetry.current = null;
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
     try {
       for (const [id, st] of marks) if (id !== m.id && att[id] !== st) await setOne(id, st, ctx.mode);
@@ -151,6 +157,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const undo = async () => write(async () => {
     const l = last.current;
     if (!l) return;
+    bulkRetry.current = null;
     try {
       for (const [id, st] of l.prev) if ((att[id] ?? 'unmarked') !== (st ?? 'unmarked')) await setOne(id, st ?? 'unmarked', ctx.mode);
     } catch { return; } // the save-failed banner explains; the secretary can try again
@@ -221,6 +228,8 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   function setOne(id: string, status: Status | 'unmarked', how: 'voice' | 'keypad' = 'keypad') { return ctx.append({ meetingId: meeting!.id, type: 'attendance', member: id, values: { status }, alternatives: aiSaid.current ? [aiSaid.current] : [], chosenText: '', mode: how, corrects: null }); }
   // tap a name: unmarked becomes present, then present and absent swap; the current name also moves the roll call on
   const toggle = (id: string) => {
+    if (writing.current) return;
+    bulkRetry.current = null;
     const st: Status = att[id] === 'present' ? 'absent' : 'present';
     last.current = null; aiSaid.current = '';
     if (!summary && !review && id === m.id) mark(st); else write(async () => { await setOne(id, st); }).catch(() => {});

@@ -104,7 +104,11 @@ try {
       await racePage.locator('.dock button.primary').click(); await racePage.locator('.screen:not(.two) .readback').waitFor();
       const repaired = await books(racePage);
       check(repaired.log.length === beforePartial.log.length + 12 && verifyBackup(repaired), `${lang}: retry saves only the remaining marks and keeps a valid chain`);
-      const beforeToggle = repaired.log.length;
+      await type(racePage, 'no');
+      check(await wait(async () => await racePage.locator('.nchip.un').count() === 12, 1500), `${lang}: undo after a partial group retry restores every original mark`);
+      check((await books(racePage)).log.length === repaired.log.length + 12, `${lang}: undo includes marks saved before the failed group operation`);
+      await racePage.locator('.dock button.primary').click(); await racePage.locator('.screen:not(.two) .readback').waitFor();
+      const beforeToggle = (await books(racePage)).log.length;
       await racePage.locator('.nchip', { hasText: 'Mary' }).evaluate((button) => { button.click(); button.click(); }); await racePage.waitForTimeout(250);
       const toggled = await books(racePage);
       check(toggled.log.length === beforeToggle + 1 && toggled.log.at(-1).member === 'm10' && toggled.log.at(-1).values.status === 'absent', `${lang}: a repeated attendance tap saves one deliberate change`);
