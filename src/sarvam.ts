@@ -1,5 +1,5 @@
 import type { Lang } from './ledger';
-import { chooseAlternative, matchName, parseUtterance, type Field } from './parser';
+import { chooseAlternative, matchName, normalise, parseLoanRequest, parseUtterance, type Field } from './parser';
 
 // Optional Sarvam voice through our own server (/api/*). Everything here fails soft: any error means
 // the caller uses the browser voice or recogniser instead.
@@ -186,7 +186,7 @@ export function checkAi(obj: unknown, members: string[]): AiResult | null {
       out.intent = v as AiIntent;
     } else if (k === 'present' || k === 'absent') {
       if (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || !members.includes(x))) return null;
-      out[k] = v as string[];
+      out[k] = [...new Set(v as string[])];
     } else if (k === 'amount' || k === 'months') {
       if (!wholeIn(v, 1, k === 'amount' ? MAX_AMOUNT : 120)) return null;
       out[k] = v;
@@ -195,15 +195,20 @@ export function checkAi(obj: unknown, members: string[]): AiResult | null {
       out.purpose = v as string;
     } else return null;
   }
+  if (out.present && out.absent && out.present.some((n) => out.absent!.includes(n))) return null;
   return out;
 }
 
 /** Every amount the words contain, as digits or as number words the rules can read. */
 function amountsIn(text: string): Set<number> {
-  const got = new Set<number>((text.match(/\d+/g) ?? []).map(Number));
+  const got = new Set<number>((normalise(text).match(/\d+/g) ?? []).map(Number));
   const p = parseUtterance(text);
   p.loose.forEach((n) => got.add(n));
   Object.values(p.fields).forEach((n) => got.add(n as number));
+  p.corrections.forEach((c) => { got.add(c.from); got.add(c.to); });
+  const loan = parseLoanRequest(text);
+  if (loan.amount !== null) got.add(loan.amount);
+  if (loan.months !== undefined) got.add(loan.months);
   return got;
 }
 
@@ -222,7 +227,7 @@ export function guardAi(r: AiResult, heard: string, members: string[], current?:
   const nums = amountsIn(heard);
   const values: AiResult['values'] = {};
   for (const [f, n] of Object.entries(r.values) as [AiField, number][]) if (nums.has(n)) values[f] = n;
-  const m = r.member && matchName(heard, members).best === r.member ? r.member : null;
+  const m = r.member && (matchName(heard, members).best === r.member || nameSaid(heard, r.member, members)) ? r.member : null;
   const out: AiResult = { member: m, values };
   if (r.intent) out.intent = r.intent;
   const noName = !members.some((n) => nameSaid(heard, n, members));
@@ -264,16 +269,18 @@ const FIELD_WORD: Record<AiField, string> = { savings: 'savings', instalment: 'i
  * A "yes" from the model at a read-back is dropped: only the secretary's own yes saves.
  */
 export function aiSentence(r: AiResult, mode: AiMode = 'turn', stage?: 'confirm' | null): string {
+  const cmdOnly = r.intent && !(r.intent === 'yes' && stage === 'confirm') ? r.intent : '';
   if (mode === 'rollcall') {
     const ab = r.absent?.length ? r.absent.join(' ') + ' absent' : '';
     const pr = r.present?.length ? r.present.join(' ') + ' present' : '';
-    return [ab, pr].filter(Boolean).join(', ');
+    return [ab, pr].filter(Boolean).join(', ') || cmdOnly;
   }
   if (mode === 'loan') {
-    return [r.member ?? '', r.amount ? String(r.amount) : '', r.purpose ? 'for ' + r.purpose : '', r.months ? r.months + ' months' : ''].filter(Boolean).join(' ');
+    const line = [r.member ?? '', r.amount ? String(r.amount) : '', r.purpose ? 'for ' + r.purpose : '', r.months ? r.months + ' months' : ''].filter(Boolean).join(' ');
+    return line || cmdOnly;
   }
   const parts = AI_FIELDS.filter((f) => r.values[f] !== undefined).map((f) => `${FIELD_WORD[f]} ${r.values[f]}`);
-  const cmd = !parts.length && r.intent && !(r.intent === 'yes' && stage === 'confirm') ? r.intent : '';
+  const cmd = !parts.length ? cmdOnly : '';
   if (!parts.length && !cmd) return '';
   return [r.member ?? '', ...parts, cmd].filter(Boolean).join(' ');
 }
@@ -283,7 +290,7 @@ export function aiSentence(r: AiResult, mode: AiMode = 'turn', stage?: 'confirm'
  * Returns a sentence for the normal parse path, or null. Nothing is saved here: the screen
  * still reads it back and waits for yes.
  */
-export async function aiRescue(alts: string[], lang: Lang, members: string[], c: AiContext = { mode: 'turn' }, ms = 7000): Promise<string | null> {
+export async function aiRescue(alts: string[], lang: Lang, members: string[], c: AiContext = { mode: 'turn' }, ms = 4000): Promise<string | null> {
   if (!sarvamUp('parse')) return null;
   const heard = alts[0] ?? '';
   if (!heard.trim()) return null;

@@ -126,6 +126,32 @@ describe('AI backup with what is on screen', () => {
     expect(parseUtterance(s!).fields).toEqual({ instalment: 400 });
     expect(JSON.parse((f.mock.calls[0] as any)[1].body)).toMatchObject({ mode: 'turn', member: 'Padma', shown: { instalment: 500 }, stage: 'confirm' });
   });
+  it('keeps the intended member when switching names mid-sentence and rejects same name in present+absent', () => {
+    expect(guardAi({ member: 'Lakshmi', values: { savings: 200 } }, 'Padma kaadu Lakshmi podupu 200', members, 'Padma'))
+      .toEqual({ member: 'Lakshmi', values: { savings: 200 } });
+    expect(guardAi({ member: 'Padma', values: { instalment: 400 } }, 'vaayida ayidu vandalu kaadu naalugu vandalu', members, 'Padma').values)
+      .toEqual({ instalment: 400 });
+    expect(checkAi({ values: {}, present: ['Padma'], absent: ['Padma'] }, members)).toBeNull();
+    expect(aiSentence({ member: null, values: {}, intent: 'next' }, 'rollcall')).toBe('next');
+    expect(aiSentence({ member: null, values: {}, intent: 'next' }, 'loan')).toBe('next');
+  });
+  it('aiRescue times out within budget, handles bad JSON or empty reply, and falls back cleanly', async () => {
+    resetSarvam({ sarvam: false, voices: [], parse: true });
+    vi.stubGlobal('fetch', vi.fn((_u, init) => new Promise((_res, rej) => {
+      init?.signal?.addEventListener('abort', () => rej(new DOMException('Aborted', 'AbortError')));
+    })));
+    const t0 = Date.now();
+    expect(await aiRescue(['blah 200'], 'te', members, { mode: 'turn' }, 40)).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(500);
+
+    resetSarvam({ sarvam: false, voices: [], parse: true });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('not-json', { status: 200 })));
+    expect(await aiRescue(['blah 200'], 'te', members)).toBeNull();
+
+    resetSarvam({ sarvam: false, voices: [], parse: true });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 200 })));
+    expect(await aiRescue(['blah 200'], 'te', members)).toBeNull();
+  });
 });
 
 describe('read-back voice path', () => {

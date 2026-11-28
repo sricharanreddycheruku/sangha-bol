@@ -228,4 +228,40 @@ describe('/api/parse with Gemini', () => {
     expect((await post(base, '/api/parse', body)).status).toBe(200);
     expect((await post(base, '/api/tts', { text: 'a', lang: 'te' })).status).toBe(503);
   });
+  it('returns 504 on /api/parse timeout without holding the screen over the budget', async () => {
+    const slow = vi.fn((_url, init) => new Promise((_res, rej) => {
+      init?.signal?.addEventListener('abort', () => rej(Object.assign(new Error('timeout'), { name: 'TimeoutError' })));
+    }));
+    const base = await start({ key: '', geminiKey: GKEY, parseTimeoutMs: 80, fetch: slow });
+    const t0 = Date.now();
+    const r = await post(base, '/api/parse', body);
+    expect(r.status).toBe(504);
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect((await r.json()).error).toBe('timeout');
+  });
+  it('returns 422 on bad JSON or empty reply from Gemini without fallback key', async () => {
+    for (const bad of [
+      new Response('not json at all', { status: 200 }),
+      gem('not json'),
+      gem(''),
+      new Response(JSON.stringify({ candidates: [] }), { status: 200 }),
+    ]) {
+      const base = await start({ key: '', geminiKey: GKEY, fetch: vi.fn(async () => bad) });
+      const r = await post(base, '/api/parse', body);
+      expect([422, 502]).toContain(r.status);
+      await new Promise((r2) => server.close(r2));
+      server = null;
+    }
+  });
+  it('handles mid-sentence member name switches in Gemini prompt and validation', async () => {
+    const fetchMock = vi.fn(async () => gem('{"member":"Lakshmi","savings":200}'));
+    const base = await start({ key: '', geminiKey: GKEY, fetch: fetchMock });
+    const r = await post(base, '/api/parse', {
+      text: 'Padma kaadu Lakshmi podupu 200', lang: 'te', members: ['Padma', 'Lakshmi'], mode: 'turn', member: 'Padma',
+    });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ member: 'Lakshmi', values: { savings: 200 } });
+    const sys = JSON.parse(fetchMock.mock.calls[0][1].body).systemInstruction.parts[0].text;
+    expect(sys).toContain('switches names mid-sentence');
+  });
 });

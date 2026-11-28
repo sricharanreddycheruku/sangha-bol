@@ -10,7 +10,7 @@ export const VOICES = ['priya', 'ishita', 'kavya', 'neha', 'ritu', 'kavitha'];
 export const FIELDS = ['savings', 'instalment', 'interest', 'fine'];
 const MAX_AMOUNT = 200000;
 const LIMITS = { tts: 4096, stt: 3 * 1024 * 1024, parse: 16384 };
-const TIMEOUT = { tts: 10000, stt: 20000, parse: 12000, gemini: 6000 };
+const TIMEOUT = { tts: 10000, stt: 20000, parse: 3800, gemini: 3800 };
 
 class HttpError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
@@ -150,6 +150,7 @@ function parsePrompt(fields, members, c) {
     + (c.confirm && Object.keys(c.shown).length ? `These amounts were just read back to her for a yes: ${JSON.stringify(c.shown)}. ` : '')
     + 'A correction ("500 kaadu 400", "not 500, 400", "nahi, 400", "change interest to 50", "instalment tappu, 400 raasuko", "no, savings was 300") replaces the field she names, '
     + 'or else the field that held the old amount. Give the FINAL new amount only for the fields she changed or said, and null for every other field; never give the old amount. '
+    + 'If she switches names mid-sentence ("Padma, no, Lakshmi" or "Saraswathi kaadu Lakshmi"), member is the final intended member. '
     + intent + WORDS;
 }
 
@@ -166,6 +167,7 @@ export function makeApi(opts = {}) {
   // text understanding prefers Gemini when its key is set, and falls back to the Sarvam chat model
   const gemKey = 'geminiKey' in opts ? opts.geminiKey || '' : process.env.GEMINI_API_KEY || '';
   const gemModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const parseTimeout = opts.parseTimeoutMs ?? TIMEOUT.parse;
   const parser = gemKey ? 'gemini' : key ? 'sarvam' : null;
   const hits = new Map();
 
@@ -182,14 +184,14 @@ export function makeApi(opts = {}) {
     try {
       r = await doFetch(SARVAM + path, { ...init, headers: { 'api-subscription-key': key, ...init.headers }, signal: AbortSignal.timeout(ms) });
     } catch (e) {
-      throw new HttpError(504, e?.name === 'TimeoutError' ? 'timeout' : 'upstream unreachable');
+      throw new HttpError(504, e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'timeout' : 'upstream unreachable');
     }
     if (r.status === 429) throw new HttpError(429, 'busy');
     if (!r.ok) throw new HttpError(502, 'upstream error');
     try { return await r.json(); } catch { throw new HttpError(502, 'upstream error'); }
   };
 
-  const gemini = async (prompt, text) => {
+  const gemini = async (prompt, text, ms = parseTimeout) => {
     let r;
     try {
       r = await doFetch(`${GEMINI}/${gemModel}:generateContent`, {
@@ -199,10 +201,10 @@ export function makeApi(opts = {}) {
           contents: [{ role: 'user', parts: [{ text }] }],
           generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } },
         }),
-        signal: AbortSignal.timeout(TIMEOUT.gemini),
+        signal: AbortSignal.timeout(ms),
       });
     } catch (e) {
-      throw new HttpError(504, e?.name === 'TimeoutError' ? 'timeout' : 'upstream unreachable');
+      throw new HttpError(504, e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'timeout' : 'upstream unreachable');
     }
     if (r.status === 429) throw new HttpError(429, 'busy');
     if (!r.ok) throw new HttpError(502, 'upstream error');
@@ -254,19 +256,22 @@ export function makeApi(opts = {}) {
       const members = Array.isArray(b.members) ? b.members.filter((m) => typeof m === 'string' && m.trim() && m.length <= 60).slice(0, 80) : [];
       const c = readContext(b, members);
       const prompt = parsePrompt(fields, members, c);
+      const deadline = Date.now() + parseTimeout;
       if (gemKey) {
         let got = null, err = null;
-        try { got = validateParse(jsonFrom(await gemini(prompt, text)), fields, members, c.mode); } catch (e) { err = e; }
+        try { got = validateParse(jsonFrom(await gemini(prompt, text, Math.max(50, deadline - Date.now()))), fields, members, c.mode); } catch (e) { err = e; }
         if (got) { send(res, 200, got); return; }
         if (!key) throw err ?? new HttpError(422, 'unreadable');
+        if (deadline - Date.now() <= 200) throw err ?? new HttpError(504, 'timeout');
       }
+      const rem = Math.max(50, deadline - Date.now());
       const j = await upstream('/v1/chat/completions', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
         body: JSON.stringify({
           model: chatModel, temperature: 0, max_tokens: 300, response_format: { type: 'json_object' },
           messages: [{ role: 'system', content: prompt }, { role: 'user', content: text }],
         }),
-      }, TIMEOUT.parse);
+      }, rem);
       const got = validateParse(jsonFrom(j?.choices?.[0]?.message?.content), fields, members, c.mode);
       if (!got) throw new HttpError(422, 'unreadable');
       send(res, 200, got);

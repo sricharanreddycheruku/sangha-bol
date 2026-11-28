@@ -76,16 +76,16 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'field', key: 'interest', words: ['వడ్డీ', 'వడ్డి', 'vaddi', 'బడ్డీ', 'బడ్డి', 'baddi', 'baddee', 'byaaj', 'byaj', 'ब्याज', 'interest'] },
   { kind: 'field', key: 'loan', words: ['అప్పు', 'appu', 'karz', 'karza', 'कर्ज़', 'कर्ज', 'loan', 'లోన్', 'రుణం', 'runam'] },
   { kind: 'field', key: 'fine', words: ['జరిమానా', 'jarimana', 'jurmana', 'जुर्माना', 'fine', 'పెనాల్టీ', 'penalty'] },
-  { kind: 'cmd', key: 'yes', words: ['సరే', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా', 'all as due', 'as due'] },
+  { kind: 'cmd', key: 'yes', words: ['సరే', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా', 'all as due', 'as due', 'అన్నీ', 'అన్ని', 'anni', 'annii'] },
   { kind: 'cmd', key: 'no', words: ['కాదు', 'కాదండి', 'kaadu', 'kadu', 'kaadandi', 'nahi', 'nahin', 'नहीं', 'नही', 'galat', 'गलत', 'no'] },
-  { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'హాజరు', 'హాజరున్నాను', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
+  { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'వచ్చింది', 'వచ్చిందండి', 'vachindi', 'vacchindi', 'vachindandi', 'హాజరు', 'హాజరున్నాను', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
   { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'aayi nahi', 'aaya nahi', 'aaye nahi', 'आई नहीं', 'आया नहीं', 'आए नहीं', 'आयी नहीं', 'raale', 'raaledu', 'raledu', 'raaledandi', 'raledandi', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
   { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'inkosari cheppandi', 'ఇంకోసారి చెప్పండి', 'फिर से', 'phir se bolo', 'say that again', 'once again', 'once more', 'say again', 'repeat'] },
   { kind: 'cmd', key: 'next', words: ['తర్వాతి', 'tarvati', 'tarvaati', 'తర్వాత', 'తరువాత', 'tarvata', 'taruvata', 'తరువాతి', 'agla', 'अगला', 'నెక్స్ట్', 'next'] },
   { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'aagandi', 'ఆగండి', 'hold on', 'wait', 'pause', 'stop'] },
   { kind: 'cmd', key: 'balance', words: ['naa balance entha', 'నా బ్యాలెన్స్ ఎంత', 'balance', 'బ్యాలెన్స్', 'బ్యాలెన్సు', 'బాలెన్స్', 'బ్యాలన్స్', 'बैलेंस', 'बैलेन्स'] },
   { kind: 'cmd', key: 'start', words: ['meeting modalu pettu', 'మీటింగ్ మొదలు పెట్టు', 'మీటింగ్ మొదలుపెట్టు', 'మీటింగ్ స్టార్ట్', 'మీటింగ్ మొదలెట్టు', 'మొదలెట్టు', 'మొదలు పెడదాం', 'మొదలుపెడదాం', 'స్టార్ట్', 'meeting start', 'start', 'మొదలు పెట్టు', 'మొదలు పెట్టండి', 'మొదలుపెట్టు', 'మొదలుపెట్టండి', 'modalu pettandi', 'modalupettu', 'meeting shuru karo', 'meeting start karo', 'meeting shuru', 'मीटिंग शुरू करो', 'शुरू करो', 'शुरू करें', 'start meeting', 'begin meeting'] },
-  { kind: 'cmd', key: 'close', words: ['meeting mugimpu', 'meeting close', 'మీటింగ్ క్లోజ్', 'క్లోజ్', 'మీటింగ్ అయిపోయింది', 'మీటింగ్ ముగిసింది', 'మీటింగ్ ముగింపు', 'meeting ayipoyindi', 'meeting aipoyindi', 'meeting mugisindi', 'meeting ayipoyindi',  'ముగింపు', 'ముగించు', 'ముగించండి', 'ముగిద్దాం', 'mugiddam', 'mugimpu', 'meeting khatam', 'meeting khatam karo', 'मीटिंग खत्म', 'मीटिंग बंद', 'खत्म करो', 'close meeting', 'end meeting', 'meeting end', 'close the meeting', 'end the meeting'] },
+  { kind: 'cmd', key: 'close', words: ['meeting mugimpu', 'meeting close', 'మీటింగ్ క్లోజ్', 'క్లోజ్', 'మీటింగ్ అయిపోయింది', 'మీటింగ్ ముగిసింది', 'మీటింగ్ ముగింపు', 'meeting ayipoyindi', 'meeting aipoyindi', 'meeting mugisindi', 'meeting ayipoyindi',  'ముగింపు', 'ముగించు', 'ముగించండి', 'ముగిద్దాం', 'ముగిద్దామండి', 'mugiddam', 'mugiddamandi', 'mugimpu', 'meeting khatam', 'meeting khatam karo', 'मीटिंग खत्म', 'मीटिंग बंद', 'खत्म करो', 'close meeting', 'end meeting', 'meeting end', 'close the meeting', 'end the meeting'] },
   { kind: 'cmd', key: 'given', words: ['ivvandi', 'ఇవ్వండి', 'ఇవ్వు', 'ఇద్దాం', 'ఇస్తాం', 'iddam', 'istam', 'de do', 'दे दो', 'दें', 'give', 'ivvachu', 'ఇవ్వచ్చు', 'dijiye', 'दीजिए', 'दीजिये'] },
   { kind: 'cmd', key: 'nextmonth', words: ['vachhe nela', 'vache nela', 'వచ్చే నెల', 'agle mahine', 'अगले महीने', 'next month'] },
   { kind: 'cmd', key: 'refuse', words: ['vaddu', 'వద్దు', 'cancel', 'refuse', 'క్యాన్సిల్', 'ivvoddu', 'ivvaddu', 'ఇవ్వొద్దు', 'nahi dena', 'nahin dena', 'mat dena', 'न दें', 'न दो', 'नहीं देना', 'ivvaddu', 'ఇవ్వద్దు', 'వద్దండి', 'mat do', 'मत दो', 'ivvakandi', 'ఇవ్వకండి', 'ivvaku', 'ఇవ్వకు', 'ivvoddandi', 'ఇవ్వొద్దండి', 'mat dijiye', 'मत दीजिए', 'मत दीजिये', 'mat dijie', 'मत देना', 'nahi dijiye', 'नहीं दीजिए'] },
@@ -96,7 +96,7 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'cmd', key: 'for', words: ['kosam', 'కోసం', 'liye', 'लिए', 'for'] },
   { kind: 'cmd', key: 'rupee', words: ['rupaayi', 'rupayi', 'రూపాయి', 'rupayala', 'రూపాయల', 'rupee', 'rupees', 'rupaye', 'रुपये', 'రూపాయలు', 'rupayalu', 'rupaayalu', 'rupaya', 'रुपया', 'रुपए', 'rupaiya', 'rupya'] },
   { kind: 'cmd', key: 'percent', words: ['శాతం', 'shaatam', 'shatam', 'percent', 'per cent', 'प्रतिशत', 'pratishat', 'parsent', 'persent', 'పర్సెంట్', 'परसेंट', 'pratishatam'] },
-  { kind: 'cmd', key: 'year', words: ['సంవత్సరం', 'సంవత్సరాలు', 'ఏడాది', 'ఏళ్ళు', 'ఏళ్లు', 'samvatsaram', 'edaadi', 'year', 'years', 'saal', 'साल', 'वर्ष'] },
+  { kind: 'cmd', key: 'year', words: ['సంవత్సరం', 'సంవత్సరాలు', 'ఏడాది', 'ఏళ్ళు', 'ఏళ్లు', 'ellu', 'yellu', 'samvatsaram', 'edaadi', 'year', 'years', 'saal', 'साल', 'वर्ष'] },
 ];
 
 export const PURPOSES: Record<string, string> = {
@@ -106,7 +106,7 @@ export const PURPOSES: Record<string, string> = {
   chaduvu: 'education', చదువు: 'education', padhai: 'education', education: 'education', studies: 'education',
   vaidyam: 'medical', వైద్యం: 'medical', ilaaj: 'medical', medical: 'medical', hospital: 'medical',
   pelli: 'wedding', పెళ్లి: 'wedding', shaadi: 'wedding', wedding: 'wedding', marriage: 'wedding',
-  vyapaaram: 'business', వ్యాపారం: 'business', dukaan: 'business', business: 'business', shop: 'business',
+  vyapaaram: 'business', vyaparam: 'business', వ్యాపారం: 'business', dukaan: 'business', business: 'business', shop: 'business',
   vyavasayam: 'farming', వ్యవసాయం: 'farming', kheti: 'farming', farming: 'farming', farm: 'farming',
   avula: 'cow', ఆవుల: 'cow', cow: 'cow', cows: 'cow', गाय: 'cow',
   पढ़ाई: 'education', पढाई: 'education', शिक्षा: 'education', इलाज: 'medical', शादी: 'wedding', दुकान: 'business', व्यापार: 'business',
@@ -290,7 +290,7 @@ export function lookup(tok: string): Syn | null {
   }
   // short words only match on sound, longer ones may differ by one or two letters
   let limit = lat.length >= 7 ? 2 : lat.length >= 5 ? 1 : 0;
-  if (best && best.kind === 'cmd' && (best.key === 'no' || best.key === 'yes')) limit = Math.min(limit, 1);
+  if (best && best.kind === 'cmd' && (best.key === 'no' || best.key === 'yes' || best.key === 'present' || best.key === 'absent')) limit = Math.min(limit, 1);
   return bestD <= limit ? best : null;
 }
 
@@ -330,6 +330,13 @@ export function splitNumbers(w: string): Syn[] | null {
 }
 
 const HALF_ENDS = ['న్నర', 'nnara'];
+const JOINED_YEARS: Record<string, number> = {
+  ఒకేడాది: 1, okedaadi: 1,
+  రెండేళ్ళు: 2, రెండేళ్లు: 2, rendellu: 2,
+  మూడేళ్ళు: 3, మూడేళ్లు: 3, moodellu: 3,
+  నాలుగేళ్ళు: 4, నాలుగేళ్లు: 4, nalugellu: 4,
+  ఐదేళ్ళు: 5, ఐదేళ్లు: 5, aidellu: 5,
+};
 
 export type Tok =
   | { t: 'num'; v: number } | { t: 'mult'; v: number } | { t: 'field'; f: Field }
@@ -372,6 +379,7 @@ export function tokenize(text: string): Tok[] {
     if (PAISE.has(w)) { out.push({ t: 'word', w }); continue; }
     // "పొదుపు వన", "సేవింగ్స్ వం ది", "సేవింగ్స్ వండి": "vanda" cut short, taken as 100 only right after a money word
     if (CUT_HUNDRED.has(w) && last?.t === 'field') { out.push({ t: 'mult', v: 100 }); if (['ది', 'di', 'da', 'ద'].includes(words[i + 1])) i++; continue; }
+    if (JOINED_YEARS[w]) { out.push({ t: 'num', v: JOINED_YEARS[w] }, { t: 'cmd', c: 'year' }); continue; }
     const syn = lookup(w);
     if (syn) { out.push(toTok(syn)); continue; }
     // "వెయ్యిన్నర" = one and a half thousand, "పదకొండున్నర" = 11.5
@@ -517,7 +525,7 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
   // a small number right before a word not understood ("4 వన్నెలు" for "4 వందలు") may be a misheard hundred
   let smallThenWord = false;
 
-  const flush = () => {
+  const flush = (moreNums = false) => {
     if (!run.length) return;
     const v = sumNumber(run);
     run = [];
@@ -532,6 +540,8 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
       return;
     }
     if (pendingWrong) {
+      // "bachat 100 not 100 make 200": the repeated wrong number right after "not" waits for the new number
+      if (!preWrong && v === pendingWrong.v && moreNums) return;
       preWrong = false;
       const wrong = pendingWrong.v;
       const named = (Object.keys(res.fields) as Field[]).find((k) => res.fields[k] === wrong);
@@ -545,10 +555,11 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
     else res.loose.push(v);
   };
 
-  for (const k of toks) {
+  for (let i = 0; i < toks.length; i++) {
+    const k = toks[i];
     if (k.t === 'num' || k.t === 'mult') { run.push(k); continue; }
     const after = run.length > 0;
-    flush();
+    flush(toks.slice(i + 1).some((x) => x.t === 'num' || x.t === 'mult'));
     const ln0 = lastNum as { v: number } | null;
     if (after && k.t === 'word' && ln0 && ln0.v < 10) smallThenWord = true;
     if (k.t === 'field') {

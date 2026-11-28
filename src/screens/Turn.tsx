@@ -75,6 +75,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   const curId = useRef(m?.id);
   curId.current = m?.id;
   const [whoAsk, setWhoAsk] = useState<{ names: string[]; alts: string[] } | null>(null);
+  const [loanAsk, setLoanAsk] = useState(false);
   const dev = useDev();
   // a warning can sit below the fold on a laptop with the type box open: bring it into view once
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -194,14 +195,21 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       return;
     }
     setGuesses([]);
-    if (p.cmds.includes('balance')) { const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(tx[lang]); ctx.speakT(tx); return; }
+    if (p.cmds.includes('balance')) { setLoanAsk(false); const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(tx[lang]); ctx.speakT(tx); return; }
     // guesses that disagree on money or yes/no are never settled by the phone: the secretary picks
     if (best.ambiguous === 'amount' && tryAi(a, listenMs)) return;
-    if (best.ambiguous === 'amount' || best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
+    if (best.ambiguous === 'amount' || best.ambiguous === 'consent') { setLoanAsk(false); setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     // a sign, a unit or a money word without an amount: ask again, fill nothing from dues
-    if (best.ambiguous || p.doubt.length) { if (tryAi(a, listenMs)) return; setGuesses(a.slice(0, 3)); setNotice(str('notUnderstood', lang, { said: best.text })); ctx.speakT(say.retry(ctx.take())); fail(); return; }
-    // a loan asked for during turns is not a payment: nothing changes here, it is taken on the loan screen
-    if (isLoanRequest(best.text)) { setNotice(str('loansLater', lang)); ctx.speakT(strT('loansLater')); return; }
+    if (best.ambiguous || p.doubt.length) { setLoanAsk(false); if (tryAi(a, listenMs)) return; setGuesses(a.slice(0, 3)); setNotice(str('notUnderstood', lang, { said: best.text })); ctx.speakT(say.retry(ctx.take())); fail(); return; }
+    // a loan asked for during turns: ask to route to the loan step instead of leaving the secretary stuck
+    if (isLoanRequest(best.text)) { setLoanAsk(true); setNotice(str('loansAsk', lang)); ctx.speakT(strT('loansAsk')); return; }
+    if (loanAsk) {
+      setLoanAsk(false);
+      if (!p.corrections.length && !Object.keys(p.fields).length && !p.loose.length) {
+        if (p.cmds.includes('yes')) { ctx.setSession({ meetingId: meeting!.id, step: 'loans', index: 0 }); ctx.go('loan'); return; }
+        if (p.cmds.includes('no')) { ctx.speakT(say.again()); return; }
+      }
+    }
     // "Padma savings 100, instalment 500": the member named first takes the sentence; two close names are never guessed
     const said = p.words.join(' ');
     if (said && !skipName && (Object.keys(p.fields).length || p.loose.length || p.corrections.length || !p.cmds.length)) {
@@ -382,6 +390,12 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
           return <div ref={leftRef} className="loanleft" role="status">📉 {str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
         {/* the over-owed warning sits in the dock beside its fix button, so it is not repeated here */}
         {notice && !over && <div ref={noticeRef} className="note warn" role="alert">⚠ {notice}</div>}
+        {loanAsk && (
+          <div className="choice" role="group" aria-label={str('loansAsk', lang)}>
+            <button className="yes" onClick={() => { setLoanAsk(false); setNotice(''); ctx.setSession({ meetingId: meeting!.id, step: 'loans', index: 0 }); ctx.go('loan'); }}>🏦 {str('toLoans', lang)}</button>
+            <button className="secondary" onClick={() => { setLoanAsk(false); setNotice(''); }}>{str('stayHere', lang)}</button>
+          </div>
+        )}
         {soft !== 'ok' && <div className="note" role="status">🔉 {str(soft === 'noisy' ? 'tooNoisy' : 'tooQuiet', lang)}</div>}
         {tie && (
           <div ref={choiceRef} className="choice" role="group" aria-label={notice}>{tie.options.map((o) => (

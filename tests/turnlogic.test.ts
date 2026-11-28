@@ -66,6 +66,9 @@ describe('a loan asked for during turns', () => {
   const pays = ['appu 500', 'loan repayment 500', 'savings 100 instalment 500', 'అప్పు వాయిదా 500', 'ee nela podupu 100', 'sare'];
   it('is a loan request', () => { for (const s of asks) expect(isLoanRequest(s), s).toBe(true); });
   it('a payment is not', () => { for (const s of pays) expect(isLoanRequest(s), s).toBe(false); });
+  it('treats anni alone as yes (all as due)', () => {
+    for (const s of ['anni', 'అన్నీ', 'అన్ని']) expect(hasCmd(s, 'yes'), s).toBe(true);
+  });
 });
 
 describe('a lone amount when one field is due', () => {
