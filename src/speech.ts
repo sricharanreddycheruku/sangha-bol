@@ -43,15 +43,22 @@ export function quietTake(floor: number, peak: number): TakeLevel {
 
 const LOCALE: Record<Lang, string> = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
 
-/**
- * One final result per pause. Earlier results are joined in front of each
- * guess of the last result, so nothing said before a pause is lost. A pause is kept
- * as a comma, so a list of names said with pauses still comes out as a list.
- */
+/** Keep the primary transcript and every single-segment alternative.
+ * This exposes disagreements before the final pause without an exponential
+ * Cartesian product of recognition hypotheses. */
 export function joinFinals(results: string[][]): string[] {
-  if (!results.length) return [];
-  const head = results.slice(0, -1).map((r) => r[0]).join(' , ');
-  return results[results.length - 1].map((a) => (head ? head + ' , ' + a : a));
+  const parts = results.filter(r => r.length);
+  if (!parts.length) return [];
+  const primary = parts.map(r => r[0]);
+  const out = new Set([primary.join(' , ')]);
+  for (let i = 0; i < parts.length; i++) {
+    for (const alt of parts[i].slice(1)) {
+      const candidate = primary.slice();
+      candidate[i] = alt;
+      out.add(candidate.join(' , '));
+    }
+  }
+  return [...out];
 }
 
 const IDLE_CAP_MS = 8000;
@@ -198,7 +205,14 @@ class SpeechIn {
     r.interimResults = true;
     r.continuous = true;
     let finals: string[] = [];
-    const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(() => r.stop(), SILENCE_MS); };
+    let stopping = false;
+    const requestStop = () => {
+      if (this.rec !== r || stopping) return;
+      stopping = true;
+      this.clear(0); this.clear(1);
+      try { r.stop(); } catch { this.fail('other'); }
+    };
+    const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(requestStop, SILENCE_MS); };
     let capTimer = () => {};
     r.onresult = (ev: any) => {
       if (this.rec !== r) return;
@@ -230,7 +244,7 @@ class SpeechIn {
     };
     // 8 s of quiet ends the session, but every new result restarts the count, up to a hard maximum
     const started = Date.now();
-    capTimer = () => { this.clear(0); this.timers[0] = window.setTimeout(() => r.stop(), Math.max(0, Math.min(IDLE_CAP_MS, HARD_MAX_MS - (Date.now() - started)))); };
+    capTimer = () => { this.clear(0); this.timers[0] = window.setTimeout(requestStop, Math.max(0, Math.min(IDLE_CAP_MS, HARD_MAX_MS - (Date.now() - started)))); };
     capTimer();
     this.rec = r;
     try { r.start(); } catch { this.fail('other'); }

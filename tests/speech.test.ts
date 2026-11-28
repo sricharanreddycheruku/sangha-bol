@@ -10,6 +10,12 @@ describe('joining recogniser results', () => {
   it('earlier results are kept in front of the last guesses', () => {
     expect(joinFinals([['podupu vanda'], ['vaayida veyyi', 'vaayida veyyi x']])).toEqual(['podupu vanda , vaayida veyyi', 'podupu vanda , vaayida veyyi x']);
   });
+  it('preserves uncertainty in earlier segments without a Cartesian product', () => {
+    expect(joinFinals([['savings 100', 'savings 200'], ['fine 0', 'fine 10']])).toEqual([
+      'savings 100 , fine 0', 'savings 200 , fine 0', 'savings 100 , fine 10',
+    ]);
+    expect(joinFinals([[], ['yes', 'yes'], []])).toEqual(['yes']);
+  });
   it('nothing heard', () => { expect(joinFinals([])).toEqual([]); });
 });
 

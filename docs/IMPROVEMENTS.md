@@ -99,3 +99,5 @@ Sync is optional but not end-to-end encrypted; use HTTPS and restrict access to 
 
 - Group attendance instructions, named attendance and undo now use a single IndexedDB transaction for all changed member entries and any associated next cursor. Stale ledger snapshots are rejected before saving. Voice provenance is retained on the whole batch; the UI updates only after durable commit. Added fake-indexeddb regression coverage (requires the full test dependencies).
 - At 63c1f67, all 19 dependency-free smoke tests passed on source copies verified against the committed blob hashes. AI/React and IndexedDB regression tests are still unrun in this environment.
+
+- Attendance review now renders ambiguous transcript choices in both individual and summary modes, retains disagreement when an alternative cannot be parsed, and blocks competing attendance writes while a batch saves. Failed writes no longer leave a success readback queued. Browser speech retains single-segment alternative transcripts from earlier pauses and guards duplicate/failed stop calls. Added speech regression cases; browser execution still requires local dependencies.
