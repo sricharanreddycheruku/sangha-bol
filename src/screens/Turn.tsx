@@ -268,7 +268,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     }
     // "next" at the read-back is not a miss: the turn is saved only on a yes
     if (stage === 'confirm' && p.cmds.includes('next')) { setNotice(str('sayYesToSave', lang)); ctx.speakT(strT('sayYesToSave')); return; }
-    if (stage === 'confirm' && p.cmds.includes('no')) { setHeard({}); setSaid(new Set()); setTracked(false); setStage('idle'); setReadBack(''); ctx.speakT(say.again()); return; }
+    if (stage === 'confirm' && p.cmds.includes('no')) { refuse(); return; }
     if (tryAi(a, listenMs)) return;
     setGuesses(a.slice(0, 3));
     setNotice(str('notUnderstood', lang, { said: best.text }));
@@ -354,7 +354,12 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (!showDone) setTracked(true);
     setKpField(null); setKpVal(''); setHeard(h); doReadBack(h, true);
   };
-  const refuse = () => { setHeard({}); setSaid(new Set()); setTracked(false); setStage('idle'); setReadBack(''); ctx.speakT(say.again()); };
+  const refuse = () => {
+    setHeard({}); setSaid(new Set()); setTyped(new Set()); setAlts([]); setChosen(''); setTracked(false);
+    setStage('idle'); setReadBack(''); setSuspect(null); setKpField(null); setKpVal(''); setSoft('ok');
+    setPick([]); setTie(null); setLooseAsk(null); setNotice('');
+    ctx.speakT(say.again());
+  };
   const takeSuspect = () => { const h = { ...heard, [suspect!.f]: suspect!.to }; setHeard(h); doReadBack(h); };
   const keepHeard = () => doReadBack(heard, true);
   const doneN = queue.filter((x) => meeting!.turns[x.id]).length;

@@ -56,6 +56,9 @@ try {
       await page.evaluate(() => window.testRecognizer.onresult({ results: [Object.assign([{ transcript: 'yes' }], { isFinal: true })] }));
       await type('no');
       check(await page.locator('.readback').count() === 0, `${lang}: cancelling by typing ignores the aborted take's final yes`);
+      check(await page.locator('.heard').count() === 0, `${lang}: rejecting the draft clears its old heard words`);
+      await page.locator('.dock button.primary').click(); await page.locator('.readback').first().waitFor();
+      await page.locator('.dock button.no').click();
       await page.screenshot({ path: join(out, `${lang}-typed-takeover.png`) });
       const heard = (text) => page.evaluate((text) => {
         const r = window.testRecognizer;
@@ -76,6 +79,7 @@ try {
       await page.locator('.turn .bigname', { hasText: 'Padma' }).waitFor();
       const saved = await page.evaluate(() => new Promise((done) => { const r = indexedDB.open('sangha-bol'); r.onsuccess = () => { const q = r.result.transaction('log').objectStore('log').getAll(); q.onsuccess = () => { done(q.result.filter((e) => e.type === 'turn')); r.result.close(); }; }; }));
       check(saved.length === 2 && saved[0].member === 'm1' && saved[1].member === 'm2' && saved[1].values.savings === 200, `${lang}: immediate next words save only to the next member`);
+      check(saved[0].mode === 'voice' && !saved[0].values.flags.includes('typed'), `${lang}: a rejected keypad draft never labels the later voice payment as keypad`);
       await page.screenshot({ path: join(out, `${lang}-handoff.png`) });
       await page.locator('.stepper button').nth(2).click(); await states('loan');
       check(errors.length === 0, `${lang}: no page errors`);
