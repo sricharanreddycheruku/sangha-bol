@@ -121,11 +121,11 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       else ctx.speakT(say.askMonths());
     } else {
       // a refusal is checked before a give: "don't give" must never save a loan
-      if (pend && hasCmd(a, 'yes')) commit();
-      else if (hasCmd(a, 'refuse')) ask('refused', 'voice', alts, a);
-      else if (hasCmd(a, 'given')) ask('given', 'voice', alts, a);
+      if (hasCmd(a, 'refuse')) ask('refused', 'voice', alts, a);
       else if (hasCmd(a, 'nextmonth')) ask('next_month', 'voice', alts, a);
+      else if (hasCmd(a, 'given')) ask('given', 'voice', alts, a);
       else if (pend && hasCmd(a, 'no')) { setPend(null); ctx.speakT(say.again()); }
+      else if (pend && hasCmd(a, 'yes')) commit();
       // "sare" alone does not give a loan: say the word that does
       else if (!pend && hasCmd(a, 'yes')) { setErr(str('sayGive', lang)); ctx.speakT(strT('sayGive')); }
       else { setErr(say.again()[lang]); ctx.speakT(say.again()); }

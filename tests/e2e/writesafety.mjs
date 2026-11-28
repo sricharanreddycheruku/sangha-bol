@@ -61,6 +61,19 @@ try {
       check(verifyBackup(current) && current.log.filter((e) => e.type === 'loan').length === 1, `${lang}: recovery keeps one loan and a valid hash chain`);
       check(errors.length === 0, `${lang}: storage failures produce no unhandled browser errors (${errors.join('; ')})`);
       await page.screenshot({ path: join(out, `${lang}-recovered.png`), fullPage: true });
+      for (const [name, phrase, decision] of [
+        ['Anjamma', { te: 'సరే వద్దు', hi: 'हाँ मत दो', en: "yes don't give" }[lang], 'refused'],
+        ['Bhavani', { te: 'సరే వచ్చే నెల', hi: 'हाँ अगले महीने', en: 'yes next month' }[lang], 'next_month'],
+      ]) {
+        await type(page, `${name} loan 1000 for goats ten months`); await type(page, 'give');
+        const beforeDecision = (await books(page)).log.filter((e) => e.type === 'loan').length;
+        await type(page, phrase);
+        check((await books(page)).log.filter((e) => e.type === 'loan').length === beforeDecision, `${lang}: a yes with ${decision} never confirms the earlier disbursement`);
+        await page.screenshot({ path: join(out, `${lang}-${decision}-confirmation.png`), fullPage: true });
+        await type(page, 'yes');
+        const decisions = (await books(page)).log.filter((e) => e.type === 'loan');
+        check(decisions.length === beforeDecision + 1 && decisions.at(-1).values.decision === decision, `${lang}: the changed ${decision} decision saves only after its own confirmation`);
+      }
     } catch (e) { check(false, `${lang}: ${e.message}`); await page.screenshot({ path: join(out, `${lang}-failure.png`), fullPage: true }); }
     await context.close();
     const raceContext = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
