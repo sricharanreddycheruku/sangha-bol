@@ -32,7 +32,14 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 ## Reproduce locally (no GitHub Actions required)
 
-Use Node 22, from the repository root:
+Use Node 22, from the repository root. The dependency-free core smoke suite can be run before installing packages:
+
+```sh
+npm run test:core
+```
+
+It exercises shared validation and real local HTTP sync without API keys or GitHub Actions. The complete frontend and integration suite still needs dependencies:
+
 
 ```sh
 npm ci
@@ -64,7 +71,7 @@ These tests run locally without GitHub Actions or API keys, exercise the scripte
 - [ ] Restore a different backup while sync is enabled and confirm the old group never overwrites it.
 - [ ] Check real spoken Telugu, Hindi and English on the intended phones. Separate real-speaker results from typed and synthetic-audio benchmarks.
 
-The new tests and these manual checks have not been executed by the branch author in a full checkout. Report actual results only after running them.
+Isolated Node checks executed against matching Git blob hashes: 24 meeting-rule/schema/HTTP checks and 9 receipt checks passed. The full Vitest suite, production build and browser/device checks have not been executed by the branch author in a full checkout. Report actual results only after running them.
 
 ## Remaining boundaries
 
