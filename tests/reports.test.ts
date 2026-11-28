@@ -71,6 +71,13 @@ describe('loan book', () => {
 });
 
 describe('group health', () => {
+  it('reports actual applied principal and the minimum instalment consistently with the ledger', async () => {
+    const log: Entry[] = [];
+    await addMeeting(log, 'M1', '2026-10-14', { loans: [['Saraswathi', 100, 50]] });
+    const row = loanBook(g, log).find((r) => r.name === 'Saraswathi')!;
+    expect(row.instalment).toBe(replay(g, log).members[id('Saraswathi')].instalment);
+    expect(row.instalment).toBe(10);
+  });
   it('pool, outstanding, repayment, attendance, at-risk, cash', async () => {
     const log = await twoMeetings();
     const h = groupHealth(g, log);

@@ -143,7 +143,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
         alternatives: pend.alts, chosenText: pend.text, mode: pend.mode, corrects: null });
       reset();
       buzz();
-    } finally { setBusy(false); }
+    } catch { saveOnce.reset(); } finally { setBusy(false); }
   };
   const wm = group.members.find((m) => m.id === who);
   const step: SampleStep = stage === 'who' || stage === 'blocked' ? 'loan-who' : stage === 'ask' ? 'loan-ask' : stage === 'months' ? 'loan-months' : pend ? 'loan-confirm' : 'loan-decide';

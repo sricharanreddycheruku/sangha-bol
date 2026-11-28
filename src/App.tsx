@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
 import { checkMeetingEvents } from '../meeting-rules.mjs';
 import { goodValues } from './validate';
-import { groupDigest, seal, verifyBooks } from './chain';
+import { GENESIS, groupDigest, seal, verifyBooks } from './chain';
 import { parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
 import { hasCmd } from './parser';
 import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
@@ -14,7 +14,7 @@ const MEETING_WORDS: Record<Lang, string[]> = {
   hi: ['बचत', 'किस्त', 'ब्याज', 'जुर्माना', 'कर्ज', 'नहीं', 'हाँ', 'सौ', 'हज़ार', 'bachat', 'kist', 'byaaj'],
   en: ['loan', 'yes', 'no', 'hundred', 'thousand'],
 };
-import { loadAll, putKV, delKV, beginDemo, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
+import { loadAll, putKV, delKV, beginDemo, updateGroupLanguage, saveSession, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo, restoreBooks } from './demo';
 import { PLAY_SCRIPT } from './app/play';
@@ -205,14 +205,15 @@ function Main() {
   const append: Ctx['append'] = (b0, next) => {
     const viaAi = !!aiText.current && b0.mode !== 'keypad' && b0.alternatives[0] === aiText.current;
     const b = viaAi ? { ...b0, values: { ...b0.values, via: 'ai', heard: aiHeard.current } } : viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
+    const context = group ? { group, demo: !!demoRef.current } : null;
     const p = queue.current.then(async () => {
       const before = logRef.current;
       const e = await seal(before, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
       try {
-        if (!group || !chainOk || !goodValues(e, new Set(group.members.map((m) => m.id))) || !checkMeetingEvents([...before, e]).ok) throw new Error('Invalid meeting event');
+        if (!context || !chainOk || !goodValues(e, new Set(context.group.members.map((m) => m.id))) || !checkMeetingEvents([...before, e]).ok) throw new Error('Invalid meeting event');
         logRef.current = [...before, e];
         setLog(logRef.current);
-        if (next === undefined) await appendLog(e); else await appendEntryWithSession(e, next);
+        if (next === undefined) await appendLog(e, context); else await appendEntryWithSession(e, next, context);
         setBanners((x) => x.filter((k) => k !== 'saveFail'));
         syncRef.current?.nudge();
         // a new meeting carries the group fingerprint, so the opening balances are covered from here on
@@ -303,7 +304,13 @@ function Main() {
   // leaving the meeting screens closes an auto listen
   useEffect(() => { if (!AUTO_SCREENS.includes(screen)) stopLive(); }, [screen]);
 
-  const setSession = (s: Session | null) => { stopMic(); newMember(auto.current); setSessionS(s); s ? putKV('session', s) : delKV('session'); };
+  const setSession = (s: Session | null) => {
+    stopMic(); newMember(auto.current); setSessionS(s);
+    if (!group) return;
+    const context = { group, demo: !!demoRef.current }, head = logRef.current.at(-1)?.hash ?? GENESIS;
+    const p = queue.current.then(async () => { if (!(await saveSession(s, context, head))) await loadBooks(); });
+    queue.current = p.catch(() => { addBanner('saveFail'); });
+  };
 
   const go = (s: Screen) => {
     if (s !== screenRef.current) { stopMic(); screenRef.current = s; }
@@ -369,7 +376,7 @@ function Main() {
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const checkBooks = async (g: Group | undefined, l: Entry[]) => {
     const r = g ? await verifyBooks(g, l) : null;
-    setChainOkS(r ? r.ok && checkMeetingEvents(l).ok : true); setCovered(r ? r.groupCovered : true);
+    setChainOkS(r ? r.ok : true); setCovered(r ? r.groupCovered : true);
   };
   const loadBooks = async () => {
     const d = await loadAll();
@@ -507,7 +514,11 @@ function Main() {
         }}
         onPlay={startDemo}
         onSettings={async (s) => { setSettings(s); await putKV('settings', s); setExtraSynonyms(parseSynonymLines(s.synonyms)); }}
-        onLang={async (l) => { setUiLang(null); const g = { ...group, lang: l }; setGroup(g); await putKV('group', g); }}
+        onLang={async (l) => {
+          stopMic();
+          try { if (await updateGroupLanguage({ group, demo: !!demoRef.current }, l)) { setUiLang(null); setGroup({ ...group, lang: l }); } else await loadBooks(); }
+          catch { addBanner('saveFail'); }
+        }}
         onStart={async () => {
           if (starting.current || !chainOk) return;
           starting.current = true;

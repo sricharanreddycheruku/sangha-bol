@@ -2,10 +2,25 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { seal, GENESIS } from '../src/chain';
 import { sampleGroup } from '../src/sample';
-import { adoptBooks, attachSync, installBooks, beginDemo, endDemo, appendLog, appendEntryWithSession, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
+import { adoptBooks, attachSync, installBooks, updateGroupLanguage, saveSession, beginDemo, endDemo, appendLog, appendEntryWithSession, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
 import { getKV } from '../src/app/prefs';
 
 describe('sync recovery', () => {
+  it('rejects stale writes against a different empty group or a demo swap', async () => {
+    const a = { ...sampleGroup(), name: 'First' }, b = { ...sampleGroup(), name: 'Second' };
+    const e = await seal([], { id: 'start', meetingId: 'meeting', time: 't', type: 'start', member: null, values: { date: '2026-11-28' }, alternatives: [], chosenText: '', mode: 'keypad', corrects: null });
+    await replaceAll(a, [], true);
+    const expected = { group: a, demo: false };
+    await replaceAll(b, [], true);
+    await expect(appendLog(e, expected)).rejects.toThrow('Group changed');
+    await expect(appendEntryWithSession(e, null, expected)).rejects.toThrow('Group changed');
+    expect(await updateGroupLanguage(expected, 'hi')).toBe(false);
+    expect(await saveSession({ meetingId: 'meeting', step: 'rollcall', index: 0 }, expected, GENESIS)).toBe(false);
+    expect(await loadAll()).toMatchObject({ group: b, log: [] });
+    await beginDemo(b);
+    await expect(appendLog(e, { group: b, demo: false })).rejects.toThrow('Group changed');
+    await endDemo(a);
+  });
   it('cannot attach a connection to replaced books and joins atomically with a recovery copy', async () => {
     const original = { ...sampleGroup(), name: 'Original' };
     const remote = { ...sampleGroup(), name: 'Remote' };

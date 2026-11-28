@@ -1,4 +1,4 @@
-import { appliedOf, loanOk, loanRate, replay, round10, type Entry, type Group, type TurnValues } from '../ledger';
+import { appliedOf, loanOk, loanRate, replay, instalmentFor, type Entry, type Group, type TurnValues } from '../ledger';
 
 /** One member's loan position, built by walking the meetings in order. */
 export interface LoanRow {
@@ -39,15 +39,15 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
       const due = Math.min(c.inst, c.bal);
       const t = M.turns[m.id];
       const v = t ? (t.values as unknown as TurnValues) : null;
+      const applied = v ? Math.min(appliedOf(v), Math.max(0, c.bal)) : 0;
       if (due > 0 && M.locked) {
-        dueAll += due; gotAll += Math.min(v?.principal ?? 0, due);
-        if (!(v && v.principal > 0)) r.missed++;
+        dueAll += due; gotAll += Math.min(applied, due);
+        if (applied <= 0) r.missed++;
       }
       if (v) {
         // cash paid beyond the balance is not counted as repayment
-        const applied = Math.min(appliedOf(v), Math.max(0, c.bal));
         c.bal -= applied; r.paid += applied; r.interestPaid += v.interest;
-        if (v.principal > 0) r.since++;
+        if (applied > 0) r.since++;
       }
     }
     for (const e of M.loans) {
@@ -55,7 +55,7 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
       const c = cur[e.member], r = rows.get(e.member)!;
       const amount = Number(e.values.amount), months = Number(e.values.months);
       if (!loanOk(amount, months)) continue;
-      c.bal += amount; c.inst = round10(amount / months); c.rate = loanRate(e.values) ?? g.rate;
+      c.bal += amount; c.inst = instalmentFor(amount, months); c.rate = loanRate(e.values) ?? g.rate;
       r.principal += amount; r.months = months; r.since = 0;
     }
   }

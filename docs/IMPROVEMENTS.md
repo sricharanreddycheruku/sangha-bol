@@ -16,6 +16,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Joining or restoring books is a compare-and-swap operation that atomically installs the ledger, session and connection, preserves a recovery copy, and fails when the local books changed while an import or invite was pending. Sync activation also checks that the original upload still matches the device. Existing sample books are no longer replaced by a screen query.
 
+- All book-verification views now include event semantics. Local writes, language changes and cursor updates guard the actual group and demo context, even when two groups have empty ledgers. Closing a meeting clears its cursor in the same transaction. Loan reports use the ledger's minimum instalment and applied principal rules.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:

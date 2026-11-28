@@ -1,5 +1,5 @@
 import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
-import type { Entry, Group } from './ledger';
+import type { Entry, Group, Lang } from './ledger';
 import { GENESIS } from './chain';
 
 export interface Session { meetingId: string; step: 'rollcall' | 'turns' | 'loans' | 'close'; index: number }
@@ -52,10 +52,11 @@ export function onOtherTab(cb: () => void): () => void {
  * Saves the entry and the session position in one transaction: both land or neither does.
  * Rejects when it fails, and also when another tab already used this entry number.
  */
-export async function appendEntryWithSession(e: Entry, session: Session | null) {
+export async function appendEntryWithSession(e: Entry, session: Session | null, expected?: WriteContext) {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
   const kv = tx.objectStore('kv'), logs = tx.objectStore('log');
   const last = (await logs.openCursor(null, 'prev'))?.value as Entry | undefined;
+  if (expected && !(await contextMatches(kv, expected))) { await tx.done; throw new Error('Group changed in another tab'); }
   if (e.seq !== (last ? last.seq + 1 : 0) || e.prevHash !== (last?.hash ?? GENESIS)) {
     await tx.done;
     throw new Error('Ledger changed in another tab');
@@ -64,14 +65,16 @@ export async function appendEntryWithSession(e: Entry, session: Session | null) 
   tell();
 }
 
-export async function appendLog(e: Entry) {
-  const tx = (await db()).transaction('log', 'readwrite');
-  const last = (await tx.store.openCursor(null, 'prev'))?.value as Entry | undefined;
+export async function appendLog(e: Entry, expected?: WriteContext) {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
+  const logs = tx.objectStore('log'), kv = tx.objectStore('kv');
+  const last = (await logs.openCursor(null, 'prev'))?.value as Entry | undefined;
+  if (expected && !(await contextMatches(kv, expected))) { await tx.done; throw new Error('Group changed in another tab'); }
   if (e.seq !== (last ? last.seq + 1 : 0) || e.prevHash !== (last?.hash ?? GENESIS)) {
     await tx.done;
     throw new Error('Ledger changed in another tab');
   }
-  await guard(Promise.all([tx.store.add(e), tx.done]));
+  await guard(Promise.all([logs.add(e), tx.done]));
   tell();
 }
 /** Key that holds the real books while the sample meeting runs. */
@@ -131,6 +134,35 @@ export interface SyncRecovery { group: Group; log: Entry[]; savedAt: string }
 export const SYNC_RECOVERY = 'syncRecovery';
 type BookSnapshot = Pick<Awaited<ReturnType<typeof loadAll>>, 'group' | 'log' | 'sync'>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export interface WriteContext { group: Group; demo: boolean }
+const setupOf = (g: Group) => { const { lang: _lang, ...setup } = g; return setup; };
+
+async function contextMatches(kv: { get(key: string): Promise<unknown> }, expected: WriteContext) {
+  const [group, demo] = await Promise.all([kv.get('group') as Promise<Group | undefined>, kv.get(DEMO_BACKUP)]);
+  return !!group && same(setupOf(group), setupOf(expected.group)) && !!demo === expected.demo;
+}
+
+/** Language changes cannot resurrect a group replaced by another tab. */
+export async function updateGroupLanguage(expected: WriteContext, lang: Lang): Promise<boolean> {
+  const tx = (await db()).transaction('kv', 'readwrite');
+  const kv = tx.store;
+  if (!(await contextMatches(kv, expected))) { await tx.done; return false; }
+  const current = await kv.get('group') as Group;
+  await guard(Promise.all([kv.put({ ...current, lang }, 'group'), tx.done]));
+  tell();
+  return true;
+}
+
+/** Do not overwrite another group's meeting cursor after a remote restore. */
+export async function saveSession(session: Session | null, expected: WriteContext, head: string): Promise<boolean> {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
+  const kv = tx.objectStore('kv'), logs = tx.objectStore('log');
+  const last = (await logs.openCursor(null, 'prev'))?.value as Entry | undefined;
+  if (!(await contextMatches(kv, expected)) || (last?.hash ?? GENESIS) !== head) { await tx.done; return false; }
+  await guard(Promise.all([session ? kv.put(session, 'session') : kv.delete('session'), tx.done]));
+  return true;
+}
+
 
 /** Compare the local books that were visible when the network operation began. */
 async function connectionSnapshot(tx: IDBPTransaction<unknown, ['kv', 'log'], 'readwrite'>, expected: BookSnapshot) {

@@ -1,3 +1,5 @@
+import { checkMeetingEvents } from '../meeting-rules.mjs';
+import { goodEntry, goodGroup, goodValues } from './validate';
 import type { Entry, Group } from './ledger';
 
 export const GENESIS = '0'.repeat(64);
@@ -62,11 +64,14 @@ export interface BooksCheck {
 
 /** Chain check plus the group-setup check. ok is false when either fails. */
 export async function verifyBooks(group: Group, log: Entry[]): Promise<BooksCheck> {
+  if (!goodGroup(group) || !log.every(goodEntry)) return { ok: false, brokenAt: -1, groupChanged: false, groupCovered: false };
   const chain = await verifyChain(log);
   const starts = log.filter((e) => e.type === 'start' && typeof e.values.groupHash === 'string');
   const digest = await groupDigest(group);
   const groupChanged = starts.some((e) => e.values.groupHash !== digest);
-  return { ok: chain.ok && !groupChanged, brokenAt: chain.brokenAt, groupChanged, groupCovered: starts.length > 0 };
+  const ids = new Set(group.members.map((m) => m.id));
+  const coherent = log.every((e) => goodValues(e, ids)) && checkMeetingEvents(log).ok;
+  return { ok: chain.ok && !groupChanged && coherent, brokenAt: chain.brokenAt, groupChanged, groupCovered: starts.length > 0 };
 }
 
 /** What to tell the user about the books: broken, intact with the opening balances not covered (older books), or intact. */

@@ -42,7 +42,7 @@ const S = {
   entries: ['నమోదులు', 'एंट्री', 'entries'],
   cancel: ['వద్దు', 'रद्द', 'Cancel'],
   restored: ['తిరిగి వచ్చింది', 'वापस आ गया', 'Restored'],
-  errRestore: { te: 'పుస్తకాలు మారాయి లేదా సేవ్ కాలేదు. మళ్లీ ఫైల్ ఎంచుకోండి.', hi: 'खाते बदल गए या सेव नहीं हुए। फ़ाइल फिर चुनें।', en: 'The books changed or could not be saved. Select the backup again.' },
+  errRestore: ['పుస్తకాలు మారాయి లేదా సేవ్ కాలేదు. మళ్లీ ఫైల్ ఎంచుకోండి.', 'खाते बदल गए या सेव नहीं हुए। फ़ाइल फिर चुनें।', 'The books changed or could not be saved. Select the backup again.'],
   errFile: ['ఇది సరైన బ్యాకప్ ఫైల్ కాదు', 'यह सही बैकअप फ़ाइल नहीं है', 'This is not a valid backup file'],
   errTamper: ['ఈ ఫైల్‌లో రికార్డులు మార్చబడ్డాయి. తిరిగి తేవడం ఆపేశాం', 'इस फ़ाइल के रिकॉर्ड बदले गए हैं। वापस लाना रोक दिया', 'The records in this file were changed. Restore stopped'],
   errGroup: ['ఈ ఫైల్‌లో సంఘం వివరాలు మారాయి. తిరిగి తేవడం ఆపేశాం', 'समूह का विवरण बदला गया है। वापस लाना रोक दिया', 'The group setup in this file was changed. Restore stopped'],

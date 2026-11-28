@@ -22,10 +22,10 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     if (!lockOnce.take()) return;
     try {
       await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!) }, alternatives: [], chosenText: '',
-        mode: ctx.mode, corrects: null });
+        mode: ctx.mode, corrects: null }, null);
     } catch { lockOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     buzz();
-    ctx.setSession(null); ctx.go('records');
+    ctx.go('records');
   };
   const onResult = (alts: string[]) => {
     const best = chooseAlternative(alts, {});
