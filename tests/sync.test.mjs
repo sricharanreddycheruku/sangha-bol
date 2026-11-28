@@ -267,6 +267,26 @@ describe('sync server', () => {
     expect((await put('money0002', { token: TOKEN, backup: { group: { ...group, rate: 2 }, log: [] } })).status).toBe(422);
   });
 
+  it('rejects combined cash above the safe range even when every amount is individually safe', async () => {
+    const log = await books(1), { seq, hash, prevHash, ...turn } = (await books(2))[1];
+    const half = Math.floor(Number.MAX_SAFE_INTEGER / 2);
+    const safe = { savings: half, principal: Number.MAX_SAFE_INTEGER - half, interest: 0, fine: 0 };
+    const accepted = [...log, await seal(log, { ...turn, values: safe })];
+    expect((await put('cashsafe1', { token: TOKEN, backup: { group, log: accepted } })).status).toBe(200);
+    const overflow = [...log, await seal(log, { ...turn, values: { ...safe, interest: 1 } })];
+    expect((await put('cashbad01', { token: TOKEN, backup: { group, log: overflow } })).status).toBe(422);
+  });
+
+  it.each(['savings', 'loan'])('bounds cumulative %s balances across opening amounts and new entries', async (kind) => {
+    const changed = { ...group, members: [{ ...group.members[0], [kind === 'savings' ? 'openingSavings' : 'openingLoan']: Number.MAX_SAFE_INTEGER }] };
+    const { seq, hash, prevHash, ...start } = (await books(1))[0];
+    const log = [await seal([], { ...start, values: { date: '2026-11-27', groupHash: await groupDigest(changed) } })];
+    const values = kind === 'savings' ? { savings: 1, principal: 0, interest: 0, fine: 0 } : { amount: 1, months: 1, decision: 'given', purpose: 'goats' };
+    const extra = await seal(log, { id: 'overflow', meetingId: 'm', time: 't', type: kind === 'savings' ? 'turn' : 'loan', member: 'a', values, alternatives: [], chosenText: '', mode: 'keypad', corrects: null });
+    expect(verifyBackup({ group: changed, log })).toBe(true);
+    expect((await put('totalbad' + kind, { token: TOKEN, backup: { group: changed, log: [...log, extra] } })).status).toBe(422);
+  });
+
   it('checks loan decisions, purposes and whole months even with a valid hash chain', async () => {
     const log = await books(1);
     const loan = { id: 'loan1', meetingId: 'm', time: 't', type: 'loan', member: 'a', values: { amount: 1000, months: 10, decision: 'given', purpose: 'goats', rate: 0.02 }, alternatives: [], chosenText: '', mode: 'voice', corrects: null };

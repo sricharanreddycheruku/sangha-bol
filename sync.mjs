@@ -110,11 +110,28 @@ function goodEntry(e, i) {
     && e.alternatives.every(str) && str(e.chosenText) && ['voice', 'keypad'].includes(e.mode) && (e.corrects === null || safeId(e.corrects)) && str(e.prevHash) && str(e.hash);
 }
 
+// Bound positive inputs before replay adds and reverses payments, including old corrected turns.
+function boundedMoney(group, log) {
+  const add = (total, value) => value <= Number.MAX_SAFE_INTEGER - total ? total + value : NaN;
+  let savings = 0, loans = 0, payments = 0;
+  for (const m of group.members) {
+    savings = add(savings, m.openingSavings); loans = add(loans, m.openingLoan);
+  }
+  for (const e of log) {
+    if (e.type === 'turn') {
+      savings = add(savings, e.values.savings);
+      for (const key of ['savings', 'principal', 'interest', 'fine']) payments = add(payments, e.values[key]);
+    } else if (e.type === 'loan' && e.values.decision === 'given') loans = add(loans, e.values.amount);
+  }
+  return money(savings) && money(loans) && money(payments);
+}
+
 /** True when the backup has the app's shape, its chain holds, and every meeting start matches the group setup. */
 export function verifyBackup(b) {
   if (!safeShape(b) || !isObj(b) || !goodGroup(b.group) || !Array.isArray(b.log) || b.log.length > 20000) return false;
   const members = new Set(b.group.members.map((m) => m.id));
   if (!b.log.every((e, i) => goodEntry(e, i) && goodValues(e, members))) return false;
+  if (!boundedMoney(b.group, b.log)) return false;
   let prev = GENESIS;
   const ids = new Map(), meetings = new Set(), corrected = new Set();
   for (const e of b.log) {
