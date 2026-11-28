@@ -1,5 +1,5 @@
 // Bump VERSION when this file or the app shell changes; old caches are deleted on activate.
-const VERSION = '9';
+const VERSION = '10';
 const PREFIX = 'sangha-bol-v';
 const CACHE = PREFIX + VERSION;
 const SHELL = ['/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
@@ -11,6 +11,16 @@ async function precache() {
   if (!page.ok) throw new Error('App shell unavailable');
   const html = await page.clone().text();
   const files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+  // The build manifest includes lazy Reports, About and Speech Test chunks.
+  // Require the manifest for a complete production offline install.
+  const manifestRes = await fetch('/asset-manifest.json', { cache: 'no-store' });
+  if (!manifestRes.ok) throw new Error('Offline asset manifest unavailable');
+  const manifest = await manifestRes.json();
+  for (const item of Object.values(manifest)) {
+    for (const path of [item.file, ...(item.css || []), ...(item.assets || [])]) {
+      if (typeof path === 'string' && path.startsWith('assets/')) files.push('/' + path);
+    }
+  }
   await c.addAll([...new Set([...SHELL, ...files])]);
   await c.put('/', page);
   // Voice clips are optional and never prevent offline text/keypad use.

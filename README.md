@@ -14,8 +14,8 @@ and saves the line when she says "sare".
 
 | What | Where |
 |---|---|
-| Demo video | VIDEO_LINK_HERE |
-| Live app | LIVE_LINK_HERE |
+| Demo video | Pending: upload the recorded demonstration before submission. |
+| Live app | Pending: add a verified deployed URL, or use the local demo command below. |
 | Code | https://github.com/sricharanreddycheruku/sangha-bol |
 | Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
 | Run it | `docker compose up --build`, then open http://localhost:8080 |
@@ -332,7 +332,7 @@ are the copies that survive.
 | The words are not understood | The app says "again" and asks once more. After two misses the keypad opens. The typed box is always there. |
 | Phone storage is full | A red banner asks you to send the file now. |
 
-What is not built: no sync between phones, no bank or LokOS link.
+What is not built: direct bank or LokOS integration. Optional device sync is supported through our own server.
 
 ## Languages, privacy and money rules
 
@@ -401,14 +401,14 @@ Sarvam voice (optional): `SARVAM_API_KEY=your_key PORT=8080 node server.mjs`.
 
     npm test
 
-Vitest, 394 tests in 27 files (27 Nov 2026): the receipts and tamper
+Historical baseline (27 Nov 2026): 394 tests in 27 files. The improvement branch adds further regression tests; rerun locally to get the current result. Baseline coverage: the receipts and tamper
 cases above, the parser, the 726-phrase corpus, the speech-test logic, the
 read-back text, the ledger maths, the reports and the static server. Numbers and
 the exact re-run commands are in [docs/EVAL.md](docs/EVAL.md).
 Browser check of the first visit: `PLAYWRIGHT_CORE=<path to playwright-core> CHROME=<path to chrome> node tests/e2e/firstvisit.mjs`.
 `.github/workflows/ci.yml` runs `npm ci`, `npx tsc --noEmit`, `npx vitest run`,
 `npm run build` and `docker build` on every push to main and every pull request.
-`server.mjs` sends `X-Content-Type-Options: nosniff` and a Content-Security-Policy.
+For the improvement branch use `npm run check` locally; no GitHub Actions run is required. See [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md). `server.mjs` sends `X-Content-Type-Options: nosniff` and a Content-Security-Policy.
 `npm audit --omit=dev` finds 0 issues. The 5 that `npm audit` reports are in the
 dev server and test runner (vite 5, vitest 2), which never ship; fixing them needs
 major version upgrades, left for after this round.
@@ -448,7 +448,7 @@ major version upgrades, left for after this round.
   The first held-out set (181 phrases, first run 75.3%) is now dev data because
   51 of its phrases also occur in the corpus. The 726-phrase corpus is a
   regression guard, not an accuracy score. See [docs/EVAL.md](docs/EVAL.md).
-- One device holds the group. There is no sync between phones.
+- By default the device holds the group locally. Optional sync shares the books with anyone holding the invitation; no account-based identity or fine-grained access control.
 - To change the members or rates, make a new group (Settings > New group).
   That starts an empty record. Editing one member of an existing group is not
   built.

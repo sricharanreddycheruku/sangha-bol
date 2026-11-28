@@ -1,0 +1,39 @@
+# Improvement branch: judge readiness and reliability
+
+This branch preserves the original voice-led SHG meeting flow. Changes focus on financial-record safety, offline resilience and reproducibility. This is an engineering change log and a validation plan, not a claim of newly measured accuracy.
+
+## What changed
+
+- New invitation links keep the shared secret in a URL fragment; API reads send it in an authorization header. Older query links still work for compatibility. Treat all invitations as private, because the token grants read/write access.
+- The service worker excludes APIs and health probes, waits for successful cache writes, handles server failures, supports offline byte-range playback of cached voice clips and includes lazy screen chunks from the production build manifest.
+- Conflicting local books are saved as downloadable recovery copies before adopting server books. A stale connection or a changed ledger head cannot replace the current books.
+- Ledger appends compare the persisted previous hash. Restoring or replacing a group detaches its previous sync connection in the same transaction.
+- The sync server refuses to replace corrupt/unreadable records and reserves group capacity safely for concurrent requests. Newly created sync files use restrictive permissions on platforms that support them.
+
+## Reproduce locally (no GitHub Actions required)
+
+Use Node 22, from the repository root:
+
+```sh
+npm ci
+npm run check
+docker compose up --build
+```
+
+Open http://localhost:8080. For an actual phone, use HTTPS; the ledger hash and microphone need a secure context.
+
+### Acceptance checklist
+
+- [ ] Run `npm run check` and record the actual test count and build outcome.
+- [ ] Run the scripted sample from `/?play&lang=en` and confirm the close, minutes and receipt screens work.
+- [ ] Visit the production build once online, wait until the service worker is active, then go offline. Open Reports, About and Speech Test for the first time and confirm the screens load; try a recorded prompt and keypad input.
+- [ ] With two isolated browser profiles, enable sync on one and open its invite on the other. Verify the token disappears from the address bar and is absent from API query strings.
+- [ ] While both devices are disconnected, enter conflicting amounts for the same member. Reconnect, verify the accepted ledger and download the recovery copy on the device whose changes diverged. Do not re-enter money without comparing the two books.
+- [ ] Restore a different backup while sync is enabled and confirm the old group never overwrites it.
+- [ ] Check real spoken Telugu, Hindi and English on the intended phones. Separate real-speaker results from typed and synthetic-audio benchmarks.
+
+The new tests and these manual checks have not been executed by the branch author in a full checkout. Report actual results only after running them.
+
+## Remaining boundaries
+
+Sync is optional but not end-to-end encrypted; use HTTPS and restrict access to the server volume. Existing query-token compatibility can expose old links in access logs; regenerate links on the updated client. There is no per-member authentication or token revocation, and recovery copies contain sensitive local financial data. Real SHG field use and deployment links remain unverified. These are limitations, not completed features.

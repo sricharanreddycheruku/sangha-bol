@@ -4,11 +4,11 @@ import { runInNewContext } from 'node:vm';
 
 const code = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 function worker(network) {
-  const handlers = new Map(), items = new Map(), calls = [];
+  const handlers = new Map(), items = new Map(), calls = [], precached = [];
   const cache = {
     match: async (key) => items.get(key)?.clone(),
     put: async (key, res) => { items.set(key, res.clone()); },
-    addAll: async () => {},
+    addAll: async (files) => { precached.push(...files); },
     add: async () => {},
   };
   runInNewContext(code, {
@@ -22,10 +22,25 @@ function worker(network) {
     handlers.get('fetch')({ request: { url: 'https://app.example' + path, method: 'GET', mode: 'cors', headers: new Headers(), ...opts }, respondWith: (p) => { answer = p; } });
     return answer;
   };
-  return { send, calls, items, cache, handlers };
+  return { send, calls, items, cache, handlers, precached };
 }
 
 describe('offline service worker', () => {
+  it('precaches lazy screen assets from the production build manifest', async () => {
+    const w = worker((req) => {
+      if (req === '/') return new Response('<script src="/assets/main.js"></script>');
+      if (req === '/asset-manifest.json') return new Response(JSON.stringify({
+        'index.html': { file: 'assets/main.js', css: ['assets/main.css'] },
+        'src/screens/Reports.tsx': { file: 'assets/reports.js', css: ['assets/reports.css'] },
+      }));
+      return new Response(null, { status: 404 });
+    });
+    let installed;
+    w.handlers.get('install')({ waitUntil: (p) => { installed = p; } });
+    await installed;
+    expect(w.precached).toEqual(expect.arrayContaining(['/assets/main.js', '/assets/main.css', '/assets/reports.js', '/assets/reports.css']));
+    expect(await w.items.get('/').text()).toContain('/assets/main.js');
+  });
   it('does not intercept financial APIs, health checks, or authorized requests', () => {
     const w = worker(() => new Response('network'));
     for (const path of ['/api', '/api/sync/group', '/healthz']) expect(w.send(path)).toBeUndefined();
