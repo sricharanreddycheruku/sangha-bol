@@ -21,12 +21,16 @@ async function guard<T>(p: Promise<T>): Promise<T> {
 
 export async function loadAll() {
   const d = await db();
-  return {
-    group: (await d.get('kv', 'group')) as Group | undefined,
-    session: (await d.get('kv', 'session')) as Session | undefined,
-    settings: ((await d.get('kv', 'settings')) as Settings | undefined) ?? { synonyms: '' },
-    log: (await d.getAll('log')) as Entry[],
-  };
+  const tx = d.transaction(['kv', 'log'], 'readonly');
+  const kv = tx.objectStore('kv');
+  const [group, session, settings, log] = await Promise.all([
+    kv.get('group') as Promise<Group | undefined>,
+    kv.get('session') as Promise<Session | undefined>,
+    kv.get('settings') as Promise<Settings | undefined>,
+    tx.objectStore('log').getAll() as Promise<Entry[]>,
+    tx.done,
+  ]);
+  return { group, session, settings: settings ?? { synonyms: '' }, log };
 }
 export const putKV = async (k: string, v: unknown) => guard((await db()).put('kv', v, k));
 export const delKV = async (k: string) => (await db()).delete('kv', k);
@@ -47,17 +51,31 @@ export function onOtherTab(cb: () => void): () => void {
  */
 export async function appendEntryWithSession(e: Entry, session: Session | null) {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
-  const kv = tx.objectStore('kv');
-  await guard(Promise.all([tx.objectStore('log').add(e), session ? kv.put(session, 'session') : kv.delete('session'), tx.done]));
+  const kv = tx.objectStore('kv'), logs = tx.objectStore('log');
+  const last = (await logs.openCursor(null, 'prev'))?.value as Entry | undefined;
+  if (e.seq !== (last ? last.seq + 1 : 0) || e.prevHash !== (last?.hash ?? GENESIS)) {
+    await tx.done;
+    throw new Error('Ledger changed in another tab');
+  }
+  await guard(Promise.all([logs.add(e), session ? kv.put(session, 'session') : kv.delete('session'), tx.done]));
   tell();
 }
 
-export const appendLog = async (e: Entry) => { await guard((await db()).add('log', e)); tell(); };
+export async function appendLog(e: Entry) {
+  const tx = (await db()).transaction('log', 'readwrite');
+  const last = (await tx.store.openCursor(null, 'prev'))?.value as Entry | undefined;
+  if (e.seq !== (last ? last.seq + 1 : 0) || e.prevHash !== (last?.hash ?? GENESIS)) {
+    await tx.done;
+    throw new Error('Ledger changed in another tab');
+  }
+  await guard(Promise.all([tx.store.add(e), tx.done]));
+  tell();
+}
 /** Key that holds the real books while the sample meeting runs. */
 export const DEMO_BACKUP = 'demoBackup';
 
 /** Swap the books in one transaction. clearDemo also drops the books set aside for the sample meeting (a restore must win over them). */
-export async function replaceAll(group: Group, log: Entry[], clearDemo = false) {
+export async function replaceAll(group: Group, log: Entry[], clearDemo = false, detachSync = clearDemo) {
   const d = await db();
   const tx = d.transaction(['kv', 'log'], 'readwrite');
   // queue every write in the one transaction; waiting for each request in turn is slow with a long log
@@ -65,6 +83,7 @@ export async function replaceAll(group: Group, log: Entry[], clearDemo = false) 
   await Promise.all([
     logs.clear(), ...log.map((e) => logs.add(e)),
     kv.put(group, 'group'), kv.delete('session'), clearDemo ? kv.delete(DEMO_BACKUP) : null,
+    detachSync ? kv.delete('sync') : null,
     tx.done,
   ]);
   tell();
@@ -80,12 +99,13 @@ export async function adoptBooks(group: Group, log: Entry[], expected?: { head: 
   const logs = tx.objectStore('log'), kv = tx.objectStore('kv');
   const writes: Promise<unknown>[] = [];
   if (expected) {
-    const [old, oldGroup, cfg, recoveries] = await Promise.all([
+    const [old, oldGroup, cfg, recoveries, demo] = await Promise.all([
       logs.getAll() as Promise<Entry[]>, kv.get('group') as Promise<Group | undefined>,
       kv.get('sync') as Promise<{ groupId: string; token: string } | undefined>,
       kv.get(SYNC_RECOVERY) as Promise<SyncRecovery[] | undefined>,
+      kv.get(DEMO_BACKUP),
     ]);
-    if (!oldGroup || (old.at(-1)?.hash ?? GENESIS) !== expected.head || cfg?.groupId !== expected.groupId || cfg?.token !== expected.token) {
+    if (demo || !oldGroup || (old.at(-1)?.hash ?? GENESIS) !== expected.head || cfg?.groupId !== expected.groupId || cfg?.token !== expected.token) {
       await tx.done;
       return false;
     }

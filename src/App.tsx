@@ -433,7 +433,7 @@ function Main() {
       <Setup lang={lang} dock={{ listening, talkRef, interim, mode, stopMic, runSim }} listen={(r, f) => listen(r, f)}
         canCancel={!!group} onCancel={() => setScreen('home')} replacing={!!group && !group.sample && log.length > 0}
         onDone={async (g) => {
-          try { await replaceAll(g, []); } catch { addBanner('saveFail'); return; }
+          try { await replaceAll(g, [], false, true); } catch { addBanner('saveFail'); return; }
           await disableSync(); // a new group is not the one the other device shares
           setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true); setScreen('home');
         }} />
@@ -481,7 +481,7 @@ function Main() {
         onReset={async () => {
           if (!group.sample) return;
           const g = { ...sampleGroup(), lang };
-          await replaceAll(g, []);
+          await replaceAll(g, [], false, true);
           await disableSync();
           setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true);
         }}
