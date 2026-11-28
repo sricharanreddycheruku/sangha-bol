@@ -122,7 +122,22 @@ try {
   check(statement.errs.length === 0, 'no page errors on the member statement');
   await statement.context().close();
 
-  // 3. a typed turn on the ordinary page ends in a read-back
+  // 3. the verified closed-meeting cashbook exports a clearly marked sample CSV
+  const cashbook = await fresh();
+  await cashbook.goto(base + '?screen=reports&lang=en');
+  await cashbook.locator('.evidence-report').waitFor({ timeout: 10000 });
+  const cashbookButton = cashbook.locator('button', { hasText: 'Download meeting cashbook CSV' });
+  await cashbook.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent?.includes('Download meeting cashbook CSV') && !b.disabled), null, { timeout: 10000 });
+  const cashbookDownload = cashbook.waitForEvent('download');
+  await cashbookButton.click();
+  const cashbookFile = await cashbookDownload;
+  check(/_SAMPLE_cashbook\\.csv$/i.test(cashbookFile.suggestedFilename()), 'sample cashbook filename is visibly synthetic');
+  const cashbookCsv = readFileSync(await cashbookFile.path(), 'utf8');
+  check(cashbookCsv.includes('SAMPLE DATA — NOT REAL') && cashbookCsv.includes('close_hash') && cashbookCsv.includes('not_counted'), 'cashbook CSV marks sample data and includes source hashes and uncounted status');
+  check(cashbook.errs.length === 0, 'no page errors on the cashbook report');
+  await cashbook.context().close();
+
+  // 4. a typed turn on the ordinary page ends in a read-back
   const own = await fresh();
   await own.goto(base + '?lang=en');
   await own.waitForTimeout(800);

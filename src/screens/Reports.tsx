@@ -133,7 +133,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
       </div>
 
       <h2>{rt('evidenceTitle', lang)}</h2>
-      <EvidenceReport ctx={ctx} checked={chainOk} onPrint={setPrintEvidence} />
+      <EvidenceReport ctx={ctx} meetings={meetings} checked={chainOk} onPrint={setPrintEvidence} />
       <SettlementPreview key={log.at(-1)?.hash ?? 'empty'} ctx={ctx} meetings={meetings} checked={chainOk} onPrint={setPrintEvidence} />
       {printEvidence && <div ref={printRef} className="evidence-print rp-print"><div className="rp-text">{printEvidence}</div></div>}
 

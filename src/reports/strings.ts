@@ -33,6 +33,8 @@ const S = {
   evidenceDisclaimer: ["ఇది పుస్తకాల ఆధారాల నివేదిక మాత్రమే. బ్యాంకు అర్హత లేదా ఆమోదం కాదు. నగదు లెక్కింపు సభ్యులు నమోదు చేసినది.","यह दर्ज बही की रिपोर्ट है, बैंक की पात्रता या मंजूरी नहीं। नकद गिनती सदस्यों द्वारा दर्ज की गई है।","This describes recorded evidence, not a credit score or bank approval. Cash counts are self-reported."],
   evidenceNeedsCheck: ["పుస్తకాల తనిఖీ విజయవంతమైతే నివేదిక చూపుతుంది.","बही की जाँच सफल होने पर रिपोर्ट दिखेगी।","Evidence report requires verified books."],
   evidenceEmpty: ["ముగిసిన సమావేశం ఇంకా లేదు.","अभी कोई बंद बैठक नहीं है।","Close a meeting to produce an evidence report."],
+  cashbookDownload: ["సమావేశాల నగదు పుస్తకం CSV", "बैठक नकद बही CSV", "Download meeting cashbook CSV"],
+  cashbookOpen: ["పుస్తకాల తనిఖీ విజయవంతమై, అన్ని సమావేశాలు ముగిసిన తరువాత మాత్రమే నగదు పుస్తకం ఎగుమతి చేయవచ్చు.", "नकद बही तभी निर्यात होगी जब बही सत्यापित हो और सभी बैठकें बंद हों।", "Cashbook export requires verified books and every meeting closed."],
   settlementTitle: ["పొదుపు పంపిణీ అంచనా","बचत वितरण का पूर्वावलोकन","Savings settlement preview"],
   settlementDraft: ["అంచనా మాత్రమే — చెల్లింపు కాదు","केवल अनुमान — भुगतान नहीं","Preview only — not a payout"],
   settlementDisclaimer: ["ఇది ఐచ్ఛిక లెక్క మాత్రమే. సంఘం అంగీకరించిన విధానం వేరైతే దీనిని వాడవద్దు. పుస్తకాలు లేదా బ్యాంకు లావాదేవీలు మారవు.","यह केवल वैकल्पिक गणना है। समूह का नियम अलग हो तो इसे न इस्तेमाल करें। बही या बैंक लेनदेन नहीं बदलते।","Optional illustration, not a settlement instruction. Use only if the group agrees to this sharing method. It changes no books or bank transactions."],

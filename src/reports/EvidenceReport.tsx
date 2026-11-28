@@ -1,16 +1,32 @@
 import { useMemo, useState } from 'react';
 import type { Ctx } from '../app/ctx';
+import { csvCell, type MeetingView } from '../ledger';
+import { cashbookRows } from './cashbook.mjs';
 import { closedEvidence, evidenceRows, evidenceText } from './evidence-report';
 import { shareText } from './minutes';
 import { rt } from './strings';
 
-export default function EvidenceReport({ ctx, checked, onPrint }: { ctx: Ctx; checked: boolean; onPrint(text: string): void }) {
+export default function EvidenceReport({ ctx, meetings, checked, onPrint }: { ctx: Ctx; meetings: MeetingView[]; checked: boolean; onPrint(text: string): void }) {
   const { group, log, lang } = ctx;
   const report = useMemo(() => checked ? closedEvidence(group, log) : null, [checked, group, log]);
+  const cashbook = useMemo(() => checked ? cashbookRows(group, meetings, log) : null, [checked, group, meetings, log]);
   const [notice, setNotice] = useState('');
   if (!checked) return <p className="muted">{rt('evidenceNeedsCheck', lang)}</p>;
   if (!report) return <p className="muted">{rt('evidenceEmpty', lang)}</p>;
   const text = evidenceText(group, report, lang);
+  const downloadCashbook = () => {
+    if (!cashbook) return;
+    const rows = [
+      ['group', cashbook.groupName], ['data_class', cashbook.sample ? 'SAMPLE DATA — NOT REAL' : 'RECORDED GROUP DATA'],
+      ['source_ledger_head', cashbook.sourceHead ?? ''], ['ledger_entries', cashbook.entryCount], [],
+      ['meeting_date','meeting_id','attendance_present','attendance_absent','attendance_unmarked','savings','principal','interest','fines','loans_disbursed','expected_net_cash','cash_count_status','counted_net_cash','cash_difference','cash_count_note','meeting_entries','start_hash','close_hash'],
+      ...cashbook.rows.map(row => [row.date,row.id,row.present,row.absent,row.unmarked,row.savings,row.principal,row.interest,row.fines,row.loansGiven,row.expectedNetCash,row.countStatus,row.countedNetCash,row.difference,row.note,row.entryCount,row.startHash,row.closeHash])
+    ];
+    const file = new File(['\\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\\r\\n')],
+      (group.name + (group.sample ? '_SAMPLE' : '') + '_cashbook.csv').replace(/[^\\p{L}\\p{N}_-]+/gu, '_'),
+      { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   return <section className="card evidence-report">
     <div className="row wrap"><b>{report.summary.firstDate} – {report.summary.lastDate}</b></div>
     {group.sample && <p className="note warn">{rt('evidenceSample', lang)}</p>}
@@ -21,11 +37,13 @@ export default function EvidenceReport({ ctx, checked, onPrint }: { ctx: Ctx; ch
     <p className="muted evidence-head">{rt('evidenceHead', lang)}: <code>{report.head}</code></p>
     <div className="row wrap">
       <button type="button" className="secondary" onClick={() => onPrint(text)}>🖨 {rt('print', lang)}</button>
+      <button type="button" className="secondary" disabled={!cashbook} onClick={downloadCashbook}>⬇ {rt('cashbookDownload', lang)}</button>
       <button type="button" className="secondary" onClick={async () => {
         const r = await shareText(rt('evidenceTitle', lang), text);
         setNotice(r === 'copied' ? rt('copied', lang) : '');
       }}>📤 {rt('share', lang)}</button>
     </div>
+    {!cashbook && <p className="muted">{rt('cashbookOpen', lang)}</p>}
     {notice && <p role="status">{notice}</p>}
   </section>;
 }

@@ -189,7 +189,7 @@ Around that flow:
   - Loan book: per member, the loan, months, instalment, interest, paid, balance
     and missed meetings. A loan paid off early is marked "closed early".
   - Meeting minutes: the resolution-book text for any meeting. Print or share.
-  - Financial evidence: closed-meeting denominators, payment-record completeness and cash-count coverage.
+  - Financial evidence: closed-meeting denominators, payment-record completeness and cash-count coverage, plus a source-hashed meeting cashbook CSV when all meetings are closed.
   - Settlement preview: a read-only proportional allocation illustration using independently checked cash; it does not make payments.
   - Restore from backup: pick the JSON file. The app checks the hash chain and
     the group setup first, and checks that every entry names a member of the
