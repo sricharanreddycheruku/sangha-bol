@@ -29,6 +29,8 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   syncing: { te: 'సింక్ అవుతోంది…', hi: 'सिंक हो रहा है…', en: 'Syncing…' },
   offline: { te: 'నెట్ లేదు, తర్వాత పంపుతుంది', hi: 'नेट नहीं, बाद में भेजेगा', en: 'Offline, will send later' },
   busy: { te: 'సర్వర్ బిజీగా ఉంది, మళ్ళీ పంపుతుంది', hi: 'सर्वर व्यस्त है, फिर भेजेगा', en: 'Server busy, will retry' },
+  paused: { te: 'నమూనా మీటింగ్‌ కోసం సింక్ ఆగింది', hi: 'नमूना मीटिंग में सिंक रुका है', en: 'Sync paused for sample' },
+  sampleRunning: { te: 'ముందు నమూనా మీటింగ్‌ను ఆపి, తర్వాత సింక్ ఆన్ చేయండి.', hi: 'पहले नमूना मीटिंग रोकें, फिर सिंक चालू करें।', en: 'Stop the sample first, then turn sync on.' },
   serverBusy: { te: 'సింక్ సర్వర్ బిజీగా ఉంది. కాసేపు ఆగి మళ్ళీ ప్రయత్నించండి.', hi: 'सिंक का सर्वर व्यस्त है। थोड़ी देर बाद फिर कोशिश करें।', en: 'The sync server is busy. Please try again shortly.' },
   note: { te: 'నెట్ లేనప్పుడు రెండు ఫోన్లలో రాసిన లెక్కలు కలిపాం. ఒకే సభ్యురాలికి రెండు లెక్కలు ఉంటే చివరిది సవరణ. రికార్డులు సరిచూడండి. సింక్ తర్వాత రసీదు కోడ్‌లు మళ్ళీ రాసుకోండి.', hi: 'ऑफ़लाइन लिखी दोनों फ़ोन की एंट्री जुड़ गई हैं। एक सदस्य की दो बारी हों तो आखिरी सुधार है। रिकॉर्ड जाँचें और सिंक के बाद रसीद कोड फिर लिख लें।', en: 'Offline entries were merged. Concurrent turns for one member use the last as a correction. Check the records, including entries received after closing, and copy receipt codes again after sync.' },
   joinFail: { te: 'ఈ లింక్ నుండి పుస్తకం తేలేకపోయాం.', hi: 'इस लिंक से खाता नहीं खुल सका।', en: 'Could not open the books from this link.' },
@@ -94,8 +96,8 @@ export function SyncChip({ lang }: { lang: Lang }) {
   const st = useSyncExternalStore(onSyncStatus, syncStatus);
   const note = useSyncExternalStore(onSyncStatus, syncNote);
   if (st === 'off') return null;
-  const problem = !['synced', 'syncing', 'offline', 'busy'].includes(st);
-  const icon = note ? '⚠' : st === 'synced' ? '✓' : st === 'syncing' ? '↻' : '⚠';
+  const problem = !['synced', 'syncing', 'offline', 'busy', 'paused'].includes(st);
+  const icon = note ? '⚠' : st === 'synced' ? '✓' : st === 'syncing' ? '↻' : st === 'paused' ? '⏸' : '⚠';
   return (
     <div className={'syncchip ' + st + (note || (st !== 'synced' && st !== 'syncing') ? ' offline' : '')} role="status" aria-label={(note ? SYNC_TEXT.attention[lang] + '. ' : '') + SYNC_TEXT[st][lang]} title={SYNC_TEXT[st][lang]}>
       {icon} <span className="sct">{SYNC_TEXT[problem ? 'attention' : st][lang]}</span>

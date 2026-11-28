@@ -88,9 +88,9 @@ export async function replaceAll(group: Group, log: Entry[], clearDemo = false) 
 export async function adoptBooks(group: Group, log: Entry[], expectedHead?: string, expected?: { group: Group; sync: unknown }): Promise<boolean> {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
   const logs = tx.objectStore('log'), kv = tx.objectStore('kv');
-  const [last, currentGroup, currentSync] = await Promise.all([logs.openCursor(null, 'prev'), kv.get('group'), kv.get('sync')]);
+  const [last, currentGroup, currentSync, currentDemo] = await Promise.all([logs.openCursor(null, 'prev'), kv.get('group'), kv.get('sync'), kv.get(DEMO_BACKUP)]);
   if ((expectedHead !== undefined && (last?.value.hash ?? '0'.repeat(64)) !== expectedHead)
-    || (expected && (JSON.stringify(currentGroup) !== JSON.stringify(expected.group) || JSON.stringify(currentSync) !== JSON.stringify(expected.sync)))) {
+    || (expected && (currentDemo !== undefined || JSON.stringify(currentGroup) !== JSON.stringify(expected.group) || JSON.stringify(currentSync) !== JSON.stringify(expected.sync)))) {
     await tx.done;
     return false;
   }
@@ -100,6 +100,13 @@ export async function adoptBooks(group: Group, log: Entry[], expectedHead?: stri
 }
 
 export interface SyncSnapshot { group?: Group; log: Entry[]; sync: unknown; session?: Session; demo: unknown }
+
+/** Read only the controls when checking whether an in-flight sync request still belongs to these books. */
+export async function loadSyncControl(): Promise<{ sync: unknown; demo: unknown }> {
+  const tx = (await db()).transaction('kv', 'readonly');
+  const [sync, demo] = await Promise.all([tx.store.get('sync'), tx.store.get(DEMO_BACKUP)]);
+  await tx.done; return { sync, demo };
+}
 
 /** The books and join state as one snapshot, so a slow join can notice changes in another tab. */
 export async function loadSyncSnapshot(): Promise<SyncSnapshot> {

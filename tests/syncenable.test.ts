@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GENESIS, seal } from '../src/chain';
 import { sampleGroup } from '../src/sample';
-import { appendLog, loadSyncSnapshot, putKV, replaceAll, saveSyncConfig } from '../src/store';
+import { appendLog, delKV, loadSyncSnapshot, putKV, replaceAll, saveSyncConfig } from '../src/store';
 import { disableSync, enableSync, getSync, joinFromCode, syncIssue } from '../src/sync';
 
 const group = sampleGroup();
@@ -49,6 +49,13 @@ describe('turning sync on atomically', () => {
   it('returns already active credentials without uploading a second group', async () => {
     await begin(); await saveSyncConfig(cfg); const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     expect(await enableSync()).toEqual(cfg); expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not create a shared copy of sample books while the original books are held aside', async () => {
+    await begin(); await putKV('demoBackup', { group, log: [], session: null }); const before = await loadSyncSnapshot();
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
+    try { expect(await enableSync()).toBeNull(); expect(syncIssue()).toBe('sampleRunning'); expect(fetch).not.toHaveBeenCalled(); expect(await loadSyncSnapshot()).toEqual(before); }
+    finally { await delKV('demoBackup'); }
   });
 
   it.each(['enable', 'join'])('explains a busy server during %s without enabling sync or changing books', async (action) => {

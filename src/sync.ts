@@ -2,12 +2,12 @@
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
 import { GENESIS, groupDigest, seal, verifyBooks } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
-import { loadAll, putKV, adoptBooks, loadSyncSnapshot, joinBooks, saveSyncConfig, StorageFullError, type Session, type SyncSnapshot } from './store';
+import { loadAll, putKV, adoptBooks, loadSyncSnapshot, loadSyncControl, joinBooks, saveSyncConfig, StorageFullError, type Session, type SyncSnapshot } from './store';
 import { getKV } from './app/prefs';
 import { parseBackup } from './reports/restore';
 
 export interface SyncCfg { groupId: string; token: string; code?: string }
-export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'busy' | 'needsServer' | 'wrongCode' | 'codeLimit' | 'storage' | 'rejected' | 'conflict';
+export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'busy' | 'paused' | 'needsServer' | 'wrongCode' | 'codeLimit' | 'storage' | 'rejected' | 'conflict';
 interface Books { group: Group; log: Entry[] }
 export class SyncConflictError extends Error {}
 
@@ -38,7 +38,7 @@ function randomId(bytes: number): string {
 export const getSync = () => getKV<SyncCfg>(KEY);
 export const joinCode = (c: SyncCfg) => `${c.groupId}.${c.token}`;
 export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}?join=${joinCode(c)}`;
-export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer' | 'localChanged' | 'storage' | 'saveFailed' | 'rejected' | 'serverBusy';
+export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer' | 'localChanged' | 'storage' | 'saveFailed' | 'rejected' | 'serverBusy' | 'sampleRunning';
 let issue: SyncIssue = 'fail';
 export const syncIssue = () => issue;
 const responseIssue = (r: Response): SyncIssue => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : r.status === 503 ? 'serverBusy' : [413, 422, 507].includes(r.status) ? 'rejected' : 'fail';
@@ -103,6 +103,7 @@ export async function enableSync(): Promise<SyncCfg | null> {
   let d: SyncSnapshot;
   try { d = await loadSyncSnapshot(); } catch (e) { issue = e instanceof StorageFullError ? 'storage' : 'saveFailed'; return null; }
   if (!d.group) return null;
+  if (d.demo !== undefined) { issue = 'sampleRunning'; return null; }
   if (d.sync) return d.sync as SyncCfg;
   const c = { groupId: randomId(9), token: randomId(16), code: String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0') };
   try {
@@ -189,8 +190,8 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
   let busy = false, stopped = false, timer: ReturnType<typeof setTimeout> | null = null;
   const controller = new AbortController();
   const active = async (c: SyncCfg) => {
-    const current = await getSync();
-    return !stopped && !o.paused() && JSON.stringify(current) === JSON.stringify(c);
+    const current = await loadSyncControl();
+    return !stopped && !o.paused() && current.demo === undefined && JSON.stringify(current.sync) === JSON.stringify(c);
   };
   const acknowledge = async (c: SyncCfg, head: string) => {
     const current = await loadAll();
@@ -224,14 +225,15 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
   };
 
   const tick = async () => {
-    if (busy || stopped || o.paused()) return;
+    if (busy || stopped) return;
     busy = true;
     let c: SyncCfg | undefined;
     try {
-      c = await getSync();
+      const d = await loadSyncSnapshot();
+      c = d.sync as SyncCfg | undefined;
       if (!c) { setStatus('off', false); return; }
+      if (o.paused() || d.demo !== undefined) { setStatus('paused', false); return; }
       await review(c);
-      const d = await loadAll();
       if (!d.group) return;
       const local = { group: d.group, log: d.log };
       const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code ?? '' }, signal: timeout(controller.signal) });

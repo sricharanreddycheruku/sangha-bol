@@ -20,10 +20,36 @@ const head = (log: Entry[]) => log.at(-1)!.hash;
 const response = (log: Entry[]) => Response.json({ backup: { group, log }, head: head(log), count: log.length });
 const deferred = <T,>() => { let resolve!: (value: T) => void; const promise = new Promise<T>((r) => { resolve = r; }); return { promise, resolve }; };
 let engine: Engine | undefined;
-afterEach(async () => { engine?.stop(); engine = undefined; vi.unstubAllGlobals(); await disableSync(); await delKV('syncReview:' + cfg.groupId); await delKV('syncChecked:' + cfg.groupId); });
+afterEach(async () => { engine?.stop(); engine = undefined; vi.unstubAllGlobals(); await disableSync(); await delKV('demoBackup'); await delKV('syncReview:' + cfg.groupId); await delKV('syncChecked:' + cfg.groupId); });
 const run = () => { engine = startSync({ run: (fn) => fn(), reload: async () => {}, paused: () => false }); return engine; };
 
 describe('sync request races', () => {
+  it('makes no sync request while another tab has put the real books aside for a sample', async () => {
+    const real = await initial(); await putKV('demoBackup', { group, log: real, session: null });
+    const sample = [...real, await entry(real, 'turn', 'm1', vals(999))]; await replaceAll(group, sample);
+    const fetch = vi.fn(async (_url: string) => response(real)); vi.stubGlobal('fetch', fetch);
+    const e = run(); await vi.waitFor(() => expect(syncStatus()).toBe('paused'));
+    expect(fetch).not.toHaveBeenCalled(); expect((await loadAll()).log).toEqual(sample);
+    await replaceAll(group, real, true); e.nudge(); await vi.waitFor(() => expect(syncStatus()).toBe('synced'), { timeout: 3000 });
+    expect(fetch).toHaveBeenCalledTimes(1); expect(String(fetch.mock.calls[0][0])).toContain('have=' + head(real));
+  });
+
+  it('ignores a pending download when a sample starts in another tab before it returns', async () => {
+    const base = await initial(), remote = [...base, await entry(base, 'turn', 'm1', vals(100))];
+    const pending = deferred<Response>(), entered = deferred<void>(); vi.stubGlobal('fetch', vi.fn(() => { entered.resolve(); return pending.promise; }));
+    const e = run(); await entered.promise; await putKV('demoBackup', { group, log: base, session: null });
+    pending.resolve(response(remote)); await new Promise((r) => setTimeout(r, 30));
+    expect((await loadAll()).log).toEqual(base); e.nudge(); await vi.waitFor(() => expect(syncStatus()).toBe('paused'), { timeout: 3000 });
+  });
+
+  it('checks the sample marker inside the adoption transaction even before the books change', async () => {
+    const base = await initial(), remote = [...base, await entry(base, 'turn', 'm1', vals(100))];
+    await putKV('demoBackup', { group, log: base, session: null });
+    expect(await adoptBooks(group, remote, head(base), { group, sync: cfg })).toBe(false);
+    expect((await loadAll()).log).toEqual(base);
+    await delKV('demoBackup'); expect(await adoptBooks(group, remote, head(base), { group, sync: cfg })).toBe(true);
+  });
+
   it('does not acknowledge a local save made while a matching-head GET was in flight', async () => {
     const base = await initial(), pending = deferred<Response>(), entered = deferred<void>();
     vi.stubGlobal('fetch', vi.fn(() => { entered.resolve(); return pending.promise; }));
