@@ -71,20 +71,20 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const markCurrent = async (status: 'present' | 'absent' | null, keep: typeof last.current = null, also: string[] = []) => {
     if (!markOnce.take()) return;
     last.current = keep;
-    if (status) {
-      try { await ctx.append({ meetingId: meeting!.id, type: 'attendance', member: m.id, values: { status }, alternatives: aiSaid.current ? [aiSaid.current] : [], chosenText: '', mode: ctx.mode, corrects: null }); }
-      catch { markOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
-    }
     // members already marked by name ("Mary absent") are not called again
     let n = idx + 1;
     const done = (id: string) => !!meeting!.attendance[id] || also.includes(id);
     while (n < group.members.length && done(group.members[n].id)) n++;
+    const left = group.members.filter((x) => !(x.id === m.id && status) && !done(x.id));
+    const next = { meetingId: meeting!.id, step: n < group.members.length || left.length ? 'rollcall' as const : 'turns' as const, index: n < group.members.length ? n : left.length ? idx : 0 };
+    if (status) {
+      try { await ctx.append({ meetingId: meeting!.id, type: 'attendance', member: m.id, values: { status }, alternatives: aiSaid.current ? [aiSaid.current] : [], chosenText: '', mode: ctx.mode, corrects: null }, next); }
+      catch { markOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
+    } else ctx.setSession(next);
     if (n >= group.members.length) {
-      const left = group.members.filter((x) => !(x.id === m.id && status) && !done(x.id));
       if (left.length) { ctx.stopAuto(); ctx.talkRef.current = null; setReview(true); ctx.speakT(strT('rollReview')); }
-      else go();
+      else ctx.go('turn');
     }
-    else ctx.setSession({ meetingId: meeting!.id, step: 'rollcall', index: n });
   };
   const mark = (...args: Parameters<typeof markCurrent>) => write(() => markCurrent(...args));
   const att = meeting!.attendance;

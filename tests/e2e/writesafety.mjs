@@ -99,6 +99,41 @@ try {
       await racePage.screenshot({ path: join(out, `${lang}-bulk-recovered.png`), fullPage: true });
     } catch (e) { check(false, `${lang}: repeated actions: ${e.message}`); await racePage.screenshot({ path: join(out, `${lang}-bulk-failure.png`), fullPage: true }); }
     await raceContext.close();
+    const resumeContext = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
+    await resumeContext.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value, key, ...args) {
+        if (this.name === 'kv' && key === 'session' && window.failSessionStep === value?.step) {
+          window.failSessionStep = null;
+          // An existing key makes this request fail asynchronously and abort its transaction.
+          return this.add(value, key);
+        }
+        return put.call(this, value, key, ...args);
+      };
+    });
+    const resumePage = await resumeContext.newPage(), resumeErrors = []; resumePage.on('pageerror', (e) => resumeErrors.push(e.message));
+    try {
+      await resumePage.goto(base + '?sim&lang=' + lang); await resumePage.locator('[data-start]').waitFor(); await type(resumePage, 'start meeting');
+      await resumePage.evaluate(() => { window.failSessionStep = 'rollcall'; }); await type(resumePage, 'present');
+      const first = await books(resumePage), atomicFirst = first.log.filter((e) => e.type === 'attendance').length === 0 && first.session.index === 0;
+      check(atomicFirst, `${lang}: a failed next-member position rolls the attendance mark back too`);
+      if (!atomicFirst) throw new Error('attendance and its next position were stored separately');
+      await resumePage.reload(); await resumePage.locator('.bigname', { hasText: 'Saraswathi' }).waitFor(); await type(resumePage, 'present');
+      await resumePage.reload(); await resumePage.locator('.bigname', { hasText: 'Lakshmi' }).waitFor();
+      check((await books(resumePage)).log.filter((e) => e.type === 'attendance').length === 1, `${lang}: reload resumes at the next unsaved attendance exactly once`);
+      for (let i = 1; i < 11; i++) await type(resumePage, 'present');
+      await resumePage.locator('.bigname', { hasText: 'Bhavani' }).waitFor();
+      await resumePage.evaluate(() => { window.failSessionStep = 'turns'; }); await type(resumePage, 'present');
+      const last = await books(resumePage);
+      check(last.log.filter((e) => e.type === 'attendance').length === 11 && last.session.step === 'rollcall' && last.session.index === 11, `${lang}: failure at the last name keeps the final attendance and Payments transition together`);
+      await resumePage.reload(); await resumePage.locator('.bigname', { hasText: 'Bhavani' }).waitFor(); await type(resumePage, 'present');
+      await resumePage.reload(); await resumePage.locator('.turn .bigname', { hasText: 'Saraswathi' }).waitFor();
+      const finished = await books(resumePage);
+      check(finished.log.filter((e) => e.type === 'attendance').length === 12 && finished.session.step === 'turns' && verifyBackup(finished), `${lang}: final attendance retry resumes Payments with twelve marks and a valid chain`);
+      check(resumeErrors.length === 0, `${lang}: failed position writes produce no unhandled browser errors`);
+      await resumePage.screenshot({ path: join(out, `${lang}-roll-resumed.png`), fullPage: true });
+    } catch (e) { check(false, `${lang}: attendance resume: ${e.message}`); await resumePage.screenshot({ path: join(out, `${lang}-roll-resume-failure.png`), fullPage: true }); }
+    await resumeContext.close();
   }
 } finally { await browser?.close(); if (server.exitCode === null) { const end = once(server, 'exit'); server.kill(); await end; } }
 console.log(`${failed ? failed + ' failed' : 'All checks passed'}. Simulated storage failures only. Screenshots: ${out}`); process.exitCode = failed ? 1 : 0;
