@@ -128,3 +128,13 @@ describe('join code', () => {
     expect(readCode('nonsense')).toBeNull();
   });
 });
+
+it('keeps a recovery copy rather than moving a vote across concurrent changes to the voter roster', async () => {
+  const c = g.members[2];
+  const base = await grow([], body('start', null, { date: '2026-11-27' }), body('attendance', a.id, { status: 'present' }), body('attendance', b.id, { status: 'present' }), body('attendance', c.id, { status: 'absent' }));
+  const vote = { rule: 'majority_present', present: 2, support: 2, oppose: 0, abstain: 0 };
+  const mine = await grow(base, body('loan', a.id, { amount: 100, months: 2, decision: 'refused', vote }));
+  const theirs = await grow(base, body('attendance', b.id, { status: 'absent' }), body('attendance', c.id, { status: 'present' }));
+  expect(await plan({ group: g, log: mine }, { group: g, log: theirs })).toMatchObject({ act: 'adopt', lost: true });
+  expect(await plan({ group: g, log: theirs }, { group: g, log: mine })).toMatchObject({ act: 'adopt', lost: true });
+});

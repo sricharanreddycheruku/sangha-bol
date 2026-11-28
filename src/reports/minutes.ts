@@ -1,5 +1,5 @@
 import { absentUnpaid, cashView, loanRate, meetingGaps, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
-import { inr, purposeName } from '../i18n';
+import { inr, purposeName, decisionName } from '../i18n';
 import { rt } from './strings';
 import { str } from '../screens/strings';
 import { receiptCode } from './receipts';
@@ -42,7 +42,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
   const votes = M.loans.filter(e => validLoanVote(e.values.vote)).map(e => {
     const v = e.values.vote;
     if (!validLoanVote(v)) return '';
-    return name(e.member) + ': ' + str('loanVoteReadback', lang, { ...v });
+    return name(e.member) + ' — ' + decisionName(String(e.values.decision), lang) + ': ' + str('loanVoteSummary', lang, { ...v });
   });
   const chain = rt(chainOk ? 'chainOk' : 'chainBad', lang);
 

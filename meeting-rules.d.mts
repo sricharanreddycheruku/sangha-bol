@@ -20,3 +20,5 @@ export interface LoanVote { rule: 'majority_present'; present: number; support: 
 export function makeLoanVote(present: number, support: number, oppose: number, abstain: number): LoanVote | null;
 export function validLoanVote(vote: unknown): vote is LoanVote;
 export function voteAllowsLoan(vote: unknown): boolean;
+
+export function voteAttendanceConflict(a: Entry, b: Entry): boolean;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { encryptBackup, validPassphrase } from '../reports/backup-crypto.mjs';
+import { validLoanVote } from '../../meeting-rules.mjs';
 import { verifyBooks } from '../chain';
 import { localDate } from '../app/prefs';
 import { type MeetingView, toCSV, cashView } from '../ledger';
@@ -144,6 +145,7 @@ function ReceiptNote({ r, lang, name, openNot }: { r: ReceiptResult; lang: Ctx['
   if (r.status === 'replaced') return <div className={r.chainIntact ? 'note' : 'note warn'} role="status">↻ {str('receiptReplaced', lang, { name, date: r.date, code: receiptCode(r.by) })}{!r.chainIntact && <div>{str('receiptBooksUnverified', lang)}</div>}</div>;
   if (r.entry.type === 'loan') return <div className={r.chainIntact ? 'note' : 'note warn'} role="status">
     {str('receiptLoan', lang, { name, date: r.date, amt: inr(Number(r.entry.values.amount)), months: Number(r.entry.values.months), decision: decisionName(String(r.entry.values.decision), lang) })}
+    {validLoanVote(r.entry.values.vote) && <div>{str('loanVoteSummary', lang, { ...r.entry.values.vote })}</div>}
     <div>{str(r.chainIntact ? 'receiptLoanIntact' : 'receiptBooksUnverified', lang)}</div>
     {r.chainIntact && openNot && <div className="muted">{str('receiptOpenNot', lang)}</div>}
   </div>;

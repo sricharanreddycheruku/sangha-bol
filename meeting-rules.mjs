@@ -46,6 +46,13 @@ export function voteAllowsLoan(vote) {
   return validLoanVote(vote) && vote.support > Math.floor(vote.present / 2);
 }
 
+/** Even equal headcounts can hide a different group of voters. A voted loan
+ * and an independently edited attendance roster require human recovery. */
+export function voteAttendanceConflict(a, b) {
+  const voted = e => e.type === 'loan' && e.values.vote !== undefined;
+  return a.meetingId === b.meetingId && ((voted(a) && b.type === 'attendance') || (voted(b) && a.type === 'attendance'));
+}
+
 // Some historical UI dictionaries are ordinary objects; these keys cannot
 // safely be used as member identifiers. Normal application-generated IDs are unaffected.
 const memberId = (id) => str(id) && id.trim().length > 0 && !Object.prototype.hasOwnProperty.call(Object.prototype, id);

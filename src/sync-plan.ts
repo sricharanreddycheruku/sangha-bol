@@ -1,4 +1,4 @@
-import { checkMeetingEvents, checkFinancialEvents } from '../meeting-rules.mjs';
+import { checkMeetingEvents, checkFinancialEvents, voteAttendanceConflict } from '../meeting-rules.mjs';
 import { rebaseEntry, sameTransaction, groupDigest, verifyBooks } from './chain';
 import { type Entry, type Group, replay } from './ledger';
 
@@ -50,7 +50,7 @@ export async function plan(local: Books, server: Books): Promise<{ act: 'same' |
   if (!ours.length) return { act: 'adopt', books: { group, log: b } };
   const closed = new Set(b.filter((e) => e.type === 'close').map((e) => e.meetingId));
   const clash = (e: Entry) => e.type === 'start' || e.type === 'close' || closed.has(e.meetingId)
-    || theirs.some((t) => t.meetingId !== e.meetingId || t.type === 'start'
+    || theirs.some((t) => t.meetingId !== e.meetingId || t.type === 'start' || voteAttendanceConflict(e, t)
       || (t.member === e.member && (t.type === e.type || t.type === 'attendance' || e.type === 'attendance' || t.type === 'loan' || e.type === 'loan'))
       || (e.corrects !== null && t.corrects === e.corrects));
   if (ours.some(clash)) return { act: 'adopt', books: { group, log: b }, lost: true };

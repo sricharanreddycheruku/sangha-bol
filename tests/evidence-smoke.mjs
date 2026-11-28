@@ -30,7 +30,7 @@ test('unrecorded payments are not counted as explicit zero and no count is not a
 test('absolute differences cannot cancel between meetings and no data means no evidence', () => {
   const data = [meeting('a', { reconciliation: { status: 'difference', difference: -10 } }), meeting('b', { reconciliation: { status: 'difference', difference: 10 } }), meeting('c', { reconciliation: { status: 'matched', difference: 0 } }), meeting('d')];
   const result = evidenceSummary(group, data, members, repayment);
-  assert.deepEqual(result.cash, { planned: -20, counted: 3, matched: 1, difference: 2, notCounted: 1, absoluteDifference: 20 });
+  assert.deepEqual(result.cash, { planned: -20, counted: 3, matched: 1, difference: 2, notCounted: 1, absoluteDifference: '20' });
   assert.equal(evidenceSummary(group, [], members, repayment), null);
   assert.equal(evidenceSummary(group, [meeting('x', { locked: false })], members, repayment), null);
 });
@@ -41,4 +41,10 @@ test('percentages retain denominators and never invent zero for missing evidence
   assert.equal(percentage(0, 0), null);
   assert.equal(percentage(4, 3), null);
   assert.equal(percentage(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), 100);
+});
+
+test('cash discrepancy totals remain exact beyond Number.MAX_SAFE_INTEGER', () => {
+  const large = Number.MAX_SAFE_INTEGER;
+  const result = evidenceSummary(group, [meeting('a', { reconciliation: { status: 'difference', difference: large } }), meeting('b', { reconciliation: { status: 'difference', difference: 2 } })], members, repayment);
+  assert.equal(result.cash.absoluteDifference, '9007199254740993');
 });

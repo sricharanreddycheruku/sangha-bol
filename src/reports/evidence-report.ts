@@ -36,7 +36,7 @@ export function evidenceRows(s: Evidence, lang: Lang): [RKey, string][] {
     ['evidenceCashMatched', ratio(s.cash.matched, s.cash.counted)],
     ['evidenceCashDifference', String(s.cash.difference)],
     ['evidenceCashUnknown', String(s.cash.notCounted)],
-    ['evidenceCashGap', currency(s.cash.absoluteDifference)],
+    ['evidenceCashGap', '₹' + BigInt(s.cash.absoluteDifference).toLocaleString('en-IN')],
     ['evidenceSavingsCollected', currency(s.flow.savings)],
     ['evidencePrincipalCollected', currency(s.flow.principal)],
     ['evidenceInterest', currency(s.flow.interest)],

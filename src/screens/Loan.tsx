@@ -74,6 +74,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   // decision word and the confirm still come from the secretary
   const tryAi = (alts: string[]) => ctx.rescue(alts, { mode: 'loan', member: group.members.find((m) => m.id === who)?.name ?? null }, (x) => onResRef.current(x));
   const onResult = (alts: string[]) => {
+    if (busy) return;
     const best = chooseAlternative(alts, {});
     const a = stage === 'who' || stage === 'blocked' ? alts[0] ?? '' : best.text;
     setHeardText(a); setErr(''); setPick([]);
@@ -146,7 +147,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   };
   // read member, amount, months and decision back; nothing is saved until the secretary confirms
   const ask = (decision: string, mode: 'voice' | 'keypad', alts: string[], text: string) => {
-    if (busy || !who || blocked || pick.length) return;
+    if (busy || !who || blocked) return;
     if (voteEnabled && !vote) { setErr(str('loanVoteInvalid', lang)); ctx.speakT(strT('loanVoteInvalid')); return; }
     if (decision === 'given' && vote && !voteAllowsLoan(vote)) { setErr(str('loanVoteNoMajority', lang)); ctx.speakT(strT('loanVoteNoMajority')); return; }
     if (decision === 'given' && !meeting!.turns[who]) { setErr(str('loanPaymentFirst', lang)); ctx.speakT(strT('loanPaymentFirst')); return; }
@@ -218,7 +219,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
         {pick.length > 0 && (
           <div role="group" aria-label={str('whichOne', lang)}>
             <div className="readback">❓ {str('whichOne', lang)}</div>
-            <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
+            <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => { ctx.stopMic(); onResult([x]); }}>{x}</button>)}</div>
           </div>
         )}
         {stage === 'decide' && <section className="card loan-vote">
@@ -234,9 +235,9 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           return <div className="loanleft" role="status">📈 {str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
         {stage === 'decide' && (
           <div className="row decide">
-            <button className={'yes' + (pend?.decision === 'given' ? ' on' : '')} disabled={busy || !!(voteEnabled && (!vote || !voteAllowsLoan(vote)))} onClick={() => ask('given', 'keypad', [], '')}>✓ {t('given', lang)}</button>
-            <button className={'secondary' + (pend?.decision === 'next_month' ? ' on' : '')} disabled={busy} onClick={() => ask('next_month', 'keypad', [], '')}>📅 {t('nextMonth', lang)}</button>
-            <button className={'no' + (pend?.decision === 'refused' ? ' on' : '')} disabled={busy} onClick={() => ask('refused', 'keypad', [], '')}>✕ {t('refuse', lang)}</button>
+            <button className={'yes' + (pend?.decision === 'given' ? ' on' : '')} disabled={busy || pick.length > 0 || !!(voteEnabled && (!vote || !voteAllowsLoan(vote)))} onClick={() => ask('given', 'keypad', [], '')}>✓ {t('given', lang)}</button>
+            <button className={'secondary' + (pend?.decision === 'next_month' ? ' on' : '')} disabled={busy || pick.length > 0 || (voteEnabled && !vote)} onClick={() => ask('next_month', 'keypad', [], '')}>📅 {t('nextMonth', lang)}</button>
+            <button className={'no' + (pend?.decision === 'refused' ? ' on' : '')} disabled={busy || pick.length > 0 || (voteEnabled && !vote)} onClick={() => ask('refused', 'keypad', [], '')}>✕ {t('refuse', lang)}</button>
           </div>
         )}
         <StopSpeak lang={lang} />

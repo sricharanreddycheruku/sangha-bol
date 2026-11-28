@@ -7,7 +7,7 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeSync, verifyBackup } from '../sync.mjs';
-import { checkMeetingEvents, validGroup, validEntryValues, makeReconciliation, validReconciliation, makeLoanVote, validLoanVote, voteAllowsLoan } from '../meeting-rules.mjs';
+import { checkMeetingEvents, validGroup, validEntryValues, makeReconciliation, validReconciliation, makeLoanVote, validLoanVote, voteAllowsLoan, voteAttendanceConflict } from '../meeting-rules.mjs';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const canonical = (v) => Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']'
@@ -262,4 +262,14 @@ test('hash-valid loan votes are checked against attendance and disbursement deci
   assert.equal(verifyBackup({ group, log: loan(payment, makeLoanVote(1,0,1,0), 'refused') }), true);
   assert.equal(verifyBackup({ group, log: loan(payment, makeLoanVote(2,2,0,0)) }), false);
   assert.equal(verifyBackup({ group, log: loan(start, makeLoanVote(1,1,0,0)) }), false);
+});
+
+test('concurrent attendance and voted loan conflict in either direction, not with unrelated payments', () => {
+  const vote = { type: 'loan', meetingId: 'm', member: 'a', values: { vote: makeLoanVote(2,2,0,0) } };
+  const mark = { type: 'attendance', meetingId: 'm', member: 'b', values: { status: 'absent' } };
+  assert.equal(voteAttendanceConflict(vote, mark), true);
+  assert.equal(voteAttendanceConflict(mark, vote), true);
+  assert.equal(voteAttendanceConflict(vote, { ...mark, meetingId: 'different' }), false);
+  assert.equal(voteAttendanceConflict(vote, { ...mark, type: 'turn' }), false);
+  assert.equal(voteAttendanceConflict({ ...vote, values: {} }, mark), false);
 });

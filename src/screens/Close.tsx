@@ -29,7 +29,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   const reviewed = reviewHead === reviewKey;
   const needsReview = incomplete || reconciliation?.status === 'difference';
   const [saving, setSaving] = useState(false);
-  const change = (patch: Partial<typeof d>) => { ctx.stopMic(); setDraft({ ...d, ...patch }); setReviewHead(null); };
+  const change = (patch: Partial<typeof d>) => { ctx.stopAuto(true); ctx.stopMic(); setDraft({ ...d, ...patch }); setReviewHead(null); setPick([]); };
   const names = (ids: string[]) => ids.map((id) => group.members.find((m) => m.id === id)?.name ?? id).join(', ');
   const reviewText = () => strT('lockIncomplete', { attendance: gaps.unmarked.length, payments: gaps.unpaidPresent.length });
   useEffect(() => { ctx.speakT(say.totals(x)); }, [head]);
@@ -45,6 +45,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
       ctx.speakT({ te: [gap?.te, cash?.te].filter(Boolean).join('. '), hi: [gap?.hi, cash?.hi].filter(Boolean).join('. '), en: [gap?.en, cash?.en].filter(Boolean).join('. ') }); return;
     }
     if (!lockOnce.take()) return;
+    ctx.stopMic();
     setSaving(true);
     try {
       await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!), unmarked: gaps.unmarked, unpaidPresent: gaps.unpaidPresent, incompleteAcknowledged: incomplete, reconciliation }, alternatives: alts, chosenText: alts[0] ?? '',

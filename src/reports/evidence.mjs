@@ -6,7 +6,7 @@ export function evidenceSummary(group, meetings, members, repayment) {
   const closed = meetings.filter(m => m.locked);
   if (!closed.length) return null;
   const counts = { present: 0, absent: 0, unmarked: 0, paidPresent: 0 };
-  const cash = { planned: 0, counted: 0, matched: 0, difference: 0, notCounted: 0, absoluteDifference: 0 };
+  const cash = { planned: 0, counted: 0, matched: 0, difference: 0, notCounted: 0, absoluteDifference: 0n };
   const flow = { savings: 0, principal: 0, interest: 0, fines: 0, loansGiven: 0 };
   for (const meeting of closed) {
     for (const member of group.members) {
@@ -24,13 +24,13 @@ export function evidenceSummary(group, meetings, members, repayment) {
     else if (r.status === 'matched' || r.status === 'difference') {
       cash.counted++;
       cash[r.status]++;
-      cash.absoluteDifference += Math.abs(r.difference);
+      cash.absoluteDifference += BigInt(Math.abs(r.difference));
     } else cash.notCounted++;
   }
   return {
     firstDate: closed[0].date, lastDate: closed.at(-1).date,
     closedMeetings: closed.length, memberCount: group.members.length,
-    counts, cash, flow,
+    counts, cash: { ...cash, absoluteDifference: cash.absoluteDifference.toString() }, flow,
     savingsBalance: sum(group.members, m => members[m.id].savingsTotal),
     loanBalance: sum(group.members, m => members[m.id].loanOutstanding),
     principalDue: repayment.due, principalCollectedAgainstDue: repayment.got,
