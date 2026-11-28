@@ -1,4 +1,4 @@
-import { checkMeetingEvents, validReceiptOrigin } from '../meeting-rules.mjs';
+import { checkFinancialEvents, checkMeetingEvents, validReceiptOrigin } from '../meeting-rules.mjs';
 import { goodEntry, goodGroup, goodValues } from './validate';
 import type { Entry, Group } from './ledger';
 
@@ -92,7 +92,7 @@ export async function verifyBooks(group: Group, log: Entry[]): Promise<BooksChec
   const digest = await groupDigest(group);
   const groupChanged = starts.some((e) => e.values.groupHash !== digest);
   const ids = new Set(group.members.map((m) => m.id));
-  const coherent = log.every((e) => goodValues(e, ids)) && checkMeetingEvents(log).ok;
+  const coherent = log.every((e) => goodValues(e, ids)) && checkMeetingEvents(log).ok && checkFinancialEvents(group, log).ok;
   return { ok: chain.ok && !groupChanged && coherent, brokenAt: chain.brokenAt, groupChanged, groupCovered: starts.length > 0 };
 }
 

@@ -1,4 +1,4 @@
-import { checkMeetingEvents } from '../meeting-rules.mjs';
+import { checkMeetingEvents, checkFinancialEvents } from '../meeting-rules.mjs';
 import { rebaseEntry, sameTransaction, groupDigest, verifyBooks } from './chain';
 import { type Entry, type Group, replay } from './ledger';
 
@@ -56,7 +56,7 @@ export async function plan(local: Books, server: Books): Promise<{ act: 'same' |
   if (ours.some(clash)) return { act: 'adopt', books: { group, log: b }, lost: true };
   const log = b.slice();
   for (const e of ours) log.push(await rebaseEntry(log, e));
-  if (!checkMeetingEvents(log).ok) return { act: 'adopt', books: { group, log: b }, lost: true };
+  if (!checkMeetingEvents(log).ok || !checkFinancialEvents(group, log).ok) return { act: 'adopt', books: { group, log: b }, lost: true };
   try { replay(group, log); } catch { return { act: 'adopt', books: { group, log: b }, lost: true }; }
   return { act: 'push', books: { group, log } };
 }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay, canGiveLoan, openingState, paymentLocked } from './ledger';
-import { checkMeetingEvents } from '../meeting-rules.mjs';
+import { checkMeetingEvents, checkFinancialEvents } from '../meeting-rules.mjs';
 import { goodValues } from './validate';
 import { GENESIS, groupDigest, seal, verifyBooks } from './chain';
 import { parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
@@ -234,7 +234,7 @@ function Main() {
       const before = logRef.current;
       try {
         const e = await seal(before, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
-        if (!context || !chainOkRef.current || !goodValues(e, new Set(context.group.members.map((m) => m.id))) || !checkMeetingEvents([...before, e]).ok) throw new Error('Invalid meeting event');
+        if (!context || !chainOkRef.current || !goodValues(e, new Set(context.group.members.map((m) => m.id))) || !checkMeetingEvents([...before, e]).ok || !checkFinancialEvents(context.group, [...before, e]).ok) throw new Error('Invalid meeting event');
         if (expectedHead !== undefined && (before.at(-1)?.hash ?? null) !== expectedHead) throw new Error('Confirmation expired');
         if (e.type === 'turn' || (e.type === 'loan' && e.values.decision === 'given')) {
           const state = replay(context.group, before);
@@ -583,7 +583,7 @@ function Main() {
             if (existing) { go(session?.step === 'turns' ? 'turn' : session?.step === 'loans' ? 'loan' : session?.step === 'close' ? 'close' : 'rollcall'); return; }
             const id = crypto.randomUUID();
           try {
-            await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null },
+            await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), financialRules: 1, groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null },
               { meetingId: id, step: 'rollcall', index: 0 });
           } catch { return; } // the failure note is already on screen
             go('rollcall');

@@ -9,3 +9,5 @@ export function validGroup(g: unknown): g is Group;
 export function validEntryValues(e: Entry, ids: Set<string>): boolean;
 
 export function validReceiptOrigin(e: Entry): boolean;
+
+export function checkFinancialEvents(group: Group, log: readonly Entry[]): { ok: boolean; index: number; reason: string | null };

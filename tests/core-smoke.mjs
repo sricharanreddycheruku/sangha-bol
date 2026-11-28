@@ -111,3 +111,43 @@ test('HTTP sync rejects invalid/stale history, requires a token and preserves th
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('policy 1 verifies payment, disbursement and closing totals across the whole history', () => {
+  const s = seal([], { id: 'start', type: 'start', member: null, values: { date: '2026-11-29', financialRules: 1, groupHash: sha(canonical(setup)) } });
+  const marked = seal(s, { id: 'mark', type: 'attendance', member: 'a', values: { status: 'present' } });
+  const paid = seal(marked, { id: 'pay', type: 'turn', member: 'a', values });
+  const given = { id: 'loan', type: 'loan', member: 'a', values: { amount: 100, months: 2, decision: 'given', instalment: 50 } };
+  const loaned = seal(paid, given);
+  const summary = { totals: { present: 1, savings: 100, principal: 0, interest: 0, fines: 0, loansGiven: 100, cash: 0 }, absentUnpaid: [], unmarked: [], unpaidPresent: [], incompleteAcknowledged: false };
+  assert.equal(verifyBackup({ group, log: seal(loaned, { id: 'close', type: 'close', member: null, values: summary }) }), true);
+  for (const log of [
+    seal(s, { id: 'pay', type: 'turn', member: 'a', values }),
+    seal(marked, { id: 'pay', type: 'turn', member: 'a', values: { ...values, principal: 1 } }),
+    seal(marked, given),
+    seal(paid, { ...given, values: { ...given.values, instalment: 1 } }),
+    seal(loaned, { ...given, id: 'loan2' }),
+    seal(loaned, { id: 'fix', type: 'turn', member: 'a', corrects: 'pay', values }),
+    seal(loaned, { id: 'close', type: 'close', member: null, values: { ...summary, totals: { ...summary.totals, cash: 1 } } }),
+    seal(loaned, { id: 'close', type: 'close', member: null, values: { ...summary, incompleteAcknowledged: true } }),
+  ]) assert.equal(verifyBackup({ group, log }), false, log.at(-1).id);
+});
+test('policy 1 uses historical remaining balances and accepts correction before new disbursement', () => {
+  const legacy = seal(seal(start, { id: 'oldloan', type: 'loan', member: 'a', values: { amount: 100, months: 2, decision: 'given' } }), { id: 'oldclose', type: 'close', member: null, values: {} });
+  const next = (log, body) => seal(log, { meetingId: 'next', ...body });
+  let log = next(legacy, { id: 'nextstart', type: 'start', member: null, values: { date: '2026-12-29', financialRules: 1 } });
+  log = next(log, { id: 'mark', type: 'attendance', member: 'a', values: { status: 'present' } });
+  log = next(log, { id: 'pay', type: 'turn', member: 'a', values: { ...values, principal: 50 } });
+  const loan = { id: 'newloan', type: 'loan', member: 'a', values: { amount: 200, months: 2, decision: 'given' } };
+  assert.equal(verifyBackup({ group, log: next(log, loan) }), false);
+  log = next(log, { id: 'fix', type: 'turn', member: 'a', corrects: 'pay', values: { ...values, principal: 100 } });
+  assert.equal(verifyBackup({ group, log: next(log, loan) }), true);
+  assert.equal(verifyBackup({ group, log: next(log, { id: 'over', type: 'turn', member: 'a', corrects: 'fix', values: { ...values, principal: 101 } }) }), false);
+});
+test('policy 1 closes incomplete records only with accurate gap lists and acknowledgment', () => {
+  const s = seal([], { id: 'start', type: 'start', member: null, values: { date: '2026-11-29', financialRules: 1 } });
+  const summary = { totals: { present: 0, savings: 0, principal: 0, interest: 0, fines: 0, loansGiven: 0, cash: 0 }, absentUnpaid: [], unmarked: ['a'], unpaidPresent: [], incompleteAcknowledged: true };
+  const close = (values) => seal(s, { id: 'close', type: 'close', member: null, values });
+  assert.equal(verifyBackup({ group, log: close(summary) }), true);
+  assert.equal(verifyBackup({ group, log: close({ ...summary, unmarked: [] }) }), false);
+  assert.equal(verifyBackup({ group, log: close({ ...summary, incompleteAcknowledged: false }) }), false);
+});
