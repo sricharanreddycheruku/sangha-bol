@@ -33,7 +33,7 @@ export const syncNote = () => note;
 export function onSyncStatus(f: () => void): () => void { subs.add(f); return () => { subs.delete(f); }; }
 
 async function put(c: SyncCfg, b: Books): Promise<Response> {
-  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: c.token, backup: { group: b.group, log: b.log } }) });
+  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12000), body: JSON.stringify({ token: c.token, backup: { group: b.group, log: b.log } }) });
 }
 
 /** Turns sync on for this phone's books. Resolves false when the server could not take them. */
@@ -86,53 +86,70 @@ export interface Engine { nudge(): void; stop(): void }
  * run: runs a change in the app's save queue. reload: re-reads the books after they were replaced. paused: sample meeting on.
  */
 export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; reload(): Promise<void>; paused(): boolean }): Engine {
-  let busy = false, timer: ReturnType<typeof setTimeout> | null = null;
+  let busy = false, stopped = false, timer: ReturnType<typeof setTimeout> | null = null;
 
-  const adopt = (base: string, books: Books) => o.run(async () => {
-    const d = await loadAll();
-    if (headOf(d.log) !== base) return; // something was saved meanwhile; the next round sees it
-    await adoptBooks(books.group, books.log);
-    await o.reload();
-  });
+  const active = async (c: SyncCfg) => {
+    if (stopped || o.paused()) return false;
+    const current = await getSync();
+    return !stopped && !o.paused() && current?.groupId === c.groupId && current?.token === c.token;
+  };
+  const adopt = async (c: SyncCfg, base: string, books: Books, recover = false) => {
+    let applied = false;
+    await o.run(async () => {
+      if (!(await active(c))) return;
+      applied = await adoptBooks(books.group, books.log, { ...c, head: base, recover });
+      if (applied) await o.reload();
+    });
+    return applied;
+  };
 
   const settle = async (c: SyncCfg, local: Books, server: Books) => {
     const p = await plan(local, server);
-    if (p.lost) setStatus(status, true);
-    if (p.act === 'adopt') { await adopt(headOf(local.log), p.books!); setStatus('synced'); return; }
+    if (!(await active(c))) return;
+    if (p.act === 'adopt') {
+      if (await adopt(c, headOf(local.log), p.books!, p.lost)) {
+        if (await active(c)) setStatus('synced', p.lost ? true : note);
+      }
+      return;
+    }
     if (p.act === 'same') { setStatus('synced'); return; }
     const send = p.books ?? local;
     const r = await put(c, send);
+    if (!(await active(c))) return;
     if (r.status === 409) return; // the other device pushed first; the next round merges again
     if (!r.ok) { setStatus('offline'); return; }
-    if (p.books) await adopt(headOf(local.log), p.books);
-    setStatus('synced');
+    if (p.books && !(await adopt(c, headOf(local.log), p.books))) return;
+    if (await active(c)) setStatus('synced');
   };
 
   const tick = async () => {
-    if (busy || o.paused()) return;
-    const c = await getSync();
-    if (!c) { setStatus('off', false); return; }
+    if (busy || stopped || o.paused()) return;
     busy = true;
     try {
+      const c = await getSync();
+      if (stopped || o.paused()) return;
+      if (!c) { setStatus('off', false); return; }
       const d = await loadAll();
       if (!d.group) return;
       const local = { group: d.group, log: d.log };
-      const r = await fetch(`${url(c)}?have=${headOf(d.log)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` } });
-      if (r.status === 404) { setStatus('syncing'); const p = await put(c, local); setStatus(p.ok ? 'synced' : 'offline'); return; }
+      if (!(await active(c))) return;
+      const r = await fetch(`${url(c)}?have=${headOf(d.log)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(12000) });
+      if (!(await active(c))) return;
+      if (r.status === 404) { setStatus('syncing'); const p = await put(c, local); if (await active(c)) setStatus(p.ok ? 'synced' : 'offline'); return; }
       if (!r.ok) { setStatus('offline'); return; }
       const j = await r.json();
       if (j.head === headOf(d.log)) { setStatus('synced'); return; }
       setStatus('syncing');
       const server = await parseBackup(JSON.stringify(j.backup));
       await settle(c, local, server);
-    } catch { setStatus('offline'); } finally { busy = false; }
+    } catch { if (!stopped && !o.paused() && await getSync().catch(() => undefined)) setStatus('offline'); } finally { busy = false; }
   };
 
   const every = setInterval(tick, 2000);
   tick();
   return {
     nudge() { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; tick(); }, 500); },
-    stop() { clearInterval(every); if (timer) clearTimeout(timer); },
+    stop() { stopped = true; clearInterval(every); if (timer) clearTimeout(timer); },
   };
 }
 

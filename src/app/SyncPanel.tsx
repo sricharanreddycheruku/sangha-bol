@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Lang } from '../ledger';
+import { getKV } from './prefs';
+import { onOtherTab, SYNC_RECOVERY, type SyncRecovery } from '../store';
 import { disableSync, enableSync, getSync, joinLink, onSyncStatus, syncNote, syncStatus, type SyncCfg } from '../sync';
 
 export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
@@ -14,7 +16,10 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   synced: { te: 'సింక్ అయింది', hi: 'सिंक हो गया', en: 'Synced' },
   syncing: { te: 'సింక్ అవుతోంది…', hi: 'सिंक हो रहा है…', en: 'Syncing…' },
   offline: { te: 'నెట్ లేదు, తర్వాత పంపుతుంది', hi: 'नेट नहीं, बाद में भेजेगा', en: 'Offline, will send later' },
-  note: { te: 'మరో పరికరం నుండి అప్‌డేట్ అయింది. మీ చివరి ఎంట్రీ ఉంచలేదు, మళ్ళీ చెప్పండి.', hi: 'दूसरे डिवाइस से अपडेट हुआ। आपकी पिछली एंट्री नहीं रखी गई, फिर से बोलें।', en: 'Updated from the other device. Your last entry was not kept; please say it again.' },
+  note: { te: 'మరో పరికరం నుండి అప్‌డేట్ అయింది. మీ పాత పుస్తకం రికవరీ కాపీగా ఉంది. సెట్టింగ్స్‌లో చూడండి.', hi: 'दूसरे डिवाइस से अपडेट हुआ। आपका पुराना खाता रिकवरी कॉपी में सुरक्षित है। सेटिंग्स में देखें।', en: 'Updated from the other device. Your previous books are saved in a recovery copy. Review it in Settings.' },
+  recovery: { te: 'రికవరీ కాపీలు (మార్పుల ఘర్షణ)', hi: 'रिकवरी कॉपियाँ (टकराव वाले बदलाव)', en: 'Conflict recovery copies' },
+  recoveryHelp: { te: 'మరో పరికరంతో మార్పులు ఘర్షణ పడితే పాత పుస్తకం ఇక్కడ ఉంటుంది. రెండు కాపీలను పరిశీలించండి.', hi: 'दूसरे डिवाइस से बदलाव टकराने पर पुराना खाता यहाँ रहता है। दोनों कॉपियाँ जाँचें।', en: 'When device edits conflict, the previous books remain here. Compare both copies before re-entering any amounts.' },
+  recoveryDownload: { te: 'కాపీ డౌన్‌లోడ్', hi: 'कॉपी डाउनलोड', en: 'Download recovery copy' },
   joinFail: { te: 'ఈ లింక్ నుండి పుస్తకం తేలేకపోయాం.', hi: 'इस लिंक से खाता नहीं खुल सका।', en: 'Could not open the books from this link.' },
   joinAsk: { te: 'లింక్ పుస్తకం ఈ పరికరంలోని పుస్తకం స్థానంలో వస్తుంది. సరేనా?', hi: 'लिंक वाला खाता इस डिवाइस के खाते की जगह ले लेगा। ठीक है?', en: 'The books from the link will replace the books on this device. OK?' },
 };
@@ -24,6 +29,19 @@ export function SyncPanel({ lang }: { lang: Lang }) {
   const [cfg, setCfg] = useState<SyncCfg | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [recoveries, setRecoveries] = useState<SyncRecovery[]>([]);
+  useEffect(() => {
+    const refresh = () => { getKV<SyncRecovery[]>(SYNC_RECOVERY).then((v) => setRecoveries(v ?? [])).catch(() => {}); };
+    refresh();
+    const stopStatus = onSyncStatus(refresh), stopTab = onOtherTab(refresh);
+    return () => { stopStatus(); stopTab(); };
+  }, []);
+  const downloadRecovery = (v: SyncRecovery) => {
+    const href = URL.createObjectURL(new Blob([JSON.stringify({ group: v.group, log: v.log }, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = href;
+    a.download = 'sangha-recovery-' + v.savedAt.replace(/[:.]/g, '-') + '.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+  };
   useEffect(() => { getSync().then((c) => setCfg(c ?? null)); }, []);
   const s = (k: string) => SYNC_TEXT[k][lang];
   const turnOn = async () => {
@@ -53,6 +71,11 @@ export function SyncPanel({ lang }: { lang: Lang }) {
           </div>
         </>
       )}
+      {recoveries.length > 0 && <div className="note">
+        <h4>{s('recovery')} ({recoveries.length})</h4>
+        <p>{s('recoveryHelp')}</p>
+        {recoveries.map((v, i) => <button key={v.savedAt + i} className="secondary" onClick={() => downloadRecovery(v)}>{s('recoveryDownload')} · {new Date(v.savedAt).toLocaleString(lang)} · {v.group.name}</button>)}
+      </div>}
       {msg && <div className="note" role="status">{msg}</div>}
     </div>
   );

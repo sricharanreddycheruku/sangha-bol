@@ -1,5 +1,6 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import type { Entry, Group } from './ledger';
+import { GENESIS } from './chain';
 
 export interface Session { meetingId: string; step: 'rollcall' | 'turns' | 'loans' | 'close'; index: number }
 export interface Settings { synonyms: string }
@@ -69,12 +70,30 @@ export async function replaceAll(group: Group, log: Entry[], clearDemo = false) 
   tell();
 }
 
-/** Sync: take the books from another device in one transaction, keeping this device's place in the meeting. */
-export async function adoptBooks(group: Group, log: Entry[]) {
+export interface SyncRecovery { group: Group; log: Entry[]; savedAt: string }
+export const SYNC_RECOVERY = 'syncRecovery';
+
+/** Sync: compare the actual stored head and connection inside the write transaction.
+ * Preserve a complete local backup before replacing a divergent ledger. */
+export async function adoptBooks(group: Group, log: Entry[], expected?: { head: string; groupId: string; token: string; recover?: boolean }): Promise<boolean> {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
-  const logs = tx.objectStore('log');
-  await guard(Promise.all([logs.clear(), ...log.map((e) => logs.add(e)), tx.objectStore('kv').put(group, 'group'), tx.done]));
+  const logs = tx.objectStore('log'), kv = tx.objectStore('kv');
+  const writes: Promise<unknown>[] = [];
+  if (expected) {
+    const [old, oldGroup, cfg, recoveries] = await Promise.all([
+      logs.getAll() as Promise<Entry[]>, kv.get('group') as Promise<Group | undefined>,
+      kv.get('sync') as Promise<{ groupId: string; token: string } | undefined>,
+      kv.get(SYNC_RECOVERY) as Promise<SyncRecovery[] | undefined>,
+    ]);
+    if (!oldGroup || (old.at(-1)?.hash ?? GENESIS) !== expected.head || cfg?.groupId !== expected.groupId || cfg?.token !== expected.token) {
+      await tx.done;
+      return false;
+    }
+    if (expected.recover) writes.push(kv.put([...(recoveries ?? []), { group: oldGroup, log: old, savedAt: new Date().toISOString() }], SYNC_RECOVERY));
+  }
+  await guard(Promise.all([...writes, logs.clear(), ...log.map((e) => logs.add(e)), kv.put(group, 'group'), tx.done]));
   tell();
+  return true;
 }
 
 /** Demo only: change one saved amount without re-hashing, as someone editing the phone data would. */
