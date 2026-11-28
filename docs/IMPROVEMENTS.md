@@ -112,3 +112,7 @@ Sync is optional but not end-to-end encrypted; use HTTPS and restrict access to 
 
 ### Incremental sync protocol
 Verified clients negotiate delta v1; matching prefixes download only new entries, and a behind server can accept a bounded, authenticated PATCH containing only the suffix. All assembled ledgers undergo the existing full hash, receipt and financial validation before storage. Stale concurrent appends return 409; divergent histories use the existing full-history merge/recovery path. Old clients and older servers retain full GET/PUT compatibility. No storage cap is bypassed by append requests.
+
+### Explainable cash discrepancy review
+
+The close screen now offers bounded exact arithmetic hypotheses from effective payment/loan entries and opening balances. It prioritizes due amounts, missing entries and digit mistakes, then searches two distinct fields with complementary deltas. Up to eight explanations are shown; they are not probabilities, allegations or automatic corrections. Review can jump to an eligible member's payment, with loan-locked payments left for manual reconciliation. Local voice reads the first explanation. The isolated five-case Node smoke suite checks exactness, signed disbursement, missing payments, duplicate field prevention, malformed input and bounded results. Browser integration remains unrun. Also repaired the two browser-test server fixtures to include the new sync-delta dependency.

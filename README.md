@@ -16,7 +16,7 @@ and saves the line when she says "sare".
 |---|---|
 | Demo video | Pending: upload the recorded demonstration before submission. |
 | Live app | Pending: add a verified deployed URL, or use the local demo command below. |
-| Code | https://github.com/sricharanreddycheruku/sangha-bol |
+| Code | [Improvement branch](https://github.com/sricharanreddycheruku/sangha-bol/tree/improve/judge-ready) · [Engineering changes and verification limits](docs/IMPROVEMENTS.md) |
 | Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
 | Run it | `docker compose up --build`, then open http://localhost:8080 |
 | Accuracy and checks | [docs/EVAL.md](docs/EVAL.md) |
@@ -44,8 +44,8 @@ Open a meeting and say these (taken from `tests/corpus/`, all parse):
 | Part | Status |
 |---|---|
 | Voice meeting, read-back, money rules, books, receipts | Works. After the first load all of it runs offline except speech recognition, which needs internet |
-| Sarvam voice | Used only when the server has a Sarvam key; otherwise the browser's speech recognition and voice. On real speakers: NOT VERIFIED YET |
-| AI backup | Text understanding on our server: Gemini when the server has `GEMINI_API_KEY`, else the Sarvam chat model. Only when the parser misses or a read-back correction is not understood (turns, roll call, loans). On our own 30 typed sentences the parser missed, it rescued 19 (9 before it saw what is on screen); on 51 the parser got right it changed none. Its answer is read back and waits for "yes". On real speech: NOT VERIFIED YET |
+| Sarvam voice | Used only with device-local cloud consent and a server Sarvam key; otherwise the browser's speech recognition and voice. On real speakers: NOT VERIFIED YET |
+| AI backup | Optional, consent-gated text understanding on our server: Gemini when the server has `GEMINI_API_KEY`, else the Sarvam chat model. Only when the parser misses or a read-back correction is not understood (turns, roll call, loans). On our own 30 typed sentences the parser missed, it rescued 19 (9 before it saw what is on screen); on 51 the parser got right it changed none. Its answer is read back and waits for "yes". On real speech: NOT VERIFIED YET |
 | LokOS | Records gives a CSV, one row per member in the fields a bookkeeper types into LokOS (attendance, savings, principal, interest, fine, new loan, purpose). Nothing is sent to LokOS |
 | Live sync, phone and laptop | Off by default. "Use on another device" keeps the group books on the app's own server and gives a link; both devices then push and pull every 2 s. Checked in a two-browser test only; on real phones: NOT VERIFIED YET |
 | Sample group and members | Made up, not real people |
@@ -77,7 +77,7 @@ Open a meeting and say these (taken from `tests/corpus/`, all parse):
     docker compose up --build
 
 Open http://localhost:8080. No keys needed, no accounts, no setup (the Sarvam voice is optional, see below). Without Docker
-(Node 20 or newer):
+(Node 22 or newer):
 
     npm ci && npm run build && PORT=8080 node server.mjs
 
@@ -175,7 +175,7 @@ One core flow: run the monthly meeting by voice.
   the app.
 - **Close.** Totals for the month and the cash to deposit. If the group has to
   take cash out, the screen says "withdraw" and shows the amount without a
-  minus sign. Each member who paid gets a 6-character receipt code such as
+  minus sign. Optional cash counting records the difference, with exact arithmetic review hypotheses for omitted entries, digit errors or two-field discrepancies. These never change books automatically. Each member who paid gets a 6-character receipt code such as
   `7K2-9QF`.
 
 Around that flow:

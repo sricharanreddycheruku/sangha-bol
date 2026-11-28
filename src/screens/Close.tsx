@@ -11,6 +11,7 @@ import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import TrialCard from '../reports/TrialCard';
+import CashReview from '../reports/CashReview';
 import { minutes, shortMinutes, waLink, openWa } from '../reports/minutes';
 
 export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
@@ -28,7 +29,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   const reviewed = reviewHead === reviewKey;
   const needsReview = incomplete || reconciliation?.status === 'difference';
   const [saving, setSaving] = useState(false);
-  const change = (patch: Partial<typeof d>) => { setDraft({ ...d, ...patch }); setReviewHead(null); };
+  const change = (patch: Partial<typeof d>) => { ctx.stopMic(); setDraft({ ...d, ...patch }); setReviewHead(null); };
   const names = (ids: string[]) => ids.map((id) => group.members.find((m) => m.id === id)?.name ?? id).join(', ');
   const reviewText = () => strT('lockIncomplete', { attendance: gaps.unmarked.length, payments: gaps.unpaidPresent.length });
   useEffect(() => { ctx.speakT(say.totals(x)); }, [head]);
@@ -91,6 +92,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
           {d.amount === '' && <p className="muted">{str('cashNotCounted', lang)}</p>}
           {diff === 0 && <div className="note" role="status">{str('cashMatched', lang)}</div>}
           {diff !== null && diff !== 0 && <div className="note warn" role="status">{str(diff > 0 ? 'cashExtra' : 'cashShort', lang, { x: inr(Math.abs(diff)) })}<label>{str('cashReason', lang)}<textarea maxLength={240} disabled={saving} value={d.reason} onChange={e => change({ reason: e.target.value })} /></label>{reviewed && <p>{str('cashMismatchConfirm', lang, { x: inr(Math.abs(diff)) })}</p>}</div>}
+          {chainOk && diff !== null && Number.isSafeInteger(diff) && diff !== 0 && <CashReview ctx={ctx} difference={diff} disabled={saving} />}
           {d.amount !== '' && !reconciliation && <div className="muted">{str('cashNeedsReason', lang)}</div>}
         </div>
         {unpaid.length > 0 && <div className="flags">⚠ {t('absent', lang)}: {unpaid.join(', ')}</div>}
