@@ -22,8 +22,8 @@ export default function EvidenceReport({ ctx, meetings, checked, onPrint }: { ct
       ['meeting_date','meeting_id','attendance_present','attendance_absent','attendance_unmarked','savings','principal','interest','fines','loans_disbursed','expected_net_cash','cash_count_status','counted_net_cash','cash_difference','cash_count_note','meeting_entries','start_hash','close_hash'],
       ...cashbook.rows.map(row => [row.date,row.id,row.present,row.absent,row.unmarked,row.savings,row.principal,row.interest,row.fines,row.loansGiven,row.expectedNetCash,row.countStatus,row.countedNetCash,row.difference,row.note,row.entryCount,row.startHash,row.closeHash])
     ];
-    const file = new File(['\\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\\r\\n')],
-      (group.name + (group.sample ? '_SAMPLE' : '') + '_cashbook.csv').replace(/[^\\p{L}\\p{N}_-]+/gu, '_'),
+    const file = new File(['\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n')],
+      (group.name + (group.sample ? '_SAMPLE' : '') + '_cashbook.csv').replace(/[^\p{L}\p{N}_-]+/gu, '_'),
       { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };

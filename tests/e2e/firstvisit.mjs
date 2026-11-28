@@ -131,7 +131,7 @@ try {
   const cashbookDownload = cashbook.waitForEvent('download');
   await cashbookButton.click();
   const cashbookFile = await cashbookDownload;
-  check(/_SAMPLE_cashbook\\.csv$/i.test(cashbookFile.suggestedFilename()), 'sample cashbook filename is visibly synthetic');
+  check(/_SAMPLE_cashbook\.csv$/i.test(cashbookFile.suggestedFilename()), 'sample cashbook filename is visibly synthetic');
   const cashbookCsv = readFileSync(await cashbookFile.path(), 'utf8');
   check(cashbookCsv.includes('SAMPLE DATA — NOT REAL') && cashbookCsv.includes('close_hash') && cashbookCsv.includes('not_counted'), 'cashbook CSV marks sample data and includes source hashes and uncounted status');
   check(cashbook.errs.length === 0, 'no page errors on the cashbook report');
