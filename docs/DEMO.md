@@ -1,6 +1,6 @@
 # Demo path for judges
 
-Browser check of this path: `node tests/e2e/firstvisit.mjs` (after `npm run build`). The "Checked by" column names the test files in `tests/` that cover each step.
+Run the browser check of this path with `node tests/e2e/firstvisit.mjs` (after `npm run build`). New improvement-branch browser checks have not yet been run. The "Checked by" column names the test files in `tests/` that cover each step.
 
 Two paths: 90 seconds and 3 minutes. Both start the same way. Buttons are shown
 as they read in the app: Telugu label, then the English meaning in brackets. The
@@ -18,11 +18,11 @@ sample members. They are not real people.
 | # | Do this | You see | Checked by |
 |---|---|---|---|
 | 1 | Open the app. Tap **English** (top of Home). | Home: group name, "Records intact" with a lock, a big "Start meeting" button. | `robust.test.ts` (books state: intact or broken); `tests/e2e/firstvisit.mjs` opens Home |
-| 2 | Tap **⚙ సెట్టింగ్స్ (Settings)**, then under **డెమో, సహాయం (Demo and help)** tap **▶ నమూనా మీటింగ్ ప్లే చేయండి (Play sample meeting)**. Or open `/?play&lang=en` (English) or `/?play` (Telugu). | A purple bar "Demo playing, tap to stop". The meeting runs for about a minute: roll call, turns, one short payment (Padma, savings 50) read back with "Podupu 50 takkuva", a spoken correction for Lakshmi, a loan to Venkayamma. It ends on Records. At the end the bar turns green, "Sample meeting done ... tap to go back to your books". Do not tap it until the last step: the Reports and Records steps need the sample. | `tests/e2e/firstvisit.mjs` (done bar, 0 page errors); `parser.test.ts`; `ledger.test.ts` (short flag on "yabhai", a correction keeps the original); `rollcall.test.ts` |
+| 2 | Tap **⚙ సెట్టింగ్స్ (Settings)**, then under **డెమో, సహాయం (Demo and help)** tap **▶ నమూనా మీటింగ్ ప్లే చేయండి (Play sample meeting)**. Or open `/?play&lang=en` (English) or `/?play` (Telugu). | A purple bar "Demo playing, tap to stop". The meeting runs for about a minute: roll call, turns, one short payment (Padma, savings 50) read back with "Podupu 50 takkuva", a spoken correction for Lakshmi, a loan to Venkayamma. The typed sample also records a simulated counted withdrawal of ₹4,850, reads it back and locks. It ends on Records only if the save succeeds. At the end the bar turns green, "Sample meeting done ... tap to go back to your books". Do not tap it until the last step: the Reports and Records steps need the sample. | `tests/e2e/firstvisit.mjs` (done bar, 0 page errors); `parser.test.ts`; `ledger.test.ts` (short flag on "yabhai", a correction keeps the original); `rollcall.test.ts` |
 | 3 | On **రికార్డులు (Records)** look at the minutes, the cash box, and the buttons **ఫైల్ పంపండి (Send file)** (CSV) and **JSON బ్యాకప్ (JSON backup)**. | Cash box says "Cash to withdraw" with Rs 4,850 and no minus sign. | `tests/e2e/firstvisit.mjs` (Rs 4,850 on Records); `ledger.test.ts` (cash to deposit shown as withdraw, one CSV row per member); `books.test.ts` (CSV escaping) |
 | 4 | Scroll to **పాస్‌బుక్ (Passbook)**, tap **Bhavani**. Copy the code under **చివరి రసీదు (Latest receipt)**, for example `7K2-9QF`. Tap **← రికార్డులు (Records)**. | Her savings, loan left and last meeting. | `receipts.test.ts` (one code per member who paid). The passbook screen itself has no automated test. |
 | 5 | Under **నా రసీదు చూడండి (Check my receipt)** type the code and tap **చూడండి (check)**. | Green: "Match. Bhavani, date, Savings, instalment, interest, fine. Records are intact." | `receipts.test.ts` (check a receipt: good, unknown and corrected codes) |
-| 6 | Tap **← హోమ్ (Home)**, **⚙ Settings**, tick **డెమో సాధనాలు చూపించు (Show demo tools)**, then **సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)**. Go to Records and check Bhavani's code again. | Red banner on every screen: "Records changed outside a meeting". The check says: "This entry was changed after the meeting. Do not trust this record." | `receipts.test.ts` (9 tamper tests, receipt wording after tamper); `robust.test.ts` (books state) |
+| 6 | Before the tamper demonstration, open Home → **Reports**. Inspect **Financial evidence report** (sample label, marked attendance, repayment denominators and recorded cash count). Then return Home, **⚙ Settings**, tick **డెమో సాధనాలు చూపించు (Show demo tools)**, then **సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)**. Go to Records and check Bhavani's code again. | Red banner on every screen: "Records changed outside a meeting". The check says: "This entry was changed after the meeting. Do not trust this record." | `receipts.test.ts` (9 tamper tests, receipt wording after tamper); `robust.test.ts` (books state) |
 | 7 | Home > **⚙ Settings** > **ℹ గురించి, డేటా (About, data)**. | Five cards: where the data is, what leaves the phone, what works without internet, how it was checked (726 phrases, 9 tamper tests), and a yellow box "Not checked yet" (real SHG members, noisy rooms on real phones, low-end phones). | `about.test.ts` (corpus size, tamper count, floor, Sarvam wording, te/hi/en) |
 
 Stop here and tap the green bar to put your own books back (the last step of the
@@ -30,7 +30,7 @@ Stop here and tap the green bar to put your own books back (the last step of the
 
 ## 3-minute path
 
-Steps 1 to 7 above with the sample still loaded, then:
+Steps 1 to 5 above with the untampered sample still loaded, then: (Do the tamper demonstration at the end; a tampered ledger intentionally blocks verified evidence.)
 
 | # | Do this | You see | Checked by |
 |---|---|---|---|
@@ -61,9 +61,10 @@ Steps 1 to 7 above with the sample still loaded, then:
 - The sample meeting needs no network. Real voice input in Telugu needs Chrome or
   Edge and a network, because the browser sends the audio to its recognition
   service.
-- Optional Sarvam voice: when the server has `SARVAM_API_KEY`, the read-back is a
+- Optional Sarvam voice: when you explicitly enable cloud voice in Settings and the server has `SARVAM_API_KEY`, the read-back is a
   Sarvam voice and the mic in step 13 records and sends the audio to Sarvam in the
   app's language (this also needs a network). Without the key everything above
   works the same with the browser voice.
+- For cash reconciliation, say or type `counted withdraw 4850` or `counted deposit 100`, or use the labeled fields. Review hypotheses for a mismatch; never treat them as facts. A mismatched count requires a reason and a second confirmation. Demo counts are synthetic.
 - Nothing here claims offline Telugu speech recognition. Without a network the
   typed box and keypad run the meeting.

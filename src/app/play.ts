@@ -23,6 +23,6 @@ export const PLAY_SCRIPT: PlayStep[] = [
   ...Array.from({ length: 6 }, () => [s('sare', 1500), s('sare', 1800)]).flat(),
   // loan to Venkayamma
   s('appulu'), s('Venkayamma'), s('naaku padi vela appu kavali, mekala kosam', 2000), s('padi nelalu'), s('ivvandi', 1800), s('sare', 1500), s('tarvati', 2500),
-  // close: cash to withdraw, lock, then Records
-  s('sare', 2500),
+  // close: enter the synthetic counted withdrawal, read it back, then lock.
+  s('cash counted withdraw 4850', 2500), s('sare', 3000),
 ];

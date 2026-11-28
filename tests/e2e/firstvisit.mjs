@@ -72,7 +72,8 @@ try {
   // 1. the sample meeting plays by itself and ends on Records
   const play = await fresh();
   await play.goto(base + '?play&lang=en');
-  const done = await play.locator('.demobar.done').waitFor({ timeout: 150000 }).then(() => true, () => false);
+  await play.locator('.demobar.done, .demobar.failed').waitFor({ timeout: 150000 });
+  const done = await play.locator('.demobar.done').count() === 1;
   await play.waitForTimeout(500);
   await play.screenshot({ path: join(out, 'firstvisit-play.png') });
   check(done, 'sample meeting finished (green done bar)');
@@ -89,8 +90,9 @@ try {
   }));
   check(savedDemo.filter((e) => e.type === 'start').length === 1, 'demo has exactly one meeting start');
   check(savedDemo.at(-1)?.type === 'close', 'demo persisted the final close');
+  check(savedDemo.at(-1)?.values?.reconciliation?.status === 'matched' && savedDemo.at(-1)?.values?.reconciliation?.actual === -4850, 'demo recorded and confirmed the simulated cash count');
   check(new Set(savedDemo.map((e) => e.id)).size === savedDemo.length, 'demo transaction IDs are unique');
-  await play.locator('.demobar.done').click();
+  await play.locator('.demobar.done, .demobar.failed').click();
   await play.locator('.demobar').waitFor({ state: 'detached' });
   const restoredCount = await play.evaluate(() => new Promise((done, fail) => {
     const open = indexedDB.open('sangha-bol');

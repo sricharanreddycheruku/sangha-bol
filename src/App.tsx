@@ -109,7 +109,7 @@ function Main() {
   // set while the sample meeting is on screen: speech output stays silent
   const demoRef = useRef<{ stopped: boolean } | null>(null);
   const syncRef = useRef<Engine | null>(null);
-  const [demo, setDemo] = useState<'off' | 'playing' | 'done'>('off');
+  const [demo, setDemo] = useState<'off' | 'playing' | 'done' | 'failed'>('off');
   const [caption, setCaption] = useState('');
   // voice to use when the phone has none for the group's language (chosen on the banner, kept on the phone)
   const [voiceFb, setVoiceFb] = useState<Lang | null>(null);
@@ -510,7 +510,16 @@ function Main() {
       setCaption(st.say); runSim(st.say);
       await sleep(st.wait);
     }
-    if (!run.stopped) { setCaption(''); setDemo('done'); }
+    if (!run.stopped) {
+      await queue.current;
+      let complete = false;
+      try {
+        const d = await loadAll();
+        complete = !!d.demoActive && !!d.group?.sample && d.log.filter(e => e.type === 'start').length === 1 &&
+          d.log.at(-1)?.type === 'close' && (await verifyBooks(d.group, d.log)).ok;
+      } catch { /* a failed or unreadable sample is never labelled complete */ }
+      if (!run.stopped) { setCaption(''); setDemo(complete ? 'done' : 'failed'); }
+    }
   };
   const stopDemo = async () => {
     if (!demoRef.current) return;
@@ -563,8 +572,8 @@ function Main() {
   const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, appendAttendance, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart, openRecords, recSel, runSim, rescue, fromAi };
 
   const demoBar = demo !== 'off' && (
-    <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>
-      {demo === 'playing' ? '▶ ' + str('demoBar', lang) : '✔ ' + str('demoDone', lang)}
+    <button className={'demobar' + (demo === 'done' ? ' done' : demo === 'failed' ? ' failed' : '')} onClick={stopDemo}>
+      {demo === 'playing' ? '▶ ' + str('demoBar', lang) : demo === 'failed' ? '⚠ ' + str('demoFailed', lang) : '✔ ' + str('demoDone', lang)}
       {demo === 'playing' && caption && <small>🎤 {caption}</small>}
     </button>
   );

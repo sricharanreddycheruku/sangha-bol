@@ -12,6 +12,8 @@ import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import TrialCard from '../reports/TrialCard';
 import CashReview from '../reports/CashReview';
+import { chooseCount } from '../reports/cash-count.mjs';
+import { parseCountAmount } from '../reports/cash-count-parser';
 import { minutes, shortMinutes, waLink, openWa } from '../reports/minutes';
 
 export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
@@ -55,6 +57,18 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     ctx.go('records');
   };
   const onResult = (alts: string[]) => {
+    if (saving) return;
+    const count = chooseCount(alts, parseCountAmount);
+    if (count.kind === 'ambiguous') { setPick(count.choices); setReviewHead(null); ctx.speakT(strT('whichOne')); return; }
+    if (count.kind === 'invalid') { setPick([]); setReviewHead(null); ctx.speakT(strT('cashVoiceHint')); return; }
+    if (count.kind === 'count') {
+      if (ctx.fromAi(alts)) return;
+      const { amount, direction } = count.count;
+      setDraft({ head, amount: String(amount), direction, reason: '' }); setReviewHead(null); setPick([]);
+      const f = (l: typeof lang) => str('cashVoiceReadback', l, { amount: inr(amount), direction: t(direction === 'withdraw' ? 'withdraw' : 'cash', l) });
+      ctx.speakT({ te: f('te'), hi: f('hi'), en: f('en') });
+      return;
+    }
     const best = chooseAlternative(alts, {});
     // "yes" and "no" among the guesses: the secretary picks, nothing is locked
     if (best.ambiguous === 'consent' || (!isExplicitApproval(alts) && alts.length > 1 && alts.some(a => isExplicitApproval([a])))) { setPick(best.ambiguous ? best.choices : alts.slice(0, 3)); setReviewHead(null); ctx.speakT(strT('whichOne')); return; }
@@ -88,6 +102,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         <div className="card" style={{ marginTop: 10 }}>
           <h2>{str('cashReconcile', lang)}</h2>
           <p className="muted">{str('cashReconcileHint', lang)}</p>
+          <p className="muted">{str('cashVoiceHint', lang)}</p>
           <label>{str('cashDirection', lang)}<select value={d.direction} disabled={saving} onChange={e => change({ direction: e.target.value === 'withdraw' ? 'withdraw' : 'deposit' })}><option value="deposit">{t('cash', lang)}</option><option value="withdraw">{t('withdraw', lang)}</option></select></label>
           <label>{str('cashCounted', lang)}<input className="field" inputMode="numeric" maxLength={16} value={d.amount} disabled={saving} onChange={e => change({ amount: e.target.value })} placeholder={str('cashNotCounted', lang)} /></label>
           {d.amount === '' && <p className="muted">{str('cashNotCounted', lang)}</p>}
@@ -114,7 +129,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         </div>
         <TrialCard ctx={ctx} meetingId={meeting!.id} />
       </aside>
-      <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('yes', lang)}>
+      <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('yes', lang)} examples={lang === 'te' ? ['లెక్కించిన జమ వంద', 'లెక్కించిన తీసివేత 4850'] : lang === 'hi' ? ['गिनी जमा सौ', 'गिनी निकासी 4850'] : ['counted deposit 100', 'counted withdraw 4850']}>
         <button className="yes primary" disabled={!chainOk || !reconciliation || saving || pick.length > 0} onClick={() => void lock()}>🔒 {needsReview ? str(reviewed ? 'lockAnyway' : 'lockReview', lang) : t('lock', lang)}</button>
       </Dock>
     </section>

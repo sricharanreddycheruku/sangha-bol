@@ -13,7 +13,7 @@ export async function seedDemo(screen: string) {
   };
   const base = { alternatives: [], chosenText: '', mode: 'voice' as const, corrects: null };
   const meetingId = 'mt-2026-11-14';
-  if (screen === 'home' && !log.length) { await replaceAll(g, []); }
+  if (screen === 'home') { await replaceAll(g, []); return; }
   await add({ ...base, meetingId, type: 'start', member: null, values: { date: '2026-11-14', groupHash: await groupDigest(g) } });
   if (screen === 'rollcall') return save(g, log, { meetingId, step: 'rollcall', index: 3 }, async () => {
     for (const m of g.members.slice(0, 3)) await add({ ...base, meetingId, type: 'attendance', member: m.id, values: { status: 'present' } });
