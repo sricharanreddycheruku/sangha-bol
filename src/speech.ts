@@ -85,6 +85,7 @@ class SpeechIn {
   private rec: any = null;
   private l: Listener | null = null;
   private timers: number[] = [];
+  private generation = 0;
   forcedError: SpeechError | null = null;
 
   get supported() {
@@ -96,7 +97,7 @@ class SpeechIn {
     this.stop();
     window.speechSynthesis?.cancel();
     this.l = l;
-    if (this.forcedError) { const e = this.forcedError; queueMicrotask(() => this.fail(e)); return; }
+    if (this.forcedError) { this.failLater(this.forcedError); return; }
     if (simulated) return;
     if (micPath() === 'sarvam') { this.record(lang, l); return; }
     this.startBrowser(lang, l);
@@ -191,8 +192,9 @@ class SpeechIn {
   private startBrowser(lang: Lang, l: Listener) {
     this.l = l;
     const C = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
-    if (!C) { queueMicrotask(() => this.fail('unsupported')); return; }
-    const r = new C();
+    if (!C) { this.failLater('unsupported'); return; }
+    let r: any;
+    try { r = new C(); } catch { this.fail('other'); return; }
     r.lang = LOCALE[lang];
     r.maxAlternatives = 5;
     r.interimResults = true;
@@ -243,16 +245,24 @@ class SpeechIn {
   /** Feed typed text as if heard; "a | b" gives two alternatives. */
   simulate(text: string) {
     const l = this.l;
-    this.cleanup();
+    this.stop();
     if (!l) return false;
     l.onResult(text.split('|').map((s) => s.trim()).filter(Boolean));
     l.onEnd();
     return true;
   }
 
-  stop() { try { this.rec?.abort(); } catch { /* already stopped */ } this.cleanup(); }
+  stop() {
+    const rec = this.rec;
+    this.generation++; this.cleanup();
+    try { rec?.abort(); } catch { /* already stopped */ }
+  }
   private clear(i: number) { if (this.timers[i]) clearTimeout(this.timers[i]); }
   private cleanup() { this.timers.forEach((t) => clearTimeout(t)); this.timers = []; this.rec = null; this.l = null; }
+  private failLater(e: SpeechError) {
+    const generation = this.generation;
+    queueMicrotask(() => { if (generation === this.generation) this.fail(e); });
+  }
   private fail(e: SpeechError) { const l = this.l; this.stop(); l?.onError(e); l?.onEnd(); }
 }
 

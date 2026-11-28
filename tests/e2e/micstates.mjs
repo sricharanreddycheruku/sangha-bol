@@ -20,7 +20,8 @@ try {
   for (const lang of ['te', 'hi', 'en']) {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
     await ctx.addInitScript(() => {
-      class Recognition { start() { window.testRecognizer = this; } stop() {} abort() {} }
+      window.testAborts = 0;
+      class Recognition { start() { window.testRecognizer = this; } stop() {} abort() { window.testAborts++; this.onend?.(); } }
       window.webkitSpeechRecognition = Recognition;
       window.testSpoken = [];
       window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
@@ -43,6 +44,15 @@ try {
       await page.goto(base + '?dev&lang=' + lang); await page.locator('[data-start]').waitFor();
       await type('start meeting'); await states('rollcall');
       await type('all present'); await type('next'); await page.locator('.turn').waitFor(); await states('turn');
+      await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      const beforeTyping = await page.evaluate(() => window.testAborts);
+      await type('savings 300'); await page.locator('.readback', { hasText: /300/ }).first().waitFor();
+      check(await page.evaluate(() => window.testAborts) === beforeTyping + 1, `${lang}: typing releases the actual open recogniser`);
+      await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      await page.evaluate(() => window.testRecognizer.onresult({ results: [Object.assign([{ transcript: 'yes' }], { isFinal: true })] }));
+      await type('no');
+      check(await page.locator('.readback').count() === 0, `${lang}: cancelling by typing ignores the aborted take's final yes`);
+      await page.screenshot({ path: join(out, `${lang}-typed-takeover.png`) });
       const heard = (text) => page.evaluate((text) => {
         const r = window.testRecognizer;
         r.onresult({ results: [Object.assign([{ transcript: text }], { isFinal: true })] }); r.onaudioend(); r.onend();

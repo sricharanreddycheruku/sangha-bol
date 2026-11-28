@@ -232,6 +232,54 @@ describe('browser recognition sending state', () => {
   });
 });
 
+describe('recogniser lifecycle', () => {
+  let rec: any;
+  class Rec {
+    onend?: () => void;
+    start = vi.fn(); stop = vi.fn();
+    abort = vi.fn(() => this.onend?.());
+    constructor() { rec = this; }
+  }
+  const listener = () => ({ onResult: vi.fn(), onError: vi.fn(), onEnd: vi.fn() });
+  const setup = () => {
+    setSimulated(false); resetSarvam(null);
+    vi.stubGlobal('window', { webkitSpeechRecognition: Rec, setTimeout });
+  };
+  afterEach(() => { speechIn.forcedError = null; speechIn.stop(); vi.unstubAllGlobals(); });
+
+  it('discards final words when abort reports an end synchronously', () => {
+    setup(); const l = listener(); speechIn.start('en', l);
+    rec.onresult({ results: [Object.assign([{ transcript: 'yes' }], { isFinal: true })] });
+    speechIn.stop();
+    expect(l.onResult).not.toHaveBeenCalled(); expect(l.onEnd).not.toHaveBeenCalled(); expect(speechIn.listening).toBe(false);
+  });
+
+  it('releases the actual recogniser when typed words replace an open microphone', () => {
+    setup(); const l = listener(); speechIn.start('en', l); const active = rec;
+    expect(speechIn.simulate('savings 200')).toBe(true);
+    expect(active.abort).toHaveBeenCalledTimes(1); expect(l.onResult).toHaveBeenCalledTimes(1); expect(l.onResult).toHaveBeenCalledWith(['savings 200']);
+    expect(l.onEnd).toHaveBeenCalledTimes(1); expect(speechIn.listening).toBe(false);
+  });
+
+  it('does not send a queued error to a newer listen', async () => {
+    setup(); const first = listener(), next = listener(); speechIn.forcedError = 'network';
+    speechIn.start('en', first); speechIn.forcedError = null; speechIn.start('en', next); await Promise.resolve();
+    expect(first.onError).not.toHaveBeenCalled(); expect(next.onError).not.toHaveBeenCalled(); expect(speechIn.listening).toBe(true);
+  });
+
+  it('does not let a queued unsupported result cancel a later working recogniser', async () => {
+    setup(); (window as any).webkitSpeechRecognition = undefined; const first = listener(), next = listener();
+    speechIn.start('en', first); (window as any).webkitSpeechRecognition = Rec; speechIn.start('en', next); await Promise.resolve();
+    expect(first.onError).not.toHaveBeenCalled(); expect(next.onError).not.toHaveBeenCalled(); expect(speechIn.listening).toBe(true);
+  });
+
+  it('reports a failed recogniser constructor once and releases the listener', () => {
+    setup(); (window as any).webkitSpeechRecognition = class { constructor() { throw new Error('unavailable'); } };
+    const l = listener(); expect(() => speechIn.start('en', l)).not.toThrow();
+    expect(l.onError).toHaveBeenCalledTimes(1); expect(l.onError).toHaveBeenCalledWith('other'); expect(l.onEnd).toHaveBeenCalledTimes(1); expect(speechIn.listening).toBe(false);
+  });
+});
+
 describe('speech end hook', () => {
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   const texts = { te: 'a', hi: 'a', en: 'a' };
