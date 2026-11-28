@@ -69,9 +69,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   }, [idx]);
   const go = () => { ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: 0 }); ctx.go('turn'); };
   // also: members marked by the same answer, whose marks are not in this render's meeting yet
-  const markCurrent = async (status: 'present' | 'absent' | null, keep: typeof last.current = null, also: string[] = []) => {
-    if (!markOnce.take()) return;
-    bulkRetry.current = null;
+  const markCurrent = async (status: 'present' | 'absent' | null, keep: typeof last.current = null, also: string[] = [], preserveRetry = false): Promise<boolean> => {
+    if (!markOnce.take()) return false;
+    if (!preserveRetry) bulkRetry.current = null;
     last.current = keep;
     // members already marked by name ("Mary absent") are not called again
     let n = idx + 1;
@@ -81,14 +81,15 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     const next = { meetingId: meeting!.id, step: n < group.members.length || left.length ? 'rollcall' as const : 'turns' as const, index: n < group.members.length ? n : left.length ? idx : 0 };
     if (status) {
       try { await ctx.append({ meetingId: meeting!.id, type: 'attendance', member: m.id, values: { status }, alternatives: aiSaid.current ? [aiSaid.current] : [], chosenText: '', mode: ctx.mode, corrects: null }, next); }
-      catch { markOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
+      catch { markOnce.reset(); lead.current = null; return false; } // the save-failed banner explains; the secretary can try again
     } else ctx.setSession(next);
     if (n >= group.members.length) {
       if (left.length) { ctx.stopAuto(); ctx.talkRef.current = null; setReview(true); ctx.speakT(strT('rollReview')); }
       else ctx.go('turn');
     }
+    return true;
   };
-  const mark = (...args: Parameters<typeof markCurrent>) => write(() => markCurrent(...args));
+  const mark = (...args: Parameters<typeof markCurrent>) => write(async () => { await markCurrent(...args); });
   const att = meeting!.attendance;
   const lineFor = (a: Record<string, Status>) => {
     const out = group.members.filter((x) => a[x.id] === 'absent').map((x) => x.name);
@@ -132,8 +133,10 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const applyNamed = async (b: Bulk, text: string, chosen: Record<string, string>) => write(async () => {
     if (b.ask) { setAsk({ ...b.ask, text, chosen, one: true }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
     setAsk(null); setPick([]);
-    bulkRetry.current = null;
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
+    const key = JSON.stringify(['named', meeting!.id, marks]);
+    const keep = bulkRetry.current?.key === key ? bulkRetry.current.prior : before(marks);
+    last.current = keep; bulkRetry.current = { key, prior: keep };
     try {
       for (const [id, st] of marks) if (id !== m.id && att[id] !== st) await setOne(id, st, ctx.mode);
     } catch { return; } // the save-failed banner explains; the secretary can try again
@@ -143,11 +146,14 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     const left = group.members.filter((x) => !att[x.id] && !marks.some(([id]) => id === x.id)).map((x) => x.name);
     const full = (l: Lang) => [line(l), left.length && left.length < marks.length ? str('rollNotHeard', l, { names: left.join(', ') }) : ''].filter(Boolean).join('. ');
     const said: Record<Lang, string> = { te: full('te'), hi: full('hi'), en: full('en') };
-    setNote(said[lang]);
-    const keep = before(marks);
     const cur = marks.find(([id]) => id === m.id);
-    if (cur) { lead.current = said; await markCurrent(cur[1], keep, marks.map(([id]) => id)); return; }
-    last.current = keep;
+    if (cur) {
+      lead.current = said;
+      if (await markCurrent(cur[1], keep, marks.map(([id]) => id), true)) { bulkRetry.current = null; setNote(said[lang]); }
+      return;
+    }
+    bulkRetry.current = null;
+    setNote(said[lang]);
     const nm = say.rollName(m.name);
     ctx.speakT({ te: said.te + '. ' + nm.te, hi: said.hi + '. ' + nm.hi, en: said.en + '. ' + nm.en });
   });

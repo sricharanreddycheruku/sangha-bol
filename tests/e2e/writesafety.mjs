@@ -151,6 +151,32 @@ try {
       await resumePage.screenshot({ path: join(out, `${lang}-roll-resumed.png`), fullPage: true });
     } catch (e) { check(false, `${lang}: attendance resume: ${e.message}`); await resumePage.screenshot({ path: join(out, `${lang}-roll-resume-failure.png`), fullPage: true }); }
     await resumeContext.close();
+    for (const action of ['undo', 'retry', 'retry-current']) {
+      const namedContext = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
+      await namedContext.addInitScript(() => {
+        const add = IDBObjectStore.prototype.add;
+        IDBObjectStore.prototype.add = function (value, ...args) {
+          if (this.name === 'log' && value.type === 'attendance' && window.failAttendanceAt && --window.failAttendanceAt === 0) throw new DOMException('test storage full', 'QuotaExceededError');
+          return add.call(this, value, ...args);
+        };
+      });
+      const namedPage = await namedContext.newPage(), namedErrors = []; namedPage.on('pageerror', (e) => namedErrors.push(e.message));
+      try {
+        await namedPage.goto(base + '?sim&lang=' + lang); await namedPage.locator('[data-start]').waitFor(); await type(namedPage, 'start meeting');
+        await namedPage.evaluate((count) => { window.failAttendanceAt = count; }, action === 'retry-current' ? 3 : 2);
+        const sentence = 'Saraswathi Lakshmi Padma present'; await type(namedPage, sentence);
+        check((await books(namedPage)).log.filter((e) => e.type === 'attendance').length === (action === 'retry-current' ? 2 : 1), `${lang} ${action}: named attendance failure retains only completed marks`);
+        if (action === 'retry-current') check(await namedPage.locator('.readback[role="status"]').count() === 0, `${lang}: a failed current-member mark never displays a completed named-group read-back`);
+        if (action !== 'undo') { await type(namedPage, sentence); await namedPage.locator('.bigname', { hasText: 'Ramanamma' }).waitFor(); }
+        await type(namedPage, 'no');
+        check(await wait(async () => await namedPage.locator('.nchip.un').count() === 12, 1500), `${lang} ${action}: named attendance undo restores every original status`);
+        const undone = await books(namedPage), count = action === 'undo' ? 2 : 6;
+        check(undone.log.filter((e) => e.type === 'attendance').length === count && verifyBackup(undone), `${lang} ${action}: named recovery saves each mark and reversal once`);
+        check(namedErrors.length === 0, `${lang} ${action}: named recovery produces no page error`);
+        await namedPage.screenshot({ path: join(out, `${lang}-named-${action}.png`), fullPage: true });
+      } catch (e) { check(false, `${lang} ${action}: named recovery: ${e.message}`); await namedPage.screenshot({ path: join(out, `${lang}-named-${action}-failure.png`), fullPage: true }); }
+      await namedContext.close();
+    }
   }
 } finally { await browser?.close(); if (server.exitCode === null) { const end = once(server, 'exit'); server.kill(); await end; } }
 console.log(`${failed ? failed + ' failed' : 'All checks passed'}. Simulated storage failures only. Screenshots: ${out}`); process.exitCode = failed ? 1 : 0;
