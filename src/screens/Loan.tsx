@@ -10,6 +10,7 @@ import './loan.css';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import type { Lang } from '../ledger';
+import { sameLoanTerms, type LoanTerms } from '../loan-confirmation';
 import { examples, type SampleStep } from '../app/samples';
 
 export default function Loan({ ctx }: { ctx: Ctx }) {
@@ -26,15 +27,16 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const [fix, setFix] = useState(false);
   const [err, setErr] = useState('');
   // the decision waits for a read-back and a confirm; where it came from is kept for the saved entry
-  const [pend, setPend] = useState<{ decision: string; alts: string[]; text: string; mode: 'voice' | 'keypad' } | null>(null);
+  const [pend, setPend] = useState<{ decision: string; alts: string[]; text: string; mode: 'voice' | 'keypad'; terms: LoanTerms } | null>(null);
   const [pick, setPick] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const saveOnce = useRef(oneShot()).current;
   const onResRef = useRef<(a: string[]) => void>(() => {});
   const present = group.members.filter((m) => meeting!.attendance[m.id] === 'present');
-  const owed = who ? owedOf(ctx.members[who]) : 0;
+  const selected = who ? ctx.members[who] : undefined;
+  const owed = selected ? owedOf(selected) : 0;
   // one active loan per member: someone who still owes gets no new loan
-  const blocked = !!who && !canGiveLoan(ctx.members[who]);
+  const blocked = !!who && (!selected || !present.some(m => m.id === who) || !canGiveLoan(selected));
   const stage = !who ? 'who' : blocked ? 'blocked' : amount == null ? 'ask' : months == null ? 'months' : 'decide';
   const blockText = () => strT('loanBlocked', { name: group.members.find((m) => m.id === who)?.name ?? '', x: inr(owed) });
   useEffect(() => { if (blocked) ctx.speakT(blockText()); }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,7 +61,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     return true;
   };
   const choose = (id: string) => {
-    setWho(id); setClose([]);
+    setWho(id); setClose([]); setPend(null);
     if (amount != null && months == null && canGiveLoan(ctx.members[id])) ctx.speakT(say.askMonths());
   };
 
@@ -75,6 +77,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     const said = parseRate(a);
     if (said !== null) {
       setRate(said); setPend(null);
+      if (pend) { ctx.speakT(strT('loanReviewAgain')); return; }
       const alone = !parseLoanRequest(a).amount && !(stage === 'months' && parseMonths(a));
       if (alone && stage !== 'who' && stage !== 'blocked') { ctx.speakT(strT('rateSet', { rate: fmtPct(said) })); return; }
     }
@@ -123,24 +126,33 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   };
   onResRef.current = onResult;
   const confirmText = (decision: string) => {
-    const name = group.members.find((m) => m.id === who)?.name ?? '';
-    const f = (l: Lang) => str('loanConfirm', l, { name, amt: inr(amount ?? 0), months: months ?? 0, rate: fmtPct(rate ?? group.rate), dec: decisionName(decision, l) });
+    const terms = pend?.decision === decision ? pend.terms : currentTerms();
+    return textFor(decision, terms);
+  };
+  const currentTerms = (): LoanTerms => ({ member: who ?? '', amount: amount ?? 0, months: months ?? 0, rate: rate ?? group.rate, purpose, meetingId: meeting!.id, head: ctx.log.at(-1)?.hash ?? null });
+  const textFor = (decision: string, terms: LoanTerms) => {
+    const name = group.members.find((m) => m.id === terms.member)?.name ?? '';
+    const f = (l: Lang) => str('loanConfirm', l, { name, amt: inr(terms.amount), months: terms.months, rate: fmtPct(terms.rate), purpose: terms.purpose ? purposeName(terms.purpose, l) : '—', dec: decisionName(decision, l) });
     return { te: f('te'), hi: f('hi'), en: f('en') };
   };
   // read member, amount, months and decision back; nothing is saved until the secretary confirms
   const ask = (decision: string, mode: 'voice' | 'keypad', alts: string[], text: string) => {
-    if (busy) return;
+    if (busy || !who || blocked) return;
     if (!loanOk(amount ?? 0, months ?? 0)) { badLoan(); return; }
     if (decision === 'given' && !canGiveLoan(ctx.members[who!])) { setErr(blockText()[lang]); ctx.speakT(blockText()); return; }
-    setPend({ decision, alts, text, mode }); saveOnce.reset(); warned.current = false;
-    ctx.speakT(confirmText(decision));
+    const terms = currentTerms();
+    setPend({ decision, alts: [...alts], text, mode, terms }); saveOnce.reset(); warned.current = false;
+    ctx.speakT(textFor(decision, terms));
   };
   const commit = async () => {
-    if (!pend || !saveOnce.take()) return;
+    if (!pend || busy) return;
+    if (blocked || !sameLoanTerms(pend.terms, currentTerms())) { setPend(null); setErr(str('loanReviewAgain', lang)); ctx.speakT(strT('loanReviewAgain')); return; }
+    if (!saveOnce.take()) return;
+    const terms = pend.terms;
     setBusy(true);
     try {
-      await ctx.append({ meetingId: meeting!.id, type: 'loan', member: who, values: { amount, purpose, months, decision: pend.decision, instalment: instalmentFor(amount ?? 0, months ?? 1), rate: rate ?? group.rate },
-        alternatives: pend.alts, chosenText: pend.text, mode: pend.mode, corrects: null });
+      await ctx.append({ meetingId: terms.meetingId, type: 'loan', member: terms.member, values: { amount: terms.amount, purpose: terms.purpose, months: terms.months, decision: pend.decision, instalment: instalmentFor(terms.amount, terms.months), rate: terms.rate },
+        alternatives: pend.alts, chosenText: pend.text, mode: pend.mode, corrects: null }, undefined, terms.head);
       reset();
       buzz();
     } catch { saveOnce.reset(); } finally { setBusy(false); }
@@ -197,7 +209,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           </div>
         )}
         {pend && <div className="readback" role="status">🔊 {confirmText(pend.decision)[lang]}</div>}
-        {pend?.decision === 'given' && who && (() => { const l = loanLeftGive(ctx.members[who], amount ?? 0, months ?? 0);
+        {pend?.decision === 'given' && selected && (() => { const l = loanLeftGive(selected, pend.terms.amount, pend.terms.months);
           return <div className="loanleft" role="status">📈 {str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
         {stage === 'decide' && (
           <div className="row decide">

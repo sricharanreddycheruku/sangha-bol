@@ -84,3 +84,8 @@ Isolated Node checks executed against matching Git blob hashes: earlier 24 meeti
 ## Remaining boundaries
 
 Sync is optional but not end-to-end encrypted; use HTTPS and restrict access to the server volume. Existing query-token compatibility can expose old links in access logs; regenerate links on the updated client. There is no per-member authentication or token revocation, and recovery copies contain sensitive local financial data. Real SHG field use and deployment links remain unverified. These are limitations, not completed features.
+
+### Confirmation and sync safety
+
+- Loan readback now captures member, amount, term, rate, purpose, meeting and ledger head; the queued save checks the captured head again and rejects an ineligible disbursement. Changing a quoted interest rate requires a new confirmation. Cross-tab reloads use the same serial queue as writes.
+- Isolated validation at c898300: 15 client receipt/merge/verifier/export tests passed against exact source blobs, and strict TypeScript checking of the ledger, chain, sync planner and receipt modules passed. This is not a full app build or browser test.

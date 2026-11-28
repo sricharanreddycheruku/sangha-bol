@@ -42,7 +42,7 @@ export interface Ctx {
    * Saves one entry. Resolves only after the write succeeded; when it fails a visible note is shown and the promise rejects, so the code after `await` never runs.
    * Pass `next` to save the session position in the same transaction.
    */
-  append(b: Omit<Entry, 'hash' | 'prevHash' | 'seq' | 'id' | 'time'>, next?: Session | null): Promise<Entry>;
+  append(b: Omit<Entry, 'hash' | 'prevHash' | 'seq' | 'id' | 'time'>, next?: Session | null, expectedHead?: string | null): Promise<Entry>;
   /** onResult also gets the milliseconds from mic start to the final result */
   listen(onResult: (alts: string[], listenMs: number) => void, onFail?: () => void, language?: Lang): void;
   listening: boolean; talkRef: React.MutableRefObject<(() => void) | null>;

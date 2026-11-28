@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
+import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay, canGiveLoan } from './ledger';
 import { checkMeetingEvents } from '../meeting-rules.mjs';
 import { goodValues } from './validate';
 import { GENESIS, groupDigest, seal, verifyBooks } from './chain';
@@ -225,7 +225,7 @@ function Main() {
 
   const chooseVoice = (l: Lang) => { setVoiceFb(l); putKV('voiceFb', l); setBanners((x) => x.filter((b) => b !== 'novoice')); };
 
-  const append: Ctx['append'] = (b0, next) => {
+  const append: Ctx['append'] = (b0, next, expectedHead) => {
     const viaAi = !!aiText.current && b0.mode !== 'keypad' && b0.alternatives[0] === aiText.current;
     const b = viaAi ? { ...b0, values: { ...b0.values, via: 'ai', heard: aiHeard.current } } : viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
     const context = group ? { group, demo: !!demoRef.current } : null;
@@ -234,6 +234,13 @@ function Main() {
       const e = await seal(before, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
       try {
         if (!context || !chainOk || !goodValues(e, new Set(context.group.members.map((m) => m.id))) || !checkMeetingEvents([...before, e]).ok) throw new Error('Invalid meeting event');
+        if (expectedHead !== undefined && (before.at(-1)?.hash ?? null) !== expectedHead) throw new Error('Confirmation expired');
+        if (e.type === 'loan' && e.values.decision === 'given') {
+          const state = replay(context.group, before);
+          const member = e.member && state.members[e.member];
+          const meeting = state.meetings.find(m => m.id === e.meetingId);
+          if (!member || !canGiveLoan(member) || meeting?.attendance[e.member!] !== 'present') throw new Error('Loan no longer eligible');
+        }
         logRef.current = [...before, e];
         setLog(logRef.current);
         if (next === undefined) await appendLog(e, context); else await appendEntryWithSession(e, next, context);
@@ -419,7 +426,7 @@ function Main() {
   // another tab saved something: take its books so this tab does not write on old ones
   useEffect(() => {
     if (!ready) return;
-    const reload = () => { if (!demoRef.current) queue.current.then(loadBooks).catch(() => {}); };
+    const reload = () => { if (!demoRef.current) queue.current = queue.current.then(loadBooks).catch(() => null); };
     const stop = onOtherTab(reload);
     const vis = () => { if (document.visibilityState === 'visible' && typeof BroadcastChannel === 'undefined') reload(); };
     document.addEventListener('visibilitychange', vis);
