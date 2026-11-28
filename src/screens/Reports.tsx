@@ -7,7 +7,8 @@ import { inr } from '../i18n';
 import { groupHealth } from '../reports/health';
 import { loanBook } from '../reports/loans';
 import { minutes, shareText } from '../reports/minutes';
-import { BackupError, MAX_BACKUP_BYTES, parseBackup, restoreBackup } from '../reports/restore';
+import { encryptedEnvelope, decryptBackup, MAX_ENCRYPTED_BACKUP, validPassphrase, type EncryptedBackup } from '../reports/backup-crypto.mjs';
+import { BackupError, parseBackup, restoreBackup } from '../reports/restore';
 import { rt } from '../reports/strings';
 import '../reports/reports.css';
 import TrialCard from '../reports/TrialCard';
@@ -39,20 +40,30 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof parseBackup>> | null>(null);
   const [err, setErr] = useState('');
+  const [encrypted, setEncrypted] = useState<EncryptedBackup | null>(null);
+  const [secret, setSecret] = useState('');
+  const [unlocking, setUnlocking] = useState(false);
+  const unlockBusy = useRef(false);
   const restoreState = useRef<Awaited<ReturnType<typeof loadAll>> | null>(null);
   const pickGeneration = useRef(0);
   const restoreBusy = useRef(false);
   const [restoring, setRestoring] = useState(false);
   const pick = async (f: File | undefined) => {
     const generation = ++pickGeneration.current;
-    restoreState.current = null; setPending(null); setErr('');
+    restoreState.current = null; setPending(null); setEncrypted(null); setSecret(''); setErr('');
     if (!f) return;
-    if (f.size > MAX_BACKUP_BYTES) { setErr(rt('errFile', lang)); if (fileRef.current) fileRef.current.value = ''; return; }
+    if (f.size > MAX_ENCRYPTED_BACKUP) { setErr(rt('errFile', lang)); if (fileRef.current) fileRef.current.value = ''; return; }
     try {
       const before = await loadAll();
-      const parsed = await parseBackup(await f.text());
+      const text = await f.text();
+      const envelope = encryptedEnvelope(text);
       if (generation !== pickGeneration.current) return;
-      restoreState.current = before; setPending(parsed);
+      if (envelope) { restoreState.current = before; setEncrypted(envelope); }
+      else {
+        const parsed = await parseBackup(text);
+        if (generation !== pickGeneration.current) return;
+        restoreState.current = before; setPending(parsed);
+      }
     } catch (e) {
       if (generation !== pickGeneration.current) return;
       if (e instanceof BackupError && e.kind === 'tamper') setErr(`${rt('errTamper', lang)} (${rt('errAt', lang)} ${e.brokenAt + 1})`);
@@ -61,6 +72,18 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
     }
     if (fileRef.current) fileRef.current.value = '';
   };
+  const unlock = async () => {
+    if (!encrypted || !restoreState.current || !validPassphrase(secret) || unlockBusy.current) return;
+    const generation = pickGeneration.current, password = secret;
+    setSecret(''); setErr(''); setUnlocking(true); unlockBusy.current = true;
+    try {
+      const parsed = await parseBackup(await decryptBackup(encrypted, password));
+      if (generation !== pickGeneration.current) return;
+      setPending(parsed); setEncrypted(null);
+    } catch { if (generation === pickGeneration.current) setErr(rt('errUnlock', lang)); }
+    finally { unlockBusy.current = false; setUnlocking(false); }
+  };
+  const cancelUnlock = () => { pickGeneration.current++; restoreState.current = null; setEncrypted(null); setSecret(''); setErr(''); };
   const replace = async () => {
     if (!pending || !restoreState.current || restoreBusy.current) return;
     restoreBusy.current = true; setRestoring(true);
@@ -72,7 +95,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const cash = cashView(health.cashTotal);
   // the file picker sits low on the page: bring the answer into view
   const answer = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (pending || err) answer.current?.scrollIntoView({ block: 'center' }); }, [pending, err]);
+  useEffect(() => { if (pending || encrypted || err) answer.current?.scrollIntoView({ block: 'center' }); }, [pending, encrypted, err]);
   const repay = health.repaymentPct === null ? rt('repayNone', lang) : health.repaymentPct + '%';
 
   return (
@@ -142,8 +165,12 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
       <h2>💾 {rt('restore', lang)}</h2>
       <p className="muted">{rt('restoreHint', lang)}</p>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pick(e.target.files?.[0])} data-testid="restore-file" />
-      <button className="secondary" disabled={restoring} onClick={() => fileRef.current?.click()}>📂 {rt('restore', lang)}</button>
+      <button className="secondary" disabled={restoring || unlocking} onClick={() => fileRef.current?.click()}>📂 {rt('restore', lang)}</button>
       {err && <div ref={answer} className="banner red rp-err" role="alert">{err}</div>}
+      {encrypted && <form className="card rp-confirm" onSubmit={e => { e.preventDefault(); void unlock(); }}>
+        <h3>🔐 {rt('unlockBackup', lang)}</h3><label>{rt('backupPassword', lang)}<input className="field" type="password" autoComplete="current-password" value={secret} maxLength={512} disabled={unlocking} onChange={e => setSecret(e.target.value)} /></label>
+        <div className="row"><button type="button" className="secondary" onClick={cancelUnlock}>{rt('cancel', lang)}</button><button className="primary" disabled={unlocking || !validPassphrase(secret)}>{unlocking ? rt('checkingBooks', lang) : rt('unlockBackup', lang)}</button></div>
+      </form>}
       {pending && (
         <div ref={answer} className="card rp-confirm" role="alertdialog">
           <p><b>{pending.group.name}</b> · {pending.log.length} {rt('entries', lang)}</p>

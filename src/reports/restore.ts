@@ -1,3 +1,4 @@
+import { MAX_PLAIN_BACKUP } from './backup-crypto.mjs';
 import { checkMeetingEvents, checkFinancialEvents } from '../../meeting-rules.mjs';
 import { verifyBooks } from '../chain';
 import { replay, type Entry, type Group } from '../ledger';
@@ -10,11 +11,11 @@ export class BackupError extends Error {
 }
 
 /** A backup file larger than this is refused unread (about 20 years of a 30-member group is under 2 MB). */
-export const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
+export const MAX_BACKUP_BYTES = MAX_PLAIN_BACKUP;
 
 /** Reads the JSON the Records screen exports ({ group, log, chainOk }) and checks it. Throws BackupError. */
 export async function parseBackup(text: string): Promise<{ group: Group; log: Entry[] }> {
-  if (text.length > MAX_BACKUP_BYTES) throw new BackupError('file');
+  if (text.length > MAX_BACKUP_BYTES || new TextEncoder().encode(text).length > MAX_BACKUP_BYTES) throw new BackupError('file');
   let data: unknown;
   try { data = JSON.parse(text); } catch { throw new BackupError('file'); }
   if (!isObj(data) || !goodGroup(data.group) || !Array.isArray(data.log) || !data.log.every(goodEntry)) throw new BackupError('file');

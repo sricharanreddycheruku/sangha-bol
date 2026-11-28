@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { encryptBackup, validPassphrase } from '../reports/backup-crypto.mjs';
 import { verifyBooks } from '../chain';
 import { localDate } from '../app/prefs';
 import { type MeetingView, toCSV, cashView } from '../ledger';
@@ -27,6 +28,10 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     en: { backup: 'Back up all books (JSON)', failed: 'Could not prepare the file. Try again.', working: 'Preparing file…', private: 'Backups contain members’ financial details. Keep them private.' },
   }[lang];
   const [exportError, setExportError] = useState(false);
+  const [protect, setProtect] = useState(false);
+  const [password, setPassword] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const clearPassword = () => { setPassword(''); setRepeat(''); setProtect(false); };
   const exportingTask = async (fn: () => Promise<void>) => {
     if (exportLock.current) return;
     exportLock.current = true; setExporting(true); setExportError(false);
@@ -62,6 +67,14 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     save(new File([JSON.stringify({ group, log, chainOk: ok }, null, 1)], base(localDate()) + '_backup.json', { type: 'application/json' }));
   });
 
+  const protectedBackup = () => exportingTask(async () => {
+    if (!validPassphrase(password) || password !== repeat) return;
+    const secret = password; clearPassword();
+    const ok = (await verifyBooks(group, log)).ok;
+    const payload = await encryptBackup(JSON.stringify({ group, log, chainOk: ok }), secret);
+    save(new File([payload], 'sangha-protected-' + localDate() + '.json', { type: 'application/json' }));
+  });
+
   const onResult = (alts: string[]) => {
     const a = alts.join(' ');
     if (hasCmd(a, 'sendfile')) { share(); return; }
@@ -95,6 +108,13 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
         <div className="card">
           <button className="secondary" disabled={exporting} onClick={backup}>💾 {exportText.backup}</button>
           <p className="muted">{exportText.private}</p>
+          <button className="primary" disabled={exporting} onClick={() => setProtect(true)}>🔐 {str('backupProtected', lang)}</button>
+          {protect && <form onSubmit={e => { e.preventDefault(); void protectedBackup(); }}>
+            <p>{str('backupPasswordHint', lang)}</p>
+            <label>{str('backupPassword', lang)}<input className="field" type="password" autoComplete="new-password" value={password} maxLength={512} onChange={e => setPassword(e.target.value)} /></label>
+            <label>{str('backupRepeat', lang)}<input className="field" type="password" autoComplete="new-password" value={repeat} maxLength={512} onChange={e => setRepeat(e.target.value)} /></label>
+            <div className="row"><button type="button" className="secondary" onClick={clearPassword}>{t('cancel', lang)}</button><button className="primary" disabled={exporting || !validPassphrase(password) || password !== repeat}>{str('backupEncrypt', lang)}</button></div>
+          </form>}
           {exporting && <div role="status">{exportText.working}</div>}
           {exportError && <div className="note bad" role="alert">{exportText.failed}</div>}
         </div>
