@@ -13,7 +13,7 @@ const TOKEN = 'tok_abcdefghijklmnop1234';
 async function books(n) {
   const log = [];
   log.push(await seal(log, { id: 's', meetingId: 'm', time: 't', type: 'start', member: null, values: { date: '2026-11-27', groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode: 'voice', corrects: null }));
-  for (let i = 1; i < n; i++) log.push(await seal(log, { id: 'e' + i, meetingId: 'm', time: 't', type: 'turn', member: 'a', values: { savings: 100, principal: 0, interest: 0, fine: 0 }, alternatives: [], chosenText: '', mode: 'voice', corrects: null }));
+  for (let i = 1; i < n; i++) log.push(await seal(log, { id: 'e' + i, meetingId: 'm', time: 't', type: 'turn', member: 'a', values: { savings: 100, principal: 0, interest: 0, fine: 0 }, alternatives: [], chosenText: '', mode: 'voice', corrects: i === 1 ? null : 'e' + (i - 1) }));
   return log;
 }
 
@@ -111,6 +111,16 @@ describe('sync server', () => {
     expect((await put('setupcheck1', { token: TOKEN, backup: { group: languageOnly, log: [] } })).status).toBe(200);
     const same = await fetch(base + 'setupcheck1?have=' + head + '&setup=' + await groupDigest(group), { headers: { Authorization: 'Bearer ' + TOKEN } });
     expect((await same.json()).backup).toBeUndefined();
+  });
+
+  it('rejects correctly sealed duplicate turns and writes after close', async () => {
+    const log = await books(2);
+    const { hash, prevHash, seq, ...body } = log[1];
+    const duplicate = [...log, await seal(log, { ...body, id: 'duplicate' })];
+    expect((await put('badmeeting1', { token: TOKEN, backup: { group, log: duplicate } })).status).toBe(422);
+    const closed = [...log, await seal(log, { ...body, id: 'closed', type: 'close', member: null, values: {} })];
+    const late = [...closed, await seal(closed, { ...body, id: 'late', corrects: 'e1' })];
+    expect((await put('badmeeting2', { token: TOKEN, backup: { group, log: late } })).status).toBe(422);
   });
 
   it('refuses a body over the size limit and a bad group id', async () => {

@@ -1,5 +1,6 @@
 // Live sync of one group's books with other devices through the app's own server (sync.mjs).
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
+import { checkMeetingEvents } from '../meeting-rules.mjs';
 import { GENESIS, seal, hashEntry, groupDigest } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
 import { loadAll, putKV, delKV, adoptBooks, DEMO_BACKUP } from './store';
@@ -92,6 +93,7 @@ export async function plan(local: Books, server: Books): Promise<{ act: 'same' |
     const { hash: _h, prevHash: _p, seq: _s, ...body } = e;
     log.push(await seal(log, body));
   }
+  if (!checkMeetingEvents(log).ok) return { act: 'adopt', books: { group, log: b }, lost: true };
   try { replay(group, log); } catch { return { act: 'adopt', books: { group, log: b }, lost: true }; }
   return { act: 'push', books: { group, log } };
 }

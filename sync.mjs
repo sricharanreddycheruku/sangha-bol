@@ -2,6 +2,7 @@
 // PUT /api/sync/<groupId> {token, backup} stores the books; GET /api/sync/<groupId>?have=<head> with Authorization: Bearer <token> reads them.
 // The first PUT for a group sets its token; the server keeps only a SHA-256 of it.
 // A PUT is kept only when its hash chain holds and it extends the stored books; otherwise 409 with the stored copy.
+import { checkMeetingEvents } from './meeting-rules.mjs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -81,7 +82,7 @@ function goodEntry(e, i) {
 export function verifyBackup(b) {
   if (!isObj(b) || !goodGroup(b.group) || !Array.isArray(b.log)) return false;
   const members = new Set(b.group.members.map((m) => m.id));
-  if (!b.log.every((e, i) => goodEntry(e, i) && goodValues(e, members))) return false;
+  if (!b.log.every((e, i) => goodEntry(e, i) && goodValues(e, members)) || !checkMeetingEvents(b.log).ok) return false;
   let prev = GENESIS;
   const ids = new Set();
   for (const e of b.log) {

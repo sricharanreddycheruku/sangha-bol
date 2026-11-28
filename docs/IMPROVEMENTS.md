@@ -12,6 +12,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Receipt lookup detects short-code collisions and validates correction chains before reporting a replacement. The scripted demo swaps and restores books atomically, with sync paused while sample books are active. Speech and AI callbacks are scoped to the active screen and ledger state.
 
+- A shared meeting-event validator protects browser writes, imports and server sync against duplicate payments, cross-member corrections, events outside an open meeting, repeated starts, and payments after lock. Hash-valid but incoherent historical imports are rejected; retain the original file for manual reconciliation.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:

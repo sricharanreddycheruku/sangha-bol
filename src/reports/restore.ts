@@ -1,3 +1,4 @@
+import { checkMeetingEvents } from '../../meeting-rules.mjs';
 import { verifyBooks } from '../chain';
 import type { Entry, Group } from '../ledger';
 import { goodEntry, goodGroup, goodValues, isObj } from '../validate';
@@ -22,7 +23,7 @@ export async function parseBackup(text: string): Promise<{ group: Group; log: En
   if (check.brokenAt >= 0) throw new BackupError('tamper', check.brokenAt);
   if (check.groupChanged) throw new BackupError('group');
   const ids = new Set(data.group.members.map((m) => m.id));
-  if (!log.every((e) => goodValues(e, ids))) throw new BackupError('file');
+  if (!log.every((e) => goodValues(e, ids)) || !checkMeetingEvents(log).ok) throw new BackupError('file');
   return { group: data.group, log };
 }
 

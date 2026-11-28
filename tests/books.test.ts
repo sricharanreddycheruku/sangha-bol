@@ -113,6 +113,15 @@ describe('group setup is under the chain check', () => {
 });
 
 describe('crafted backups', () => {
+  it('refuses valid hashes with duplicate turns or a correction targeting another member', async () => {
+    const log = await books();
+    const { hash, prevHash, seq, ...body } = log.at(-1)!;
+    const duplicate = [...log, await seal(log, { ...body, id: 'dup' })];
+    const wrongMember = [...log, await seal(log, { ...body, id: 'wrong', member: venka.id, corrects: body.id })];
+    const fixed = [...log, await seal(log, { ...body, id: 'fix', corrects: body.id })];
+    for (const invalid of [duplicate, wrongMember]) await expect(parseBackup(backup(g, invalid))).rejects.toMatchObject({ kind: 'file' });
+    await expect(parseBackup(backup(g, fixed))).resolves.toBeTruthy();
+  });
   it('rejects a correctly rehashed entry with a non-contiguous sequence', async () => {
     const log = await books();
     const { hash: _old, ...body } = log[log.length - 1];

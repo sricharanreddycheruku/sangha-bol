@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
+import { checkMeetingEvents } from '../meeting-rules.mjs';
+import { goodValues } from './validate';
 import { groupDigest, seal, verifyBooks } from './chain';
 import { parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
 import { hasCmd } from './parser';
@@ -206,9 +208,10 @@ function Main() {
     const p = queue.current.then(async () => {
       const before = logRef.current;
       const e = await seal(before, { ...b, id: crypto.randomUUID(), time: new Date().toISOString() });
-      logRef.current = [...before, e];
-      setLog(logRef.current);
       try {
+        if (!group || !chainOk || !goodValues(e, new Set(group.members.map((m) => m.id))) || !checkMeetingEvents([...before, e]).ok) throw new Error('Invalid meeting event');
+        logRef.current = [...before, e];
+        setLog(logRef.current);
         if (next === undefined) await appendLog(e); else await appendEntryWithSession(e, next);
         setBanners((x) => x.filter((k) => k !== 'saveFail'));
         syncRef.current?.nudge();
@@ -366,7 +369,7 @@ function Main() {
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const checkBooks = async (g: Group | undefined, l: Entry[]) => {
     const r = g ? await verifyBooks(g, l) : null;
-    setChainOkS(r ? r.ok : true); setCovered(r ? r.groupCovered : true);
+    setChainOkS(r ? r.ok && checkMeetingEvents(l).ok : true); setCovered(r ? r.groupCovered : true);
   };
   const loadBooks = async () => {
     const d = await loadAll();
