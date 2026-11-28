@@ -138,3 +138,5 @@ The verified reports UI now includes a bank-discussion evidence report based onl
 - Member statement exports now carry an explicit `data_class` field and `_SAMPLE_` filename marker for the built-in synthetic group; the screen and share text also repeat the sample warning. Empty histories show a clear opening-balances-only state rather than a blank table. Browser coverage asserts that a sample passbook is labelled and the CSV filename is visibly synthetic.
 
 - Static server hardening: URL path decoding and containment now use `path.resolve` + `path.relative`, reject both slash and backslash traversal (including encoded forms) and reject null bytes. Static assets and `/healthz` now accept only GET/HEAD; sync/API routes retain their own explicit methods. Added path-resolution smoke tests and server method tests. No CI/workflow changes.
+
+- Member statement CSV now includes the purpose for each loan disbursement. Browser coverage reads the actual downloaded sample CSV and checks the `SAMPLE DATA — NOT REAL` marker and event-hash column, rather than only checking the filename.

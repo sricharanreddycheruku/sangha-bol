@@ -25,7 +25,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
     ...statement.rows.map(row => [row.date, row.kind === 'payment' ? str('statementPayment', lang) : str('statementLoanGiven', lang),
       t('savings', lang) + ' ₹' + inr(row.savings), t('principal', lang) + ' ₹' + inr(row.principalApplied) + '/' + inr(row.principalRecorded),
       t('interest', lang) + ' ₹' + inr(row.interest), t('fine', lang) + ' ₹' + inr(row.fine),
-      row.loanGiven ? str('statementLoanGiven', lang) + ' ₹' + inr(row.loanGiven) + ' (' + row.months + 'm, ₹' + inr(row.instalment) + '/m)' : '',
+      row.loanGiven ? str('statementLoanGiven', lang) + ' ₹' + inr(row.loanGiven) + ' (' + row.months + 'm, ₹' + inr(row.instalment) + '/m)' + (row.purpose ? ' · ' + row.purpose : '') : '',
       str('statementBalances', lang) + ': ₹' + inr(row.savingsBalance) + ' / ₹' + inr(row.loanBalance), str('statementReceipt', lang) + ' ' + receiptCode(row.entry),
       row.corrected ? str('statementCorrection', lang) : '', row.closed ? str('statementStatusClosed', lang) : str('statementStatusOpen', lang)].filter(Boolean).join(' · ')),
     str('statementClosing', lang) + ': ' + t('savingsTotal', lang) + ' ₹' + inr(statement.closingSavings) + ', ' + t('loanLeft', lang) + ' ₹' + inr(statement.closingLoan),
@@ -35,8 +35,8 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
     if (!statement) return '';
     const rows = [
       ['group', group.name], ['member', m.name], ['data_class', group.sample ? 'SAMPLE DATA — NOT REAL' : 'RECORDED GROUP DATA'], ['opening_savings', statement.openingSavings], ['opening_loan', statement.openingLoan], [],
-      ['date', 'activity', 'savings', 'principal_recorded', 'principal_applied', 'interest', 'fine', 'loan_disbursed', 'loan_term_months', 'instalment', 'savings_balance', 'loan_balance', 'receipt_code', 'entry_hash', 'meeting_status', 'correction'],
-      ...statement.rows.map(row => [row.date, row.kind, row.savings, row.principalRecorded, row.principalApplied, row.interest, row.fine, row.loanGiven, row.months || '', row.instalment || '', row.savingsBalance, row.loanBalance, receiptCode(row.entry), row.entry.hash, row.closed ? 'closed' : 'open', row.corrected ? 'corrected' : 'original']),
+      ['date', 'activity', 'savings', 'principal_recorded', 'principal_applied', 'interest', 'fine', 'loan_disbursed', 'loan_term_months', 'instalment', 'loan_purpose', 'savings_balance', 'loan_balance', 'receipt_code', 'entry_hash', 'meeting_status', 'correction'],
+      ...statement.rows.map(row => [row.date, row.kind, row.savings, row.principalRecorded, row.principalApplied, row.interest, row.fine, row.loanGiven, row.months || '', row.instalment || '', row.purpose, row.savingsBalance, row.loanBalance, receiptCode(row.entry), row.entry.hash, row.closed ? 'closed' : 'open', row.corrected ? 'corrected' : 'original']),
       [], ['closing_savings', statement.closingSavings], ['closing_loan', statement.closingLoan],
       ['total_savings_collected', statement.totals.savings], ['principal_recorded', statement.totals.principalRecorded], ['principal_applied', statement.totals.principalApplied],
       ['interest_collected', statement.totals.interest], ['fines_collected', statement.totals.fine], ['loans_disbursed', statement.totals.loansDisbursed],

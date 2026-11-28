@@ -3,7 +3,7 @@
 // Env: PLAYWRIGHT_CORE (path to a playwright-core install), CHROME (Chromium binary),
 // DIST (built app folder, default dist/), OUT (folder for screenshots, default the temp folder).
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -117,6 +117,8 @@ try {
   await exportButton.click();
   const statementFile = await statementDownload;
   check(/_SAMPLE_statement\.csv$/i.test(statementFile.suggestedFilename()), 'verified member statement downloads as a separate CSV');
+  const statementCsv = readFileSync(await statementFile.path(), 'utf8');
+  check(statementCsv.includes('SAMPLE DATA — NOT REAL') && statementCsv.includes('entry_hash'), 'sample CSV declares its synthetic status and includes ledger event hashes');
   check(statement.errs.length === 0, 'no page errors on the member statement');
   await statement.context().close();
 
