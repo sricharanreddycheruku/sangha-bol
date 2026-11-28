@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { seal, verifyChain } from '../src/chain';
+import { seal, verifyChain, rebaseEntry, hashEntry } from '../src/chain';
 import type { Entry } from '../src/ledger';
+import { receiptCode, checkReceipt } from '../src/reports/receipts';
 import { sampleGroup } from '../src/sample';
 import { plan, readCode } from '../src/sync';
 
@@ -44,6 +45,21 @@ describe('sync plan', async () => {
     expect(p.books!.log[base.length].hash).toBe(theirs[base.length].hash);
     expect(p.books!.log[base.length + 1].id).toBe(mine[base.length].id);
     expect((await verifyChain(p.books!.log)).ok).toBe(true);
+  });
+
+  it('preserves an issued receipt through repeated rebase and verifies its original hash', async () => {
+    const theirs = await grow(base, body('turn', a.id, { savings: 100, principal: 0, interest: 0, fine: 0 }));
+    const mine = await grow(base, body('turn', b.id, { savings: 200, principal: 0, interest: 0, fine: 0 }));
+    const original = mine.at(-1)!;
+    const merged = (await plan({ group: g, log: mine }, { group: g, log: theirs })).books!.log;
+    const moved = merged.at(-1)!;
+    expect(moved.hash).not.toBe(original.hash);
+    expect(receiptCode(moved)).toBe(receiptCode(original));
+    expect(await checkReceipt(merged, receiptCode(original), g)).toMatchObject({ status: 'ok', chainIntact: true });
+    const movedAgain = await rebaseEntry(theirs, moved);
+    expect(movedAgain.receiptOrigin).toEqual(moved.receiptOrigin);
+    const { hash, ...changed } = { ...moved, values: { ...moved.values, savings: 999 } };
+    expect((await verifyChain([...theirs, { ...changed, hash: await hashEntry(changed) }])).ok).toBe(false);
   });
 
   it('does not duplicate an already accepted resealed entry after a lost response', async () => {

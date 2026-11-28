@@ -30,6 +30,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Loan receipt codes are now verifiable alongside payment codes, including deferred requests, and matching codes no longer imply that the full books passed verification. Reports distinguish an in-progress check from invalid records and prevent sharing before the current snapshot has been checked.
 
+- Nonconflicting offline sync merges preserve the originally issued payment or loan receipt code. A rebased event carries its original chain position and hash, and both browser and server recompute that proof against the unchanged payload. A receipt remains a short lookup code, not a digital signature or proof of bank settlement.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root. The dependency-free core smoke suite can be run before installing packages:

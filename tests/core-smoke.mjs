@@ -68,6 +68,19 @@ test('loan terms require positive integral amount/months and allow zero interest
   const log = seal(start, { id: 'loan', type: 'loan', member: 'a', values: { amount: 100, months: 3, decision: 'given', rate: 0 } });
   assert.equal(verifyBackup({ group, log }), true);
 });
+test('preserves original receipt evidence on rebase and rejects forged origins', () => {
+  const original = turn.at(-1);
+  const prefix = seal(start, { id: 'mark', type: 'attendance', member: 'a', values: { status: 'present' } });
+  const { hash, prevHash, seq, ...body } = original;
+  const origin = { hash, prevHash, seq };
+  const merged = seal(prefix, { ...body, receiptOrigin: origin });
+  assert.notEqual(merged.at(-1).hash, hash);
+  assert.equal(verifyBackup({ group, log: merged }), true);
+  const altered = seal(prefix, { ...body, values: { ...body.values, savings: 999 }, receiptOrigin: origin });
+  assert.equal(verifyBackup({ group, log: altered }), false);
+  const forged = seal(prefix, { ...body, receiptOrigin: { ...origin, hash: 'f'.repeat(64) } });
+  assert.equal(verifyBackup({ group, log: forged }), false);
+});
 test('HTTP sync rejects invalid/stale history, requires a token and preserves the accepted ledger', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'sangha-core-'));
   const handle = makeSync({ dir });

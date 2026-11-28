@@ -65,6 +65,10 @@ export function verifyBackup(b) {
   for (const e of b.log) {
     const { hash, prevHash, ...body } = e;
     if (ids.has(e.id) || prevHash !== prev || sha(prevHash + canonical(body)) !== hash) return false;
+    if (e.receiptOrigin) {
+      const { receiptOrigin: origin, ...original } = body;
+      if (sha(origin.prevHash + canonical({ ...original, seq: origin.seq })) !== origin.hash) return false;
+    }
     ids.add(e.id);
     prev = hash;
   }

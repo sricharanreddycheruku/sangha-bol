@@ -25,12 +25,16 @@ export const rateOf = (g: Group, m: MemberState) => (typeof m.rate === 'number' 
 export interface TurnValues { savings: number; principal: number; interest: number; fine: number }
 export type EntryType = 'start' | 'attendance' | 'turn' | 'loan' | 'close';
 
+/** Original, verifiable chain position of a receipt before an offline sync rebase. */
+export interface ReceiptOrigin { seq: number; prevHash: string; hash: string }
+
 export interface Entry {
   id: string; seq: number; meetingId: string; time: string; type: EntryType;
   member: string | null; values: Record<string, unknown>;
   alternatives: string[]; chosenText: string; mode: Mode;
   corrects: string | null;
   prevHash: string; hash: string;
+  receiptOrigin?: ReceiptOrigin;
 }
 
 export interface Expected { savings: number; instalment: number; interest: number; fine: number }

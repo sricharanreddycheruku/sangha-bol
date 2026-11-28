@@ -5,8 +5,8 @@ import { verifyChain, verifyBooks } from '../chain';
 // entry, shown as "7K2-9QF". No letters that look like digits (I, L, O, U).
 const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-export function receiptCode(e: Pick<Entry, 'hash'>): string {
-  let n = parseInt(e.hash.slice(0, 8), 16) % 2 ** 30;
+export function receiptCode(e: Pick<Entry, 'hash' | 'receiptOrigin'>): string {
+  let n = parseInt((e.receiptOrigin?.hash ?? e.hash).slice(0, 8), 16) % 2 ** 30;
   let s = '';
   for (let i = 0; i < 6; i++) { s = ALPHA[n % 32] + s; n = Math.floor(n / 32); }
   return s.slice(0, 3) + '-' + s.slice(3);

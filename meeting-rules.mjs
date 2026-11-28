@@ -23,8 +23,19 @@ export function validGroup(g) {
   });
 }
 
+/** A receipt origin is only allowed on a receipt-bearing event. Its hash is
+ * separately recomputed by the browser and server. */
+export function validReceiptOrigin(e) {
+  const o = e.receiptOrigin;
+  if (o === undefined) return true;
+  return ['turn', 'loan'].includes(e.type) && isObj(o) && Object.keys(o).length === 3
+    && Number.isSafeInteger(o.seq) && o.seq >= 0
+    && str(o.prevHash) && /^[a-f0-9]{64}$/.test(o.prevHash)
+    && str(o.hash) && /^[a-f0-9]{64}$/.test(o.hash);
+}
+
 export function validEntryValues(e, ids) {
-  if (e.member !== null && !ids.has(e.member)) return false;
+  if (!validReceiptOrigin(e) || (e.member !== null && !ids.has(e.member))) return false;
   const v = e.values;
   if (!isObj(v)) return false;
   if (e.type === 'turn') return ['savings', 'principal', 'interest', 'fine'].every((k) => money(v[k]))

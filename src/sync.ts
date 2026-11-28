@@ -1,7 +1,7 @@
 // Live sync of one group's books with other devices through the app's own server (sync.mjs).
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
 import { checkMeetingEvents } from '../meeting-rules.mjs';
-import { GENESIS, seal, hashEntry, groupDigest } from './chain';
+import { GENESIS, rebaseEntry, sameTransaction, groupDigest } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
 import { loadAll, detachSync, adoptBooks, DEMO_BACKUP, attachSync, installBooks } from './store';
 import { getKV } from './app/prefs';
@@ -86,8 +86,7 @@ export async function plan(local: Books, server: Books): Promise<{ act: 'same' |
   for (const e of a.slice(k)) {
     const existing = remoteIds.get(e.id);
     if (!existing) { ours.push(e); continue; }
-    const { hash: _h, prevHash: _p, seq: _s, ...body } = e;
-    if (await hashEntry({ ...body, seq: existing.seq, prevHash: existing.prevHash }) !== existing.hash) {
+    if (!(await sameTransaction(e, existing))) {
       return { act: 'adopt', books: { group, log: b }, lost: true };
     }
   }
@@ -99,10 +98,7 @@ export async function plan(local: Books, server: Books): Promise<{ act: 'same' |
       || (e.corrects !== null && t.corrects === e.corrects));
   if (ours.some(clash)) return { act: 'adopt', books: { group, log: b }, lost: true };
   const log = b.slice();
-  for (const e of ours) {
-    const { hash: _h, prevHash: _p, seq: _s, ...body } = e;
-    log.push(await seal(log, body));
-  }
+  for (const e of ours) log.push(await rebaseEntry(log, e));
   if (!checkMeetingEvents(log).ok) return { act: 'adopt', books: { group, log: b }, lost: true };
   try { replay(group, log); } catch { return { act: 'adopt', books: { group, log: b }, lost: true }; }
   return { act: 'push', books: { group, log } };

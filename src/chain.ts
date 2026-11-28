@@ -1,4 +1,4 @@
-import { checkMeetingEvents } from '../meeting-rules.mjs';
+import { checkMeetingEvents, validReceiptOrigin } from '../meeting-rules.mjs';
 import { goodEntry, goodGroup, goodValues } from './validate';
 import type { Entry, Group } from './ledger';
 
@@ -29,6 +29,22 @@ export async function seal(log: Entry[], body: Omit<Entry, 'hash' | 'prevHash' |
   return { ...e, hash: await hashEntry(e) };
 }
 
+/** Preserve the first issued receipt code when relocating an unchanged event. */
+export function rebaseEntry(log: Entry[], entry: Entry): Promise<Entry> {
+  const { hash, prevHash, seq, ...body } = entry;
+  if (entry.type === 'turn' || entry.type === 'loan') {
+    body.receiptOrigin ??= { hash, prevHash, seq };
+  }
+  return seal(log, body);
+}
+
+/** Compare the same transaction across different chain positions. */
+export async function sameTransaction(a: Entry, b: Entry): Promise<boolean> {
+  const { hash: _h, prevHash: _p, seq: _s, receiptOrigin: _o, ...body } = a;
+  const candidate = { ...body, seq: b.seq, prevHash: b.prevHash, ...(b.receiptOrigin ? { receiptOrigin: b.receiptOrigin } : {}) };
+  return (await hashEntry(candidate)) === b.hash;
+}
+
 export async function verifyChain(log: Entry[]): Promise<{ ok: boolean; brokenAt: number }> {
   let prev = GENESIS;
   const ids = new Set<string>();
@@ -36,7 +52,11 @@ export async function verifyChain(log: Entry[]): Promise<{ ok: boolean; brokenAt
     const e = log[i];
     if (e.seq !== i || ids.has(e.id) || e.prevHash !== prev) return { ok: false, brokenAt: i };
     const { hash, ...rest } = e;
-    if ((await hashEntry(rest)) !== hash) return { ok: false, brokenAt: i };
+    if (!validReceiptOrigin(e) || (await hashEntry(rest)) !== hash) return { ok: false, brokenAt: i };
+    if (e.receiptOrigin) {
+      const { receiptOrigin: origin, ...body } = rest;
+      if (await hashEntry({ ...body, seq: origin.seq, prevHash: origin.prevHash }) !== origin.hash) return { ok: false, brokenAt: i };
+    }
     ids.add(e.id);
     prev = hash;
   }

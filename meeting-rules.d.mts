@@ -7,3 +7,5 @@ export function money(v: unknown): boolean;
 export function loanTerms(amount: unknown, months: unknown): boolean;
 export function validGroup(g: unknown): g is Group;
 export function validEntryValues(e: Entry, ids: Set<string>): boolean;
+
+export function validReceiptOrigin(e: Entry): boolean;
