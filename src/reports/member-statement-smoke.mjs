@@ -5,7 +5,7 @@ const group = { members: [{ id:'a', openingSavings:50, openingLoan:200, instalme
 const entry = (type, id, values, patch={}) => ({ id, type, member: type==='start'||type==='close'?null:'a', meetingId:'m1', values, hash:id.padEnd(64,'0'), corrects:null, ...patch });
 const start = entry('start','s',{date:'2026-11-01'});
 const payment = entry('turn','t',{savings:100,principal:80,interest:10,fine:0});
-const loan = entry('loan','l',{amount:300,months:3,decision:'given',instalment:100});
+const loan = entry('loan','l',{amount:300,months:3,decision:'given',instalment:100,rate:0.02});
 const close = entry('close','c',{});
 test('rebuilds opening, payment and disbursement balances exactly', () => {
   const result=memberStatement(group,[start,payment,loan,close],'a',{savingsTotal:150,loanOutstanding:420});
@@ -16,6 +16,7 @@ test('rebuilds opening, payment and disbursement balances exactly', () => {
   assert.deepEqual(result.totals,{savings:100,principalRecorded:80,principalApplied:80,interest:10,fine:0,loansDisbursed:300});
   assert.equal(result.rows[0].loanBalance,120);
   assert.equal(result.rows[1].loanBalance,420);
+  assert.equal(result.rows[1].rate,0.02);
   assert.equal(result.allMeetingsClosed,true);
 });
 test('excludes superseded turns and marks the effective correction', () => {

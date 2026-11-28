@@ -3,7 +3,7 @@ export interface MemberStatementRow {
   entry: Entry; date: string; meetingId: string; kind: 'payment' | 'loan';
   savings: number; principalRecorded: number; principalApplied: number;
   interest: number; fine: number; loanGiven: number; months: number;
-  instalment: number; purpose: string; corrected: boolean; corrects: string | null; replacedEntry: Entry | null; closed: boolean;
+  instalment: number; rate: number | null; purpose: string; corrected: boolean; corrects: string | null; replacedEntry: Entry | null; closed: boolean;
   savingsBalance: number; loanBalance: number;
 }
 export interface MemberStatement {

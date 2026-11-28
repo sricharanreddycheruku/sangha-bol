@@ -49,7 +49,7 @@ export function memberStatement(group, log, memberId, finalState) {
       rows.push({ entry: e, date: dates.get(e.meetingId) ?? '', meetingId: e.meetingId,
         kind: 'payment', savings: v.savings, principalRecorded: v.principal,
         principalApplied: applied, interest: v.interest, fine: v.fine, loanGiven: 0,
-        months: 0, instalment: 0, purpose: '', corrected: !!e.corrects,
+        months: 0, instalment: 0, rate: null, purpose: '', corrected: !!e.corrects,
         corrects: e.corrects ?? null, replacedEntry,
         closed: closed.has(e.meetingId), savingsBalance: savings, loanBalance: loan });
     } else if (e.type === 'loan' && e.values?.decision === 'given') {
@@ -59,10 +59,11 @@ export function memberStatement(group, log, memberId, finalState) {
       if (nextLoan === null || nextTotal === null) return null;
       loan = nextLoan; totals.loansDisbursed = nextTotal;
       const instalment = e.values.instalment === undefined ? instalmentFor(amount, months) : e.values.instalment;
+      const rate = typeof e.values.rate === 'number' && Number.isFinite(e.values.rate) && e.values.rate >= 0 ? e.values.rate : null;
       if (!safe(instalment)) return null;
       rows.push({ entry: e, date: dates.get(e.meetingId) ?? '', meetingId: e.meetingId,
         kind: 'loan', savings: 0, principalRecorded: 0, principalApplied: 0,
-        interest: 0, fine: 0, loanGiven: amount, months, instalment,
+        interest: 0, fine: 0, loanGiven: amount, months, instalment, rate,
         purpose: typeof e.values.purpose === 'string' ? e.values.purpose : '',
         corrected: false, corrects: null, replacedEntry: null, closed: closed.has(e.meetingId), savingsBalance: savings, loanBalance: loan });
     }

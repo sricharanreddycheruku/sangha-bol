@@ -146,3 +146,5 @@ The verified reports UI now includes a bank-discussion evidence report based onl
 - Correction audit trace is explicit in member statements: a corrected effective payment now carries the superseded entry ID, original event hash and original receipt code in CSV, plus the original receipt code in the screen/share text. The builder refuses a correction reference that cannot be resolved to the same member's prior turn. Regression coverage asserts the old entry is traceable without double-counting its amounts.
 
 - Member statement correction references are now checked for an earlier entry in the same meeting and for the same member before a corrected line is included. Orphan, forward and cross-meeting references fail closed, even before the separate chain-status export gate. Added three malformed-correction cases.
+
+- Loan disbursement rows in member statements now include the monthly interest rate only when it was explicitly stored on that loan entry; legacy entries clearly say the rate was not stored rather than guessing from today's group settings. CSV carries the stored rate as a numeric fraction.
