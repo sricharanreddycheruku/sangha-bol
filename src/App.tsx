@@ -22,7 +22,7 @@ import { params, SIM, restrictDemoQuery, SCREENS, LANGS, type BannerKind, type C
 import { Shell, Empty, HttpsNote } from './app/ui';
 import { backStep, fwdStep } from './app/back';
 import { getKV, localDate } from './app/prefs';
-import { startSync, joinFromCode, disableSync, type Engine } from './sync';
+import { startSync, joinFromCode, refreshSyncStatus, type Engine } from './sync';
 import { SyncChip, SYNC_TEXT } from './app/SyncPanel';
 import { str } from './screens/strings';
 import Setup from './screens/Setup';
@@ -474,7 +474,7 @@ function Main() {
             const expected = await loadAll();
             if (expected.log.length !== logRef.current.length || expected.log.at(-1)?.hash !== logRef.current.at(-1)?.hash || JSON.stringify(expected.group ?? null) !== JSON.stringify(group)) throw new Error('Books changed');
             if (!(await installBooks(g, [], null, expected))) throw new Error('Books changed');
-            await disableSync();
+            await refreshSyncStatus();
             setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true); setCovered(false); go('home');
           } catch { addBanner('saveFail'); await loadBooks().catch(() => {}); }
         }} />
@@ -522,9 +522,13 @@ function Main() {
         onReset={async () => {
           if (!group.sample || demoRef.current) return;
           const g = { ...sampleGroup(), lang };
-          await replaceAll(g, [], false, true);
-          await disableSync();
-          setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true);
+          try {
+            const expected = await loadAll();
+            if (expected.demoActive || JSON.stringify(expected.group) !== JSON.stringify(group) || expected.log.length !== logRef.current.length || expected.log.at(-1)?.hash !== logRef.current.at(-1)?.hash) throw new Error('Books changed');
+            if (!(await installBooks(g, [], null, expected))) throw new Error('Books changed');
+            await refreshSyncStatus();
+            setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true); setCovered(false);
+          } catch { addBanner('saveFail'); await loadBooks().catch(() => {}); }
         }}
         onPlay={startDemo}
         onSettings={async (s) => { setSettings(s); await putKV('settings', s); setExtraSynonyms(parseSynonymLines(s.synonyms)); }}

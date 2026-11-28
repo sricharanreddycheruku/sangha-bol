@@ -3,7 +3,7 @@
 import { checkMeetingEvents } from '../meeting-rules.mjs';
 import { GENESIS, seal, hashEntry, groupDigest } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
-import { loadAll, delKV, adoptBooks, DEMO_BACKUP, attachSync, installBooks } from './store';
+import { loadAll, detachSync, adoptBooks, DEMO_BACKUP, attachSync, installBooks } from './store';
 import { getKV } from './app/prefs';
 import { parseBackup, resumeSession } from './reports/restore';
 
@@ -52,7 +52,16 @@ export async function enableSync(): Promise<SyncCfg | null> {
   return c;
 }
 
-export async function disableSync() { await delKV(KEY); setStatus('off', false); }
+export async function disableSync(expected?: SyncCfg): Promise<boolean> {
+  const config = expected ?? await getSync();
+  if (config && !(await detachSync(config))) return false;
+  setStatus('off', false);
+  return true;
+}
+/** Reset the display after a transaction has already removed its connection. Never delete a new one. */
+export async function refreshSyncStatus() {
+  if (!(await getSync())) setStatus('off', false);
+}
 
 /**
  * What to do with the server's copy. Pure, so it is tested without a server.

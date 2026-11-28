@@ -2,10 +2,30 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { seal, GENESIS } from '../src/chain';
 import { sampleGroup } from '../src/sample';
-import { adoptBooks, attachSync, installBooks, updateGroupLanguage, saveSession, beginDemo, endDemo, appendLog, appendEntryWithSession, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
+import { adoptBooks, detachSync, removeRecovery, attachSync, installBooks, updateGroupLanguage, saveSession, beginDemo, endDemo, appendLog, appendEntryWithSession, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
 import { getKV } from '../src/app/prefs';
 
 describe('sync recovery', () => {
+  it('disconnects only the selected connection and leaves a newer connection intact', async () => {
+    const a = { groupId: 'firstgroup', token: 'first-secret-token' };
+    const b = { groupId: 'secondgroup', token: 'second-secret-token' };
+    await putKV('sync', b);
+    expect(await detachSync(a)).toBe(false);
+    expect(await getKV('sync')).toEqual(b);
+    expect(await detachSync(b)).toBe(true);
+    expect(await getKV('sync')).toBeUndefined();
+  });
+  it('deletes only the explicitly selected recovery copy, not a concurrent new one', async () => {
+    const a = { group: { ...sampleGroup(), name: 'First' }, log: [], savedAt: '2026-11-29T01:00:00Z' };
+    const b = { group: { ...sampleGroup(), name: 'Second' }, log: [], savedAt: '2026-11-29T01:00:00Z' };
+    await putKV(SYNC_RECOVERY, [a, b]);
+    expect(await removeRecovery(a)).toBe(true);
+    expect(await getKV(SYNC_RECOVERY)).toEqual([b]);
+    expect(await removeRecovery(a)).toBe(false);
+    expect(await removeRecovery(b)).toBe(true);
+    expect(await getKV(SYNC_RECOVERY)).toBeUndefined();
+  });
+
   it('rejects stale writes against a different empty group or a demo swap', async () => {
     const a = { ...sampleGroup(), name: 'First' }, b = { ...sampleGroup(), name: 'Second' };
     const e = await seal([], { id: 'start', meetingId: 'meeting', time: 't', type: 'start', member: null, values: { date: '2026-11-28' }, alternatives: [], chosenText: '', mode: 'keypad', corrects: null });

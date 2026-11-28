@@ -22,6 +22,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Browser imports, local confirmation and the sync server share one schema for whole-rupee amounts, rates, loan terms and optional financial metadata. The maximum single money field is ₹1 billion; amounts outside that range or fractional rupees are rejected, not rounded. Reserved object-property member IDs are rejected; replay uses prototype-free dictionaries and indexed meeting lookup. Older fractional or out-of-range backups need manual reconciliation rather than silent rounding.
 
+- Sync invitations are hidden by default and explicitly described as read/write credentials. Disconnecting a device checks the currently stored connection, not a stale tab. Recovery copies can be downloaded or individually deleted after explicit confirmation; no automatic deletion or server-side revocation is implied. Resetting the sample group also preserves the previous books.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:

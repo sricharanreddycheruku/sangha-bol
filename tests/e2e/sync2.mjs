@@ -93,6 +93,10 @@ try {
   await phone.waitForTimeout(800);
   await phone.locator('button', { hasText: 'Settings' }).first().click();
   await phone.locator('.card.sync button', { hasText: 'Turn on' }).click();
+  const show = phone.getByRole('button', { name: 'Show private link' });
+  await show.waitFor({ timeout: 5000 });
+  check(await phone.locator('.card.sync input.synclink').count() === 0, 'phone: invite secret hidden by default');
+  await show.click();
   const linkBox = phone.locator('.card.sync input.synclink');
   check(await linkBox.waitFor({ timeout: 5000 }).then(() => true, () => false), 'phone: sync turned on and shows a link');
   const link = await linkBox.inputValue();

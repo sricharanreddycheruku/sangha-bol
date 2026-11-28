@@ -134,6 +134,28 @@ export interface SyncRecovery { group: Group; log: Entry[]; savedAt: string }
 export const SYNC_RECOVERY = 'syncRecovery';
 type BookSnapshot = Pick<Awaited<ReturnType<typeof loadAll>>, 'group' | 'log' | 'sync'>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Disconnect only the specific connection displayed in the UI. */
+export async function detachSync(expected: StoredSync): Promise<boolean> {
+  const tx = (await db()).transaction('kv', 'readwrite');
+  const current = await tx.store.get('sync') as StoredSync | undefined;
+  if (!same(current, expected)) { await tx.done; return false; }
+  await guard(Promise.all([tx.store.delete('sync'), tx.done]));
+  tell();
+  return true;
+}
+
+/** Remove only the explicitly selected recovery snapshot, preserving new copies added in other tabs. */
+export async function removeRecovery(expected: SyncRecovery): Promise<boolean> {
+  const tx = (await db()).transaction('kv', 'readwrite');
+  const rows = (await tx.store.get(SYNC_RECOVERY) as SyncRecovery[] | undefined) ?? [];
+  const i = rows.findIndex((row) => same(row, expected));
+  if (i < 0) { await tx.done; return false; }
+  const rest = rows.filter((_, j) => j !== i);
+  await guard(Promise.all([rest.length ? tx.store.put(rest, SYNC_RECOVERY) : tx.store.delete(SYNC_RECOVERY), tx.done]));
+  tell();
+  return true;
+}
+
 export interface WriteContext { group: Group; demo: boolean }
 const setupOf = (g: Group) => { const { lang: _lang, ...setup } = g; return setup; };
 

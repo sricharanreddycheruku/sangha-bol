@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Lang } from '../ledger';
 import { getKV } from './prefs';
-import { onOtherTab, SYNC_RECOVERY, type SyncRecovery } from '../store';
+import { onOtherTab, removeRecovery, SYNC_RECOVERY, type SyncRecovery } from '../store';
 import { disableSync, enableSync, getSync, joinLink, onSyncStatus, syncNote, syncStatus, type SyncCfg } from '../sync';
 
 export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   title: { te: 'మరో ఫోన్ / ల్యాప్‌టాప్‌లో వాడండి', hi: 'दूसरे फ़ोन / लैपटॉप पर चलाएँ', en: 'Use on another device' },
   help: { te: 'ఈ లింక్ మరో ఫోన్ లేదా ల్యాప్‌టాప్‌లో తెరవండి. రెండింటిలో ఒకే పుస్తకం ఉంటుంది.', hi: 'यह लिंक दूसरे फ़ोन या लैपटॉप पर खोलें। दोनों पर एक ही खाता रहेगा।', en: 'Open this link on the other phone or laptop. Both keep the same books.' },
-  privacy: { te: 'ఆన్ చేస్తే ఈ గ్రూప్ పుస్తకం యాప్ సర్వర్‌కి వెళ్తుంది. లింక్ ఉన్నవారు చూడగలరు.', hi: 'चालू करने पर इस समूह का खाता ऐप के सर्वर पर जाता है। लिंक वाले इसे देख सकते हैं।', en: "Turning this on sends this group's books to the app's server. Anyone with the link can see them." },
+  privacy: { te: 'ఆన్ చేస్తే ఈ గ్రూప్ పుస్తకం యాప్ సర్వర్‌కి వెళ్తుంది. లింక్ ఉన్నవారు పుస్తకాలను చూడగలరు, మార్చగలరు.', hi: 'चालू करने पर इस समूह का खाता ऐप के सर्वर पर जाता है। लिंक वाले इसे देख और बदल सकते हैं।', en: "Turning this on sends this group's books to the app's server. Anyone with the link can read and change them." },
   on: { te: 'ఆన్ చేయండి', hi: 'चालू करें', en: 'Turn on' },
   off: { te: 'ఆపండి', hi: 'बंद करें', en: 'Turn off' },
   copy: { te: 'లింక్ కాపీ', hi: 'लिंक कॉपी करें', en: 'Copy link' },
@@ -17,9 +17,19 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   syncing: { te: 'సింక్ అవుతోంది…', hi: 'सिंक हो रहा है…', en: 'Syncing…' },
   offline: { te: 'నెట్ లేదు, తర్వాత పంపుతుంది', hi: 'नेट नहीं, बाद में भेजेगा', en: 'Offline, will send later' },
   note: { te: 'మరో పరికరం నుండి అప్‌డేట్ అయింది. మీ పాత పుస్తకం రికవరీ కాపీగా ఉంది. సెట్టింగ్స్‌లో చూడండి.', hi: 'दूसरे डिवाइस से अपडेट हुआ। आपका पुराना खाता रिकवरी कॉपी में सुरक्षित है। सेटिंग्स में देखें।', en: 'Updated from the other device. Your previous books are saved in a recovery copy. Review it in Settings.' },
-  recovery: { te: 'రికవరీ కాపీలు (మార్పుల ఘర్షణ)', hi: 'रिकवरी कॉपियाँ (टकराव वाले बदलाव)', en: 'Conflict recovery copies' },
-  recoveryHelp: { te: 'మరో పరికరంతో మార్పులు ఘర్షణ పడితే పాత పుస్తకం ఇక్కడ ఉంటుంది. రెండు కాపీలను పరిశీలించండి.', hi: 'दूसरे डिवाइस से बदलाव टकराने पर पुराना खाता यहाँ रहता है। दोनों कॉपियाँ जाँचें।', en: 'When device edits conflict, the previous books remain here. Compare both copies before re-entering any amounts.' },
+  recovery: { te: 'రికవరీ కాపీలు (మార్పుల ఘర్షణ)', hi: 'रिकवरी कॉपियाँ (टकराव वाले बदलाव)', en: 'Previous books and conflict recovery copies' },
+  recoveryHelp: { te: 'మరో పరికరంతో మార్పులు ఘర్షణ పడితే పాత పుస్తకం ఇక్కడ ఉంటుంది. రెండు కాపీలను పరిశీలించండి.', hi: 'दूसरे डिवाइस से बदलाव टकराने पर पुराना खाता यहाँ रहता है। दोनों कॉपियाँ जाँचें।', en: 'When books are replaced or device edits conflict, the previous books remain here. Compare both copies before re-entering any amounts.' },
   recoveryDownload: { te: 'కాపీ డౌన్‌లోడ్', hi: 'कॉपी डाउनलोड', en: 'Download recovery copy' },
+  showLink: { te: 'లింక్ చూపించండి', hi: 'लिंक दिखाएँ', en: 'Show private link' },
+  hideLink: { te: 'లింక్ దాచండి', hi: 'लिंक छिपाएँ', en: 'Hide link' },
+  secret: { te: 'నమ్మకమైన సభ్యులతో మాత్రమే పంచుకోండి.', hi: 'केवल विश्वसनीय सदस्यों के साथ साझा करें।', en: 'Share only with trusted members.' },
+  copyFail: { te: 'కాపీ కాలేదు. లింక్‌ను చేతితో కాపీ చేయండి.', hi: 'कॉपी नहीं हुआ। लिंक को स्वयं कॉपी करें।', en: 'Could not copy. Select the link and copy manually.' },
+  offAsk: { te: 'ఈ పరికరంలో మాత్రమే సింక్ ఆగుతుంది. పాత లింక్ ఇంకా పనిచేస్తుంది. ఆపాలా?', hi: 'केवल इस डिवाइस पर सिंक बंद होगा। पुराना लिंक अभी भी काम करेगा। बंद करें?', en: 'This disconnects only this device. The old link still works on other devices. Continue?' },
+  recoveryRemove: { te: 'కాపీ తొలగించండి', hi: 'कॉपी हटाएँ', en: 'Delete recovery copy' },
+  recoveryAsk: { te: 'కాపీని డౌన్‌లోడ్ చేసి భద్రపరిచారా? ఈ పరికరం నుండి ఈ కాపీని తొలగించాలా?', hi: 'क्या कॉपी डाउनलोड करके सुरक्षित रख ली है? इस डिवाइस से यह कॉपी हटाएँ?', en: 'Have you downloaded and safely stored this copy? Delete this recovery copy from this device?' },
+  recoveryRemoved: { te: 'కాపీ తొలగించబడింది', hi: 'कॉपी हटा दी गई', en: 'Recovery copy deleted' },
+  changed: { te: 'పుస్తకాలు మారాయి. మళ్లీ చూడండి.', hi: 'खाते बदल गए हैं। फिर जाँचें।', en: 'The stored books changed. Review and try again.' },
+  recoveryEntries: { te: 'నమోదులు', hi: 'प्रविष्टियाँ', en: 'entries' },
   joinFail: { te: 'ఈ లింక్ నుండి పుస్తకం తేలేకపోయాం.', hi: 'इस लिंक से खाता नहीं खुल सका।', en: 'Could not open the books from this link.' },
   joinAsk: { te: 'లింక్ పుస్తకం ఈ పరికరంలోని పుస్తకం స్థానంలో వస్తుంది. సరేనా?', hi: 'लिंक वाला खाता इस डिवाइस के खाते की जगह ले लेगा। ठीक है?', en: 'The books from the link will replace the books on this device. OK?' },
 };
@@ -27,6 +37,7 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
 /** Settings and Records: turn sync on, show the link to open on the other device. */
 export function SyncPanel({ lang }: { lang: Lang }) {
   const [cfg, setCfg] = useState<SyncCfg | null>(null);
+  const [showLink, setShowLink] = useState(false);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -37,10 +48,11 @@ export function SyncPanel({ lang }: { lang: Lang }) {
     const stopStatus = onSyncStatus(refresh), stopTab = onOtherTab(refresh);
     return () => { stopStatus(); stopTab(); };
   }, []);
+  useEffect(() => setShowLink(false), [cfg?.groupId, cfg?.token]);
   const downloadRecovery = (v: SyncRecovery) => {
     const href = URL.createObjectURL(new Blob([JSON.stringify({ group: v.group, log: v.log }, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = href;
-    a.download = 'sangha-recovery-' + v.savedAt.replace(/[:.]/g, '-') + '.json'; a.click();
+    a.download = 'sangha-recovery-' + v.savedAt.replace(/[:.]/g, '-') + '.json'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
   const s = (k: string) => SYNC_TEXT[k][lang];
@@ -52,7 +64,26 @@ export function SyncPanel({ lang }: { lang: Lang }) {
     finally { busyRef.current = false; setBusy(false); }
   };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(joinLink(cfg!)); setMsg(s('copied')); } catch { setMsg(''); }
+    if (!cfg) return;
+    try { await navigator.clipboard.writeText(joinLink(cfg)); setMsg(s('copied')); } catch { setShowLink(true); setMsg(s('copyFail')); }
+  };
+  const turnOff = async () => {
+    if (!cfg || busyRef.current || !confirm(s('offAsk'))) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      if (!(await disableSync(cfg))) setMsg(s('changed')); else setMsg('');
+      setCfg((await getSync()) ?? null);
+    } catch { setMsg(s('changed')); }
+    finally { busyRef.current = false; setBusy(false); }
+  };
+  const deleteCopy = async (v: SyncRecovery) => {
+    if (busyRef.current || !confirm(s('recoveryAsk'))) return;
+    busyRef.current = true; setBusy(true);
+    try {
+      setMsg(s(await removeRecovery(v) ? 'recoveryRemoved' : 'changed'));
+      setRecoveries((await getKV<SyncRecovery[]>(SYNC_RECOVERY)) ?? []);
+    } catch { setMsg(s('changed')); }
+    finally { busyRef.current = false; setBusy(false); }
   };
   return (
     <div className="card sync">
@@ -65,17 +96,23 @@ export function SyncPanel({ lang }: { lang: Lang }) {
       ) : (
         <>
           <div className="muted">{s('help')}</div>
-          <input className="synclink" readOnly aria-label="link" value={joinLink(cfg)} onFocus={(e) => e.target.select()} />
+          <p className="muted">{s('secret')}</p>
+          {showLink && <input className="synclink" readOnly aria-label={s('showLink')} value={joinLink(cfg)} onFocus={(e) => e.target.select()} />}
           <div className="row wrap">
+            <button className="mini" aria-expanded={showLink} onClick={() => setShowLink(!showLink)}>{s(showLink ? 'hideLink' : 'showLink')}</button>
             <button className="mini" onClick={copy}>📋 {s('copy')}</button>
-            <button className="mini" onClick={async () => { await disableSync(); setCfg(null); setMsg(''); }}>{s('off')}</button>
+            <button className="mini" disabled={busy} onClick={turnOff}>{s('off')}</button>
           </div>
         </>
       )}
       {recoveries.length > 0 && <div className="note">
         <h4>{s('recovery')} ({recoveries.length})</h4>
         <p>{s('recoveryHelp')}</p>
-        {recoveries.map((v, i) => <button key={v.savedAt + i} className="secondary" onClick={() => downloadRecovery(v)}>{s('recoveryDownload')} · {new Date(v.savedAt).toLocaleString(lang)} · {v.group.name}</button>)}
+        {recoveries.map((v, i) => <div key={v.savedAt + i} className="card recovery-row">
+          <b>{v.group.name}</b><small>{new Date(v.savedAt).toLocaleString(lang)} · {v.log.length} {s('recoveryEntries')}</small>
+          <div className="row wrap"><button className="secondary" onClick={() => downloadRecovery(v)}>{s('recoveryDownload')}</button>
+          <button className="mini" disabled={busy} onClick={() => deleteCopy(v)}>{s('recoveryRemove')}</button></div>
+        </div>)}
       </div>}
       {msg && <div className="note" role="status">{msg}</div>}
     </div>
