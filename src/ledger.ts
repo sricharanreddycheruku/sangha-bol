@@ -203,7 +203,7 @@ export function absentUnpaid(M: MeetingView): string[] {
 /** A text cell starting with = + - @ would run as a formula in a spreadsheet, so it gets a leading quote. Numbers stay as they are. */
 export const csvCell = (s: unknown) => {
   let t = String(s ?? '');
-  if (typeof s === 'string' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  if (typeof s === 'string' && /^(?:[\t\r\n]|\s*[=+\-@])/.test(t)) t = "'" + t;
   return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashToDeposit, cashView, dueValues, commitTurn, expectedFor, flagsFor, giveLoan, replay, round10, toCSV, outOfRange, loanLeftTurn, loanLeftGive, type Entry, type Group } from '../src/ledger';
+import { csvCell, cashToDeposit, cashView, dueValues, commitTurn, expectedFor, flagsFor, giveLoan, replay, round10, toCSV, outOfRange, loanLeftTurn, loanLeftGive, type Entry, type Group } from '../src/ledger';
 import { seal, verifyChain } from '../src/chain';
 import { sampleGroup } from '../src/sample';
 import { parseUtterance } from '../src/parser';
@@ -145,5 +145,15 @@ describe('loan left on the confirm card', () => {
     // more than owed is capped, the same as commitTurn
     expect(loanLeftTurn(m, { savings: 100, principal: 3000, interest: 20, fine: 0 })).toEqual({ from: 2000, to: 0 });
     expect(loanLeftGive({ ...m, loanOutstanding: 0 }, 10000, 10)).toEqual({ from: 0, to: 10000 });
+  });
+});
+
+
+describe('spreadsheet export safety', () => {
+  it('protects formula-like text even with leading whitespace without changing numeric cells', () => {
+    expect(csvCell('  =1+1')).toBe("'  =1+1");
+    expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)");
+    expect(csvCell(-100)).toBe('-100');
+    expect(csvCell('Lakshmi, Devi')).toBe('"Lakshmi, Devi"');
   });
 });

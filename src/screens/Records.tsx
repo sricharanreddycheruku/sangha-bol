@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { verifyBooks } from '../chain';
+import { localDate } from '../app/prefs';
 import { type MeetingView, toCSV, cashView } from '../ledger';
 import { hasCmd, matchName } from '../parser';
 import { t, say, inr, quoted } from '../i18n';
@@ -16,7 +18,21 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   const [pb, setPb] = useState<string | null>(ctx.pbStart?.id ?? (forced ? group.members.find((m) => m.name.toLowerCase() === forced.toLowerCase())?.id ?? null : null));
   const [sel, setSel] = useState<string | null>(ctx.recSel ?? meetings.filter((m) => m.locked).at(-1)?.id ?? null);
   const [msg, setMsg] = useState(ctx.pbStart && !ctx.pbStart.id ? str('whoBalance', ctx.lang) : '');
-  const M = meetings.find((m) => m.id === sel);
+  const M = meetings.find((m) => m.id === sel) ?? meetings.filter((m) => m.locked).at(-1) ?? meetings.at(-1);
+  const [exporting, setExporting] = useState(false);
+  const exportLock = useRef(false);
+  const exportText = {
+    te: { backup: 'అన్ని పుస్తకాల బ్యాకప్ (JSON)', failed: 'ఫైల్ తయారు కాలేదు. మళ్లీ ప్రయత్నించండి.', working: 'ఫైల్ తయారవుతోంది…', private: 'బ్యాకప్‌లో సభ్యుల ఆర్థిక వివరాలు ఉంటాయి. భద్రంగా ఉంచండి.' },
+    hi: { backup: 'सभी खातों का बैकअप (JSON)', failed: 'फ़ाइल नहीं बनी। फिर कोशिश करें।', working: 'फ़ाइल तैयार हो रही है…', private: 'बैकअप में सदस्यों की वित्तीय जानकारी है। इसे सुरक्षित रखें।' },
+    en: { backup: 'Back up all books (JSON)', failed: 'Could not prepare the file. Try again.', working: 'Preparing file…', private: 'Backups contain members’ financial details. Keep them private.' },
+  }[lang];
+  const [exportError, setExportError] = useState(false);
+  const exportingTask = async (fn: () => Promise<void>) => {
+    if (exportLock.current) return;
+    exportLock.current = true; setExporting(true); setExportError(false);
+    try { await fn(); } catch { setExportError(true); }
+    finally { exportLock.current = false; setExporting(false); }
+  };
   const [code, setCode] = useState('');
   const [rc, setRc] = useState<ReceiptResult | null>(null);
   // the result sits low in the right column (laptop) or under the dock (phone): bring it into view
@@ -26,24 +42,23 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
 
   const readPb = (id: string) => { const m = group.members.find((x) => x.id === id)!; const s = members[id]; ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding)); };
   useEffect(() => { if (ctx.pbStart?.id) readPb(ctx.pbStart.id); else if (ctx.pbStart) ctx.speakT({ te: str('whoBalance', 'te'), hi: str('whoBalance', 'hi'), en: str('whoBalance', 'en') }); }, []);
-  const base = () => `${group.name.replace(/\s+/g, '_')}_${M!.date}`;
-  const save = (f: File) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); URL.revokeObjectURL(a.href); };
+  const base = (date = M?.date ?? localDate()) => `${group.name.replace(/\s+/g, '_')}_${date}`;
+  const save = (f: File) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   // one file per tap, so the browser does not block a second download; saving to the phone needs no network
-  const csvFile = async () => new File([toCSV(group, M!, await verify())], base() + '.csv', { type: 'text/csv' });
-  const download = async () => { if (M) save(await csvFile()); };
-  const share = async () => {
+  const csvFile = async () => new File(['\uFEFF', toCSV(group, M!, (await verifyBooks(group, log)).ok)], base() + '.csv', { type: 'text/csv;charset=utf-8' });
+  const download = () => exportingTask(async () => { if (M) save(await csvFile()); });
+  const share = () => exportingTask(async () => {
     if (!M) return;
     const csv = await csvFile();
     try {
       if (navigator.canShare?.({ files: [csv] })) { await navigator.share({ files: [csv], title: base() }); return; }
-    } catch { /* cancelled */ }
+    } catch (e) { if (e instanceof DOMException && e.name === 'AbortError') return; }
     save(csv);
-  };
-  const backup = async () => {
-    if (!M) return;
-    const ok = await verify();
-    save(new File([JSON.stringify({ group, log, chainOk: ok }, null, 1)], base() + '.json', { type: 'application/json' }));
-  };
+  });
+  const backup = () => exportingTask(async () => {
+    const ok = (await verifyBooks(group, log)).ok;
+    save(new File([JSON.stringify({ group, log, chainOk: ok }, null, 1)], base(localDate()) + '_backup.json', { type: 'application/json' }));
+  });
 
   const onResult = (alts: string[]) => {
     const a = alts.join(' ');
@@ -61,21 +76,26 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
         <button className="back" onClick={() => ctx.go('home')}>← {t('home', lang)}</button>
         <h1>📒 {t('records', lang)}</h1>
         {meetings.length === 0 && <Empty icon="📒" text={str('emptyPast', lang)} />}
-        <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} onClick={() => setSel(x.id)}>{x.date} {x.locked ? '🔒' : '…'}</button>)}</div>
+        <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === M?.id ? ' on' : '')} aria-pressed={x.id === M?.id} onClick={() => setSel(x.id)}>{x.date} {x.locked ? '🔒' : '…'}</button>)}</div>
         {M && (
           <>
             <div className={'cashbox' + (cashView(M.totals.cash).withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cashView(M.totals.cash).withdraw ? 'withdraw' : 'cash',
               lang)}</div><div className="num">₹{inr(cashView(M.totals.cash).amount)}</div></div>
             <div className="row wrap">
-              <button className="primary" onClick={download}>⬇ {str('downloadCsv', lang)}</button>
-              <button className="secondary" onClick={share}>📤 {t('sendFile', lang)} (CSV)</button>
-              <button className="secondary" onClick={backup}>💾 {t('jsonBackup', lang)}</button>
+              <button className="primary" disabled={exporting} onClick={download}>⬇ {str('downloadCsv', lang)}</button>
+              <button className="secondary" disabled={exporting} onClick={share}>📤 {t('sendFile', lang)} (CSV)</button>
             </div>
             <h2>📝 {t('minutes', lang)}</h2>
             <p className="minutes">{minutes(group, M, lang, chainOk)}</p>
             {lang !== 'en' && <p className="minutes">{minutes(group, M, 'en', chainOk)}</p>}
           </>
         )}
+        <div className="card">
+          <button className="secondary" disabled={exporting} onClick={backup}>💾 {exportText.backup}</button>
+          <p className="muted">{exportText.private}</p>
+          {exporting && <div role="status">{exportText.working}</div>}
+          {exportError && <div className="note bad" role="alert">{exportText.failed}</div>}
+        </div>
       </div>
       <aside className="side always">
         {msg && <div className="note">{msg}</div>}
