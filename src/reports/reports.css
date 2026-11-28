@@ -19,7 +19,7 @@
 
 @media print {
   .modebar, .sim, .banner, .rp > :not(.rp-print) { display: none !important; }
-  .rp .rp-text { border: 0; font-size: 14pt; line-height: 1.6; }
+  .rp .rp-text { border: 1px solid #888; background: #fff; color: #000; padding: 12pt; font-size: 13pt; line-height: 1.6; }
 }
 .rp .rp-scroll { overflow-x: auto; }
 

@@ -81,7 +81,8 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
             <div key={m.id} className="rcrow">
               <span>{m.name}</span>
               <code>{codes[m.id]}</code>
-              <button type="button" className="mini rccopy" aria-label={`${rt('copyCode', lang)} ${m.name} ${codes[m.id]}`}
+              <button type="button" className={'mini rccopy' + (copiedId === m.id ? ' on' : '')}
+                aria-label={`${rt(copiedId === m.id ? 'copied' : 'copyCode', lang)} ${m.name} ${codes[m.id]}`}
                 onClick={() => copyCode(m.id, codes[m.id])}>{copiedId === m.id ? '✓ ' + rt('copied', lang) : '📋 ' + rt('copyWord', lang)}</button>
             </div>
           ))}</div>

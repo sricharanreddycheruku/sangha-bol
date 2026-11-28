@@ -113,7 +113,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
               </button>
             ))}
           </div>
-          <h2>📅 {rt('todayTotals', lang)} ({M.date})</h2>
+          <h2>📅 {rt('todayTotals', lang)} <span className="nowrap">({M.date})</span></h2>
           {todayCash && (
             <div className={'cashbox' + (todayCash.withdraw ? ' out' : '')}>
               <div className="lbl">🏧 {t(todayCash.withdraw ? 'withdraw' : 'cash', lang)}</div>

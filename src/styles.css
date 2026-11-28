@@ -6,7 +6,8 @@
   --r: 14px; --gap: 12px; --tap: 48px; --simh: 0px;
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 88px; scroll-padding-bottom: 184px; }
+html { scroll-padding-top: 96px; scroll-padding-bottom: 184px; }
+h1, h2, .receipts, .card, .rp-loans, .rp-pancha { scroll-margin-top: 20px; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Noto Sans Telugu', 'Noto Sans', system-ui, sans-serif; }
 .app { max-width: 480px; margin: 0 auto; min-height: 100vh; }
 .app.withsim { --simh: 64px; }
@@ -71,7 +72,7 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .banner.compact > span { flex: 1 1 0; min-width: 0; order: 0; }
 .banner.compact .mini.x { order: 1; margin-left: auto; min-height: var(--tap); min-width: var(--tap); padding: 0; background: transparent; color: var(--amber); font-size: 18px; }
 .banner.compact .row { order: 2; flex-basis: 100%; margin: 0; flex-wrap: wrap; }
-.banner.compact .row .mini { flex: 0 0 auto; white-space: nowrap; min-height: var(--tap); padding: 6px 10px; font-size: 14px; }
+.banner.compact .row .mini { flex: 0 0 auto; white-space: nowrap; min-height: var(--tap); padding: 6px 8px; font-size: 13px; }
 .banner.quiet { color: var(--muted); font-weight: 600; padding: 4px 6px 4px 12px; }
 .banner.quiet > span { flex: 0 0 auto; }
 .banner.quiet .row { order: 0; flex: 0 1 auto; }
@@ -340,10 +341,12 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .presetchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .presetchips .mini { flex: 1 0 auto; min-width: var(--tap); text-align: center; }
 @media print {
+  html, body { background: #fff; }
   .topstick, .now, .navrow, .sampleban, .banner, .dock, .sim, .innav, .pbnav, .noprint { display: none !important; }
   .printonly { display: block !important; margin-top: 12px; padding-top: 8px; border-top: 1px solid #888; font-size: 11pt; }
   .app, main { max-width: none; padding: 0; margin: 0; }
   .app:has(.dock) main { padding-bottom: 0; }
+  .card, .duecard { background: #fff; box-shadow: none; }
   .rp-scroll { overflow: visible !important; }
   .pbtable th, .pbtable td { white-space: normal; font-size: 10pt; padding: 4px 3px; }
   .pbtable code { font-size: 9.5pt; }
@@ -353,6 +356,12 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .duetot { font-size: 20px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line2); }
 .pbtable th { white-space: nowrap; font-size: 14px; color: var(--muted); }
 .pbtable td { white-space: nowrap; }
+@media (max-width: 520px) {
+  .pbtable { font-size: 13px; }
+  .pbtable th { font-size: 12px; }
+  .pbtable th, .pbtable td { padding: 6px 3px; }
+  .pbtable code { font-size: 12px; }
+}
 .shortrow td { background: var(--amber2); }
 .tag.tg-warn { background: var(--amber2); color: var(--amber); border: 1px solid var(--amber3); }
 .rp-tgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
@@ -365,6 +374,7 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .rp-duebox { margin: 8px 0; background: var(--green2); border-color: var(--green); }
 .rp-link { all: unset; font-weight: 800; color: var(--green); text-decoration: underline; cursor: pointer; display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap); padding-right: 6px; }
 .rp-link:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; border-radius: 6px; }
+.nowrap { white-space: nowrap; }
 
 /* https note */
 .httpsnote { padding: 24px 16px; }
@@ -376,9 +386,10 @@ label.check input { width: 24px; height: 24px; flex: none; }
   .app:has(.navrow) main { padding-top: 8px; }
   .now { padding: 4px 10px; font-size: 14px; line-height: 1.35; }
   .navrow { padding: 4px 10px; }
-  .home .gname { margin: 4px 0 8px; }
-  .home .whatfor p { margin-bottom: 6px; }
-  .home .primary.huge { padding: 18px 14px; margin: 10px 0; }
+  .home .gname { font-size: clamp(20px, 5.8vw, 24px); margin: 4px 0 6px; }
+  .home .whatfor p { margin-bottom: 6px; font-size: 15px; line-height: 1.4; }
+  .home .primary.huge { font-size: clamp(21px, 6.2vw, 25px); padding: 14px 12px; margin: 8px 0; }
+  :lang(te) .home .primary.huge { font-size: clamp(20px, 6vw, 24px); padding: 14px 12px; }
   .turn .who { padding: 6px 10px; margin-bottom: 6px; }
   .turn .bigname { font-size: 30px; margin: 2px 0 4px; }
   .turn .pbar { height: 8px; margin: 4px 0; }

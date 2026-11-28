@@ -120,11 +120,13 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
       </div>
       {last && (
         <div className="card">
-          <div className="lbl">🧾 {str('receiptLatest', lang)} ({last.date})</div>
+          <div className="lbl">🧾 {str('receiptLatest', lang)} <span className="nowrap">({last.date})</span></div>
           <div className="rcbig"><code>{receiptCode(last.turn)}</code></div>
           <p className="muted rchint">{rt('receiptUseHint', lang)}</p>
           <div className="row wrap noprint">
-            <button className="mini" aria-label={`${rt('copyCode', lang)} ${receiptCode(last.turn)}`} onClick={() => copyCode(receiptCode(last.turn))}>
+            <button className={'mini' + (copied ? ' on' : '')}
+              aria-label={`${rt(copied ? 'copied' : 'copyCode', lang)} ${receiptCode(last.turn)}`}
+              onClick={() => copyCode(receiptCode(last.turn))}>
               {copied ? '✓ ' + rt('copied', lang) : '📋 ' + rt('copyCode', lang)}
             </button>
             {onCheckReceipt && (
