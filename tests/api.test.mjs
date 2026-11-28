@@ -186,6 +186,7 @@ describe('/api/parse with what is on screen', () => {
     const sys = JSON.parse(f.mock.calls[0][1].body).messages[0].content;
     expect(sys).toContain('{"savings":100,"instalment":500}');
     expect(sys).toContain('FINAL');
+    expect(sys).toContain('Never use a denied figure as paid');
     const r2 = await post(base, '/api/parse', { text: 'padma vachindi', lang: 'te', members, mode: 'rollcall' });
     expect(r2.status).toBe(422);
   });
@@ -213,7 +214,7 @@ describe('/api/parse with Gemini', () => {
     expect(sent.systemInstruction.parts[0].text).toContain('{"instalment":500}');
   });
   it('falls back to the Sarvam chat model when Gemini fails or answers badly', async () => {
-    for (const first of [new Response('x', { status: 500 }), gem('{"loan":7}')]) {
+    for (const first of [new Response('x', { status: 500 }), gem('{"loan":7}'), gem('{}')]) {
       const fetchMock = vi.fn(async (url) => (String(url).includes('googleapis') ? first : new Response(JSON.stringify({ choices: [{ message: { content: '{"instalment":400}' } }] }), { status: 200 })));
       const base = await start({ key: KEY, geminiKey: GKEY, fetch: fetchMock });
       expect(await (await post(base, '/api/parse', body)).json()).toEqual({ member: null, values: { instalment: 400 } });
@@ -227,5 +228,29 @@ describe('/api/parse with Gemini', () => {
     expect(await (await fetch(base + '/api/caps')).json()).toEqual({ sarvam: false, voices: [], parse: 'gemini' });
     expect((await post(base, '/api/parse', body)).status).toBe(200);
     expect((await post(base, '/api/tts', { text: 'a', lang: 'te' })).status).toBe(503);
+  });
+
+  it.each(['{"instalment":', '', '{}'])('rejects an unusable Gemini reply (%j)', async (reply) => {
+    const base = await start({ key: '', geminiKey: GKEY, fetch: async () => gem(reply) });
+    const r = await post(base, '/api/parse', body);
+    expect(r.status).toBe(422);
+    expect(await r.json()).toEqual({ error: 'unreadable' });
+  });
+
+  it('shares a deadline across a stalled Gemini body and slow Sarvam fallback', async () => {
+    const signals = [];
+    const never = new Promise(() => {});
+    const upstream = vi.fn(async (url, { signal }) => {
+      signals.push(signal);
+      return url.includes('googleapis') ? { ok: true, json: () => never } : never;
+    });
+    const base = await start({ key: KEY, geminiKey: GKEY, fetch: upstream });
+    const started = performance.now();
+    const r = await post(base, '/api/parse', body);
+    expect(r.status).toBe(504);
+    expect(await r.json()).toEqual({ error: 'timeout' });
+    expect(performance.now() - started).toBeLessThan(4100);
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
   });
 });

@@ -4,8 +4,9 @@ services:
     restart: unless-stopped
     environment:
       PORT: "8080"
-      # optional: Sarvam voice when the key is set in the shell that runs compose
+      # Optional credentials supplied by the shell that runs Compose.
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       - sync-data:/app/data
     ports:

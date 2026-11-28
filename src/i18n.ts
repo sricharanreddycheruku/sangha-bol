@@ -75,6 +75,7 @@ const L = {
   banStorage: ['ఫోన్ మెమరీ నిండింది: ఇప్పుడే ఫైల్ పంపండి', 'स्टोरेज भरा है: अभी फ़ाइल भेजें', 'Storage full: export now'],
   banNoVoice: ['ఫోన్‌లో ఈ భాష గొంతు లేదు, పెద్ద అంకెలు చూడండి', 'इस भाषा की आवाज़ नहीं है, बड़े अंक देखें', 'No voice for this language, read the big numbers'],
   banTampered: ['మీటింగ్ బయట రికార్డులు మారాయి', 'मीटिंग के बाहर रिकॉर्ड बदले गए', 'Records changed outside a meeting'],
+  offlineVoice: ['ఇంటర్నెట్ లేకుండా మాటలు గుర్తించలేం. కీప్యాడ్ వాడండి. మీ లెక్కలు ఈ ఫోన్‌లోనే ఉంటాయి.', 'इंटरनेट के बिना बोली पहचानना संभव नहीं है। कीपैड इस्तेमाल करें। आपके खाते इस फ़ोन में हैं।', 'Speech recognition needs internet. Use the keypad. Your books are saved on this device.'],
   typeBox: ['ఇక్కడ టైప్ చేయండి', 'बोलने की जगह टाइप करें', 'Type instead of speaking'],
   dueHint: ['"సరే" అంటే అన్నీ రావాల్సినంత', '"हाँ" बोलें तो सब देय अनुसार', 'Say "yes" for everything as due'],
   demoTools: ['డెమో సాధనాలు', 'डेमो टूल', 'Demo tools'],

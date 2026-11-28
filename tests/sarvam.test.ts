@@ -1,6 +1,128 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseUtterance } from '../src/parser';
 import { aiRescue, aiSentence, checkAi, correctionMiss, guardAi, needsAi, resetSarvam, setClips, wrongScript, sarvamUp, markDown } from '../src/sarvam';
+
+describe('parse fallback safety', () => {
+  const names = ['Lakshmi', 'Padma'];
+
+  it('drops rejected amounts and accepts the replacement member and amount', () => {
+    const heard = 'Lakshmi kaadu Padma, vaayida 500 kaadu 400';
+    const reply = { member: 'Padma', values: { instalment: 400 } };
+    expect(guardAi(reply, heard, names, 'Lakshmi', 'turn')).toEqual(reply);
+    expect(guardAi({ member: 'Lakshmi', values: { instalment: 500 } }, heard, names, 'Lakshmi', 'turn'))
+      .toEqual({ member: null, values: {} });
+  });
+
+  it('does not turn a guessed member into a payment for the current member', async () => {
+    resetSarvam({ sarvam: false, parse: true, voices: [] });
+    const mock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      member: 'Lakshmi', values: { instalment: 400 },
+    })));
+    try {
+      expect(await aiRescue(['Lakshmi kaadu Padma, vaayida 500 kaadu 400'], 'te', names, { mode: 'turn', member: 'Lakshmi', stage: 'confirm' }))
+        .toBeNull();
+      mock.mockResolvedValue(new Response(JSON.stringify({ member: 'Padma', values: { instalment: 400 } })));
+      expect(await aiRescue(['Lakshmi kaadu Padma, vaayida 500 kaadu 400'], 'te', names, { mode: 'turn', member: 'Lakshmi', stage: 'confirm' }))
+        .toBe('Padma instalment 400');
+    } finally {
+      mock.mockRestore();
+      resetSarvam();
+    }
+  });
+
+  it('keeps conflicting payment figures with the secretary instead of asking a model to choose', async () => {
+    const heard = 'savings 100, savings 150, fine 10';
+    expect(guardAi({ member: null, values: { savings: 150, fine: 10 } }, heard, names, 'Padma', 'turn'))
+      .toEqual({ member: null, values: {} });
+    resetSarvam({ sarvam: false, parse: true, voices: [] });
+    const mock = vi.spyOn(globalThis, 'fetch');
+    try {
+      expect(await aiRescue([heard], 'te', names, { mode: 'turn' })).toBeNull();
+      expect(await aiRescue(['vaayida 500 kaadu 400', 'vaayida 500'], 'te', names, { mode: 'turn' })).toBeNull();
+      expect(mock).not.toHaveBeenCalled();
+    } finally {
+      mock.mockRestore();
+      resetSarvam();
+    }
+  });
+
+  it('does not send conflicting recognition alternatives to the fallback model', async () => {
+    resetSarvam({ sarvam: false, parse: true, voices: [] });
+    const mock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+    try {
+      expect(await aiRescue(['Padma present', 'Padma absent'], 'te', names, { mode: 'rollcall' })).toBeNull();
+      expect(await aiRescue(['savings 100', '150'], 'te', names, { mode: 'turn' })).toBeNull();
+      expect(await aiRescue(['Padma savings 100', 'Lakshmi savings 100'], 'te', names, { mode: 'turn' })).toBeNull();
+      expect(await aiRescue(['5000', '6000'], 'te', names, { mode: 'loan' })).toBeNull();
+      expect(await aiRescue(['Padma', 'Lakshmi'], 'te', names, { mode: 'loan' })).toBeNull();
+      expect(mock).not.toHaveBeenCalled();
+    } finally {
+      mock.mockRestore();
+      resetSarvam();
+    }
+  });
+
+  it('cannot rescue a payment from the amount the member denied', async () => {
+    const heard = 'vaayida 500 kattaledu';
+    expect(guardAi({ member: null, values: { instalment: 500 } }, heard, names, 'Padma', 'turn'))
+      .toEqual({ member: null, values: {} });
+    resetSarvam({ sarvam: false, parse: true, voices: [] });
+    const mock = vi.spyOn(globalThis, 'fetch');
+    try {
+      expect(await aiRescue([heard], 'te', names, { mode: 'turn' })).toBeNull();
+      expect(await aiRescue(['vaayida 500', heard], 'te', names, { mode: 'turn' })).toBeNull();
+      expect(mock).not.toHaveBeenCalled();
+    } finally {
+      mock.mockRestore();
+      resetSarvam();
+    }
+  });
+
+  it('cannot turn a declined loan into a completed request', async () => {
+    const heard = 'Padma ko 5000 ka loan nahi chahiye';
+    const reply = { member: 'Padma', values: {}, amount: 5000, months: 10 };
+    expect(guardAi(reply, heard, names, 'Padma', 'loan')).toEqual({ member: null, values: {} });
+    resetSarvam({ sarvam: false, parse: true, voices: [] });
+    const mock = vi.spyOn(globalThis, 'fetch');
+    try {
+      expect(await aiRescue([heard], 'hi', names, { mode: 'loan', member: 'Padma' })).toBeNull();
+      expect(mock).not.toHaveBeenCalled();
+    } finally {
+      mock.mockRestore();
+      resetSarvam();
+    }
+  });
+
+  it('keeps amounts tied to the payment fields the member stated', () => {
+    expect(guardAi({ member: null, values: { savings: 500, instalment: 500 } },
+      'vaayida 500', names, 'Padma', 'turn')).toEqual({ member: null, values: { instalment: 500 } });
+    expect(guardAi({ member: null, values: { instalment: 400, fine: 400 } },
+      'vaayida 500 kaadu 400', names, 'Padma', 'turn')).toEqual({ member: null, values: { instalment: 400 } });
+  });
+
+  it('cannot fill two different fields using one unassigned amount', () => {
+    expect(guardAi({ member: null, values: { savings: 200, instalment: 200 } },
+      '200', names, 'Padma', 'turn')).toEqual({ member: null, values: {} });
+    expect(guardAi({ member: null, values: { savings: 200 } },
+      '200', names, 'Padma', 'turn')).toEqual({ member: null, values: { savings: 200 } });
+  });
+
+  it('rejects cross-mode and contradictory replies', () => {
+    expect(checkAi({ amount: 5000 }, names, 'turn')).toBeNull();
+    expect(checkAi({ values: { savings: 200 } }, names, 'loan')).toBeNull();
+    expect(checkAi({ present: ['Padma'], absent: ['Padma'] }, names, 'rollcall')).toBeNull();
+    expect(guardAi({ member: null, values: {}, present: ['Padma'] }, 'Padma raaledu', names, 'Padma', 'rollcall').present)
+      .toEqual([]);
+  });
+
+  it('keeps the loan amount, term and purpose in their own fields', () => {
+    const heard = 'Padma padi velu appu gedhe kosam oka samvatsaram';
+    const reply = { member: 'Padma', values: {}, amount: 10000, months: 12, purpose: 'buffalo' };
+    expect(guardAi(reply, heard, names, null, 'loan')).toEqual(reply);
+    expect(guardAi({ ...reply, amount: 12, months: 10000, purpose: 'wedding' }, heard, names, null, 'loan'))
+      .toEqual({ member: 'Padma', values: {} });
+  });
+});
 import { listVoices, setVoiceChoice, getVoiceChoice, speak, voicePath, voiceState, micPath, setSimulated } from '../src/speech';
 
 const members = ['Lakshmi', 'Padma', 'Saraswathi'];

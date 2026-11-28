@@ -1,8 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
 import { groupDigest, seal, verifyBooks } from './chain';
-import { parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
-import { hasCmd } from './parser';
+import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
 import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say } from './i18n';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT } from './sarvam';
@@ -89,6 +88,7 @@ function Main() {
   const aiText = useRef('');
   // what was heard when the AI backup made that sentence, kept on the saved entry
   const aiHeard = useRef('');
+  const dueHeard = useRef<string[]>([]);
   // the words already sent to the AI backup for this listen, so its fallback is not sent again
   const aiTried = useRef('');
   // bumped by every listen: an AI answer that comes back after something new was said is dropped
@@ -148,8 +148,11 @@ function Main() {
       const wanted = params.get('screen') ?? (params.has('speechtest') ? 'speechtest' : null);
       const scr = SCREENS.find((s) => s === wanted) ?? null;
       let d = await loadAll();
-      // a link only opens a screen; sample fixtures are written only when the phone holds no real group
-      if (scr && !['speechtest', 'setup', 'about'].includes(scr) && (!d.group || d.group.sample)) { await seedDemo(scr); d = await loadAll(); }
+      // Screen links may seed an empty sample group. Preserve any entries already on this device.
+      if (scr && !['speechtest', 'setup', 'about'].includes(scr) && !d.log.length && (!d.group || d.group.sample)) {
+        await seedDemo(scr);
+        d = await loadAll();
+      }
       // first visit: start with the sample group so the voice flow works at once
       if (!d.group && scr !== 'setup') { await replaceAll(sampleGroup(), []); d = await loadAll(); }
       const fb = (await getKV<Lang>('voiceFb')) ?? null; // before the group, so the no-voice banner is not shown for a saved choice
@@ -163,7 +166,7 @@ function Main() {
       await checkBooks(d.group, d.log);
       const { meetings } = d.group ? safeReplay(d.group, d.log) : { meetings: [] };
       const open = meetings.find((m) => !m.locked);
-      if (scr) setScreen(scr);
+      if (scr && (open || !MEETING_SCREENS.includes(scr))) setScreen(scr);
       else if (!d.group) setScreen('setup');
       else if (open && d.session?.meetingId === open.id) {
         setScreen(d.session.step === 'turns' ? 'turn' : d.session.step === 'loans' ? 'loan' : d.session.step === 'close' ? 'close' : 'rollcall');
@@ -175,8 +178,17 @@ function Main() {
       if (err === 'mic') speechIn.forcedError = 'not-allowed';
       setReady(true);
     })();
-    if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
+  useEffect(() => {
+    if (!ready || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    const register = () => { void navigator.serviceWorker.register('/sw.js').catch(() => {}); };
+    if (typeof window.requestIdleCallback === 'function') {
+      const task = window.requestIdleCallback(register, { timeout: 1000 });
+      return () => window.cancelIdleCallback(task);
+    }
+    const task = window.setTimeout(register, 0);
+    return () => window.clearTimeout(task);
+  }, [ready]);
 
   const { members, meetings } = useMemo(() => (group ? safeReplay(group, log) : { members: {}, meetings: [] as MeetingView[] }), [group, log]);
   const meeting = meetings.find((m) => !m.locked);
@@ -192,7 +204,9 @@ function Main() {
 
   const chooseVoice = (l: Lang) => { setVoiceFb(l); putKV('voiceFb', l); setBanners((x) => x.filter((b) => b !== 'novoice')); };
 
-  const append: Ctx['append'] = (b0, next) => {
+  const append: Ctx['append'] = (entry, next) => {
+    const b0 = entry.type === 'turn' && entry.chosenText === 'all as due' && dueHeard.current.length
+      ? { ...entry, alternatives: dueHeard.current, chosenText: dueHeard.current[0] } : entry;
     const viaAi = !!aiText.current && b0.mode !== 'keypad' && b0.alternatives[0] === aiText.current;
     const b = viaAi ? { ...b0, values: { ...b0.values, via: 'ai', heard: aiHeard.current } } : viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
     const p = queue.current.then(async () => {
@@ -246,7 +260,9 @@ function Main() {
     const finish = (alts: string[]) => {
       if (done) return;
       done = true; a.silent = 0; setSending(false);
-      onResult(alts, performance.now() - t0);
+      if (alts.includes('all as due')) dueHeard.current = [];
+      const loan = screenRef.current === 'turn' && alts.find(isLoanRequest);
+      onResult(loan ? [loan] : alts, performance.now() - t0);
     };
     a.live = isAuto;
     const l: Listener = {
@@ -334,6 +350,11 @@ function Main() {
   // a sentence a screen could not read goes to the AI backup once, with what is on screen; its answer
   // comes back through the same screen handler, so the read-back and the yes step still decide
   const rescue: Ctx['rescue'] = (alts, c, again) => {
+    if (c.mode === 'turn' && c.stage !== 'confirm' && alts.length > 0 && alts.every((a) => hasCmd(a, 'all'))) {
+      dueHeard.current = alts;
+      again(['all as due']);
+      return true;
+    }
     const heard = alts[0] ?? '';
     if (demoRef.current || !group || !sarvamUp('parse') || !heard.trim() || heard === aiText.current || heard === aiTried.current) return false;
     aiTried.current = heard;
