@@ -204,6 +204,17 @@ try {
   await late.getByRole('heading', { name: /Loan request/ }).waitFor();
   check((await turns(late)).length === 12, 'a late join accepts Telugu digit words and opens Loans after everyone has paid');
   await shot(late, 'sync-late-join-loans-360');
+  await laptop.locator('.stepper button').nth(2).click();
+  await type(laptop, 'Anjamma loan 1000 for goats ten months'); await type(laptop, 'give');
+  await type(phone, 'Anjamma loan 1000 for goats ten months'); await type(phone, 'give'); await type(phone, 'yes');
+  check(await waitFor(async () => (await books(laptop)).log.some((e) => e.type === 'loan' && e.member === 'm8')), 'a new loan reaches the device holding an older approval');
+  await laptop.locator('.note.warn[role="alert"]').waitFor();
+  const staleConfirm = laptop.locator('.dock button.yes.primary');
+  check(await staleConfirm.count() === 0, 'a received active loan removes the stale disbursement confirmation');
+  if (await staleConfirm.count()) await staleConfirm.click();
+  await type(laptop, 'yes');
+  check((await books(laptop)).log.filter((e) => e.type === 'loan' && e.member === 'm8' && e.values.decision === 'given').length === 1, 'confirming after the remote grant cannot give that member a second loan');
+  await shot(laptop, 'sync-stale-loan-approval');
   await type(phone, 'Venkayamma loan 1000 for goats ten months');
   await type(phone, 'give'); await type(phone, 'yes');
   check(await waitFor(async () => (await books(phone)).log.some((e) => e.type === 'loan' && e.values.decision === 'given')), 'no keys: typed loan saves');

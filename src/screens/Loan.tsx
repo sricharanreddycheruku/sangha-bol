@@ -41,7 +41,9 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const blocked = !!who && !canGiveLoan(ctx.members[who]);
   const stage = !who ? 'who' : blocked ? 'blocked' : amount == null ? 'ask' : months == null ? 'months' : 'decide';
   const blockText = () => strT('loanBlocked', { name: group.members.find((m) => m.id === who)?.name ?? '', x: inr(owed) });
-  useEffect(() => { if (blocked) ctx.speakT(blockText()); }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (blocked && !saving.current) { setPend(null); ctx.speakT(blockText()); }
+  }, [who, blocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // closing with a loan waiting for confirm: the first try only warns, the second leaves
   const warned = useRef(false);
@@ -146,7 +148,9 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     ctx.speakT(confirmText(decision));
   };
   const commit = async () => {
-    if (!pend || saving.current || !saveOnce.take()) return;
+    if (!pend || saving.current) return;
+    if (pend.decision === 'given' && blocked) { setPend(null); ctx.speakT(blockText()); return; }
+    if (!saveOnce.take()) return;
     saving.current = true; ctx.stopMic();
     setBusy(true);
     try {
