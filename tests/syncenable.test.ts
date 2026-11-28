@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GENESIS, seal } from '../src/chain';
 import { sampleGroup } from '../src/sample';
 import { appendLog, loadSyncSnapshot, putKV, replaceAll, saveSyncConfig } from '../src/store';
-import { disableSync, enableSync, getSync, syncIssue } from '../src/sync';
+import { disableSync, enableSync, getSync, joinFromCode, syncIssue } from '../src/sync';
 
 const group = sampleGroup();
 const cfg = { groupId: 'enabled01', token: 'enabled_token_123456789', code: '123456' };
@@ -49,5 +49,14 @@ describe('turning sync on atomically', () => {
   it('returns already active credentials without uploading a second group', async () => {
     await begin(); await saveSyncConfig(cfg); const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     expect(await enableSync()).toEqual(cfg); expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(['enable', 'join'])('explains a busy server during %s without enabling sync or changing books', async (action) => {
+    await begin(); const before = await loadSyncSnapshot();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/sync/status'
+      ? Response.json({ sync: true, protocol: 2 }) : Response.json({ error: 'sync busy' }, { status: 503 })));
+    if (action === 'enable') expect(await enableSync()).toBeNull();
+    else expect(await joinFromCode(`${cfg.groupId}.${cfg.token}`, 'en', cfg.code)).toBe(false);
+    expect(syncIssue()).toBe('serverBusy'); expect(await loadSyncSnapshot()).toEqual(before);
   });
 });

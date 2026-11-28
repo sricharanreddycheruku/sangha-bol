@@ -20,7 +20,7 @@ class HttpError extends Error {
 }
 
 function send(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...([408, 413].includes(status) ? { Connection: 'close' } : {}) });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...([408, 413, 503].includes(status) ? { Connection: 'close' } : {}), ...(status === 503 ? { 'Retry-After': '2' } : {}) });
   res.end(JSON.stringify(body));
 }
 
@@ -140,12 +140,13 @@ const headOf = (log) => (log.length ? log[log.length - 1].hash : GENESIS);
 
 /**
  * Returns handle(req, res, path) -> true when the path was a sync route.
- * opts: dir (data folder), maxBytes, bodyTimeoutMs, perMinute, maxGroups, now (for tests).
+ * opts: dir (data folder), maxBytes, bodyTimeoutMs, maxConcurrent, perMinute, maxGroups, now (for tests).
  */
 export function makeSync(opts = {}) {
   const dir = resolve(opts.dir ?? process.env.SYNC_DIR ?? fileURLToPath(new URL('./data', import.meta.url)));
   const maxBytes = opts.maxBytes ?? 4 * 1024 * 1024;
   const bodyTimeoutMs = opts.bodyTimeoutMs ?? 15000;
+  const maxConcurrent = opts.maxConcurrent ?? 16;
   const perMinute = opts.perMinute ?? 300;
   const maxGroups = opts.maxGroups ?? 2000;
   const now = opts.now ?? Date.now;
@@ -154,6 +155,7 @@ export function makeSync(opts = {}) {
   const locks = new Map();
   let groups = null;
   let groupList;
+  let pending = 0;
 
   const limited = (ip) => {
     const t = now();
@@ -255,9 +257,12 @@ export function makeSync(opts = {}) {
     if (!path.startsWith('/api/sync/')) return false;
     if (path === '/api/sync/status' && req.method === 'GET') { send(res, 200, { sync: true, protocol: 2 }); return true; }
     const id = path.slice('/api/sync/'.length);
+    let admitted = false;
     try {
       if (!ID.test(id)) throw new HttpError(404, 'not found');
       if (limited(req.socket.remoteAddress ?? '?')) throw new HttpError(429, 'too many requests');
+      if (pending >= maxConcurrent) throw new HttpError(503, 'sync busy');
+      pending++; admitted = true;
       if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x'), req));
       else if (req.method === 'PUT') send(res, 200, await put(id, req));
       else throw new HttpError(405, 'method');
@@ -265,6 +270,12 @@ export function makeSync(opts = {}) {
       const status = e instanceof HttpError ? e.status : 500;
       if (!res.headersSent && !res.destroyed) send(res, status, e instanceof HttpError ? { error: e.message, ...e.body } : { error: 'server error' });
       else if (!res.destroyed) res.destroy();
+    } finally {
+      if (admitted) {
+        const release = () => { pending--; res.off('finish', release); res.off('close', release); };
+        if (res.writableFinished || res.destroyed) release();
+        else { res.once('finish', release); res.once('close', release); }
+      }
     }
     return true;
   };

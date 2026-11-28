@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer } from 'node:http';
 import { request } from 'node:http';
+import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -336,5 +337,61 @@ describe('sync server', () => {
     });
     expect((await put('aborted01', { token: TOKEN, backup: { group, log: [] } })).status).toBe(200);
     expect((await get('aborted01', TOKEN)).status).toBe(200);
+  });
+
+  it('bounds concurrent requests while keeping health checks available and releases slots after aborts', async () => {
+    const isolated = mkdtempSync(join(tmpdir(), 'sync-concurrent-'));
+    const sync = makeSync({ dir: isolated, maxConcurrent: 2, bodyTimeoutMs: 1000 });
+    let received = 0, entered, aborted;
+    const uploadsEntered = new Promise((r) => { entered = r; });
+    const uploadAborted = new Promise((r) => { aborted = r; });
+    const s = createServer((req, res) => {
+      if (req.method === 'PUT' && ++received === 2) entered();
+      req.on('aborted', aborted);
+      sync(req, res, new URL(req.url, 'http://x').pathname);
+    });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    const root = `http://127.0.0.1:${s.address().port}/api/sync/`, held = [];
+    try {
+      for (const id of ['waiting01', 'waiting02']) {
+        const req = request(root + id, { method: 'PUT', headers: { 'Content-Length': '1000' } });
+        req.on('error', () => {}); req.write('{'); held.push(req);
+      }
+      await uploadsEntered;
+      const busy = await fetch(root + 'waiting03', { method: 'PUT', body: '{}' });
+      expect(busy.status).toBe(503); expect(await busy.json()).toEqual({ error: 'sync busy' });
+      expect(busy.headers.get('connection')).toBe('close'); expect(busy.headers.get('retry-after')).toBe('2');
+      expect((await fetch(root + 'waiting03')).status).toBe(503);
+      expect((await fetch(root + 'status')).status).toBe(200);
+      held[0].destroy(); await uploadAborted;
+      const payload = JSON.stringify({ token: TOKEN, code: CODE, backup: { group, log: [] } });
+      expect((await fetch(root + 'waiting03', { method: 'PUT', body: payload })).status).toBe(200);
+      held[1].destroy();
+      expect((await fetch(root + 'waiting03' + '?token=' + TOKEN, { headers: { 'X-Group-Code': CODE } })).status).toBe(200);
+    } finally {
+      held.forEach((req) => req.destroy()); await new Promise((r) => s.close(r)); rmSync(isolated, { recursive: true, force: true });
+    }
+  });
+
+  it('holds a request slot until a slow response finishes or its connection closes', async () => {
+    class SlowResponse extends EventEmitter {
+      headersSent = false; writableFinished = false; destroyed = false;
+      writeHead(status) { this.statusCode = status; this.headersSent = true; }
+      end(body) { this.body = body; }
+      destroy() { this.destroyed = true; this.emit('close'); }
+      finish() { this.writableFinished = true; this.emit('finish'); }
+    }
+    const sync = makeSync({ dir: join(dir, 'slow-responses'), maxConcurrent: 1 });
+    const request = async (path = '/api/sync/slowreply') => {
+      const res = new SlowResponse(); await sync({ method: 'GET', url: path, socket: { remoteAddress: '127.0.0.1' } }, res, path); return res;
+    };
+    const first = await request(); expect(first.statusCode).toBe(404);
+    expect((await request()).statusCode).toBe(503);
+    expect((await request('/api/sync/status')).statusCode).toBe(200);
+    first.finish(); expect(first.listenerCount('close')).toBe(0);
+    const second = await request(); expect(second.statusCode).toBe(404);
+    expect((await request()).statusCode).toBe(503);
+    second.destroy(); expect(second.listenerCount('finish')).toBe(0);
+    const last = await request(); expect(last.statusCode).toBe(404); last.finish();
   });
 });

@@ -7,7 +7,7 @@ import { getKV } from './app/prefs';
 import { parseBackup } from './reports/restore';
 
 export interface SyncCfg { groupId: string; token: string; code?: string }
-export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'needsServer' | 'wrongCode' | 'codeLimit' | 'storage' | 'rejected' | 'conflict';
+export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'busy' | 'needsServer' | 'wrongCode' | 'codeLimit' | 'storage' | 'rejected' | 'conflict';
 interface Books { group: Group; log: Entry[] }
 export class SyncConflictError extends Error {}
 
@@ -38,10 +38,10 @@ function randomId(bytes: number): string {
 export const getSync = () => getKV<SyncCfg>(KEY);
 export const joinCode = (c: SyncCfg) => `${c.groupId}.${c.token}`;
 export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}?join=${joinCode(c)}`;
-export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer' | 'localChanged' | 'storage' | 'saveFailed' | 'rejected';
+export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer' | 'localChanged' | 'storage' | 'saveFailed' | 'rejected' | 'serverBusy';
 let issue: SyncIssue = 'fail';
 export const syncIssue = () => issue;
-const responseIssue = (r: Response): SyncIssue => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : [413, 422, 507].includes(r.status) ? 'rejected' : 'fail';
+const responseIssue = (r: Response): SyncIssue => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : r.status === 503 ? 'serverBusy' : [413, 422, 507].includes(r.status) ? 'rejected' : 'fail';
 const timeout = (signal?: AbortSignal) => signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000);
 async function hasServer(signal?: AbortSignal): Promise<boolean> {
   const r = await fetch('/api/sync/status', { cache: 'no-store', signal: timeout(signal) });
@@ -90,7 +90,7 @@ async function confirms(r: Response, books: Books, onReview?: (marker: unknown) 
   await onReview?.(j.review); return true;
 }
 
-const errorStatus = (r: Response): SyncStatus => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : [413, 422, 507].includes(r.status) ? 'rejected' : 'offline';
+const errorStatus = (r: Response): SyncStatus => r.status === 403 ? 'wrongCode' : r.status === 429 ? 'codeLimit' : r.status === 503 ? 'busy' : [413, 422, 507].includes(r.status) ? 'rejected' : 'offline';
 
 /** Turns sync on for this phone's books. Resolves false when the server could not take them. */
 export async function enableSync(): Promise<SyncCfg | null> {

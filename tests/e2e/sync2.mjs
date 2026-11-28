@@ -175,8 +175,15 @@ try {
   for (const lang of ['te', 'hi', 'en']) {
     await phone.goto(base + '?sim&lang=' + lang); await phone.locator('.syncchip.synced').waitFor();
     const chip = phone.locator('.syncchip'), box = await chip.boundingBox();
-    check(box && box.x >= 0 && box.x + box.width <= 360 && !!await chip.getAttribute('aria-label'), `${lang}: sync chip fits 360 px and has a readable accessible label`);
+    check(box && box.x >= 0 && box.x + box.width <= 360 && await chip.locator('.sct').isVisible() && !!await chip.getAttribute('aria-label'), `${lang}: sync chip fits 360 px with visible text and an accessible label`);
     await shot(phone, `sync-chip-${lang}-360`);
+    const beforeBusy = await books(phone);
+    await phone.route('**/api/sync/*', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"sync busy"}' }));
+    await phone.locator('.syncchip.busy').waitFor(); const busyBox = await chip.boundingBox();
+    check(busyBox && busyBox.x >= 0 && busyBox.x + busyBox.width <= 360 && await chip.locator('.sct').isVisible() && !!await chip.getAttribute('aria-label'), `${lang}: busy server status fits 360 px with visible text and stays accessible`);
+    await shot(phone, `sync-busy-${lang}-360`);
+    await phone.unroute('**/api/sync/*'); await phone.locator('.syncchip.synced').waitFor();
+    check(JSON.stringify((await books(phone)).log) === JSON.stringify(beforeBusy.log), `${lang}: busy server retries automatically without changing local books`);
   }
 
   // Finish every member, give one loan and lock using only typed words and the keypad controls.

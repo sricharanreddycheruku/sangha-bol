@@ -376,6 +376,12 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .synclink { width: 100%; font-size: 0.85rem; }
 main > .syncchip { position: relative; top: auto; left: auto; transform: none; width: fit-content; margin: 8px 0; }
 .groupcode { width: 8ch; font-size: 1.25rem; letter-spacing: 0.12em; }
+@media (max-width: 599px) {
+  .bar:has(> .syncchip) { flex-wrap: wrap; }
+  .bar > .syncchip { order: 1; flex: 0 0 100%; max-width: 100%; white-space: normal; text-align: center; }
+  .bar .syncchip .sct { display: inline; }
+  .bar .syncchip div { position: static; width: auto; border: 0; background: transparent; padding: 2px 0; }
+}
 /* Long meeting pickers keep the selected date and cash in view. */
 .pane > h1 + .row.wrap:has(> .pill.on) { flex-wrap: nowrap; overflow-x: auto; padding: 4px 0; }
 .pane > h1 + .row.wrap:has(> .pill.on) > .pill { flex: 0 0 auto; white-space: nowrap; }

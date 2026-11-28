@@ -125,6 +125,20 @@ describe('sync request races', () => {
     expect((await loadAll()).log).toEqual(mine);
   });
 
+  it('keeps local books through a busy server response and retries successfully', async () => {
+    const base = await initial(), mine = [...base, await entry(base, 'turn', 'm1', vals(100))]; await replaceAll(group, mine);
+    let busy = true, saved = base;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (busy) return Response.json({ error: 'sync busy' }, { status: 503, headers: { 'Retry-After': '2' } });
+      if (init?.method === 'PUT') { saved = JSON.parse(init.body as string).backup.log; return Response.json({ head: head(saved), count: saved.length }); }
+      return response(saved);
+    }));
+    const e = run(); await vi.waitFor(() => expect(syncStatus()).toBe('busy'));
+    expect((await loadAll()).log).toEqual(mine); busy = false; e.nudge();
+    await vi.waitFor(() => expect(syncStatus()).toBe('synced'), { timeout: 3000 });
+    expect(saved).toEqual(mine); expect((await loadAll()).log).toEqual(mine);
+  });
+
   it('keeps both copies and reports a conflicting entry instead of a network outage', async () => {
     const base = await initial(), mine = [...base, await entry(base, 'turn', 'm1', vals(100))]; await replaceAll(group, mine);
     const remote = [...base, await entry(base, 'turn', 'm2', vals(200))];

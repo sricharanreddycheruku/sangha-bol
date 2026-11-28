@@ -28,6 +28,8 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   synced: { te: 'సింక్ అయింది', hi: 'सिंक हो गया', en: 'Synced' },
   syncing: { te: 'సింక్ అవుతోంది…', hi: 'सिंक हो रहा है…', en: 'Syncing…' },
   offline: { te: 'నెట్ లేదు, తర్వాత పంపుతుంది', hi: 'नेट नहीं, बाद में भेजेगा', en: 'Offline, will send later' },
+  busy: { te: 'సర్వర్ బిజీగా ఉంది, మళ్ళీ పంపుతుంది', hi: 'सर्वर व्यस्त है, फिर भेजेगा', en: 'Server busy, will retry' },
+  serverBusy: { te: 'సింక్ సర్వర్ బిజీగా ఉంది. కాసేపు ఆగి మళ్ళీ ప్రయత్నించండి.', hi: 'सिंक का सर्वर व्यस्त है। थोड़ी देर बाद फिर कोशिश करें।', en: 'The sync server is busy. Please try again shortly.' },
   note: { te: 'నెట్ లేనప్పుడు రెండు ఫోన్లలో రాసిన లెక్కలు కలిపాం. ఒకే సభ్యురాలికి రెండు లెక్కలు ఉంటే చివరిది సవరణ. రికార్డులు సరిచూడండి. సింక్ తర్వాత రసీదు కోడ్‌లు మళ్ళీ రాసుకోండి.', hi: 'ऑफ़लाइन लिखी दोनों फ़ोन की एंट्री जुड़ गई हैं। एक सदस्य की दो बारी हों तो आखिरी सुधार है। रिकॉर्ड जाँचें और सिंक के बाद रसीद कोड फिर लिख लें।', en: 'Offline entries were merged. Concurrent turns for one member use the last as a correction. Check the records, including entries received after closing, and copy receipt codes again after sync.' },
   joinFail: { te: 'ఈ లింక్ నుండి పుస్తకం తేలేకపోయాం.', hi: 'इस लिंक से खाता नहीं खुल सका।', en: 'Could not open the books from this link.' },
   joinAsk: { te: 'లింక్ పుస్తకం ఈ పరికరంలోని పుస్తకం స్థానంలో వస్తుంది. సరేనా?', hi: 'लिंक वाला खाता इस डिवाइस के खाते की जगह ले लेगा। ठीक है?', en: 'The books from the link will replace the books on this device. OK?' },
@@ -92,7 +94,7 @@ export function SyncChip({ lang }: { lang: Lang }) {
   const st = useSyncExternalStore(onSyncStatus, syncStatus);
   const note = useSyncExternalStore(onSyncStatus, syncNote);
   if (st === 'off') return null;
-  const problem = !['synced', 'syncing', 'offline'].includes(st);
+  const problem = !['synced', 'syncing', 'offline', 'busy'].includes(st);
   const icon = note ? '⚠' : st === 'synced' ? '✓' : st === 'syncing' ? '↻' : '⚠';
   return (
     <div className={'syncchip ' + st + (note || (st !== 'synced' && st !== 'syncing') ? ' offline' : '')} role="status" aria-label={(note ? SYNC_TEXT.attention[lang] + '. ' : '') + SYNC_TEXT[st][lang]} title={SYNC_TEXT[st][lang]}>
