@@ -36,7 +36,7 @@ const freePort = () => new Promise((res, rej) => {
 });
 const port = await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'sangha-e2e-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'meeting-rules.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'meeting-rules.mjs', 'http-guard.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'), 'junction');
 const env = { ...process.env, PORT: String(port) };
 delete env.SARVAM_API_KEY;

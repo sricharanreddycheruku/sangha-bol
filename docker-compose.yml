@@ -6,6 +6,10 @@ services:
       PORT: "8080"
       # optional: Sarvam voice when the key is set in the shell that runs compose
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      AI_GLOBAL_PER_MINUTE: ${AI_GLOBAL_PER_MINUTE:-240}
+      AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-8}
     volumes:
       - sync-data:/app/data
     ports:

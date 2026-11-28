@@ -3,6 +3,7 @@
 // The first PUT for a group sets its token; the server keeps only a SHA-256 of it.
 // A PUT is kept only when its hash chain holds and it extends the stored books; otherwise 409 with the stored copy.
 import { checkMeetingEvents, isObj, validGroup, validEntryValues } from './meeting-rules.mjs';
+import { clientAddress, sameOriginRequest, requestBudget, positiveLimit } from './http-guard.mjs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -34,6 +35,7 @@ function readBody(req, limit) {
     });
     req.on('end', () => done(Buffer.concat(parts)));
     req.on('error', () => fail(new HttpError(400, 'bad body')));
+    req.on('aborted', () => fail(new HttpError(400, 'bad body')));
   });
 }
 
@@ -85,21 +87,17 @@ const headOf = (log) => (log.length ? log[log.length - 1].hash : GENESIS);
 export function makeSync(opts = {}) {
   const dir = resolve(opts.dir ?? process.env.SYNC_DIR ?? fileURLToPath(new URL('./data', import.meta.url)));
   const maxBytes = opts.maxBytes ?? 4 * 1024 * 1024;
-  const perMinute = opts.perMinute ?? 300;
+  const perMinute = opts.perMinute ?? positiveLimit(process.env.SYNC_PER_MINUTE, 300);
+  const globalPerMinute = opts.globalPerMinute ?? positiveLimit(process.env.SYNC_GLOBAL_PER_MINUTE, 1800);
+  const maxConcurrent = opts.maxConcurrent ?? positiveLimit(process.env.SYNC_MAX_CONCURRENT, 32);
+  const trustProxy = opts.trustProxy ?? process.env.TRUST_PROXY === '1';
   const maxGroups = opts.maxGroups ?? 2000;
   const now = opts.now ?? Date.now;
-  const hits = new Map();
+  const take = requestBudget({ perMinute, globalPerMinute, now });
+  let inFlight = 0;
   const locks = new Map();
   let groups = null;
   let groupInit = null;
-
-  const limited = (ip) => {
-    const t = now();
-    if (hits.size > 5000) for (const [k, h] of hits) if (h.reset < t) hits.delete(k);
-    let h = hits.get(ip);
-    if (!h || h.reset < t) { h = { n: 0, reset: t + 60000 }; hits.set(ip, h); }
-    return ++h.n > perMinute;
-  };
 
   const file = (id) => join(dir, id + '.json');
   const load = async (id) => {
@@ -186,13 +184,18 @@ export function makeSync(opts = {}) {
     const id = path.slice('/api/sync/'.length);
     try {
       if (!ID.test(id)) throw new HttpError(404, 'not found');
-      const xff = String(req.headers['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-      if (limited(xff[xff.length - 1] ?? req.socket.remoteAddress ?? '?')) throw new HttpError(429, 'too many requests');
-      if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x'), req.headers.authorization));
-      else if (req.method === 'PUT') send(res, 200, await put(id, req));
-      else throw new HttpError(405, 'method');
+      if (!sameOriginRequest(req)) throw new HttpError(403, 'cross-origin request');
+      if (!['GET', 'PUT'].includes(req.method)) throw new HttpError(405, 'method');
+      if (inFlight >= maxConcurrent || !take(clientAddress(req, trustProxy))) throw new HttpError(429, 'too many requests');
+      inFlight++;
+      try {
+        if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x'), req.headers.authorization));
+        else send(res, 200, await put(id, req));
+      } finally { inFlight--; }
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
+      req.resume();
+      if (res.destroyed) return true;
       if (!res.headersSent) send(res, status, e instanceof HttpError ? { error: e.message, ...e.body } : { error: 'server error' });
       else res.destroy();
     }

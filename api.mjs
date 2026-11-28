@@ -2,6 +2,8 @@
 // The keys are read from SARVAM_API_KEY and GEMINI_API_KEY only (Gemini is used for /api/parse).
 // They never go to the browser and are never logged.
 
+import { clientAddress, sameOriginRequest, requestBudget, positiveLimit } from './http-guard.mjs';
+
 const SARVAM = 'https://api.sarvam.ai';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 const LOCALE = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
@@ -28,23 +30,22 @@ function readBody(req, limit) {
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > limit) { reject(new HttpError(413, 'too large')); req.destroy(); return; }
+      if (size > limit) { parts.length = 0; reject(new HttpError(413, 'too large')); return; }
       parts.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(parts)));
     req.on('error', () => reject(new HttpError(400, 'bad body')));
+    req.on('aborted', () => reject(new HttpError(400, 'bad body')));
   });
 }
 
 async function readJson(req, limit) {
   const buf = await readBody(req, limit);
-  try { return JSON.parse(buf.toString('utf8')); } catch { throw new HttpError(400, 'bad json'); }
-}
-
-// Render puts the real client address last in X-Forwarded-For
-function clientIp(req) {
-  const xff = String(req.headers['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  return xff[xff.length - 1] ?? req.socket.remoteAddress ?? '?';
+  try {
+    const data = JSON.parse(buf.toString('utf8'));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not an object');
+    return data;
+  } catch { throw new HttpError(400, 'bad json'); }
 }
 
 /** Model text to a JSON object: drops a ```json fence or text around the braces. */
@@ -161,26 +162,22 @@ export function makeApi(opts = {}) {
   const key = opts.key ?? process.env.SARVAM_API_KEY ?? '';
   const doFetch = opts.fetch ?? globalThis.fetch;
   const now = opts.now ?? Date.now;
-  const perMinute = opts.perMinute ?? 120;
+  const perMinute = opts.perMinute ?? positiveLimit(process.env.AI_PER_MINUTE, 120);
+  const globalPerMinute = opts.globalPerMinute ?? positiveLimit(process.env.AI_GLOBAL_PER_MINUTE, 240);
+  const maxConcurrent = opts.maxConcurrent ?? positiveLimit(process.env.AI_MAX_CONCURRENT, 8);
+  const trustProxy = opts.trustProxy ?? process.env.TRUST_PROXY === '1';
   const chatModel = process.env.SARVAM_CHAT_MODEL || 'sarvam-105b-conversations';
   // text understanding prefers Gemini when its key is set, and falls back to the Sarvam chat model
   const gemKey = 'geminiKey' in opts ? opts.geminiKey || '' : process.env.GEMINI_API_KEY || '';
   const gemModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
   const parser = gemKey ? 'gemini' : key ? 'sarvam' : null;
-  const hits = new Map();
+  const take = requestBudget({ perMinute, globalPerMinute, now });
+  let inFlight = 0;
 
-  const limited = (ip) => {
-    const t = now();
-    if (hits.size > 5000) for (const [k, h] of hits) if (h.reset < t) hits.delete(k);
-    let h = hits.get(ip);
-    if (!h || h.reset < t) { h = { n: 0, reset: t + 60000 }; hits.set(ip, h); }
-    return ++h.n > perMinute;
-  };
-
-  const upstream = async (path, init, ms) => {
+  const upstream = async (path, init, ms, signal) => {
     let r;
     try {
-      r = await doFetch(SARVAM + path, { ...init, headers: { 'api-subscription-key': key, ...init.headers }, signal: AbortSignal.timeout(ms) });
+      r = await doFetch(SARVAM + path, { ...init, headers: { 'api-subscription-key': key, ...init.headers }, signal: AbortSignal.any([AbortSignal.timeout(ms), signal]) });
     } catch (e) {
       throw new HttpError(504, e?.name === 'TimeoutError' ? 'timeout' : 'upstream unreachable');
     }
@@ -189,7 +186,7 @@ export function makeApi(opts = {}) {
     try { return await r.json(); } catch { throw new HttpError(502, 'upstream error'); }
   };
 
-  const gemini = async (prompt, text) => {
+  const gemini = async (prompt, text, signal) => {
     let r;
     try {
       r = await doFetch(`${GEMINI}/${gemModel}:generateContent`, {
@@ -199,7 +196,7 @@ export function makeApi(opts = {}) {
           contents: [{ role: 'user', parts: [{ text }] }],
           generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } },
         }),
-        signal: AbortSignal.timeout(TIMEOUT.gemini),
+        signal: AbortSignal.any([AbortSignal.timeout(TIMEOUT.gemini), signal]),
       });
     } catch (e) {
       throw new HttpError(504, e?.name === 'TimeoutError' ? 'timeout' : 'upstream unreachable');
@@ -211,10 +208,10 @@ export function makeApi(opts = {}) {
     return (j?.candidates?.[0]?.content?.parts ?? []).map((x) => (typeof x?.text === 'string' ? x.text : '')).join('');
   };
 
-  const lang = (l) => { if (!LOCALE[l]) throw new HttpError(400, 'bad lang'); return LOCALE[l]; };
+  const lang = (l) => { if (typeof l !== 'string' || !Object.hasOwn(LOCALE, l)) throw new HttpError(400, 'bad lang'); return LOCALE[l]; };
 
   const routes = {
-    async tts(req, res) {
+    async tts(req, res, signal) {
       const b = await readJson(req, LIMITS.tts);
       const text = typeof b.text === 'string' ? b.text.trim() : '';
       if (!text || text.length > 600) throw new HttpError(400, 'bad text');
@@ -223,17 +220,17 @@ export function makeApi(opts = {}) {
       const j = await upstream('/text-to-speech', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, language_code: lang(b.lang), model: 'bulbul:v3', speaker, pace, output_audio_codec: 'mp3', speech_sample_rate: 24000 }),
-      }, TIMEOUT.tts);
+      }, TIMEOUT.tts, signal);
       const audios = Array.isArray(j?.audios) ? j.audios.filter((a) => typeof a === 'string') : [];
       if (!audios.length) throw new HttpError(502, 'no audio');
       const audio = Buffer.concat(audios.map((a) => Buffer.from(a, 'base64')));
       res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'Content-Length': audio.length });
       res.end(audio);
     },
-    async stt(req, res) {
+    async stt(req, res, signal) {
       const b = await readJson(req, LIMITS.stt);
       const language = lang(b.lang);
-      if (typeof b.audio !== 'string' || !b.audio) throw new HttpError(400, 'no audio');
+      if (typeof b.audio !== 'string' || !b.audio || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(b.audio)) throw new HttpError(400, 'bad audio');
       const mime = typeof b.mime === 'string' && /^audio\/[\w.+-]+(;\s*codecs=[\w.+-]+)?$/.test(b.mime) ? b.mime : 'audio/webm';
       const ext = /ogg/.test(mime) ? 'ogg' : /mp4|aac|m4a/.test(mime) ? 'm4a' : /mpeg|mp3/.test(mime) ? 'mp3' : /wav/.test(mime) ? 'wav' : 'webm';
       const form = new FormData();
@@ -243,10 +240,10 @@ export function makeApi(opts = {}) {
       form.append('language_code', language);
       const terms = Array.isArray(b.keyterms) ? b.keyterms.filter((t) => typeof t === 'string' && t.trim() && t.length <= 64).slice(0, 50) : [];
       if (terms.length) form.append('keyterms', JSON.stringify(terms));
-      const j = await upstream('/speech-to-text', { method: 'POST', body: form }, TIMEOUT.stt);
+      const j = await upstream('/speech-to-text', { method: 'POST', body: form }, TIMEOUT.stt, signal);
       send(res, 200, { transcript: typeof j?.transcript === 'string' ? j.transcript : '' });
     },
-    async parse(req, res) {
+    async parse(req, res, signal) {
       const b = await readJson(req, LIMITS.parse);
       const text = typeof b.text === 'string' ? b.text.trim() : '';
       if (!text || text.length > 400) throw new HttpError(400, 'bad text');
@@ -256,9 +253,9 @@ export function makeApi(opts = {}) {
       const prompt = parsePrompt(fields, members, c);
       if (gemKey) {
         let got = null, err = null;
-        try { got = validateParse(jsonFrom(await gemini(prompt, text)), fields, members, c.mode); } catch (e) { err = e; }
+        try { got = validateParse(jsonFrom(await gemini(prompt, text, signal)), fields, members, c.mode); } catch (e) { err = e; }
         if (got) { send(res, 200, got); return; }
-        if (!key) throw err ?? new HttpError(422, 'unreadable');
+        if (!key || signal.aborted) throw err ?? new HttpError(422, 'unreadable');
       }
       const j = await upstream('/v1/chat/completions', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
@@ -266,7 +263,7 @@ export function makeApi(opts = {}) {
           model: chatModel, temperature: 0, max_tokens: 300, response_format: { type: 'json_object' },
           messages: [{ role: 'system', content: prompt }, { role: 'user', content: text }],
         }),
-      }, TIMEOUT.parse);
+      }, TIMEOUT.parse, signal);
       const got = validateParse(jsonFrom(j?.choices?.[0]?.message?.content), fields, members, c.mode);
       if (!got) throw new HttpError(422, 'unreadable');
       send(res, 200, got);
@@ -285,11 +282,19 @@ export function makeApi(opts = {}) {
       const route = Object.hasOwn(routes, name) ? routes[name] : null;
       if (!route) throw new HttpError(404, 'not found');
       if (req.method !== 'POST') throw new HttpError(405, 'method');
-      if (limited(clientIp(req))) throw new HttpError(429, 'too many requests');
+      if (!sameOriginRequest(req)) throw new HttpError(403, 'cross-origin request');
       if (name === 'parse' ? !parser : !key) throw new HttpError(503, 'voice service off');
-      await route(req, res);
+      if (inFlight >= maxConcurrent || !take(clientAddress(req, trustProxy))) throw new HttpError(429, 'too many requests');
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      res.once('close', cancel);
+      inFlight++;
+      try { await route(req, res, controller.signal); }
+      finally { inFlight--; res.removeListener('close', cancel); }
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
+      req.resume();
+      if (res.destroyed) return true;
       if (!res.headersSent) send(res, status, { error: e instanceof HttpError ? e.message : 'server error' });
       else res.destroy();
     }
