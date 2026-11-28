@@ -100,14 +100,14 @@ sample members (not real people). Full steps with button labels are in
    ("Sample meeting done ... tap to go back to your books") at the end, and
    tapping it puts your own books back. Steps 3 to 7 need the sample still
    loaded.
-3. In **Records**, tap **Bhavani** under Passbook and copy her "Latest receipt"
+3. In **Records**, tap **Bhavani** under Passbook. Review her opening/closing balances and effective payment/loan history in the member statement; export its CSV only after the books verify and all meetings are closed. Copy her "Latest receipt"
    code. Go back, type it under **Check my receipt** and press **check**. It
    matches.
 4. Home > **Settings > Demo and help**, tick **Show demo tools**, then **Edit one saved amount by hand**. This edits
    the last saved turn (Bhavani's) behind the app's back. The red banner
    "Records changed outside a meeting" shows on every screen. Check her code
    again: "This entry was changed after the meeting. Do not trust this record."
-5. Home > Settings > **Reports**: group health, the loan book with Venkayamma's
+5. Home > **Reports**: group health, the loan book with Venkayamma's
    loan from the sample meeting, meeting minutes, restore from backup.
 6. Home > Settings > **Speech test** (or `?speechtest`, which opens it in typed
    mode): 9 phrases, the app marks each one understood or not.

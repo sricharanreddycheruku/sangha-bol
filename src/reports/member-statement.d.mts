@@ -1,0 +1,16 @@
+import type { Entry, Group, MemberState } from '../ledger';
+export interface MemberStatementRow {
+  entry: Entry; date: string; meetingId: string; kind: 'payment' | 'loan';
+  savings: number; principalRecorded: number; principalApplied: number;
+  interest: number; fine: number; loanGiven: number; months: number;
+  instalment: number; purpose: string; corrected: boolean; closed: boolean;
+  savingsBalance: number; loanBalance: number;
+}
+export interface MemberStatement {
+  memberId: string; openingSavings: number; openingLoan: number;
+  closingSavings: number; closingLoan: number;
+  totals: { savings: number; principalRecorded: number; principalApplied: number; interest: number; fine: number; loansDisbursed: number };
+  rows: MemberStatementRow[]; allMeetingsClosed: boolean; closedMeetings: number;
+  meetingCount: number; correctionCount: number; sourceHead: string | null; entryCount: number;
+}
+export function memberStatement(group: Group, log: Entry[], memberId: string, finalState: MemberState): MemberStatement | null;

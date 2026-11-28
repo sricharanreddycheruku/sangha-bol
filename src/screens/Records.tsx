@@ -84,7 +84,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     else { setMsg(r.close.join(', ')); ctx.speakT(say.closest(r.close)); }
   };
 
-  if (pb && group.members.some((m) => m.id === pb) && members[pb]) return <Passbook ctx={ctx} meetings={meetings} id={pb} onBack={() => setPb(null)} />;
+  if (pb && group.members.some((m) => m.id === pb) && members[pb]) return <Passbook ctx={ctx} meetings={meetings} id={pb} chainOk={chainOk} onBack={() => setPb(null)} />;
 
   return (
     <section className="screen two">

@@ -376,3 +376,10 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .synclink { width: 100%; font-size: 0.85rem; }
 
 .demobar.failed { background: var(--red); position: static; }
+
+.statement-table { min-width: 860px; font-size: 13px; }
+.statement-table th, .statement-table td { white-space: nowrap; }
+.statement-table small { display: block; color: var(--muted); font-size: 11px; }
+.statement-open td { background: var(--amber2); }
+.statement-actions { margin: 10px 0; }
+@media print { .passbook .statement-actions, .passbook .back, .passbook .talk, .passbook button { display: none !important; } .passbook .rp-scroll { overflow: visible; } .passbook .statement-table { min-width: 0; font-size: 8pt; } .passbook .statement-table th, .passbook .statement-table td { white-space: normal; padding: 3px 2px; } }

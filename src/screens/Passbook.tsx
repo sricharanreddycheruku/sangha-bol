@@ -1,17 +1,59 @@
-import type { Entry, MeetingView, TurnValues } from '../ledger';
+import { csvCell, type Entry, type MeetingView, type TurnValues } from '../ledger';
 import { t, say, inr } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { Empty } from '../app/ui';
 import { receiptCode } from '../reports/receipts';
+import { memberStatement } from '../reports/member-statement.mjs';
+import { shareText } from '../reports/minutes';
+import { useState } from 'react';
 import { str } from './strings';
 import { receiptLine, waLink, openWa } from '../reports/minutes';
 
 /** One member: savings total, loan left and every meeting's entries. */
-export default function Passbook({ ctx, meetings, id, onBack }: { ctx: Ctx; meetings: MeetingView[]; id: string; onBack(): void }) {
+export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: Ctx; meetings: MeetingView[]; id: string; onBack(): void; chainOk: boolean }) {
   const { group, lang, members, log } = ctx;
   const m = group.members.find((x) => x.id === id)!;
   const s = members[id];
   const read = () => ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding));
+  const statement = memberStatement(group, log, id, s);
+  const exportAllowed = !!statement && chainOk && statement.allMeetingsClosed && !!statement.sourceHead;
+  const [shareNotice, setShareNotice] = useState('');
+  const statementText = statement ? [
+    group.name + ' — ' + str('memberStatement', lang), m.name,
+    str('statementPrivate', lang),
+    str('statementOpening', lang) + ': ' + t('savingsTotal', lang) + ' ₹' + inr(statement.openingSavings) + ', ' + t('loanLeft', lang) + ' ₹' + inr(statement.openingLoan),
+    ...statement.rows.map(row => [row.date, row.kind === 'payment' ? str('statementPayment', lang) : str('statementLoanGiven', lang),
+      t('savings', lang) + ' ₹' + inr(row.savings), t('principal', lang) + ' ₹' + inr(row.principalApplied) + '/' + inr(row.principalRecorded),
+      t('interest', lang) + ' ₹' + inr(row.interest), t('fine', lang) + ' ₹' + inr(row.fine),
+      t('loanLeft', lang) + ' ₹' + inr(row.loanBalance), str('statementReceipt', lang) + ' ' + receiptCode(row.entry),
+      row.corrected ? str('statementCorrection', lang) : '', row.closed ? str('statementStatusClosed', lang) : str('statementStatusOpen', lang)].filter(Boolean).join(' · ')),
+    str('statementClosing', lang) + ': ' + t('savingsTotal', lang) + ' ₹' + inr(statement.closingSavings) + ', ' + t('loanLeft', lang) + ' ₹' + inr(statement.closingLoan),
+    str('statementHead', lang) + ': ' + statement.sourceHead
+  ].join('\n') : '';
+  const statementCsv = () => {
+    if (!statement) return '';
+    const rows = [
+      ['group', group.name], ['member', m.name], ['opening_savings', statement.openingSavings], ['opening_loan', statement.openingLoan], [],
+      ['date', 'activity', 'savings', 'principal_recorded', 'principal_applied', 'interest', 'fine', 'loan_disbursed', 'loan_term_months', 'instalment', 'savings_balance', 'loan_balance', 'receipt_code', 'entry_hash', 'meeting_status', 'correction'],
+      ...statement.rows.map(row => [row.date, row.kind, row.savings, row.principalRecorded, row.principalApplied, row.interest, row.fine, row.loanGiven, row.months || '', row.instalment || '', row.savingsBalance, row.loanBalance, receiptCode(row.entry), row.entry.hash, row.closed ? 'closed' : 'open', row.corrected ? 'corrected' : 'original']),
+      [], ['closing_savings', statement.closingSavings], ['closing_loan', statement.closingLoan],
+      ['total_savings_collected', statement.totals.savings], ['principal_recorded', statement.totals.principalRecorded], ['principal_applied', statement.totals.principalApplied],
+      ['interest_collected', statement.totals.interest], ['fines_collected', statement.totals.fine], ['loans_disbursed', statement.totals.loansDisbursed],
+      ['source_ledger_head', statement.sourceHead], ['ledger_entries', statement.entryCount]
+    ];
+    return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+  };
+  const downloadStatement = () => {
+    if (!exportAllowed || !statement) return;
+    const filename = (group.name + '_' + m.name + '_statement').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '.csv';
+    const file = new File([statementCsv()], filename, { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const shareStatement = async () => {
+    if (!exportAllowed || !statement) return;
+    const result = await shareText(str('memberStatement', lang) + ' — ' + m.name, statementText);
+    setShareNotice(result === 'shared' ? str('statementShared', lang) : result === 'copied' ? str('copied', lang) : '');
+  };
   const last = meetings.filter((x) => x.turns[id]).map((x) => ({ date: x.date, turn: x.turns[id], M: x })).at(-1);
   // every meeting: payment turns (with fines), replaced turns struck out, and loans given
   const rows = meetings.flatMap((x) => {
@@ -26,7 +68,7 @@ export default function Passbook({ ctx, meetings, id, onBack }: { ctx: Ctx; meet
     return [...mine.filter((e) => replaced.has(e.id)).map((e) => row(e, true)), ...(x.turns[id] ? [row(x.turns[id], false)] : []), ...loans, ...refused];
   });
   return (
-    <section>
+    <section className="passbook">
       <button className="back" onClick={onBack}>← {t('records', lang)}</button>
       <h1>📗 {t('passbook', lang)}</h1>
       <div className="bigname">{m.name}</div>
@@ -37,6 +79,33 @@ export default function Passbook({ ctx, meetings, id, onBack }: { ctx: Ctx; meet
       {last && <div className="card"><div className="lbl">🧾 {str('receiptLatest', lang)} ({last.date})</div><div className="num"><code>{receiptCode(last.turn)}</code></div>
         <button className="secondary" onClick={() => openWa(waLink([receiptLine(group, last.M, id, lang)]))}>💬 {str('whatsapp', lang)}</button></div>}
       <button className="talk" onClick={read}><span className="mic">▶</span><span>{t('play', lang)}</span></button>
+      <h2>{str('memberStatement', lang)}</h2>
+      {!statement && <div className="note warn">{str('statementMismatch', lang)}</div>}
+      {statement && <>
+        <div className="grid2">
+          <div className="card"><div className="lbl">{str('statementOpening', lang)} · {t('savingsTotal', lang)}</div><b>₹{inr(statement.openingSavings)}</b><div className="lbl">{t('loanLeft', lang)} · ₹{inr(statement.openingLoan)}</div></div>
+          <div className="card"><div className="lbl">{str('statementClosing', lang)} · {t('savingsTotal', lang)}</div><b>₹{inr(statement.closingSavings)}</b><div className="lbl">{t('loanLeft', lang)} · ₹{inr(statement.closingLoan)}</div></div>
+        </div>
+        <div className="row wrap statement-actions">
+          <button className="primary" disabled={!exportAllowed} onClick={downloadStatement}>⬇ {str('statementExport', lang)}</button>
+          <button className="secondary" disabled={!exportAllowed} onClick={shareStatement}>📤 {str('statementShare', lang)}</button>
+          <button className="secondary" onClick={() => window.print()}>🖨 {str('statementPrint', lang)}</button>
+        </div>
+        {shareNotice && <p role="status">{shareNotice}</p>}
+        {!chainOk && <p className="note warn">{str('statementUnverified', lang)}</p>}
+        {!statement.allMeetingsClosed && <p className="note warn">{str('statementOpenWarning', lang)}</p>}
+        <p className="muted">{str('statementPrivate', lang)}</p>
+        <div className="rp-scroll"><table className="mtable statement-table">
+          <thead><tr><th>{str('hist', lang)}</th><th>{str('statementActivity', lang)}</th><th>{t('savings', lang)}</th><th>{t('principal', lang)} ({str('statementApplied', lang)}/{str('statementRecorded', lang)})</th><th>{t('interest', lang)}</th><th>{t('fine', lang)}</th><th>{str('statementLoanGiven', lang)}</th><th>{str('statementBalances', lang)}</th><th>{str('statementReceipt', lang)}</th></tr></thead>
+          <tbody>{statement.rows.map(row => <tr key={row.entry.id} className={row.closed ? '' : 'statement-open'}>
+            <td>{row.date}</td><td>{row.kind === 'payment' ? str('statementPayment', lang) : str('statementLoanGiven', lang)}{row.corrected && <small>{str('statementCorrection', lang)}</small>}{!row.closed && <small>{str('statementStatusOpen', lang)}</small>}</td>
+            <td>{row.kind === 'payment' ? inr(row.savings) : '—'}</td><td>{row.kind === 'payment' ? inr(row.principalApplied) + ' / ' + inr(row.principalRecorded) : '—'}</td>
+            <td>{row.kind === 'payment' ? inr(row.interest) : '—'}</td><td>{row.kind === 'payment' ? inr(row.fine) : '—'}</td><td>{row.kind === 'loan' ? inr(row.loanGiven) + ' · ' + row.months + 'm' : '—'}</td>
+            <td>{inr(row.savingsBalance)} / {inr(row.loanBalance)}</td><td><code>{receiptCode(row.entry)}</code></td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="muted">{str('statementHead', lang)}: <code>{statement.sourceHead ?? '—'}</code></p>
+      </>}
       <h2>{str('history', lang)}</h2>
       {rows.length === 0 ? <Empty icon="📒" text={str('noTurns', lang)} /> : (
         <table className="mtable">
