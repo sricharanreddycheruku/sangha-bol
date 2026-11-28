@@ -109,5 +109,39 @@ try {
     } catch (e) { check(false, `${failure}: setup recovery: ${e.message}`); await page.screenshot({ path: join(out, `recorder-${failure}-failure.png`), fullPage: true }); }
     await ctx.close();
   }
+  const playbackContext = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
+  await playbackContext.addInitScript(() => {
+    window.testAudioCreated = 0; window.testAudioPlayed = 0; window.testAudioPaused = 0;
+    window.Audio = class {
+      constructor(src) { this.src = src; window.testAudioCreated++; }
+      play() { window.testAudioPlayed++; return Promise.resolve(); }
+      pause() { window.testAudioPaused++; }
+    };
+  });
+  const playbackPage = await playbackContext.newPage(), playbackErrors = [], heldAudio = []; let holdAudio = true;
+  playbackPage.on('pageerror', (e) => playbackErrors.push(e.message));
+  await playbackPage.route('**/api/caps', (route) => route.fulfill({ contentType: 'application/json', body: '{"sarvam":true,"voices":["priya"],"parse":false}' }));
+  await playbackPage.route('**/api/tts', (route) => {
+    if (holdAudio) { heldAudio.push(route); return; }
+    return route.fulfill({ contentType: 'audio/wav', body: Buffer.from('test audio') });
+  });
+  try {
+    const caps = playbackPage.waitForResponse((r) => r.url().endsWith('/api/caps'));
+    await playbackPage.goto(base + '?dev&lang=en'); await playbackPage.locator('[data-start]').waitFor(); await caps;
+    const input = playbackPage.locator('input[aria-label="simulate speech"]'); await input.fill('start meeting'); await input.press('Enter');
+    await playbackPage.getByRole('button', { name: '⏹ Stop', exact: true }).first().click();
+    check(heldAudio.length > 0, 'playback: the read-back request was still pending when Stop was pressed');
+    holdAudio = false;
+    for (const route of heldAudio) await route.fulfill({ contentType: 'audio/wav', body: Buffer.from('test audio') });
+    await playbackPage.waitForTimeout(250);
+    check(await playbackPage.evaluate(() => window.testAudioCreated === 0 && window.testAudioPlayed === 0), 'playback: a stopped read-back stays silent when the delayed request finishes');
+    await playbackPage.screenshot({ path: join(out, 'readback-cancelled-360.png'), fullPage: true });
+    await playbackPage.getByRole('button', { name: /Repeat/ }).click();
+    await playbackPage.waitForFunction(() => window.testAudioPlayed === 1);
+    await playbackPage.getByRole('button', { name: '⏹ Stop', exact: true }).first().click();
+    check(await playbackPage.evaluate(() => window.testAudioPaused === 1), 'playback: the next read-back still works and Stop pauses its audio');
+    check(playbackErrors.length === 0, 'playback: delayed audio cancellation produces no page error');
+  } catch (e) { check(false, `playback: ${e.message}`); await playbackPage.screenshot({ path: join(out, 'readback-cancel-failure.png'), fullPage: true }); }
+  await playbackContext.close();
 } finally { await browser?.close(); if (server.exitCode === null) { const end = once(server, 'exit'); server.kill(); await end; } }
 console.log(`${failed ? failed + ' failed' : 'All checks passed'}. Fake browser recognition events only. Screenshots: ${out}`); process.exitCode = failed ? 1 : 0;

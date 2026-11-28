@@ -361,23 +361,24 @@ function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: numb
   const choice = getVoiceChoice(lang);
   const voice = choice?.startsWith('sarvam:') ? choice.slice(7) : sarvamVoices()[0] ?? 'priya';
   audioBusy = true;
-  const src: Promise<string> = path === 'sarvam'
-    ? fetchTts(text, lang, voice).then((b) => (audioUrl = URL.createObjectURL(b)))
+  const src: Promise<string | Blob> = path === 'sarvam'
+    ? fetchTts(text, lang, voice)
     : Promise.resolve(clipFor(text, lang) ?? Promise.reject(new Error('no clip')));
   let settled = false;
   const finish = (ok: boolean) => { if (settled || seq !== utterSeq) return; settled = true; audioBusy = false; audioDone = null; done(ok); };
   audioDone = () => finish(true);
-  src.then((url) => {
-    if (seq !== utterSeq) return;
+  src.then((source) => {
+    if (settled || seq !== utterSeq) return;
+    const url = typeof source === 'string' ? source : (audioUrl = URL.createObjectURL(source));
     const a = new Audio(url);
     audio = a;
     a.onplaying = () => onStart?.();
     a.onended = () => finish(true);
     a.onerror = () => finish(false);
     // a clip that never reports its end still lets the meeting go on
-    setTimeout(() => finish(true), 30000);
+    setTimeout(() => { if (!settled && seq === utterSeq) { stopAudio(); finish(true); } }, 30000);
     a.play().catch(() => finish(false));
-  }, () => { if (path === 'sarvam') markDown('tts'); finish(false); });
+  }, () => { if (settled || seq !== utterSeq) return; if (path === 'sarvam') markDown('tts'); finish(false); });
 }
 
 /**
