@@ -148,3 +148,5 @@ The verified reports UI now includes a bank-discussion evidence report based onl
 - Member statement correction references are now checked for an earlier entry in the same meeting and for the same member before a corrected line is included. Orphan, forward and cross-meeting references fail closed, even before the separate chain-status export gate. Added three malformed-correction cases.
 
 - Loan disbursement rows in member statements now include the monthly interest rate only when it was explicitly stored on that loan entry; legacy entries clearly say the rate was not stored rather than guessing from today's group settings. CSV carries the stored rate as a numeric fraction.
+
+- Member statements now include a secretary-recorded group vote tally on loan disbursement rows when present, including all four counts and the rule. Invalid or non-majority tallies are refused by the statement builder. The display explicitly says individual voters are not authenticated; CSV has separate count columns. Legacy loans without a vote remain valid.

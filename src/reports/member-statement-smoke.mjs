@@ -5,7 +5,7 @@ const group = { members: [{ id:'a', openingSavings:50, openingLoan:200, instalme
 const entry = (type, id, values, patch={}) => ({ id, type, member: type==='start'||type==='close'?null:'a', meetingId:'m1', values, hash:id.padEnd(64,'0'), corrects:null, ...patch });
 const start = entry('start','s',{date:'2026-11-01'});
 const payment = entry('turn','t',{savings:100,principal:80,interest:10,fine:0});
-const loan = entry('loan','l',{amount:300,months:3,decision:'given',instalment:100,rate:0.02});
+const loan = entry('loan','l',{amount:300,months:3,decision:'given',instalment:100,rate:0.02,vote:{rule:'majority_present',present:5,support:3,oppose:1,abstain:1}});
 const close = entry('close','c',{});
 test('rebuilds opening, payment and disbursement balances exactly', () => {
   const result=memberStatement(group,[start,payment,loan,close],'a',{savingsTotal:150,loanOutstanding:420});
@@ -17,6 +17,7 @@ test('rebuilds opening, payment and disbursement balances exactly', () => {
   assert.equal(result.rows[0].loanBalance,120);
   assert.equal(result.rows[1].loanBalance,420);
   assert.equal(result.rows[1].rate,0.02);
+  assert.deepEqual(result.rows[1].vote,{rule:'majority_present',present:5,support:3,oppose:1,abstain:1});
   assert.equal(result.allMeetingsClosed,true);
 });
 test('excludes superseded turns and marks the effective correction', () => {
@@ -61,4 +62,9 @@ test('refuses orphan, forward and cross-meeting correction references', () => {
   const otherMeeting = entry('turn','old2',{savings:100,principal:100,interest:0,fine:0},{meetingId:'m2'});
   const cross = entry('turn','new2',{savings:50,principal:50,interest:0,fine:0},{corrects:'old2'});
   assert.equal(memberStatement(group,[start,otherMeeting,cross,close],'a',{savingsTotal:100,loanOutstanding:150}),null);
+});
+
+test('only well-formed majority tallies are included with loan disbursements', () => {
+  const bad = entry('loan','bad',{amount:300,months:3,decision:'given',vote:{rule:'majority_present',present:4,support:2,oppose:1,abstain:1}});
+  assert.equal(memberStatement(group,[start,bad,close],'a',{savingsTotal:50,loanOutstanding:500}),null);
 });

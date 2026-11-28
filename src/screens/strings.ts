@@ -108,6 +108,7 @@ const S = {
   statementCopied: { te: "పాఠం కాపీ అయింది", hi: "पाठ कॉपी हुआ", en: "Statement copied to clipboard" },
   statementNoTransactions: { te: "ఇంకా లావాదేవీలు నమోదు కాలేదు. ప్రారంభ నిల్వలు పైన ఉన్నాయి.", hi: "अभी कोई लेनदेन दर्ज नहीं है। शुरुआती शेष ऊपर है।", en: "No transactions recorded yet. Opening balances are shown above." },
   statementRateUnrecorded: { te: "వడ్డీ రేటు పాత నమోదులో లేదు", hi: "पुरानी प्रविष्टि में ब्याज दर दर्ज नहीं है", en: "rate not stored in this older entry" },
+  statementVoteDisclaimer: { te: "కార్యదర్శి నమోదు చేసిన మొత్తం మాత్రమే; వ్యక్తిగత ఓటు గుర్తింపు కాదు.", hi: "यह सचिव द्वारा दर्ज कुल मत हैं; व्यक्तिगत मतदाता की पुष्टि नहीं।", en: "Secretary-recorded aggregate only; individual voters are not authenticated." },
   receiptAmbiguous: { te: 'ఈ కోడ్ ఒకటి కంటే ఎక్కువ రసీదులకు సరిపోయింది. పాస్‌బుక్‌లో వివరాలు చూడండి.', hi: 'यह कोड एक से अधिक रसीदों से मेल खाता है। पासबुक में विवरण देखें।', en: 'This code matches more than one receipt. Check the member passbook instead.' },
   receiptBooksUnverified: { te: 'ఈ కోడ్ సరిపోయింది, కానీ మొత్తం పుస్తకాల తనిఖీ విజయవంతం కాలేదు.', hi: 'कोड मेल खाया, लेकिन पूरी बही की जाँच सफल नहीं हुई।', en: 'This code matches, but the full books did not pass verification.' },
   receiptLoan: { te: '{name}, {date}: అప్పు అభ్యర్థన ₹{amt}, {months} నెలలు. నిర్ణయం: {decision}.', hi: '{name}, {date}: ऋण अनुरोध ₹{amt}, {months} महीने। निर्णय: {decision}।', en: '{name}, {date}: loan request ₹{amt}, {months} months. Decision: {decision}.' },
