@@ -3,6 +3,7 @@ import { inr, purposeName } from '../i18n';
 import { rt } from './strings';
 import { str } from '../screens/strings';
 import { receiptCode } from './receipts';
+import { validLoanVote } from '../../meeting-rules.mjs';
 
 const dash = '-';
 
@@ -38,6 +39,11 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     return `${name(e.member)}: ${amount}, ${months} months, ${rate}% interest a month${p}`;
   };
   const loans = given.length ? given.map(loan).join('; ') : dash;
+  const votes = M.loans.filter(e => validLoanVote(e.values.vote)).map(e => {
+    const v = e.values.vote;
+    if (!validLoanVote(v)) return '';
+    return name(e.member) + ': ' + str('loanVoteReadback', lang, { ...v });
+  });
   const chain = rt(chainOk ? 'chainOk' : 'chainBad', lang);
 
   if (lang === 'te') return [
@@ -47,6 +53,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `పొదుపు ${n(x.savings)}, అసలు ${n(x.principal)}, వడ్డీ ${n(x.interest)}, జరిమానాలు ${n(x.fines)}`,
     `ఇచ్చిన అప్పులు: ${loans}`,
     `${cash.withdraw ? 'బ్యాంకు నుంచి తీసుకోవాల్సిన నగదు' : 'బ్యాంకులో జమ చేయాల్సిన నగదు'}: ${n(cash.amount)}`,
+    ...votes,
     reconciliationLine(M, lang),
     chain,
   ].join('\n');
@@ -57,6 +64,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `बचत ${n(x.savings)}, मूलधन ${n(x.principal)}, ब्याज ${n(x.interest)}, जुर्माना ${n(x.fines)}`,
     `दिए गए कर्ज़: ${loans}`,
     `${cash.withdraw ? 'बैंक से निकालने की राशि' : 'बैंक में जमा करने की राशि'}: ${n(cash.amount)}`,
+    ...votes,
     reconciliationLine(M, lang),
     chain,
   ].join('\n');
@@ -67,6 +75,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `Savings ${n(x.savings)}, principal ${n(x.principal)}, interest ${n(x.interest)}, fines ${n(x.fines)}`,
     `Loans given: ${loans}`,
     `${cash.withdraw ? 'Cash to withdraw from bank' : 'Cash to deposit in bank'}: ${n(cash.amount)}`,
+    ...votes,
     reconciliationLine(M, lang),
     chain,
   ].join('\n');

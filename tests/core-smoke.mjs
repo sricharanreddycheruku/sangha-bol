@@ -7,7 +7,7 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeSync, verifyBackup } from '../sync.mjs';
-import { checkMeetingEvents, validGroup, validEntryValues, makeReconciliation, validReconciliation } from '../meeting-rules.mjs';
+import { checkMeetingEvents, validGroup, validEntryValues, makeReconciliation, validReconciliation, makeLoanVote, validLoanVote, voteAllowsLoan } from '../meeting-rules.mjs';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const canonical = (v) => Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']'
@@ -243,4 +243,23 @@ test('delta protocol transfers suffixes, protects prefixes and remains compatibl
     await new Promise(resolve => server.close(resolve));
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('loan vote arithmetic requires a complete tally and a strict majority of those present', () => {
+  const yes = makeLoanVote(5, 3, 1, 1), tie = makeLoanVote(4, 2, 1, 1);
+  assert.equal(validLoanVote(yes), true);
+  assert.equal(voteAllowsLoan(yes), true);
+  assert.equal(voteAllowsLoan(tie), false);
+  for (const args of [[0,0,0,0], [5,3,1,0], [5,-1,3,3], [5,2.5,1.5,1], [5,6,0,0]]) assert.equal(makeLoanVote(...args), null);
+  assert.equal(validLoanVote({ ...yes, identities: ['invented'] }), false);
+});
+test('hash-valid loan votes are checked against attendance and disbursement decision', () => {
+  const marked = seal(start, { id: 'mark-vote', type: 'attendance', member: 'a', values: { status: 'present' } });
+  const payment = seal(marked, { id: 'pay-vote', type: 'turn', member: 'a', values });
+  const loan = (log, vote, decision = 'given') => seal(log, { id: 'loan-vote', type: 'loan', member: 'a', values: { amount: 100, months: 2, decision, vote } });
+  assert.equal(verifyBackup({ group, log: loan(payment, makeLoanVote(1,1,0,0)) }), true);
+  assert.equal(verifyBackup({ group, log: loan(payment, makeLoanVote(1,0,1,0)) }), false);
+  assert.equal(verifyBackup({ group, log: loan(payment, makeLoanVote(1,0,1,0), 'refused') }), true);
+  assert.equal(verifyBackup({ group, log: loan(payment, makeLoanVote(2,2,0,0)) }), false);
+  assert.equal(verifyBackup({ group, log: loan(start, makeLoanVote(1,1,0,0)) }), false);
 });

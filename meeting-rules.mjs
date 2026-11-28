@@ -30,6 +30,22 @@ export function validReconciliation(value, expected) {
     && value.actual === computed.actual && value.difference === computed.difference && value.note === computed.note;
 }
 
+/** Optional aggregate of a secretary-observed group vote. No voter identity
+ * or claim of independent voice authentication. Majority means > half present. */
+export function makeLoanVote(present, support, oppose, abstain) {
+  if (![present, support, oppose, abstain].every(n => Number.isSafeInteger(n) && n >= 0)
+      || present < 1 || support > present || oppose > present || abstain > present
+      || support + oppose + abstain !== present) return null;
+  return { rule: 'majority_present', present, support, oppose, abstain };
+}
+export function validLoanVote(vote) {
+  return isObj(vote) && Object.keys(vote).length === 5 && vote.rule === 'majority_present'
+    && !!makeLoanVote(vote.present, vote.support, vote.oppose, vote.abstain);
+}
+export function voteAllowsLoan(vote) {
+  return validLoanVote(vote) && vote.support > Math.floor(vote.present / 2);
+}
+
 // Some historical UI dictionaries are ordinary objects; these keys cannot
 // safely be used as member identifiers. Normal application-generated IDs are unaffected.
 const memberId = (id) => str(id) && id.trim().length > 0 && !Object.prototype.hasOwnProperty.call(Object.prototype, id);
@@ -69,7 +85,8 @@ export function validEntryValues(e, ids) {
   if (e.type === 'loan') return loanTerms(v.amount, v.months)
     && (v.rate === undefined || rate(v.rate)) && (v.purpose === undefined || str(v.purpose))
     && (v.instalment === undefined || money(v.instalment))
-    && ['given', 'refused', 'next_month'].includes(v.decision);
+    && ['given', 'refused', 'next_month'].includes(v.decision)
+    && (v.vote === undefined || (validLoanVote(v.vote) && (v.decision !== 'given' || voteAllowsLoan(v.vote))));
   if (e.type === 'attendance') return ['present', 'absent', 'unmarked'].includes(v.status);
   if (e.type === 'start') return str(v.date) && v.date.length > 0
     && (v.financialRules === undefined || v.financialRules === 1 || v.financialRules === 2)
@@ -122,7 +139,7 @@ export function checkMeetingEvents(log) {
 // against actual balances, attendance and the final effective entries.
 export function checkFinancialEvents(group, log) {
   const ok = { ok: true, index: -1, reason: null };
-  if (!log.some(e => e.type === 'start' && [1, 2].includes(e.values.financialRules))) return ok;
+  if (!log.some(e => (e.type === 'start' && [1, 2].includes(e.values.financialRules)) || (e.type === 'loan' && e.values.vote !== undefined))) return ok;
   const balances = new Map(group.members.map(m => [m.id, m.openingLoan]));
   let policy = 0, strict = false, attendance = new Map(), turns = new Map(), given = new Set(), loans = 0;
   const bad = (index, reason) => ({ ok: false, index, reason });
@@ -145,7 +162,9 @@ export function checkFinancialEvents(group, log) {
       const applied = Math.min(Number(v.applied ?? v.principal) || 0, Math.max(0, before));
       balances.set(id, before - applied);
       turns.set(id, { values: v, applied });
-    } else if (e.type === 'loan' && v.decision === 'given') {
+    } else if (e.type === 'loan') {
+      if (v.vote !== undefined && (!validLoanVote(v.vote) || v.vote.present !== [...attendance.values()].filter(s => s === 'present').length || (v.decision === 'given' && !voteAllowsLoan(v.vote)))) return bad(i, 'vote-tally');
+      if (v.decision !== 'given') continue;
       const balance = balances.get(id) ?? 0;
       if (strict && (attendance.get(id) !== 'present' || !turns.has(id) || balance !== 0
           || (v.instalment !== undefined && v.instalment !== Math.max(10, Math.round(v.amount / v.months / 10) * 10)))) return bad(i, 'disbursement');

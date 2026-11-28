@@ -10,6 +10,7 @@ import './loan.css';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import type { Lang } from '../ledger';
+import { makeLoanVote, voteAllowsLoan } from '../../meeting-rules.mjs';
 import { isExplicitApproval, conflictingLoanReadings } from '../confirmation.mjs';
 import { sameLoanTerms, type LoanTerms } from '../loan-confirmation';
 import { examples, type SampleStep } from '../app/samples';
@@ -31,9 +32,12 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const [pend, setPend] = useState<{ decision: string; alts: string[]; text: string; mode: 'voice' | 'keypad'; terms: LoanTerms } | null>(null);
   const [pick, setPick] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [voteEnabled, setVoteEnabled] = useState(false);
+  const [tally, setTally] = useState({ support: '', oppose: '', abstain: '' });
   const saveOnce = useRef(oneShot()).current;
   const onResRef = useRef<(a: string[]) => void>(() => {});
   const present = group.members.filter((m) => meeting!.attendance[m.id] === 'present');
+  const vote = voteEnabled && Object.values(tally).every(s => /^\d{1,6}$/.test(s)) ? makeLoanVote(present.length, Number(tally.support), Number(tally.oppose), Number(tally.abstain)) : null;
   const selected = who ? ctx.members[who] : undefined;
   const owed = selected ? owedOf(selected) : 0;
   // one active loan per member: someone who still owes gets no new loan
@@ -48,7 +52,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     if (pend && !warned.current) { warned.current = true; setErr(str('loanPending', lang)); ctx.speakT(strT('loanPending')); return; }
     ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close');
   };
-  const reset = () => { warned.current = false; setWho(null); setAmount(null); setPurpose(''); setMonths(null); setRate(null); setHeardText(''); setFix(false); setErr(''); setPend(null); setPick([]); };
+  const reset = () => { setVoteEnabled(false); setTally({ support: '', oppose: '', abstain: '' }); warned.current = false; setWho(null); setAmount(null); setPurpose(''); setMonths(null); setRate(null); setHeardText(''); setFix(false); setErr(''); setPend(null); setPick([]); };
   // "tarvati", "vaddu" or "kaadu" while a request is open drops it and asks who is next
   const dropsRequest = (a: string) => hasCmd(a, 'next') || hasCmd(a, 'refuse') || hasCmd(a, 'no') || hasCmd(a, 'absent');
   const badLoan = () => { setErr(str('loanBad', lang)); ctx.speakT({ te: str('loanBad', 'te'), hi: str('loanBad', 'hi'), en: str('loanBad', 'en') }); };
@@ -62,7 +66,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     return true;
   };
   const choose = (id: string) => {
-    setWho(id); setClose([]); setPend(null);
+    ctx.stopMic(); setWho(id); setClose([]); setPend(null); setVoteEnabled(false); setTally({ support: '', oppose: '', abstain: '' });
     if (amount != null && months == null && canGiveLoan(ctx.members[id])) ctx.speakT(say.askMonths());
   };
 
@@ -97,6 +101,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       if (r.amount && r.amount > 0) { setAmount(r.amount); setPurpose(r.purpose); setMonths(r.months && r.months >= 1 ? r.months : null); }
       const hit = present.find((m) => m.name === r.name);
       if (hit) {
+        if (hit.id !== who) { setVoteEnabled(false); setTally({ support: '', oppose: '', abstain: '' }); }
         setWho(hit.id); setClose([]);
         if ((r.amount || amount != null) && !(r.amount ? r.months : months) && canGiveLoan(ctx.members[hit.id])) ctx.speakT(say.askMonths());
         return;
@@ -133,15 +138,17 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     const terms = pend?.decision === decision ? pend.terms : currentTerms();
     return textFor(decision, terms);
   };
-  const currentTerms = (): LoanTerms => ({ member: who ?? '', amount: amount ?? 0, months: months ?? 0, rate: rate ?? group.rate, purpose, meetingId: meeting!.id, head: ctx.log.at(-1)?.hash ?? null });
+  const currentTerms = (): LoanTerms => ({ member: who ?? '', amount: amount ?? 0, months: months ?? 0, rate: rate ?? group.rate, purpose, meetingId: meeting!.id, head: ctx.log.at(-1)?.hash ?? null, ...(vote ? { vote } : {}) });
   const textFor = (decision: string, terms: LoanTerms) => {
     const name = group.members.find((m) => m.id === terms.member)?.name ?? '';
-    const f = (l: Lang) => str('loanConfirm', l, { name, amt: inr(terms.amount), months: terms.months, rate: fmtPct(terms.rate), purpose: terms.purpose ? purposeName(terms.purpose, l) : '—', dec: decisionName(decision, l) });
+    const f = (l: Lang) => str('loanConfirm', l, { name, amt: inr(terms.amount), months: terms.months, rate: fmtPct(terms.rate), purpose: terms.purpose ? purposeName(terms.purpose, l) : '—', dec: decisionName(decision, l) }) + (terms.vote ? ' ' + str('loanVoteReadback', l, { ...terms.vote }) : ' ' + str('loanVoteNone', l));
     return { te: f('te'), hi: f('hi'), en: f('en') };
   };
   // read member, amount, months and decision back; nothing is saved until the secretary confirms
   const ask = (decision: string, mode: 'voice' | 'keypad', alts: string[], text: string) => {
-    if (busy || !who || blocked) return;
+    if (busy || !who || blocked || pick.length) return;
+    if (voteEnabled && !vote) { setErr(str('loanVoteInvalid', lang)); ctx.speakT(strT('loanVoteInvalid')); return; }
+    if (decision === 'given' && vote && !voteAllowsLoan(vote)) { setErr(str('loanVoteNoMajority', lang)); ctx.speakT(strT('loanVoteNoMajority')); return; }
     if (decision === 'given' && !meeting!.turns[who]) { setErr(str('loanPaymentFirst', lang)); ctx.speakT(strT('loanPaymentFirst')); return; }
     if (!loanOk(amount ?? 0, months ?? 0)) { badLoan(); return; }
     if (decision === 'given' && !canGiveLoan(ctx.members[who!])) { setErr(blockText()[lang]); ctx.speakT(blockText()); return; }
@@ -150,13 +157,13 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     ctx.speakT(textFor(decision, terms));
   };
   const commit = async () => {
-    if (!pend || busy) return;
+    if (!pend || busy || pick.length || (voteEnabled && !vote)) return;
     if (blocked || !sameLoanTerms(pend.terms, currentTerms())) { setPend(null); setErr(str('loanReviewAgain', lang)); ctx.speakT(strT('loanReviewAgain')); return; }
     if (!saveOnce.take()) return;
     const terms = pend.terms;
     setBusy(true);
     try {
-      await ctx.append({ meetingId: terms.meetingId, type: 'loan', member: terms.member, values: { amount: terms.amount, purpose: terms.purpose, months: terms.months, decision: pend.decision, instalment: instalmentFor(terms.amount, terms.months), rate: terms.rate },
+      await ctx.append({ meetingId: terms.meetingId, type: 'loan', member: terms.member, values: { amount: terms.amount, purpose: terms.purpose, months: terms.months, decision: pend.decision, instalment: instalmentFor(terms.amount, terms.months), rate: terms.rate, ...(terms.vote ? { vote: terms.vote } : {}) },
         alternatives: pend.alts, chosenText: pend.text, mode: pend.mode, corrects: null }, undefined, terms.head);
       reset();
       buzz();
@@ -214,12 +221,20 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
             <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
           </div>
         )}
+        {stage === 'decide' && <section className="card loan-vote">
+          <label><input type="checkbox" checked={voteEnabled} disabled={busy} onChange={e => { ctx.stopAuto(true); ctx.stopMic(); setVoteEnabled(e.target.checked); setTally({ support: '', oppose: '', abstain: '' }); setPend(null); }} /> {str('loanVoteRecord', lang)}</label>
+          <p className="muted">{str('loanVoteHint', lang, { n: present.length })}</p>
+          {voteEnabled && <>
+            <div className="grid2">{(['support', 'oppose', 'abstain'] as const).map(key => <label key={key}>{str(key === 'support' ? 'loanVoteSupport' : key === 'oppose' ? 'loanVoteOppose' : 'loanVoteAbstain', lang)}<input className="field" inputMode="numeric" maxLength={6} value={tally[key]} disabled={busy} onChange={e => { ctx.stopMic(); setPend(null); setTally(t => ({ ...t, [key]: e.target.value })); }} /></label>)}</div>
+            <p role="status" className={vote && voteAllowsLoan(vote) ? 'note' : 'note warn'}>{str(!vote ? 'loanVoteInvalid' : voteAllowsLoan(vote) ? 'loanVoteMajority' : 'loanVoteNoMajority', lang)}</p>
+          </>}
+        </section>}
         {pend && <div className="readback" role="status">🔊 {confirmText(pend.decision)[lang]}</div>}
         {pend?.decision === 'given' && selected && (() => { const l = loanLeftGive(selected, pend.terms.amount, pend.terms.months);
           return <div className="loanleft" role="status">📈 {str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
         {stage === 'decide' && (
           <div className="row decide">
-            <button className={'yes' + (pend?.decision === 'given' ? ' on' : '')} disabled={busy} onClick={() => ask('given', 'keypad', [], '')}>✓ {t('given', lang)}</button>
+            <button className={'yes' + (pend?.decision === 'given' ? ' on' : '')} disabled={busy || !!(voteEnabled && (!vote || !voteAllowsLoan(vote)))} onClick={() => ask('given', 'keypad', [], '')}>✓ {t('given', lang)}</button>
             <button className={'secondary' + (pend?.decision === 'next_month' ? ' on' : '')} disabled={busy} onClick={() => ask('next_month', 'keypad', [], '')}>📅 {t('nextMonth', lang)}</button>
             <button className={'no' + (pend?.decision === 'refused' ? ' on' : '')} disabled={busy} onClick={() => ask('refused', 'keypad', [], '')}>✕ {t('refuse', lang)}</button>
           </div>

@@ -15,3 +15,8 @@ export function checkFinancialEvents(group: Group, log: readonly Entry[]): { ok:
 export type Reconciliation = { status: 'not_counted' } | { status: 'matched' | 'difference'; actual: number; difference: number; note: string };
 export function makeReconciliation(expected: number, amountText: string, direction: 'deposit' | 'withdraw', reason?: string): Reconciliation | null;
 export function validReconciliation(value: unknown, expected: number): value is Reconciliation;
+
+export interface LoanVote { rule: 'majority_present'; present: number; support: number; oppose: number; abstain: number }
+export function makeLoanVote(present: number, support: number, oppose: number, abstain: number): LoanVote | null;
+export function validLoanVote(vote: unknown): vote is LoanVote;
+export function voteAllowsLoan(vote: unknown): boolean;
