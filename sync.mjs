@@ -28,7 +28,7 @@ function readBody(req, limit) {
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > limit) { fail(new HttpError(413, 'too large')); req.destroy(); return; }
+      if (size > limit) { parts.length = 0; fail(new HttpError(413, 'too large')); return; }
       parts.push(c);
     });
     req.on('end', () => done(Buffer.concat(parts)));
@@ -84,6 +84,7 @@ export function makeSync(opts = {}) {
   const hits = new Map();
   const locks = new Map();
   let groups = null;
+  let groupInit = null;
 
   const limited = (ip) => {
     const t = now();
@@ -95,12 +96,17 @@ export function makeSync(opts = {}) {
 
   const file = (id) => join(dir, id + '.json');
   const load = async (id) => {
-    try { return JSON.parse(await readFile(file(id), 'utf8')); } catch { return null; }
+    try { return JSON.parse(await readFile(file(id), 'utf8')); }
+    catch (e) {
+      // Never treat a corrupt or unreadable financial record as an empty group.
+      if (e.code === 'ENOENT') return null;
+      throw e;
+    }
   };
   const save = async (id, rec) => {
-    await mkdir(dir, { recursive: true });
+    await mkdir(dir, { recursive: true, mode: 0o700 });
     const tmp = file(id) + '.' + process.pid + '.tmp';
-    await writeFile(tmp, JSON.stringify(rec));
+    await writeFile(tmp, JSON.stringify(rec), { mode: 0o600 });
     await rename(tmp, file(id));
   };
   // one write at a time per group, so two devices pushing together cannot both pass the prefix check
@@ -138,10 +144,18 @@ export function makeSync(opts = {}) {
     return locked(id, async () => {
       const rec = await load(id);
       if (!rec) {
-        groups ??= new Set((await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.json')));
+        // Share one initialization across concurrent first-time groups. Reserve
+        // the slot synchronously before any await; release it if persistence fails.
+        if (!groups) {
+          groupInit ??= readdir(dir).catch((e) => { if (e.code === 'ENOENT') return []; throw e; })
+            .then((files) => new Set(files.filter((f) => f.endsWith('.json'))))
+            .catch((e) => { groupInit = null; throw e; });
+          groups = await groupInit;
+        }
         if (groups.size >= maxGroups) throw new HttpError(507, 'server full');
         groups.add(id + '.json');
-        await save(id, { tokenHash: sha(body.token), backup, updated: new Date(now()).toISOString() });
+        try { await save(id, { tokenHash: sha(body.token), backup, updated: new Date(now()).toISOString() }); }
+        catch (e) { groups.delete(id + '.json'); throw e; }
         return { count: backup.log.length, head: headOf(backup.log) };
       }
       if (!tokenOk(rec, body.token)) throw new HttpError(403, 'wrong token');

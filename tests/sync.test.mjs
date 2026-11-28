@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeSync, verifyBackup } from '../sync.mjs';
@@ -84,6 +84,31 @@ describe('sync server', () => {
     expect(r.status).toBe(413);
     expect((await get('../etc', TOKEN)).status).toBe(404);
     expect((await put('short', { token: TOKEN, backup: { group, log: [] } })).status).toBe(404);
+  });
+
+  it('fails closed on an unreadable record instead of overwriting it', async () => {
+    const file = join(dir, 'corrupted.json');
+    writeFileSync(file, '{invalid json');
+    expect((await get('corrupted', TOKEN)).status).toBe(500);
+    expect((await put('corrupted', { token: TOKEN, backup: { group, log: [] } })).status).toBe(500);
+    expect(readFileSync(file, 'utf8')).toBe('{invalid json');
+  });
+
+  it('enforces the group limit under concurrent first writes', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'sync-cap-'));
+    const sync = makeSync({ dir: folder, maxGroups: 1 });
+    const s = createServer((req, res) => sync(req, res, new URL(req.url, 'http://x').pathname));
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    try {
+      const u = `http://127.0.0.1:${s.address().port}/api/sync/`;
+      const codes = await Promise.all(['newgroup01', 'newgroup02', 'newgroup03'].map(async (id) =>
+        (await fetch(u + id, { method: 'PUT', body: JSON.stringify({ token: TOKEN, backup: { group, log: [] } }) })).status
+      ));
+      expect(codes.sort((a, b) => a - b)).toEqual([200, 507, 507]);
+    } finally {
+      await new Promise((r) => s.close(r));
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it('limits requests per minute', async () => {
