@@ -374,7 +374,10 @@ What is not built: direct bank or LokOS integration. Optional device sync is sup
 - **Financial evidence:** the Reports screen produces a printable, shareable
   summary of closed meetings with explicit denominators, cash-count coverage,
   recorded financial flows and the verified closing ledger head. It is not
-  a bank eligibility decision or proof of bank settlement.
+  a bank eligibility decision or proof of bank settlement. An optional settlement
+  preview allocates independently checked distributable cash by recorded savings,
+  only for closed books with no outstanding member loans. It does not pay anyone
+  or modify the ledger.
 - **Money rules** (`src/ledger.ts`): monthly interest = loan still owed x
   monthly rate (1 percent in the sample group), rounded to the nearest rupee.
   A new loan's monthly instalment = amount / months, rounded to Rs 10, and never

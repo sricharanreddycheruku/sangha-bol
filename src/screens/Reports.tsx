@@ -13,6 +13,7 @@ import { rt } from '../reports/strings';
 import '../reports/reports.css';
 import TrialCard from '../reports/TrialCard';
 import EvidenceReport from '../reports/EvidenceReport';
+import SettlementPreview from '../reports/SettlementPreview';
 
 const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिंदी'], ['en', 'English']];
 
@@ -133,6 +134,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
 
       <h2>{rt('evidenceTitle', lang)}</h2>
       <EvidenceReport ctx={ctx} checked={chainOk} onPrint={setPrintEvidence} />
+      <SettlementPreview key={log.at(-1)?.hash ?? 'empty'} ctx={ctx} meetings={meetings} checked={chainOk} onPrint={setPrintEvidence} />
       {printEvidence && <div ref={printRef} className="evidence-print rp-print"><div className="rp-text">{printEvidence}</div></div>}
 
       <h2>📒 {rt('loanBook', lang)}</h2>

@@ -36,3 +36,8 @@
 .evidence-head { overflow-wrap: anywhere; }
 .evidence-print { display: none; }
 @media print { .rp.printing-evidence .minutes-print { display: none !important; } .rp.printing-evidence .evidence-print { display: block !important; } }
+
+.settlement { margin-top: 14px; }
+.settlement summary { font-weight: 700; cursor: pointer; padding: 8px 0; }
+.settlement label { display: block; margin: 12px 0; }
+.settlement .mtable tfoot { font-weight: 700; }
