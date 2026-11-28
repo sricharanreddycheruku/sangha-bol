@@ -47,6 +47,28 @@ function canonical(v) {
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => typeof v === 'string';
+const money = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+// Match the browser restore validator: a valid hash alone does not make money data valid.
+function goodGroup(g) {
+  if (!isObj(g) || !str(g.name) || !['te', 'hi', 'en'].includes(g.lang) || !money(g.savingsAmount) || !money(g.rate) || !money(g.absenceFine) || !Array.isArray(g.members)) return false;
+  const ids = new Set();
+  return g.members.every((m) => {
+    if (!isObj(m) || !str(m.id) || !str(m.name) || !str(m.code) || ids.has(m.id)) return false;
+    ids.add(m.id);
+    return money(m.openingSavings) && money(m.openingLoan) && money(m.instalment);
+  });
+}
+
+function goodValues(e, members) {
+  if (e.member !== null && !members.has(e.member)) return false;
+  const v = e.values;
+  if (e.type === 'turn') return ['savings', 'principal', 'interest', 'fine'].every((k) => money(v[k])) && (v.applied === undefined || money(v.applied));
+  if (e.type === 'loan') return money(v.amount) && v.amount > 0 && money(v.months) && v.months >= 1 && (v.rate === undefined || (money(v.rate) && v.rate < 1));
+  if (e.type === 'attendance') return ['present', 'absent', 'unmarked'].includes(v.status);
+  if (e.type === 'start') return str(v.date);
+  return true;
+}
 
 function goodEntry(e, i) {
   return isObj(e) && e.seq === i && str(e.id) && str(e.meetingId) && str(e.time) && TYPES.includes(e.type)
@@ -56,8 +78,9 @@ function goodEntry(e, i) {
 
 /** True when the backup has the app's shape, its chain holds, and every meeting start matches the group setup. */
 export function verifyBackup(b) {
-  if (!isObj(b) || !isObj(b.group) || !Array.isArray(b.group.members) || !Array.isArray(b.log)) return false;
-  if (!b.log.every(goodEntry)) return false;
+  if (!isObj(b) || !goodGroup(b.group) || !Array.isArray(b.log)) return false;
+  const members = new Set(b.group.members.map((m) => m.id));
+  if (!b.log.every((e, i) => goodEntry(e, i) && goodValues(e, members))) return false;
   let prev = GENESIS;
   const ids = new Set();
   for (const e of b.log) {
@@ -141,7 +164,9 @@ export function makeSync(opts = {}) {
     let body;
     try { body = JSON.parse((await readBody(req, maxBytes)).toString('utf8')); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, 'bad json'); }
     if (!isObj(body) || !str(body.token) || !TOKEN.test(body.token)) throw new HttpError(400, 'bad token');
-    if (!verifyBackup(body.backup)) throw new HttpError(422, 'books do not verify');
+    let valid = false;
+    try { valid = verifyBackup(body.backup); } catch { /* malformed/deeply nested input is not a valid backup */ }
+    if (!valid) throw new HttpError(422, 'books do not verify');
     const backup = { group: body.backup.group, log: body.backup.log };
     return locked(id, async () => {
       const rec = await load(id);

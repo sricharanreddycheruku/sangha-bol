@@ -87,6 +87,18 @@ describe('sync server', () => {
     expect((await put('group0004', { token: TOKEN, backup: { group, log } })).status).toBe(422);
   });
 
+  it('rejects invalid group data and invalid money even when the ledger is correctly sealed', async () => {
+    const log = await books(1);
+    expect(verifyBackup({ group: { ...group, savingsAmount: -100 }, log: [] })).toBe(false);
+    expect(verifyBackup({ group: { ...group, members: [group.members[0], group.members[0]] }, log: [] })).toBe(false);
+    const body = { id: 'bad', meetingId: 'm', time: 't', type: 'turn', member: 'a', values: { savings: -50, principal: 0, interest: 0, fine: 0 }, alternatives: [], chosenText: '', mode: 'voice', corrects: null };
+    const invalid = [...log, await seal(log, body)];
+    expect(verifyBackup({ group, log: invalid })).toBe(false);
+    expect((await put('groupbad1', { token: TOKEN, backup: { group, log: invalid } })).status).toBe(422);
+    const missing = [...log, await seal(log, { ...body, member: 'unknown', values: { ...body.values, savings: 50 } })];
+    expect(verifyBackup({ group, log: missing })).toBe(false);
+  });
+
   it('refuses a body over the size limit and a bad group id', async () => {
     const r = await put('group0003', { token: TOKEN, backup: { group, log: [], pad: 'x'.repeat(70 * 1024) } });
     expect(r.status).toBe(413);
