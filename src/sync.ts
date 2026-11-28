@@ -95,8 +95,10 @@ const errorStatus = (r: Response): SyncStatus => r.status === 403 ? 'wrongCode' 
 /** Turns sync on for this phone's books. Resolves false when the server could not take them. */
 export async function enableSync(): Promise<SyncCfg | null> {
   issue = 'fail';
-  const d = await loadAll();
+  let d: SyncSnapshot;
+  try { d = await loadSyncSnapshot(); } catch (e) { issue = e instanceof StorageFullError ? 'storage' : 'saveFailed'; return null; }
   if (!d.group) return null;
+  if (d.sync) return d.sync as SyncCfg;
   const c = { groupId: randomId(9), token: randomId(16), code: String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0') };
   try {
     if (!(await hasServer())) return null;
@@ -104,7 +106,9 @@ export async function enableSync(): Promise<SyncCfg | null> {
     if (!r.ok) { issue = responseIssue(r); return null; }
     if (!(await confirms(r, { group: d.group, log: d.log }))) { issue = 'needsServer'; return null; }
   } catch { return null; }
-  try { await saveSyncConfig(c); } catch (e) { issue = e instanceof StorageFullError ? 'storage' : 'saveFailed'; return null; }
+  try {
+    if (!(await saveSyncConfig(c, d))) { issue = 'localChanged'; return null; }
+  } catch (e) { issue = e instanceof StorageFullError ? 'storage' : 'saveFailed'; return null; }
   setStatus('synced', false);
   return c;
 }

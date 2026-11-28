@@ -41,11 +41,18 @@ export function onOtherTab(cb: () => void): () => void {
 }
 
 /** Sync settings are shared by tabs on one device, so switching them also notifies those tabs. */
-export async function saveSyncConfig(value: unknown | null) {
-  const d = await db();
-  if (value === null) await guard(d.delete('kv', 'sync'));
-  else await guard(d.put('kv', value, 'sync'));
-  tell();
+export async function saveSyncConfig(value: unknown | null, expected?: SyncSnapshot): Promise<boolean> {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite'), kv = tx.objectStore('kv');
+  if (expected) {
+    const current = await Promise.all([
+      kv.get('group'), tx.objectStore('log').getAll(), kv.get('sync'), kv.get('session'), kv.get(DEMO_BACKUP),
+    ]);
+    if (JSON.stringify(current) !== JSON.stringify([expected.group, expected.log, expected.sync, expected.session, expected.demo])) {
+      await tx.done; return false;
+    }
+  }
+  await guard(Promise.all([value === null ? kv.delete('sync') : kv.put(value, 'sync'), tx.done]));
+  tell(); return true;
 }
 
 /**

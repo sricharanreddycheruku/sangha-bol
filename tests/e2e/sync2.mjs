@@ -78,6 +78,30 @@ const shot = async (page, name) => { await page.screenshot({ path: join(out, nam
 try {
   await start();
   browser = await chromium.launch({ executablePath: chrome, headless: true, args: ['--mute-audio'] });
+  const enabling = await device();
+  await enabling.goto(base + '?sim&lang=en'); await enabling.locator('[data-start]').waitFor();
+  const saving = await enabling.context().newPage(); pages.push(saving); saving.errs = [];
+  saving.on('pageerror', (e) => saving.errs.push(e.message));
+  await saving.goto(base + '?sim&lang=en'); await saving.locator('[data-start]').waitFor();
+  let releaseUpload, uploadEntered;
+  const uploadHeld = new Promise((r) => { uploadEntered = r; });
+  const uploadRelease = new Promise((r) => { releaseUpload = r; });
+  await enabling.route('**/api/sync/*', async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    const response = await route.fetch(); uploadEntered(); await uploadRelease; await route.fulfill({ response });
+  });
+  await enabling.getByRole('button', { name: /Settings/ }).first().click();
+  await enabling.locator('.card.sync button', { hasText: 'Turn on' }).click(); await uploadHeld;
+  await type(saving, 'start meeting');
+  check(await waitFor(async () => (await books(saving)).log.length > 0), 'another tab saves a meeting while the initial upload is held');
+  const savedDuringEnable = await books(saving); releaseUpload();
+  await enabling.getByText('The local books or sync settings changed.', { exact: false }).waitFor();
+  check(await enabling.locator('input.synclink').count() === 0 && JSON.stringify((await books(enabling)).log) === JSON.stringify(savedDuringEnable.log), 'a stale initial upload cannot enable sync or replace newer local books');
+  await shot(enabling, 'sync-enable-race-360');
+  await enabling.unroute('**/api/sync/*');
+  await enabling.locator('.card.sync button', { hasText: 'Turn on' }).click(); await enabling.locator('input.synclink').waitFor();
+  check(await waitFor(async () => enabling.locator('.syncchip.synced').isVisible()), 'retrying enables sync with the newly saved meeting');
+  await enabling.context().close();
   const phone = await device();
   let syncRequests = 0; phone.on('request', (r) => { if (r.url().includes('/api/sync/')) syncRequests++; });
   await phone.goto(base + '?sim&lang=en');
@@ -215,7 +239,7 @@ try {
   await joining.goto(link + '&sim&lang=en'); await entered;
   await save(localPage, 'savings 100', 1); const savedWhileJoining = await books(localPage);
   releaseJoin();
-  check(await waitFor(async () => joining.alerts.some((message) => message.includes('local books changed'))), 'slow join clearly refuses to replace books changed in another tab');
+  check(await waitFor(async () => joining.alerts.some((message) => message.includes('local books or sync settings changed'))), 'slow join clearly refuses to replace books changed in another tab');
   check(JSON.stringify((await books(joining)).log) === JSON.stringify(savedWhileJoining.log), 'payment saved during the join remains intact in both tabs');
   await shot(joining, 'sync-join-race-360');
 

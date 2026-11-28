@@ -12,7 +12,7 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   wrongCode: { te: 'గ్రూపు కోడ్ సరిపోలలేదు. కోడ్ అడిగి మళ్ళీ ప్రయత్నించండి.', hi: 'समूह का कोड सही नहीं है। कोड पूछकर फिर कोशिश करें।', en: 'Wrong group code. Ask for the code and try again.' },
   codeLimit: { te: 'చాలాసార్లు తప్పు కోడ్ ఇచ్చారు. ఒక నిమిషం ఆగి మళ్ళీ ప్రయత్నించండి.', hi: 'कई बार गलत कोड दिया गया। एक मिनट बाद फिर कोशिश करें।', en: 'Too many attempts. Wait one minute and try again.' },
   needsServer: { te: 'సింక్‌కు యాప్ సర్వర్ కావాలి. ఈ లింక్‌లో సింక్ లేదు. మీ పుస్తకం ఈ ఫోన్‌లోనే ఉంటుంది.', hi: 'सिंक के लिए ऐप का सर्वर चाहिए। इस लिंक पर सिंक नहीं है। आपका खाता इस फ़ोन पर सुरक्षित है।', en: 'Sync needs the app server. This host does not support sync. Your books stay on this device.' },
-  localChanged: { te: 'లింక్ తెరుచుకునేలోపు ఈ ఫోన్‌లో లెక్కలు మారాయి. వాటిని మార్చలేదు. లెక్కలు చూసి లింక్ మళ్ళీ తెరవండి.', hi: 'लिंक खुलने के दौरान इस फ़ोन पर खाते में बदलाव हुआ। उसे बदला नहीं गया। खाता देखकर लिंक फिर खोलें।', en: 'The local books changed while joining. They were kept. Review them and open the link again.' },
+  localChanged: { te: 'ఈలోపు ఈ ఫోన్‌లో లెక్కలు లేదా సింక్ వివరాలు మారాయి. పుస్తకాన్ని మార్చలేదు. లెక్కలు చూసి మళ్ళీ ప్రయత్నించండి.', hi: 'इस दौरान इस फ़ोन पर खाता या सिंक की जानकारी बदल गई। खाता नहीं बदला गया। उसे देखकर फिर कोशिश करें।', en: 'The local books or sync settings changed. Your books were kept. Review them and try again.' },
   storage: { te: 'ఫోన్‌లో చోటు లేదు. సింక్ వివరాలు సేవ్ కాలేదు. పుస్తకం బ్యాకప్ తీసుకుని, చోటు ఖాళీ చేసి మళ్ళీ ప్రయత్నించండి.', hi: 'फ़ोन में जगह नहीं है। सिंक की जानकारी सेव नहीं हुई। खाते का बैकअप लें, जगह खाली करके फिर कोशिश करें।', en: 'Device storage is full. Sync was not saved. Back up your books, free some space and try again.' },
   saveFailed: { te: 'ఈ ఫోన్‌లో సింక్ వివరాలు సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి.', hi: 'इस फ़ोन पर सिंक की जानकारी सेव नहीं हुई। फिर कोशिश करें।', en: 'Sync settings could not be saved on this device. Please try again.' },
   rejected: { te: 'సర్వర్ ఈ పుస్తకాన్ని సేవ్ చేయలేకపోయింది. ఈ ఫోన్‌లో లెక్కలు ఉన్నాయి. బ్యాకప్ తీసుకుని రికార్డులు సరిచూడండి.', hi: 'सर्वर यह खाता सेव नहीं कर सका। खाता इस फ़ोन पर है। बैकअप लेकर रिकॉर्ड जाँचें।', en: 'The server could not save these books. They remain on this device. Back up and check the records.' },
@@ -48,9 +48,11 @@ export function SyncPanel({ lang }: { lang: Lang }) {
   const s = (k: string) => SYNC_TEXT[k][lang];
   const turnOn = async () => {
     setBusy(true); setMsg('');
-    const c = await enableSync();
-    setBusy(false);
-    if (c) setCfg(c); else setMsg(s(syncIssue()));
+    try {
+      const c = await enableSync();
+      if (c) setCfg(c); else setMsg(s(syncIssue()));
+    } catch { setMsg(s('saveFailed')); }
+    finally { setBusy(false); }
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(joinLink(cfg!)); setMsg(s('copied')); } catch { setMsg(''); }
