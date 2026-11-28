@@ -6,8 +6,8 @@ const port = 18931;
 let child;
 
 // raw request, so the bad path reaches the server unchanged
-const raw = (path) => new Promise((resolve, reject) => {
-  const s = connect(port, '127.0.0.1', () => s.write(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
+const raw = (path, method = 'GET') => new Promise((resolve, reject) => {
+  const s = connect(port, '127.0.0.1', () => s.write(`${method} ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
   let out = '';
   s.on('data', (d) => (out += d));
   s.on('end', () => resolve(out));
@@ -40,3 +40,8 @@ describe('static server', () => {
     expect(head).toContain("object-src 'none'");
   });
 });
+
+  it('does not serve static assets for write methods', async () => {
+    expect(await raw('/', 'POST')).toMatch(/^HTTP\\/1\\.1 405/);
+    expect(await raw('/healthz', 'PUT')).toMatch(/^HTTP\\/1\\.1 405/);
+  });

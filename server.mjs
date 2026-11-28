@@ -1,7 +1,8 @@
 // Small static file server for the built app. Listens on $PORT (default 8080).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
+import { staticPath } from './static-path.mjs';
 import { fileURLToPath } from 'node:url';
 import { makeApi } from './api.mjs';
 import { makeSync } from './sync.mjs';
@@ -32,11 +33,10 @@ const types = {
 };
 
 async function load(urlPath) {
-  let decoded;
-  try { decoded = decodeURIComponent(urlPath); } catch { return 'bad'; }
-  const rel = normalize(decoded).replace(/^([/\\]|\.\.[/\\])+/, '');
-  const file = join(root, rel || 'index.html');
-  if (!file.startsWith(root)) return null;
+  const resolved = staticPath(root, urlPath);
+  if (resolved === 'bad') return 'bad';
+  if (!resolved) return null;
+  const file = resolved.file;
   try {
     return { file, body: await readFile(file) };
   } catch {
@@ -52,12 +52,14 @@ createServer(async (req, res) => {
     return;
   }
   if (path === '/healthz') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { 'Content-Type': 'text/plain', Allow: 'GET, HEAD' }); res.end('Method not allowed'); return; }
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
     res.end(req.method === 'HEAD' ? undefined : 'ok');
     return;
   }
   if (await sync(req, res, path)) return;
   if (await api(req, res, path)) return;
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { 'Content-Type': 'text/plain', Allow: 'GET, HEAD' }); res.end('Method not allowed'); return; }
   let hit = await load(path);
   if (hit === 'bad') {
     res.writeHead(400, { 'Content-Type': 'text/plain' });
