@@ -45,8 +45,8 @@ try {
     const date = `${2015 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}-01`, id = 'meeting-' + i;
     add(id, date, 'start', null, { date, groupHash: digest });
     for (const m of group.members) add(id, date, 'attendance', m.id, { status: 'present' });
-    for (const m of group.members) add(id, date, 'turn', m.id, { savings: 100, principal: 0, interest: 0, fine: 0, applied: 0 });
-    add(id, date, 'close', null, { totals: { present: 12, savings: 1200, principal: 0, interest: 0, fines: 0, loansGiven: 0, cash: 1200 } });
+    for (const m of group.members) add(id, date, 'turn', m.id, { savings: 100 + i, principal: 0, interest: 0, fine: 0, applied: 0 });
+    add(id, date, 'close', null, { totals: { present: 12, savings: (100 + i) * 12, principal: 0, interest: 0, fines: 0, loansGiven: 0, cash: (100 + i) * 12 } });
   }
   check(log.length === 3120 && verifyBackup({ group, log }), 'large fixture has 3,120 valid entries across 120 synthetic meetings');
   await owner.evaluate(({ group, log }) => new Promise((done, fail) => {
@@ -65,8 +65,14 @@ try {
   check(received.log.length === 3120 && verifyBackup(received) && JSON.stringify(received.log) === JSON.stringify(log), 'peer received the complete large log with the same verified hash chain');
   for (const [label, page] of [['owner', owner], ['peer', peer]]) {
     await page.getByRole('button', { name: /Records/ }).first().click(); await page.locator('.cashbox').waitFor();
-    check((await page.locator('.cashbox .num').innerText()).includes('1,200'), `${label}: Records renders the last synthetic meeting cash correctly`);
+    check((await page.locator('.cashbox .num').innerText()).includes('2,628'), `${label}: Records renders the last synthetic meeting cash correctly`);
+    const cash = await page.locator('.cashbox').boundingBox(), dock = await page.locator('.dock').boundingBox(), selected = await page.locator('.pane > h1 + .row.wrap > .pill.on').boundingBox();
+    check(cash && dock && cash.y >= 0 && cash.y + cash.height <= dock.y && selected && selected.x >= 0 && selected.x + selected.width <= 360, `${label}: selected date and cash stay visible at 360 px with 120 meetings`);
     await page.screenshot({ path: join(out, `large-${label}-records-360.png`) });
+    await page.getByRole('button', { name: /2020-01-01/ }).click();
+    const olderVisible = await page.waitForFunction(() => { const box = document.querySelector('.pane > h1 + .row.wrap > .pill.on')?.getBoundingClientRect(); return box && box.left >= 0 && box.right <= innerWidth; }, null, { timeout: 3000 }).then(() => true, () => false);
+    check(olderVisible && (await page.locator('.cashbox .num').innerText()).includes('1,920'), `${label}: choosing an older meeting keeps its date visible and shows its own cash`);
+    await page.screenshot({ path: join(out, `large-${label}-older-360.png`) });
   }
   await stop(); await start(); await owner.reload(); await peer.reload();
   await owner.locator('.syncchip.synced').waitFor({ timeout: 60000 }); await peer.locator('.syncchip.synced').waitFor({ timeout: 60000 });

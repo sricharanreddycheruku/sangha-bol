@@ -32,6 +32,7 @@ export function Shell(p: {
   // the no-voice note can be closed for this visit
   const [hideVoice, setHideVoice] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
+  useEffect(() => { window.scrollTo(0, 0); }, [p.screen]);
   const dev = useDev();
   const sim = !p.bare && (dev || typeOpen);
   const step = STEPS.findIndex((x) => x[0] === p.screen);
@@ -93,7 +94,10 @@ export function Shell(p: {
           {b === 'novoice' && <button className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setHideVoice(true)}>✕</button>}
         </div>
       ))}
-      <main>{p.children}</main>
+      <main onClickCapture={(e) => {
+        const date = e.target instanceof Element ? e.target.closest('.pane > h1 + .row.wrap > .pill') : null;
+        if (date) requestAnimationFrame(() => date.parentElement?.scrollTo({ left: 0 }));
+      }}>{p.children}</main>
       {sim && <form className="sim" onSubmit={(e) => { e.preventDefault(); p.runSim(p.simText); p.setSimText(''); }}>
         {!dev && <div className="simhint">{str('typeHint', p.lang)}<button type="button" className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setTypeOpen(false)}>✕</button></div>}
         <input aria-label="simulate speech" placeholder={'⌨ ' + t('typeBox', p.lang)} value={p.simText} onChange={(e) => p.setSimText(e.target.value)} autoFocus={!dev} />
