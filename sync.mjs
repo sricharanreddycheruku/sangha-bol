@@ -220,10 +220,12 @@ export function makeSync(opts = {}) {
     try { body = JSON.parse((await readBody(req, maxBytes, bodyTimeoutMs)).toString('utf8')); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, 'bad json'); }
     if (!isObj(body) || !str(body.token) || !TOKEN.test(body.token)) throw new HttpError(400, 'bad token');
     if (body.review !== undefined && typeof body.review !== 'boolean') throw new HttpError(400, 'bad review flag');
-    if (!verifyBackup(body.backup)) throw new HttpError(422, 'books do not verify');
-    const backup = { group: body.backup.group, log: body.backup.log };
     return locked(id, async () => {
       const rec = await load(id);
+      // Check existing credentials before spending time validating an uploaded ledger.
+      if (rec) await authorize(id, rec, body.token, body.code);
+      if (!verifyBackup(body.backup)) throw new HttpError(422, 'books do not verify');
+      const backup = { group: body.backup.group, log: body.backup.log };
       if (!rec) {
         groupList ??= readdir(dir).catch((e) => { if (e.code === 'ENOENT') return []; throw e; });
         const files = await groupList;
@@ -237,7 +239,6 @@ export function makeSync(opts = {}) {
         catch (e) { groups.delete(id + '.json'); throw e; }
         return { count: backup.log.length, head: headOf(backup.log), review: null };
       }
-      await authorize(id, rec, body.token, body.code);
       const { lang: _a, ...oldGroup } = rec.backup.group;
       const { lang: _b, ...newGroup } = backup.group;
       if (canonical(oldGroup) !== canonical(newGroup)) throw new HttpError(422, 'group setup changed');

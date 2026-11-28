@@ -122,6 +122,26 @@ describe('sync server', () => {
     expect((await get('private04', TOKEN, '', '999999')).status).toBe(429);
   });
 
+  it('checks existing credentials before validating malformed uploads and counts their code guesses', async () => {
+    expect((await put('authfirst', { token: TOKEN, backup: { group, log: [] } })).status).toBe(200);
+    for (let i = 0; i < 5; i++) {
+      const r = await put('authfirst', { token: TOKEN, code: '999999', backup: null });
+      expect(r.status).toBe(403); expect(await r.json()).toEqual({ error: 'wrong group code' });
+    }
+    expect((await put('authfirst', { token: TOKEN, backup: null })).status).toBe(429);
+    expect(JSON.parse(readFileSync(join(dir, 'authfirst.json'), 'utf8')).backup).toEqual({ group, log: [] });
+  });
+
+  it('still validates authorized uploads and never changes stored books on rejection', async () => {
+    const backup = { group, log: await books(2) };
+    expect((await put('authvalid', { token: TOKEN, backup })).status).toBe(200);
+    const stored = readFileSync(join(dir, 'authvalid.json'), 'utf8');
+    expect((await put('authvalid', { token: TOKEN, backup: null })).status).toBe(422);
+    expect((await put('authvalid', { token: TOKEN, backup: { group, log: [] } })).status).toBe(409);
+    expect(readFileSync(join(dir, 'authvalid.json'), 'utf8')).toBe(stored);
+    expect((await put('newbad001', { token: TOKEN, backup: null })).status).toBe(422);
+  });
+
   it('rejects malformed and deeply nested JSON without breaking later requests', async () => {
     for (const body of ['{', 'null', '[]', '{"token":4}', '{"__proto__":{"admin":true}}']) {
       const r = await fetch(base + 'hostile01', { method: 'PUT', body });
