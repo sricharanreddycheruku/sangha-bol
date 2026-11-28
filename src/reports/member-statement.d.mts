@@ -13,4 +13,4 @@ export interface MemberStatement {
   rows: MemberStatementRow[]; allMeetingsClosed: boolean; closedMeetings: number;
   meetingCount: number; correctionCount: number; sourceHead: string | null; entryCount: number;
 }
-export function memberStatement(group: Group, log: Entry[], memberId: string, finalState: MemberState): MemberStatement | null;
+export function memberStatement(group: Group, log: Entry[], memberId: string, finalState: Pick<MemberState, 'savingsTotal' | 'loanOutstanding'>): MemberStatement | null;
