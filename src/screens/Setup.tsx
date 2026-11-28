@@ -98,7 +98,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
         {heard.length > 0 && <div className="heardname">"{heard.join(', ')}" <button className="pill on" onClick={() => addMembers(heard)}>✓ {heard.length > 1 ? str('addAll', lang, { n: heard.length }) : t('yes', lang)}</button></div>}
         <div className="grid2">
           <div className="card">
-            <label className="lbl" htmlFor="savnum">💰 {t('savings', lang)}</label>
+            <label className="lbl setuplbl" htmlFor="savnum"><span>💰 {t('savings', lang)}</span><b className="setupcur">₹{inr(savings)}</b></label>
             <div className="setupval">
               <span className="num">₹</span>
               <input id="savnum" type="number" min={0} step={10} inputMode="numeric" className="setupnum" aria-label={t('savings', lang)}
@@ -113,9 +113,9 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
               onClick={() => talk('savings')}>🎤 {quoted('savingsAmt', lang)}</button>
           </div>
           <div className="card">
-            <label className="lbl" htmlFor="ratenum">% {t('rate', lang)}</label>
+            <label className="lbl setuplbl" htmlFor="ratenum"><span>% {t('rate', lang)}</span><b className="setupcur">{fmtPct(rate)}%</b></label>
             <div className="setupval">
-              <input id="ratenum" type="number" min={0} max={20} step={0.5} inputMode="decimal" className="setupnum" aria-label={t('rate', lang)}
+              <input id="ratenum" type="number" min={0} max={20} step="any" inputMode="decimal" className="setupnum" aria-label={t('rate', lang)}
                 value={rateInput} onChange={(e) => {
                   const s = e.target.value;
                   setRateInput(s);

@@ -241,7 +241,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
       <h2>📝 {rt('minutes', lang)}</h2>
       {!M ? <div className="muted">{rt('noMeeting', lang)}</div> : (
         <>
-          <div className="row">{LANGS.map(([l, name]) => <button key={l} className={'pill' + (l === mlang ? ' on' : '')} aria-pressed={l === mlang} onClick={() => setMlang(l)}>{name}</button>)}</div>
+          <div className="row" role="group" aria-label={t('language', lang)}>{LANGS.map(([l, name]) => <button key={l} className={'pill' + (l === mlang ? ' on' : '')} aria-pressed={l === mlang} onClick={() => setMlang(l)}>{name}</button>)}</div>
           <div className="rp-print">
             <div className="minutes rp-text">{text}</div>
           </div>

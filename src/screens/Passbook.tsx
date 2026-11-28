@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { expectedFor, type Entry, type MeetingView, type TurnValues } from '../ledger';
 import { t, say, inr } from '../i18n';
 import type { Ctx } from '../app/ctx';
@@ -20,6 +20,7 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
   const s = members[m.id];
   const exp = expectedFor(group, s);
   const [copied, setCopied] = useState(false);
+  useEffect(() => { setCopied(false); }, [id]);
   const prevM = group.members.length > 1 ? group.members[(idx - 1 + group.members.length) % group.members.length] : null;
   const nextM = group.members.length > 1 ? group.members[(idx + 1) % group.members.length] : null;
   const read = () => ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding));
