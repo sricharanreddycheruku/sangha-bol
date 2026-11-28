@@ -2,7 +2,7 @@
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
 import { GENESIS, groupDigest, seal, verifyBooks } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
-import { loadAll, putKV, delKV, adoptBooks, loadSyncSnapshot, joinBooks, StorageFullError, type Session, type SyncSnapshot } from './store';
+import { loadAll, putKV, adoptBooks, loadSyncSnapshot, joinBooks, saveSyncConfig, StorageFullError, type Session, type SyncSnapshot } from './store';
 import { getKV } from './app/prefs';
 import { parseBackup } from './reports/restore';
 
@@ -104,12 +104,12 @@ export async function enableSync(): Promise<SyncCfg | null> {
     if (!r.ok) { issue = responseIssue(r); return null; }
     if (!(await confirms(r, { group: d.group, log: d.log }))) { issue = 'needsServer'; return null; }
   } catch { return null; }
-  try { await putKV(KEY, c); } catch (e) { issue = e instanceof StorageFullError ? 'storage' : 'saveFailed'; return null; }
+  try { await saveSyncConfig(c); } catch (e) { issue = e instanceof StorageFullError ? 'storage' : 'saveFailed'; return null; }
   setStatus('synced', false);
   return c;
 }
 
-export async function disableSync() { await delKV(KEY); setStatus('off', false); }
+export async function disableSync() { await saveSyncConfig(null); setStatus('off', false); }
 
 /**
  * What to do with the server's copy. Pure, so it is tested without a server.

@@ -86,6 +86,16 @@ try {
   await phone.getByRole('button', { name: /Settings/ }).first().click();
   await phone.locator('.card.sync button', { hasText: 'Turn on' }).click();
   const linkBox = phone.locator('input.synclink'); await linkBox.waitFor();
+  const otherTab = await phone.context().newPage(); pages.push(otherTab); otherTab.errs = [];
+  otherTab.on('pageerror', (e) => otherTab.errs.push(e.message));
+  await otherTab.goto(base + '?sim&lang=en'); await otherTab.getByRole('button', { name: /Settings/ }).first().click();
+  await otherTab.locator('.card.sync button', { hasText: 'Turn off on this device' }).click();
+  await phone.locator('.card.sync button', { hasText: 'Turn on' }).waitFor();
+  check(await phone.locator('input.synclink').count() === 0, 'turning sync off in another tab removes the stale link here');
+  await phone.locator('.card.sync button', { hasText: 'Turn on' }).click(); await linkBox.waitFor();
+  await otherTab.locator('input.synclink').waitFor();
+  check(await otherTab.locator('input.synclink').inputValue() === await linkBox.inputValue(), 'turning sync back on refreshes both tabs with the same new link');
+  await otherTab.close();
   const link = await linkBox.inputValue(), code = await phone.locator('input.groupcode').inputValue();
   check(/^\d{6}$/.test(code) && !link.includes('code='), 'six-digit group code is separate from the link');
   await shot(phone, 'sync-1-code-360');

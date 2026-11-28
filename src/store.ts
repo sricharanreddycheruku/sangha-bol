@@ -40,6 +40,14 @@ export function onOtherTab(cb: () => void): () => void {
   return () => chan.removeEventListener('message', f);
 }
 
+/** Sync settings are shared by tabs on one device, so switching them also notifies those tabs. */
+export async function saveSyncConfig(value: unknown | null) {
+  const d = await db();
+  if (value === null) await guard(d.delete('kv', 'sync'));
+  else await guard(d.put('kv', value, 'sync'));
+  tell();
+}
+
 /**
  * Saves the entry and the session position in one transaction: both land or neither does.
  * Rejects when it fails, and also when another tab already used this entry number.

@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Lang } from '../ledger';
+import { onOtherTab } from '../store';
 import { disableSync, dismissSyncNote, enableSync, getSync, joinLink, onSyncStatus, syncIssue, syncNote, syncStatus, type SyncCfg } from '../sync';
 
 export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
@@ -19,7 +20,8 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   attention: { te: 'సింక్ సరిచూడండి', hi: 'सिंक जाँचें', en: 'Check sync' },
   conflict: { te: 'ఒకే నమోదుకు రెండు ఫోన్లలో వేరే వివరాలు ఉన్నాయి. ఈ ఫోన్ పుస్తకం మార్చలేదు. రెండు పుస్తకాలూ బ్యాకప్ తీసుకుని సరిచూడండి.', hi: 'एक ही एंट्री की जानकारी दोनों फ़ोन पर अलग है। इस फ़ोन का खाता नहीं बदला। दोनों खातों का बैकअप लेकर जाँचें।', en: 'The devices disagree about a saved entry. Your local books were kept. Back up both copies and check the records.' },
   on: { te: 'ఆన్ చేయండి', hi: 'चालू करें', en: 'Turn on' },
-  off: { te: 'ఆపండి', hi: 'बंद करें', en: 'Turn off' },
+  off: { te: 'ఈ ఫోన్‌లో ఆపండి', hi: 'इस फ़ोन पर बंद करें', en: 'Turn off on this device' },
+  legacy: { te: 'ఈ పాత లింక్‌కు గ్రూపు కోడ్ లేదు. ఈ ఫోన్‌లో సింక్ ఆపి మళ్ళీ ఆన్ చేయండి. కొత్త కోడ్, లింక్ వస్తాయి.', hi: 'इस पुराने लिंक का समूह कोड नहीं है। इस फ़ोन पर सिंक बंद करके फिर चालू करें। नया कोड और लिंक मिलेगा।', en: 'This older link has no group code. Turn sync off here, then on again to get a new code and link.' },
   copy: { te: 'లింక్ కాపీ', hi: 'लिंक कॉपी करें', en: 'Copy link' },
   copied: { te: 'కాపీ అయింది', hi: 'कॉपी हो गया', en: 'Copied' },
   fail: { te: 'సర్వర్ అందలేదు. నెట్ చూసి మళ్ళీ ప్రయత్నించండి.', hi: 'सर्वर से जुड़ नहीं पाया। नेट देखकर फिर कोशिश करें।', en: 'Could not reach the server. Check the internet and try again.' },
@@ -36,7 +38,13 @@ export function SyncPanel({ lang }: { lang: Lang }) {
   const [cfg, setCfg] = useState<SyncCfg | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { getSync().then((c) => setCfg(c ?? null)); }, []);
+  const st = useSyncExternalStore(onSyncStatus, syncStatus);
+  useEffect(() => {
+    let mounted = true;
+    const refresh = () => { getSync().then((c) => { if (mounted) setCfg(c ?? null); }).catch(() => { if (mounted) setMsg(SYNC_TEXT.saveFailed[lang]); }); };
+    refresh(); const stop = onOtherTab(refresh);
+    return () => { mounted = false; stop(); };
+  }, [st, lang]);
   const s = (k: string) => SYNC_TEXT[k][lang];
   const turnOn = async () => {
     setBusy(true); setMsg('');
@@ -63,6 +71,7 @@ export function SyncPanel({ lang }: { lang: Lang }) {
       ) : (
         <>
           <div className="muted">{s('help')}</div>
+          {!cfg.code && <div className="note warn">{s('legacy')}</div>}
           <input className="synclink" readOnly aria-label={s('copy')} value={joinLink(cfg)} onFocus={(e) => e.target.select()} />
           <label>{s('codeLabel')} <input className="groupcode" readOnly inputMode="numeric" value={cfg.code ?? ''} onFocus={(e) => e.target.select()} /></label>
           <div className="row wrap">
