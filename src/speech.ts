@@ -80,9 +80,10 @@ class SpeechIn {
   private timers: number[] = [];
   forcedError: SpeechError | null = null;
 
-  get supported() {
+  get browserSupported() {
     return !!((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition);
   }
+  get supported() { return this.browserSupported || micPath() === 'sarvam'; }
   get listening() { return !!this.l; }
 
   start(lang: Lang, l: Listener) {
@@ -101,11 +102,13 @@ class SpeechIn {
   /** Records with the mic, ends after a pause, and sends the audio to Sarvam in the app's language. */
   private record(lang: Lang, l: Listener) {
     let stream: MediaStream | null = null, ctx: AudioContext | null = null, mr: MediaRecorder | null = null;
+    const abort = new AbortController();
     let tick = 0, permissionTimer = 0;
     let sending = false;
     let level: TakeLevel = 'ok';
     const tell = (l2: Listener) => { if (level !== 'ok') l2.onQuiet?.(level); };
     const release = () => {
+      abort.abort();
       clearInterval(tick); clearTimeout(permissionTimer);
       try { if (mr && mr.state !== 'inactive') mr.stop(); } catch { /* already stopped */ }
       stream?.getTracks().forEach((t) => t.stop());
@@ -131,7 +134,7 @@ class SpeechIn {
       mr.onstop = () => {
         if (this.rec !== token || !sending) return;
         const blob = new Blob(chunks, { type: mr?.mimeType || type || 'audio/webm' });
-        transcribe(blob, lang).then((text) => {
+        transcribe(blob, lang, 15000, abort.signal).then((text) => {
           if (this.rec !== token) return;
           const l2 = this.l; this.cleanup();
           if (!l2) return;

@@ -26,6 +26,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Meeting closure now distinguishes unmarked attendance, missing payments, explicit zero payments and absences. Incomplete books require an additional voice/tap acknowledgment tied to the current ledger head; the secretary can jump back to review the missing members. Minutes and CSV identify gaps, and bank cash is described as a planned deposit/withdrawal rather than a bank transfer the app has not verified.
 
+- Recognition capability discovery retries after network recovery and does not permanently disable voice on recorder-only browsers. Cancelled recordings abort the local transcription request and snapshot recognition vocabulary before async conversion; cancellation cannot undo an upload that has already reached the server.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:

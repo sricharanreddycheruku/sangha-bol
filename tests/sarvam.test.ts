@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseUtterance } from '../src/parser';
-import { aiRescue, aiSentence, checkAi, correctionMiss, guardAi, needsAi, resetSarvam, setClips, wrongScript, sarvamUp, markDown } from '../src/sarvam';
-import { listVoices, setVoiceChoice, getVoiceChoice, speak, voicePath, voiceState, micPath, setSimulated } from '../src/speech';
+import { aiRescue, aiSentence, checkAi, correctionMiss, guardAi, needsAi, resetSarvam, loadCaps, setKeyterms, transcribe, setClips, wrongScript, sarvamUp, markDown } from '../src/sarvam';
+import { listVoices, setVoiceChoice, getVoiceChoice, speak, voicePath, voiceState, micPath, speechIn, setSimulated } from '../src/speech';
 
 const members = ['Lakshmi', 'Padma', 'Saraswathi'];
 const T = { te: 'మళ్ళీ చెప్పండి', hi: 'फिर से बोलिए', en: 'Please say again' };
@@ -207,5 +207,41 @@ describe('mic path', () => {
     expect(micPath()).toBe('sarvam');
     markDown('stt');
     expect(micPath()).toBe('browser');
+  });
+});
+
+
+describe('capability recovery and cancelled audio', () => {
+  it('retries a failed capability probe after reconnect and recognises recorder-only support', async () => {
+    const fetcher = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ok: true, json: async () => ({ sarvam: true, voices: [] }) });
+    vi.stubGlobal('fetch', fetcher);
+    vi.stubGlobal('window', { AudioContext: class {} });
+    vi.stubGlobal('MediaRecorder', class {});
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn() } });
+    setSimulated(false);
+    await loadCaps();
+    expect(speechIn.supported).toBe(false);
+    await loadCaps();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await loadCaps(true);
+    expect(speechIn.supported).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it('does not upload a recording cancelled before its bytes are read', async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(transcribe(new Blob(['audio']), 'te', 1000, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it('snapshots recognition keyterms before awaiting the recording bytes', async () => {
+    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ transcript: 'yes' }) });
+    vi.stubGlobal('fetch', fetcher);
+    setKeyterms(['Original']);
+    const result = transcribe(new Blob(['audio']), 'te');
+    setKeyterms(['Next group']);
+    expect(await result).toBe('yes');
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).keyterms).toEqual(['Original']);
   });
 });

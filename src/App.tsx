@@ -7,7 +7,7 @@ import { parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
 import { hasCmd } from './parser';
 import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say } from './i18n';
-import { aiRescue, sarvamUp, setKeyterms, AI_TEXT } from './sarvam';
+import { aiRescue, sarvamUp, setKeyterms, AI_TEXT, loadCaps, capsKnown, onCaps } from './sarvam';
 
 const MEETING_WORDS: Record<Lang, string[]> = {
   te: ['పొదుపు', 'వాయిదా', 'వడ్డీ', 'జరిమానా', 'అప్పు', 'కాదు', 'అవును', 'సరే', 'వంద', 'వందలు', 'వెయ్యి', 'podupu', 'vaayida', 'vaddi'],
@@ -72,6 +72,8 @@ function Main() {
   const [session, setSessionS] = useState<Session | null>(null);
   const [settings, setSettings] = useState<Settings>({ synonyms: '' });
   const [mode, setMode] = useState<Mode>('voice');
+  const automaticKeypad = useRef(false);
+  const manualMode = useRef(false);
   const [banners, setBanners] = useState<BannerKind[]>([]);
   const [listening, setListening] = useState(false);
   const [simText, setSimText] = useState('');
@@ -121,11 +123,11 @@ function Main() {
   };
   const stopLive = () => { if (auto.current.live) stopMic(); };
   // the mode shown is the mode used: keypad closes the mic and hands-free, voice opens hands-free again
-  const changeMode = (m: Mode) => { setMode(m); if (m === 'keypad') { byHand(auto.current); stopMic(); } else tapped(auto.current); };
+  const changeMode = (m: Mode) => { manualMode.current = true; automaticKeypad.current = false; setMode(m); if (m === 'keypad') { byHand(auto.current); stopMic(); } else tapped(auto.current); };
   const setEasy = (v: boolean) => { setEasyS(v); putKV('easy', v); };
   useEffect(() => { document.documentElement.classList.toggle('easy', easy); }, [easy]);
   useEffect(() => {
-    const up = () => { setOnline(true); setBanners((x) => x.filter((b) => b !== 'network')); };
+    const up = () => { setOnline(true); setBanners((x) => x.filter((b) => b !== 'network')); void loadCaps(true); };
     const down = () => setOnline(false);
     const inst = (e: Event) => { e.preventDefault(); setInstallEv(e); };
     window.addEventListener('online', up); window.addEventListener('offline', down); window.addEventListener('beforeinstallprompt', inst);
@@ -139,6 +141,22 @@ function Main() {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [recSel, setRecSel] = useState<string | null>(null);
   const addBanner = (b: BannerKind) => setBanners((x) => (x.includes(b) ? x : [...x, b]));
+  useEffect(() => {
+    if (!ready || SIM) return;
+    const refresh = () => {
+      if (speechIn.supported && automaticKeypad.current) {
+        automaticKeypad.current = false;
+        setBanners((x) => x.filter((b) => b !== 'unsupported'));
+        if (!manualMode.current) setMode('voice');
+      } else if (!speechIn.supported && capsKnown() && !manualMode.current) {
+        automaticKeypad.current = true; setMode('keypad'); addBanner('unsupported');
+      }
+    };
+    const stop = onCaps(refresh);
+    void loadCaps(); refresh();
+    const timer = window.setInterval(() => { if (navigator.onLine) { void loadCaps(); refresh(); } }, 30000);
+    return () => { stop(); clearInterval(timer); };
+  }, [ready]);
 
   useEffect(() => {
     (async () => {
@@ -185,7 +203,6 @@ function Main() {
         setScreen(d.session.step === 'turns' ? 'turn' : d.session.step === 'loans' ? 'loan' : d.session.step === 'close' ? 'close' : 'rollcall');
       } else setScreen('home');
       setSessionS(d.session && open?.id === d.session.meetingId ? d.session : null);
-      if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) && !SIM) { setMode('keypad'); addBanner('unsupported'); }
       const err = params.get('error');
       if (err === 'network') speechIn.forcedError = 'network';
       if (err === 'mic') speechIn.forcedError = 'not-allowed';
@@ -242,7 +259,7 @@ function Main() {
   const onSpeechError = (e: SpeechError, onFail?: () => void) => {
     if (e === 'network') { setMode('keypad'); addBanner('network'); speakT(say.noSignal()); }
     else if (e === 'not-allowed') { setMode('keypad'); addBanner('mic'); speakT(say.keypad()); }
-    else if (e === 'unsupported') { setMode('keypad'); addBanner('unsupported'); }
+    else if (e === 'unsupported') { if (!speechIn.browserSupported && !manualMode.current) automaticKeypad.current = true; setMode('keypad'); addBanner('unsupported'); }
     else { setMissed(true); speakT(say.retry(takeRef.current)); onFail?.(); }
   };
 

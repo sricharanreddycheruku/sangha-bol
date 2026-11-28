@@ -12,28 +12,41 @@ const COOL_MS = 60000;
 
 let caps: { sarvam: boolean; voices: string[]; parse: boolean } | null = null;
 let capsWait: Promise<void> | null = null;
+let capsRetryAt = 0, capsGeneration = 0;
 const capsListeners = new Set<() => void>();
 const down: Record<'tts' | 'stt' | 'parse', number> = { tts: 0, stt: 0, parse: 0 };
 
 async function fetchJson(url: string, init: RequestInit, ms: number): Promise<any> {
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), ms);
+  const upstream = init.signal;
+  const cancel = () => ac.abort();
+  if (upstream?.aborted) cancel(); else upstream?.addEventListener('abort', cancel, { once: true });
   try {
     const r = await fetch(url, { ...init, signal: ac.signal });
     if (!r.ok) throw new Error('http ' + r.status);
     return await r.json();
-  } finally { clearTimeout(t); }
+  } finally { clearTimeout(t); upstream?.removeEventListener('abort', cancel); }
 }
 
-/** Asks the server once whether it has a Sarvam key. */
-export function loadCaps(): Promise<void> {
+/** Probe once on success, retry transient failures, and coalesce overlapping requests. */
+export function loadCaps(force = false): Promise<void> {
   if (capsWait) return capsWait;
+  if (!force && caps && (!capsRetryAt || Date.now() < capsRetryAt)) return Promise.resolve();
+  const generation = capsGeneration;
   capsWait = (async () => {
     try {
-      const j = await fetchJson('/api/caps', {}, 3000);
+      const j = await fetchJson('/api/caps', { cache: 'no-store' }, 3000);
+      if (generation !== capsGeneration) return;
       caps = { sarvam: j?.sarvam === true, voices: Array.isArray(j?.voices) ? j.voices.filter((v: unknown) => typeof v === 'string') : [], parse: j?.parse === undefined ? j?.sarvam === true : j?.parse === 'gemini' || j?.parse === 'sarvam' };
-    } catch { caps = { sarvam: false, voices: [], parse: false }; }
-    capsListeners.forEach((f) => f());
+      capsRetryAt = 0;
+    } catch {
+      if (generation !== capsGeneration) return;
+      caps ??= { sarvam: false, voices: [], parse: false };
+      capsRetryAt = Date.now() + 30000;
+    } finally {
+      if (generation === capsGeneration) { capsWait = null; capsListeners.forEach((f) => f()); }
+    }
   })();
   return capsWait;
 }
@@ -46,11 +59,11 @@ export function onCaps(cb: () => void): () => void { capsListeners.add(cb); retu
 export function sarvamUp(part: keyof typeof down): boolean {
   return !!(part === 'parse' ? caps?.parse : caps?.sarvam) && Date.now() - down[part] > COOL_MS;
 }
-export function markDown(part: keyof typeof down) { down[part] = Date.now(); }
+export function markDown(part: keyof typeof down) { down[part] = Date.now(); capsListeners.forEach((f) => f()); }
 
 /** For tests: forget what the server said. */
 export function resetSarvam(c: { sarvam: boolean; voices: string[]; parse?: boolean } | null = null) {
-  caps = c ? { ...c, parse: c.parse ?? c.sarvam } : null; capsWait = c ? Promise.resolve() : null; down.tts = down.stt = down.parse = 0; ttsCache.clear(); clips = null;
+  caps = c ? { ...c, parse: c.parse ?? c.sarvam } : null; capsWait = null; capsRetryAt = 0; capsGeneration++; down.tts = down.stt = down.parse = 0; ttsCache.clear(); clips = null;
 }
 
 // ---- read-back audio ----
@@ -123,9 +136,12 @@ function toBase64(buf: ArrayBuffer): string {
 }
 
 /** Sends recorded speech to Sarvam in the app's language and returns the words heard. */
-export async function transcribe(audio: Blob, lang: Lang, ms = 15000): Promise<string> {
-  const body = JSON.stringify({ lang, mime: audio.type || 'audio/webm', audio: toBase64(await audio.arrayBuffer()), keyterms });
-  const j = await fetchJson('/api/stt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, ms);
+export async function transcribe(audio: Blob, lang: Lang, ms = 15000, signal?: AbortSignal): Promise<string> {
+  const terms = keyterms.slice();
+  const buffer = await audio.arrayBuffer();
+  if (signal?.aborted) throw new DOMException('Recording cancelled', 'AbortError');
+  const body = JSON.stringify({ lang, mime: audio.type || 'audio/webm', audio: toBase64(buffer), keyterms: terms });
+  const j = await fetchJson('/api/stt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal }, ms);
   return typeof j?.transcript === 'string' ? j.transcript.trim() : '';
 }
 
