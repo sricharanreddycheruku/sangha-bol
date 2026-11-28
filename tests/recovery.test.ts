@@ -2,10 +2,27 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { seal, GENESIS } from '../src/chain';
 import { sampleGroup } from '../src/sample';
-import { adoptBooks, detachSync, removeRecovery, attachSync, installBooks, updateGroupLanguage, saveSession, beginDemo, endDemo, appendLog, appendEntryWithSession, appendEntries, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
+import { adoptBooks, detachSync, removeRecovery, attachSync, installBooks, prepareSyncRotation, finishSyncRotation, updateGroupLanguage, saveSession, beginDemo, endDemo, appendLog, appendEntryWithSession, appendEntries, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
 import { getKV } from '../src/app/prefs';
 
 describe('sync recovery', () => {
+  it('retains a pending token across retries and rejects stale rotation or adoption', async () => {
+    const group = sampleGroup();
+    const config = { groupId: 'group123', token: 'old_token_123456789' };
+    const next = 'new_secret_123456789012345678901234';
+    await replaceAll(group, [], true);
+    await putKV('sync', config);
+    const pending = await prepareSyncRotation(config, next);
+    expect(pending).toEqual({ ...config, pendingToken: next });
+    expect(await prepareSyncRotation(config, 'competing_secret')).toBeNull();
+    expect(await prepareSyncRotation(pending!, 'competing_secret')).toEqual(pending);
+    expect(await adoptBooks(group, [], { ...config, head: GENESIS })).toBe(false);
+    expect(await detachSync(config)).toBe(false);
+    expect(await finishSyncRotation(pending!)).toBe(true);
+    expect((await loadAll()).sync).toEqual({ ...config, token: next });
+    expect(await finishSyncRotation(pending!)).toBe(false);
+  });
+
   it('persists every entry in an attendance batch and its cursor together, or none on stale or invalid input', async () => {
     const group = sampleGroup();
     const common = { time: 't', meetingId: 'meeting', alternatives: [], chosenText: '', mode: 'keypad' as const, corrects: null };

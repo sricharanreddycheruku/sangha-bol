@@ -83,7 +83,7 @@ Isolated Node checks executed against matching Git blob hashes: earlier 24 meeti
 
 ## Remaining boundaries
 
-Sync is optional but not end-to-end encrypted; use HTTPS and restrict access to the server volume. Existing query-token compatibility can expose old links in access logs; regenerate links on the updated client. There is no per-member authentication or token revocation, and recovery copies contain sensitive local financial data. Real SHG field use and deployment links remain unverified. These are limitations, not completed features.
+Sync is optional but not end-to-end encrypted; use HTTPS and restrict access to the server volume. Existing query-token compatibility can expose old links in access logs; regenerate links on the updated client. There is no per-member authentication; group invite rotation revokes the old shared token, and recovery copies contain sensitive local financial data. Real SHG field use and deployment links remain unverified. These are limitations, not completed features.
 
 ### Confirmation and sync safety
 
@@ -103,3 +103,5 @@ Sync is optional but not end-to-end encrypted; use HTTPS and restrict access to 
 - Attendance review now renders ambiguous transcript choices in both individual and summary modes, retains disagreement when an alternative cannot be parsed, and blocks competing attendance writes while a batch saves. Failed writes no longer leave a success readback queued. Browser speech retains single-segment alternative transcripts from earlier pauses and guards duplicate/failed stop calls. Added speech regression cases; browser execution still requires local dependencies.
 
 - New meetings use financial policy 2: a signed net bank settlement count may be entered, zero is distinct from no count, differences require a reason and a second explicit confirmation, and the close entry records matched/difference/not_counted. Shared validation recomputes the difference; minutes show recorded status, without changing the LokOS-style member CSV. This is a secretary-reported count, not bank transaction verification. Policy 2 also prevents attendance edits after that member's payment; policy 1 and legacy history remain readable.
+
+- At df865c7, 21 dependency-free tests passed against matching source blobs. Group invite rotation now uses a 256-bit replacement token persisted before contacting the server, serialized with group writes, with idempotent recovery after lost responses. Old tokens cannot read/write after rotation; other devices must rejoin. Anyone holding the shared write token can rotate it, so this is not owner-only authentication. Local books are not modified by rotation; a pending rotation pauses sync. Added HTTP and IndexedDB regression cases. Cash entry no longer silently strips invalid punctuation, and attendance controls explain when a payment locks attendance.

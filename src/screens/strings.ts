@@ -178,6 +178,7 @@ const S = {
   voiceTest: { te: 'గొంతు వినండి', hi: 'आवाज़ सुनें', en: 'Test voice' },
   voiceNone: { te: 'ఈ ఫోన్‌లో ఈ భాష గొంతు లేదు', hi: 'इस फ़ोन में इस भाषा की आवाज़ नहीं है', en: 'No voice for this language on this phone' },
   voiceHello: { te: 'నమస్తే, ఇది సంఘ బోల్. పొదుపు వంద రూపాయలు.', hi: 'नमस्ते, यह संघ बोल है। बचत सौ रुपये।', en: 'Hello, this is Sangha Bol. Savings one hundred rupees.' },
+  attendanceLocked: { te: 'చెల్లింపు లేదా అప్పు నమోదు అయింది. ఈ హాజరును మార్చలేరు.', hi: 'भुगतान या ऋण दर्ज हो चुका है। अब यह हाजिरी नहीं बदल सकते।', en: 'A payment or disbursement is recorded. This attendance mark cannot be changed.' },
   cashReconcile: { te: "నగదు సరిపోల్చడం", hi: "नकद मिलान", en: "Cash reconciliation" },
   cashReconcileHint: { te: "బ్యాంకులో జమ చేయడానికి లేదా బ్యాంకు నుంచి తీసుకోవడానికి నిజంగా లెక్కించిన మొత్తాన్ని నమోదు చేయండి. ఇది బ్యాంకు లావాదేవీకి రుజువు కాదు.", hi: "बैंक में जमा करने या बैंक से निकालने के लिए वास्तव में गिनी गई राशि दर्ज करें। यह बैंक लेनदेन का प्रमाण नहीं है।", en: "Enter the actual counted net settlement for deposit or withdrawal. This is not proof of a bank transaction." },
   cashDirection: { te: "నగదు దిశ", hi: "नकद की दिशा", en: "Settlement direction" },

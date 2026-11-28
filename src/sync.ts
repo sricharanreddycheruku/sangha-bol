@@ -3,12 +3,12 @@
 import { GENESIS, groupDigest, verifyBooks } from './chain';
 import { type Entry, type Lang } from './ledger';
 import { plan, bookVerifier, type Books } from './sync-plan';
-import { loadAll, detachSync, adoptBooks, DEMO_BACKUP, attachSync, installBooks } from './store';
+import { loadAll, detachSync, adoptBooks, DEMO_BACKUP, attachSync, installBooks, prepareSyncRotation, finishSyncRotation, type StoredSync } from './store';
 import { getKV } from './app/prefs';
 import { parseBackup, resumeSession } from './reports/restore';
 
-export interface SyncCfg { groupId: string; token: string }
-export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'blocked';
+export type SyncCfg = StoredSync;
+export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'blocked' | 'rotating';
 
 const KEY = 'sync';
 const headOf = (log: Entry[]) => (log.length ? log[log.length - 1].hash : GENESIS);
@@ -22,6 +22,7 @@ function randomId(bytes: number): string {
 export const getSync = () => getKV<SyncCfg>(KEY);
 export const joinCode = (c: SyncCfg) => `${c.groupId}.${c.token}`;
 export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}#join=${joinCode(c)}`;
+export const pendingJoinLink = (c: SyncCfg) => c.pendingToken ? joinLink({ groupId: c.groupId, token: c.pendingToken }) : null;
 
 // status for the chip, plus a short note when this device's last change was set aside
 let status: SyncStatus = 'off';
@@ -50,6 +51,23 @@ export async function enableSync(): Promise<SyncCfg | null> {
   try { if (!(await attachSync(d, c))) return null; } catch { return null; }
   setStatus('synced', false);
   return c;
+}
+
+/** Revoke old invites without replacing any ledger entries. Safe to retry
+ * after a timeout or browser restart because the new token is durable first. */
+export async function rotateSync(expected: SyncCfg): Promise<boolean> {
+  try {
+    const pending = await prepareSyncRotation(expected, expected.pendingToken ?? randomId(32));
+    if (!pending?.pendingToken) return false;
+    setStatus('rotating');
+    const r = await fetch(url(pending) + '/rotate', { method: 'POST', cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + pending.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: pending.pendingToken }), signal: AbortSignal.timeout(12000) });
+    if (!r.ok || (await r.json()).rotated !== true) return false;
+    if (await finishSyncRotation(pending)) { setStatus('syncing'); return true; }
+    const current = await getSync();
+    return current?.groupId === pending.groupId && current.token === pending.pendingToken && !current.pendingToken;
+  } catch { return false; }
 }
 
 export async function disableSync(expected?: SyncCfg): Promise<boolean> {
@@ -84,7 +102,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
   const active = async (c: SyncCfg) => {
     if (stopped || o.paused()) return false;
     const [current, demo] = await Promise.all([getSync(), getKV(DEMO_BACKUP)]);
-    return !demo && !stopped && !o.paused() && current?.groupId === c.groupId && current?.token === c.token;
+    return !demo && !stopped && !o.paused() && !current?.pendingToken && current?.groupId === c.groupId && current?.token === c.token;
   };
   const adopt = async (c: SyncCfg, local: Books, books: Books, recover = false) => {
     let applied = false;
@@ -124,6 +142,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
       const c = cfg;
       if (stopped || o.paused()) return;
       if (!c) { setStatus('off', false); resetBackoff(); return; }
+      if (c.pendingToken) { setStatus('rotating'); resetBackoff(); return; }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) { fail('offline'); return; }
       const d = await loadAll();
       if (!d.group || d.demoActive || !(await active(c))) return;

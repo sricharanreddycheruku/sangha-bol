@@ -66,8 +66,10 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   }, [idx]);
   const go = () => { if (writing.current || unmarked.length) return; ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: 0 }); ctx.go('turn'); };
   const att = meeting!.attendance;
+  const lockedAttendance = (id: string) => !!meeting!.turns[id] || meeting!.loans.some(e => e.member === id && e.values.decision === 'given');
   const writeMarks = async (marks: [string, Status | 'unmarked'][], how: Mode, text: string, next?: Session | null) => {
     if (writing.current) throw new Error('Attendance write in progress');
+    if (marks.some(([id, st]) => lockedAttendance(id) && st !== att[id])) { setNote(str('attendanceLocked', lang)); ctx.speakT(strT('attendanceLocked')); throw new Error('Attendance locked after payment'); }
     writing.current = true;
     setSaving(true);
     try {
@@ -236,7 +238,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const chips = (
     <div className="namechips">{group.members.map((x) => {
       const a = att[x.id];
-      return <button key={x.id} className={'nchip ' + (a ?? 'un') + (!summary && !review && x.id === m.id ? ' cur' : '')} aria-pressed={a === 'present'} disabled={saving}
+      return <button key={x.id} className={'nchip ' + (a ?? 'un') + (!summary && !review && x.id === m.id ? ' cur' : '')} aria-pressed={a === 'present'} disabled={saving || lockedAttendance(x.id)} title={lockedAttendance(x.id) ? str('attendanceLocked', lang) : undefined}
         onClick={() => toggle(x.id)}><b>{a === 'present' ? '✓' : a === 'absent' ? '✕' : '?'}</b><span>{x.name}</span></button>;
     })}</div>
   );

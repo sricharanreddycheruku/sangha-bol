@@ -1,6 +1,7 @@
 // Live sync of one group's books between devices. Off until a device turns it on.
 // PUT /api/sync/<groupId> {token, backup} stores the books; GET /api/sync/<groupId>?have=<head> with Authorization: Bearer <token> reads them.
 // The first PUT for a group sets its token; the server keeps only a SHA-256 of it.
+// POST /api/sync/<groupId>/rotate with current Bearer token and {token: next} revokes the old invite.
 // A PUT is kept only when its hash chain holds and it extends the stored books; otherwise 409 with the stored copy.
 import { checkFinancialEvents, checkMeetingEvents, isObj, validGroup, validEntryValues } from './meeting-rules.mjs';
 import { clientAddress, sameOriginRequest, requestBudget, positiveLimit } from './http-guard.mjs';
@@ -144,6 +145,26 @@ export function makeSync(opts = {}) {
       : { ...c, setup };
   };
 
+  /** Idempotent rotation: a retry with the same new secret succeeds even if the
+   * original response was lost. Knowing the old secret alone is never enough. */
+  const rotate = async (id, req) => {
+    const current = /^Bearer ([A-Za-z0-9_-]+)$/i.exec(req.headers.authorization ?? '')?.[1];
+    if (!current || !TOKEN.test(current)) throw new HttpError(403, 'wrong token');
+    let body;
+    try { body = JSON.parse((await readBody(req, 1024)).toString('utf8')); }
+    catch (e) { throw e instanceof HttpError ? e : new HttpError(400, 'bad json'); }
+    if (!isObj(body) || !str(body.token) || !/^[A-Za-z0-9_-]{32,128}$/.test(body.token) || body.token === current)
+      throw new HttpError(400, 'bad new token');
+    return locked(id, async () => {
+      const rec = await load(id);
+      if (!rec) throw new HttpError(404, 'no such group');
+      if (tokenOk(rec, body.token)) return { rotated: true };
+      if (!tokenOk(rec, current)) throw new HttpError(403, 'wrong token');
+      await save(id, { ...rec, tokenHash: sha(body.token), updated: new Date(now()).toISOString() });
+      return { rotated: true };
+    });
+  };
+
   const put = async (id, req) => {
     let body;
     try { body = JSON.parse((await readBody(req, maxBytes)).toString('utf8')); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400, 'bad json'); }
@@ -181,15 +202,18 @@ export function makeSync(opts = {}) {
 
   return async function handle(req, res, path) {
     if (!path.startsWith('/api/sync/')) return false;
-    const id = path.slice('/api/sync/'.length);
+    const route = path.slice('/api/sync/'.length);
+    const rotating = route.endsWith('/rotate');
+    const id = rotating ? route.slice(0, -'/rotate'.length) : route;
     try {
       if (!ID.test(id)) throw new HttpError(404, 'not found');
       if (!sameOriginRequest(req)) throw new HttpError(403, 'cross-origin request');
-      if (!['GET', 'PUT'].includes(req.method)) throw new HttpError(405, 'method');
+      if (rotating ? req.method !== 'POST' : !['GET', 'PUT'].includes(req.method)) throw new HttpError(405, 'method');
       if (inFlight >= maxConcurrent || !take(clientAddress(req, trustProxy))) throw new HttpError(429, 'too many requests');
       inFlight++;
       try {
-        if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x'), req.headers.authorization));
+        if (rotating) send(res, 200, await rotate(id, req));
+        else if (req.method === 'GET') send(res, 200, await get(id, new URL(req.url, 'http://x'), req.headers.authorization));
         else send(res, 200, await put(id, req));
       } finally { inFlight--; }
     } catch (e) {

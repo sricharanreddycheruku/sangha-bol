@@ -173,3 +173,35 @@ test('policy 2 requires an honest cash status and protects attendance after a pa
   assert.equal(verifyBackup({ group, log: close({ status: 'difference', actual: 95, difference: 5, note: 'wrong sign' }) }), false);
   assert.equal(verifyBackup({ group, log: seal(paid, { id: 'mark3', type: 'attendance', member: 'a', values: { status: 'absent' } }) }), false);
 });
+
+test('invite rotation revokes old credentials, is retryable and leaves the books unchanged', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'sangha-rotate-'));
+  const handle = makeSync({ dir });
+  const server = createServer((req, res) => handle(req, res, new URL(req.url, 'http://localhost').pathname));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/sync/rotate123';
+  const next = 'new_secret_123456789012345678901234567890';
+  const other = 'other_secret_1234567890123456789012345678';
+  const put = (t) => fetch(url, { method: 'PUT', body: JSON.stringify({ token: t, backup: { group, log: turn } }) });
+  const get = t => fetch(url, { headers: { Authorization: 'Bearer ' + t } });
+  const rotate = (t, n) => fetch(url + '/rotate', { method: 'POST', headers: { Authorization: 'Bearer ' + t }, body: JSON.stringify({ token: n }) });
+  try {
+    assert.equal((await put(token)).status, 200);
+    assert.equal((await rotate(other, next)).status, 403);
+    assert.equal((await rotate(token, 'short')).status, 400);
+    assert.equal((await rotate(token, next)).status, 200);
+    assert.equal((await rotate(token, next)).status, 200);
+    assert.equal((await rotate(token, other)).status, 403);
+    assert.equal((await get(token)).status, 403);
+    assert.equal((await put(token)).status, 403);
+    assert.deepEqual((await (await get(next)).json()).backup.log, turn);
+    const rec = JSON.parse(await readFile(join(dir, 'rotate123.json'), 'utf8'));
+    assert.equal(rec.tokenHash, sha(next));
+    assert.equal(JSON.stringify(rec).includes(next), false);
+    const races = await Promise.all([rotate(next, other), rotate(next, 'third_secret_1234567890123456789012345678')]);
+    assert.deepEqual(races.map(r => r.status).sort(), [200, 403]);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+  }
+});

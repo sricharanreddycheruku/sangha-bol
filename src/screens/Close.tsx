@@ -87,7 +87,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
           <h2>{str('cashReconcile', lang)}</h2>
           <p className="muted">{str('cashReconcileHint', lang)}</p>
           <label>{str('cashDirection', lang)}<select value={d.direction} disabled={saving} onChange={e => change({ direction: e.target.value === 'withdraw' ? 'withdraw' : 'deposit' })}><option value="deposit">{t('cash', lang)}</option><option value="withdraw">{t('withdraw', lang)}</option></select></label>
-          <label>{str('cashCounted', lang)}<input className="field" inputMode="numeric" maxLength={16} value={d.amount} disabled={saving} onChange={e => change({ amount: e.target.value.replace(/[^0-9]/g, '') })} placeholder={str('cashNotCounted', lang)} /></label>
+          <label>{str('cashCounted', lang)}<input className="field" inputMode="numeric" maxLength={16} value={d.amount} disabled={saving} onChange={e => change({ amount: e.target.value })} placeholder={str('cashNotCounted', lang)} /></label>
           {d.amount === '' && <p className="muted">{str('cashNotCounted', lang)}</p>}
           {diff === 0 && <div className="note" role="status">{str('cashMatched', lang)}</div>}
           {diff !== null && diff !== 0 && <div className="note warn" role="status">{str(diff > 0 ? 'cashExtra' : 'cashShort', lang, { x: inr(Math.abs(diff)) })}<label>{str('cashReason', lang)}<textarea maxLength={240} disabled={saving} value={d.reason} onChange={e => change({ reason: e.target.value })} /></label>{reviewed && <p>{str('cashMismatchConfirm', lang, { x: inr(Math.abs(diff)) })}</p>}</div>}

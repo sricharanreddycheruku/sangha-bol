@@ -2,9 +2,17 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Lang } from '../ledger';
 import { getKV } from './prefs';
 import { onOtherTab, removeRecovery, SYNC_RECOVERY, type SyncRecovery } from '../store';
-import { disableSync, enableSync, getSync, joinLink, onSyncStatus, syncNote, syncStatus, type SyncCfg } from '../sync';
+import { disableSync, enableSync, getSync, joinLink, pendingJoinLink, rotateSync, onSyncStatus, syncNote, syncStatus, type SyncCfg } from '../sync';
 
 export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
+  rotate: { te: "పాత లింక్ రద్దు చేసి కొత్త లింక్ సృష్టించండి", hi: "पुराना लिंक रद्द करें और नया लिंक बनाएँ", en: "Revoke old link and create a new one" },
+  rotateAsk: { te: "పాత లింక్ ఉన్న అన్ని పరికరాలు ఇక సింక్ కావు. కొత్త లింక్‌ను నమ్మకమైన సభ్యులకు ఇవ్వాలి. కొనసాగాలా?", hi: "पुराने लिंक वाले सभी डिवाइस का सिंक रुक जाएगा। नया लिंक विश्वसनीय सदस्यों को देना होगा। आगे बढ़ें?", en: "All devices using the old link will lose sync access. Share the new link only with trusted members. Continue?" },
+  rotating: { te: "లింక్ మార్పు పూర్తి కాలేదు", hi: "लिंक बदलना बाकी है", en: "Link rotation pending" },
+  retryRotate: { te: "లింక్ మార్పు మళ్లీ ప్రయత్నించండి", hi: "लिंक बदलना फिर कोशिश करें", en: "Retry link rotation" },
+  rotateDone: { te: "పాత లింక్ రద్దయింది. కొత్త లింక్ సిద్ధంగా ఉంది.", hi: "पुराना लिंक रद्द हो गया। नया लिंक तैयार है।", en: "Old link revoked. New link is ready." },
+  rotatePending: { te: "కొత్త రహస్య లింక్ ఈ ఫోన్‌లో భద్రంగా ఉంది. నెట్ వచ్చినప్పుడు మళ్లీ ప్రయత్నించండి. అప్పటివరకు సింక్ ఆగుతుంది.", hi: "नया गुप्त लिंक इस फ़ोन पर सुरक्षित है। इंटरनेट मिलने पर फिर कोशिश करें। तब तक सिंक रुका है।", en: "The proposed new secret is saved on this device. Retry online; syncing is paused until rotation is resolved." },
+  rotateRecovery: { te: "కొత్త రహస్య లింక్ (సర్వర్ ఇంకా అంగీకరించకపోవచ్చు)", hi: "नया गुप्त लिंक (सर्वर ने शायद स्वीकार न किया हो)", en: "Proposed recovery link (may not yet work on the server)" },
+  rotateAbandon: { te: "మార్పు వదిలి ఈ పరికరాన్ని విడదీయాలా? కొత్త లింక్‌ను ముందుగా భద్రపరచండి; పాత లింక్ పనిచేయకపోవచ్చు.", hi: "बदलाव छोड़कर यह डिवाइस अलग करें? नया लिंक पहले सुरक्षित रखें; पुराना लिंक शायद काम न करे।", en: "Abandon rotation and disconnect this device? Save the proposed link first; the old link may already be revoked." },
   title: { te: 'మరో ఫోన్ / ల్యాప్‌టాప్‌లో వాడండి', hi: 'दूसरे फ़ोन / लैपटॉप पर चलाएँ', en: 'Use on another device' },
   help: { te: 'ఈ లింక్ మరో ఫోన్ లేదా ల్యాప్‌టాప్‌లో తెరవండి. రెండింటిలో ఒకే పుస్తకం ఉంటుంది.', hi: 'यह लिंक दूसरे फ़ोन या लैपटॉप पर खोलें। दोनों पर एक ही खाता रहेगा।', en: 'Open this link on the other phone or laptop. Both keep the same books.' },
   privacy: { te: 'ఆన్ చేస్తే ఈ గ్రూప్ పుస్తకం యాప్ సర్వర్‌కి వెళ్తుంది. లింక్ ఉన్నవారు పుస్తకాలను చూడగలరు, మార్చగలరు.', hi: 'चालू करने पर इस समूह का खाता ऐप के सर्वर पर जाता है। लिंक वाले इसे देख और बदल सकते हैं।', en: "Turning this on sends this group's books to the app's server. Anyone with the link can read and change them." },
@@ -65,11 +73,18 @@ export function SyncPanel({ lang }: { lang: Lang }) {
     finally { busyRef.current = false; setBusy(false); }
   };
   const copy = async () => {
-    if (!cfg) return;
+    if (!cfg || cfg.pendingToken) return;
     try { await navigator.clipboard.writeText(joinLink(cfg)); setMsg(s('copied')); } catch { setShowLink(true); setMsg(s('copyFail')); }
   };
+  const rotate = async () => {
+    if (!cfg || busyRef.current || (!cfg.pendingToken && !confirm(s('rotateAsk')))) return;
+    busyRef.current = true; setBusy(true); setMsg(''); setShowLink(false);
+    try { const ok = await rotateSync(cfg); setCfg((await getSync()) ?? null); setMsg(s(ok ? 'rotateDone' : 'rotatePending')); }
+    catch { setMsg(s('rotatePending')); }
+    finally { busyRef.current = false; setBusy(false); }
+  };
   const turnOff = async () => {
-    if (!cfg || busyRef.current || !confirm(s('offAsk'))) return;
+    if (!cfg || busyRef.current || !confirm(s(cfg.pendingToken ? 'rotateAbandon' : 'offAsk'))) return;
     busyRef.current = true; setBusy(true);
     try {
       if (!(await disableSync(cfg))) setMsg(s('changed')); else setMsg('');
@@ -94,6 +109,14 @@ export function SyncPanel({ lang }: { lang: Lang }) {
           <div className="muted">{s('privacy')}</div>
           <button className="secondary" disabled={busy} onClick={turnOn}>{s('on')}</button>
         </>
+      ) : cfg.pendingToken ? (
+        <>
+          <div className="note warn" role="status">{s('rotatePending')}</div>
+          <button className="primary" disabled={busy} onClick={rotate}>{s('retryRotate')}</button>
+          <button className="mini" aria-expanded={showLink} onClick={() => setShowLink(!showLink)}>{s(showLink ? 'hideLink' : 'showLink')}</button>
+          {showLink && <label>{s('rotateRecovery')}<input className="synclink" readOnly value={pendingJoinLink(cfg) ?? ''} onFocus={e => e.target.select()} /></label>}
+          <button className="mini" disabled={busy} onClick={turnOff}>{s('off')}</button>
+        </>
       ) : (
         <>
           <div className="muted">{s('help')}</div>
@@ -101,7 +124,8 @@ export function SyncPanel({ lang }: { lang: Lang }) {
           {showLink && <input className="synclink" readOnly aria-label={s('showLink')} value={joinLink(cfg)} onFocus={(e) => e.target.select()} />}
           <div className="row wrap">
             <button className="mini" aria-expanded={showLink} onClick={() => setShowLink(!showLink)}>{s(showLink ? 'hideLink' : 'showLink')}</button>
-            <button className="mini" onClick={copy}>📋 {s('copy')}</button>
+            <button className="mini" disabled={busy} onClick={copy}>📋 {s('copy')}</button>
+            <button className="mini" disabled={busy} onClick={rotate}>{s('rotate')}</button>
             <button className="mini" disabled={busy} onClick={turnOff}>{s('off')}</button>
           </div>
         </>

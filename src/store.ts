@@ -4,7 +4,7 @@ import { GENESIS } from './chain';
 
 export interface Session { meetingId: string; step: 'rollcall' | 'turns' | 'loans' | 'close'; index: number }
 export interface Settings { synonyms: string }
-export interface StoredSync { groupId: string; token: string }
+export interface StoredSync { groupId: string; token: string; pendingToken?: string }
 
 let dbp: Promise<IDBPDatabase> | null = null;
 const db = () => (dbp ??= openDB('sangha-bol', 1, {
@@ -143,6 +143,28 @@ export async function detachSync(expected: StoredSync): Promise<boolean> {
   return true;
 }
 
+/** Persist the new secret before contacting the server. Another tab must not
+ * start a competing rotation or discard the secret after a lost response. */
+export async function prepareSyncRotation(expected: StoredSync, token: string): Promise<StoredSync | null> {
+  const tx = (await db()).transaction('kv', 'readwrite');
+  const [current, demo] = await Promise.all([tx.store.get('sync') as Promise<StoredSync | undefined>, tx.store.get(DEMO_BACKUP)]);
+  if (demo || !same(current, expected)) { await tx.done; return null; }
+  if (current?.pendingToken) { await tx.done; return current; }
+  const pending = { ...expected, pendingToken: token };
+  await guard(Promise.all([tx.store.put(pending, 'sync'), tx.done]));
+  tell();
+  return pending;
+}
+export async function finishSyncRotation(expected: StoredSync): Promise<boolean> {
+  if (!expected.pendingToken) return false;
+  const tx = (await db()).transaction('kv', 'readwrite');
+  const current = await tx.store.get('sync') as StoredSync | undefined;
+  if (!same(current, expected)) { await tx.done; return false; }
+  await guard(Promise.all([tx.store.put({ groupId: expected.groupId, token: expected.pendingToken }, 'sync'), tx.done]));
+  tell();
+  return true;
+}
+
 /** Remove only the explicitly selected recovery snapshot, preserving new copies added in other tabs. */
 export async function removeRecovery(expected: SyncRecovery): Promise<boolean> {
   const tx = (await db()).transaction('kv', 'readwrite');
@@ -210,7 +232,7 @@ export async function attachSync(expected: BookSnapshot, config: StoredSync): Pr
 export async function installBooks(group: Group, log: Entry[], session: Session | null, expected: BookSnapshot, config?: StoredSync): Promise<boolean> {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
   const old = await connectionSnapshot(tx, expected);
-  if (!old.matches) { await tx.done; return false; }
+  if (!old.matches || expected.sync?.pendingToken) { await tx.done; return false; }
   const kv = tx.objectStore('kv'), logs = tx.objectStore('log');
   const writes: Promise<unknown>[] = [];
   if (old.group && (!same(old.group, group) || !same(old.log, log))) {
@@ -234,11 +256,11 @@ export async function adoptBooks(group: Group, log: Entry[], expected?: { head: 
   if (expected) {
     const [old, oldGroup, cfg, recoveries, demo] = await Promise.all([
       logs.getAll() as Promise<Entry[]>, kv.get('group') as Promise<Group | undefined>,
-      kv.get('sync') as Promise<{ groupId: string; token: string } | undefined>,
+      kv.get('sync') as Promise<StoredSync | undefined>,
       kv.get(SYNC_RECOVERY) as Promise<SyncRecovery[] | undefined>,
       kv.get(DEMO_BACKUP),
     ]);
-    if (demo || !oldGroup || (old.at(-1)?.hash ?? GENESIS) !== expected.head || cfg?.groupId !== expected.groupId || cfg?.token !== expected.token
+    if (demo || !oldGroup || (old.at(-1)?.hash ?? GENESIS) !== expected.head || cfg?.groupId !== expected.groupId || cfg?.token !== expected.token || cfg?.pendingToken
       || (expected.local && (!same(oldGroup, expected.local.group) || !same(old, expected.local.log)))) {
       await tx.done;
       return false;
