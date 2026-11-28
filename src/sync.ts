@@ -150,12 +150,14 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
       if (!d.group || d.demoActive) return;
       const local = { group: d.group, log: d.log };
       if (!(await active(c))) return;
-      const r = await fetch(`${url(c)}?have=${headOf(d.log)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(12000) });
+      const setup = await groupDigest(d.group);
+      if (!(await active(c))) return;
+      const r = await fetch(`${url(c)}?have=${headOf(d.log)}&setup=${setup}`, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(12000) });
       if (!(await active(c))) return;
       if (r.status === 404) { setStatus('syncing'); const p = await put(c, local); if (await active(c)) setStatus(p.ok ? 'synced' : 'offline'); return; }
       if (!r.ok) { setStatus('offline'); return; }
       const j = await r.json();
-      if (j.head === headOf(d.log)) { setStatus('synced'); return; }
+      if (j.head === headOf(d.log) && !j.backup && (j.setup === undefined || j.setup === setup)) { setStatus('synced'); return; }
       setStatus('syncing');
       const server = await parseBackup(JSON.stringify(j.backup));
       await settle(c, local, server);

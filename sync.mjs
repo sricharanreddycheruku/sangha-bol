@@ -37,6 +37,7 @@ function readBody(req, limit) {
 }
 
 const sha = (text) => createHash('sha256').update(text).digest('hex');
+const setupDigest = ({ lang: _lang, ...setup }) => sha(canonical(setup));
 
 // same canonical form as src/chain.ts, so the server checks the very hashes the phone made
 function canonical(v) {
@@ -89,8 +90,7 @@ export function verifyBackup(b) {
     ids.add(e.id);
     prev = hash;
   }
-  const { lang: _lang, ...setup } = b.group;
-  const digest = sha(canonical(setup));
+  const digest = setupDigest(b.group);
   return b.log.every((e) => e.type !== 'start' || typeof e.values.groupHash !== 'string' || e.values.groupHash === digest);
 }
 
@@ -157,7 +157,11 @@ export function makeSync(opts = {}) {
     const token = authorization === undefined ? url.searchParams.get('token') : /^Bearer ([A-Za-z0-9_-]+)$/i.exec(authorization)?.[1];
     if (!tokenOk(rec, token)) throw new HttpError(403, 'wrong token');
     const c = copy(rec);
-    return url.searchParams.get('have') === c.head ? { count: c.count, head: c.head } : c;
+    const expected = url.searchParams.get('setup');
+    const setup = setupDigest(rec.backup.group);
+    return url.searchParams.get('have') === c.head && (expected === null || expected === setup)
+      ? { count: c.count, head: c.head, setup }
+      : { ...c, setup };
   };
 
   const put = async (id, req) => {
@@ -186,6 +190,7 @@ export function makeSync(opts = {}) {
         return { count: backup.log.length, head: headOf(backup.log) };
       }
       if (!tokenOk(rec, body.token)) throw new HttpError(403, 'wrong token');
+      if (setupDigest(rec.backup.group) !== setupDigest(backup.group)) throw new HttpError(409, 'group setup differs', copy(rec));
       const old = rec.backup.log;
       const grows = backup.log.length >= old.length && (old.length === 0 || backup.log[old.length - 1].hash === headOf(old));
       if (!grows) throw new HttpError(409, 'pull first', copy(rec));

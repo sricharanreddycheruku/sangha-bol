@@ -99,6 +99,20 @@ describe('sync server', () => {
     expect(verifyBackup({ group, log: missing })).toBe(false);
   });
 
+  it('does not silently replace a group setup when the ledger is still empty', async () => {
+    expect((await put('setupcheck1', { token: TOKEN, backup: { group, log: [] } })).status).toBe(200);
+    const changed = { ...group, savingsAmount: group.savingsAmount + 100 };
+    const head = '0'.repeat(64);
+    const r = await fetch(base + 'setupcheck1?have=' + head + '&setup=' + await groupDigest(changed), { headers: { Authorization: 'Bearer ' + TOKEN } });
+    expect(r.status).toBe(200);
+    expect((await r.json()).backup.group.savingsAmount).toBe(group.savingsAmount);
+    expect((await put('setupcheck1', { token: TOKEN, backup: { group: changed, log: [] } })).status).toBe(409);
+    const languageOnly = { ...group, lang: 'hi' };
+    expect((await put('setupcheck1', { token: TOKEN, backup: { group: languageOnly, log: [] } })).status).toBe(200);
+    const same = await fetch(base + 'setupcheck1?have=' + head + '&setup=' + await groupDigest(group), { headers: { Authorization: 'Bearer ' + TOKEN } });
+    expect((await same.json()).backup).toBeUndefined();
+  });
+
   it('refuses a body over the size limit and a bad group id', async () => {
     const r = await put('group0003', { token: TOKEN, backup: { group, log: [], pad: 'x'.repeat(70 * 1024) } });
     expect(r.status).toBe(413);
