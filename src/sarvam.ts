@@ -1,4 +1,5 @@
 import type { Lang } from './ledger';
+import { cloudAllowed, cloudSignal, onCloudConsent } from './cloud-consent.mjs';
 import { chooseAlternative, matchName, parseUtterance, parseLoanRequest, type Field } from './parser';
 
 // Optional Sarvam voice through our own server (/api/*). Everything here fails soft: any error means
@@ -25,7 +26,9 @@ async function fetchJson(url: string, init: RequestInit, ms: number): Promise<an
   try {
     const r = await fetch(url, { ...init, signal: ac.signal });
     if (!r.ok) throw new Error('http ' + r.status);
-    return await r.json();
+    const result = await r.json();
+    if (ac.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
+    return result;
   } finally { clearTimeout(t); upstream?.removeEventListener('abort', cancel); }
 }
 
@@ -57,7 +60,7 @@ export function onCaps(cb: () => void): () => void { capsListeners.add(cb); retu
 
 /** True when the server has a key for this part and it has not failed in the last minute. */
 export function sarvamUp(part: keyof typeof down): boolean {
-  return !!(part === 'parse' ? caps?.parse : caps?.sarvam) && Date.now() - down[part] > COOL_MS;
+  return cloudAllowed() && !!(part === 'parse' ? caps?.parse : caps?.sarvam) && Date.now() - down[part] > COOL_MS;
 }
 export function markDown(part: keyof typeof down) { down[part] = Date.now(); capsListeners.forEach((f) => f()); }
 
@@ -70,9 +73,11 @@ export function resetSarvam(c: { sarvam: boolean; voices: string[]; parse?: bool
 
 const ttsCache = new Map<string, Blob>();
 const TTS_CACHE_MAX = 80;
+onCloudConsent(() => { ttsCache.clear(); keyterms = []; capsListeners.forEach(f => f()); });
 
 /** Sarvam speech for one text, kept in memory so repeated prompts start at once. */
 export async function fetchTts(text: string, lang: Lang, voice: string, ms = 6000): Promise<Blob> {
+  const consent = cloudSignal();
   const k = `${lang}|${voice}|${text}`;
   const hit = ttsCache.get(k);
   if (hit) return hit;
@@ -80,11 +85,12 @@ export async function fetchTts(text: string, lang: Lang, voice: string, ms = 600
   const t = setTimeout(() => ac.abort(), ms);
   try {
     const r = await fetch('/api/tts', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([ac.signal, consent]),
       body: JSON.stringify({ text, lang, voice }),
     });
     if (!r.ok) throw new Error('http ' + r.status);
     const b = await r.blob();
+    if (consent.aborted || ac.signal.aborted) throw new DOMException('Speech cancelled', 'AbortError');
     if (!b.size) throw new Error('empty');
     if (ttsCache.size >= TTS_CACHE_MAX) ttsCache.delete(ttsCache.keys().next().value!);
     ttsCache.set(k, b);
@@ -137,11 +143,13 @@ function toBase64(buf: ArrayBuffer): string {
 
 /** Sends recorded speech to Sarvam in the app's language and returns the words heard. */
 export async function transcribe(audio: Blob, lang: Lang, ms = 15000, signal?: AbortSignal): Promise<string> {
+  const consent = cloudSignal();
+  const combined = signal ? AbortSignal.any([signal, consent]) : consent;
   const terms = keyterms.slice();
   const buffer = await audio.arrayBuffer();
-  if (signal?.aborted) throw new DOMException('Recording cancelled', 'AbortError');
+  if (combined.aborted) throw new DOMException('Recording cancelled', 'AbortError');
   const body = JSON.stringify({ lang, mime: audio.type || 'audio/webm', audio: toBase64(buffer), keyterms: terms });
-  const j = await fetchJson('/api/stt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal }, ms);
+  const j = await fetchJson('/api/stt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: combined }, ms);
   return typeof j?.transcript === 'string' ? j.transcript.trim() : '';
 }
 
@@ -306,7 +314,7 @@ export async function aiRescue(alts: string[], lang: Lang, members: string[], c:
   if (!heard.trim() || chooseAlternative(alts, {}).ambiguous) return null;
   try {
     const j = await fetchJson('/api/parse', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: cloudSignal(),
       body: JSON.stringify({ text: heard.slice(0, 400), lang, fields: AI_FIELDS, members, mode: c.mode, shown: c.shown, due: c.due, member: c.member, stage: c.stage }),
     }, ms);
     const r = checkAi(j, members);
@@ -314,7 +322,7 @@ export async function aiRescue(alts: string[], lang: Lang, members: string[], c:
     const s = aiSentence(guardAi(r, heard, members, c.member), c.mode, c.stage);
     return s || null;
   } catch {
-    markDown('parse');
+    if (cloudAllowed()) markDown('parse');
     return null;
   }
 }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setCloudAllowed } from '../src/cloud-consent.mjs';
 import { parseUtterance } from '../src/parser';
 import { aiRescue, aiSentence, checkAi, correctionMiss, guardAi, needsAi, resetSarvam, loadCaps, setKeyterms, transcribe, setClips, wrongScript, sarvamUp, markDown } from '../src/sarvam';
 import { listVoices, setVoiceChoice, getVoiceChoice, speak, voicePath, voiceState, micPath, speechIn, setSimulated } from '../src/speech';
@@ -19,8 +20,8 @@ function synth() {
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-beforeEach(() => { store(); resetSarvam(null); });
-afterEach(() => { vi.unstubAllGlobals(); resetSarvam(null); });
+beforeEach(() => { store(); setCloudAllowed(true); resetSarvam(null); });
+afterEach(() => { setCloudAllowed(false); vi.unstubAllGlobals(); resetSarvam(null); });
 
 describe('wrong script from the browser recogniser', () => {
   it('flags Latin-only results for Telugu and Hindi', () => {
@@ -226,6 +227,17 @@ describe('mic path', () => {
 
 
 describe('capability recovery and cancelled audio', () => {
+  it('blocks speech uploads and AI parsing without consent even when the server has keys', async () => {
+    resetSarvam({ sarvam: true, voices: ['priya'] });
+    setCloudAllowed(false);
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    expect(sarvamUp('stt')).toBe(false);
+    expect(await aiRescue(['savings unknown'], 'en', members)).toBeNull();
+    await expect(transcribe(new Blob(['audio']), 'en')).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it('retries a failed capability probe after reconnect and recognises recorder-only support', async () => {
     const fetcher = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ok: true, json: async () => ({ sarvam: true, voices: [] }) });
     vi.stubGlobal('fetch', fetcher);

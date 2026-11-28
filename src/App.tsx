@@ -5,8 +5,9 @@ import { goodValues } from './validate';
 import { GENESIS, groupDigest, seal, verifyBooks } from './chain';
 import { parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
 import { hasCmd } from './parser';
-import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
+import { speechIn, speak, cancelSpeech, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say } from './i18n';
+import { cloudAllowed, onCloudConsent } from './cloud-consent.mjs';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT, loadCaps, capsKnown, onCaps } from './sarvam';
 
 const MEETING_WORDS: Record<Lang, string[]> = {
@@ -122,6 +123,7 @@ function Main() {
     speechIn.stop(); auto.current.live = false;
     setListening(false); setInterim(''); setSending(false); setThinking(false);
   };
+  useEffect(() => { const stop = onCloudConsent(() => { stopMic(); cancelSpeech(); if (!cloudAllowed()) byHand(auto.current); }); return () => { stop(); }; }, []);
   const stopLive = () => { if (auto.current.live) stopMic(); };
   // the mode shown is the mode used: keypad closes the mic and hands-free, voice opens hands-free again
   const changeMode = (m: Mode) => { manualMode.current = true; automaticKeypad.current = false; setMode(m); if (m === 'keypad') { byHand(auto.current); stopMic(); } else tapped(auto.current); };

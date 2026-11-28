@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import type { Group, Lang } from '../ledger';
-import { chooseAlternative, hasCmd, parseNumber } from '../parser';
+import { chooseAlternative, parseNumber } from '../parser';
 import { speak } from '../speech';
 import { t, quoted } from '../i18n';
 import { sampleGroup } from '../sample';
 import type { Ctx } from '../app/ctx';
 import { fmtPct, setupOk, moneyText, splitNames, setupFields, rateAnswer, typedNames } from '../app/setup';
 import { Dock } from '../app/ui';
+import CloudConsent from '../app/CloudConsent';
+import { isExplicitApproval } from '../confirmation.mjs';
 import { str } from './strings';
 
 export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim'>; listen: Ctx['listen']; canCancel: boolean; onCancel(): void; onDone(g: Group): void | Promise<void>; replacing?: boolean }) {
@@ -54,7 +56,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
     }
     if (tg === 'savings') { const n = parseNumber(best); if (n !== null) { setSavings(n); setConfirm(false); } setTarget('name'); return; }
     if (tg === 'rate') { const r = rateAnswer(best); if (r !== null) { setRate(r); setConfirm(false); } setTarget('name'); return; }
-    if (hasCmd(alts[0] ?? '', 'yes') && heard.length) { addMembers(heard); return; }
+    if (isExplicitApproval(alts) && heard.length) { addMembers(heard); return; }
     const a = alts[0] ?? '';
     const names = splitNames(a);
     setHeard(names);
@@ -74,6 +76,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
           {(['te', 'hi', 'en'] as Lang[]).map((l) => <button key={l} className={'pill' + (l === lang ? ' on' : '')} aria-pressed={l === lang} onClick={() => { setLang(l); p.dock.stopMic(); setConfirm(false); }}>{{ te: 'తెలుగు', hi: 'हिंदी',
             en: 'English' }[l]}</button>)}
         </div>
+        <CloudConsent lang={lang} />
         <label htmlFor="gname">{t('groupName', lang)}</label>
         <input id="gname" className="field" aria-label={t('groupName', lang)} value={name} onChange={(e) => { setName(e.target.value); setConfirm(false); }} />
         <label>👥 {t('members', lang)} ({members.length})</label>

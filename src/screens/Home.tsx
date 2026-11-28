@@ -12,6 +12,7 @@ import { rt } from '../reports/strings';
 import { str } from './strings';
 import { stepPhrases } from '../app/samples';
 import { SyncPanel } from '../app/SyncPanel';
+import CloudConsent from '../app/CloudConsent';
 
 export default function Home({ ctx, meetings, chainOk, covered, settings, onInstall, onStart, onSettings, onLang, onTamper, onReset, onPlay }: {
   ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; settings: Settings; onInstall?(): void; onStart(): void; onSettings(s: Settings): void; onLang(l: Lang): void;
@@ -97,11 +98,12 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
             <h3>👥 {str('groupSet', lang)}</h3>
             <button className="secondary" onClick={() => ctx.go('setup')}>➕ {t('newGroup', lang)}</button>
             <SyncPanel lang={lang} />
+            <CloudConsent lang={lang} />
             <label className="check"><input type="checkbox" checked={ctx.easy} onChange={(e) => ctx.setEasy(e.target.checked)} /> 👁 {str('easyRead', lang)}</label>
             <label className="check"><input type="checkbox" checked={ctx.hands} onChange={(e) => ctx.setHands(e.target.checked)} /> 🎤 {t('handsFree', lang)}</label>
             <label htmlFor="vpick">🔊 {str('voicePick', lang)}</label>
             <div className="row">
-              <select id="vpick" value={voice} onChange={(e) => { const v = e.target.value; setVoice(v); setVoiceChoice(lang, v === 'auto' ? null : v); }}>
+              <select id="vpick" value={voices.some(v => v.id === voice) ? voice : 'auto'} onChange={(e) => { const v = e.target.value; setVoice(v); setVoiceChoice(lang, v === 'auto' ? null : v); }}>
                 {voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
               </select>
               <button className="mini" onClick={() => ctx.speakT({ te: str('voiceHello', 'te'), hi: str('voiceHello', 'hi'), en: str('voiceHello', 'en') })}>▶ {str('voiceTest', lang)}</button>

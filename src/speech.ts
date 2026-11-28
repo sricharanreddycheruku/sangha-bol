@@ -1,4 +1,5 @@
 import type { Lang } from './ledger';
+import { cloudAllowed } from './cloud-consent.mjs';
 import { spoken } from './speechtest/numwords';
 import { capsKnown, clipFor, fetchTts, getVoiceChoice, hasClips, loadCaps, loadClips, markDown, onCaps, sarvamUp, sarvamVoices,
   setVoiceChoice, transcribe, wrongScript, VOICE_LABELS, type VoicePath } from './sarvam';
@@ -329,6 +330,12 @@ function bindSynth() {
   }
 }
 
+/** Cancel current playback and invalidate pending audio completions. */
+export function cancelSpeech() {
+  utterSeq++; stopAudio();
+  (realCancel ?? (() => window.speechSynthesis?.cancel()))();
+}
+
 /** True when nothing is being spoken or waiting to be spoken. */
 export function speechIdle(): boolean {
   const synth = window.speechSynthesis;
@@ -360,7 +367,10 @@ function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: numb
   const voice = choice?.startsWith('sarvam:') ? choice.slice(7) : sarvamVoices()[0] ?? 'priya';
   audioBusy = true;
   const src: Promise<string> = path === 'sarvam'
-    ? fetchTts(text, lang, voice).then((b) => (audioUrl = URL.createObjectURL(b)))
+    ? fetchTts(text, lang, voice).then((b) => {
+        if (seq !== utterSeq || !cloudAllowed()) throw new DOMException('Speech cancelled', 'AbortError');
+        return (audioUrl = URL.createObjectURL(b));
+      })
     : Promise.resolve(clipFor(text, lang) ?? Promise.reject(new Error('no clip')));
   let settled = false;
   const finish = (ok: boolean) => { if (settled || seq !== utterSeq) return; settled = true; audioBusy = false; audioDone = null; done(ok); };
@@ -375,7 +385,7 @@ function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: numb
     // a clip that never reports its end still lets the meeting go on
     setTimeout(() => finish(true), 30000);
     a.play().catch(() => finish(false));
-  }, () => { if (path === 'sarvam') markDown('tts'); finish(false); });
+  }, () => { if (path === 'sarvam' && cloudAllowed()) markDown('tts'); finish(false); });
 }
 
 /**
