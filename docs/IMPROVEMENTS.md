@@ -24,6 +24,18 @@ docker compose up --build
 
 Open http://localhost:8080. For an actual phone, use HTTPS; the ledger hash and microphone need a secure context.
 
+### Browser smoke tests (Windows, macOS, Linux)
+
+After `npm run check`, install a local browser-test dependency and Chromium:
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+npm run test:e2e
+```
+
+These tests run locally without GitHub Actions or API keys, exercise the scripted meeting and two-device sync, and save screenshots to the system temp directory unless `OUT` is set. The demo test also checks the actual IndexedDB close entry and restoration of the original books. Existing `PLAYWRIGHT_CORE` and `CHROME` overrides still work.
+
 ### Acceptance checklist
 
 - [ ] Run `npm run check` and record the actual test count and build outcome.

@@ -6,18 +6,25 @@ import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const pwPath = process.env.PLAYWRIGHT_CORE || '/home/sricharan_eddy/sangha-bol-buildtest/node_modules/playwright-core';
-const chrome = process.env.CHROME || join(homedir(), '.cache/ms-playwright/chromium-1254/chrome-linux64/chrome');
+const pwPath = process.env.PLAYWRIGHT_CORE;
+const chrome = process.env.CHROME;
 const dist = resolve(process.env.DIST || join(repo, 'dist'));
 const out = resolve(process.env.OUT || tmpdir());
 mkdirSync(out, { recursive: true });
 
-const { chromium } = createRequire(import.meta.url)(pwPath);
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require(pwPath || 'playwright')); }
+catch (e) {
+  if (pwPath) throw e;
+  try { ({ chromium } = require('playwright-core')); }
+  catch { throw new Error('Browser tests require Playwright. Run npm install --no-save --package-lock=false playwright and npx playwright install chromium.'); }
+}
 
 let failed = 0;
 const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (!ok) failed++; };
@@ -30,9 +37,11 @@ const freePort = () => new Promise((res, rej) => {
 const port = await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'sangha-e2e-'));
 for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
-symlinkSync(dist, join(dir, 'dist'));
+symlinkSync(dist, join(dir, 'dist'), 'junction');
 const env = { ...process.env, PORT: String(port) };
 delete env.SARVAM_API_KEY;
+delete env.GEMINI_API_KEY;
+env.SYNC_DIR = join(dir, 'data');
 const server = spawn(process.execPath, [join(dir, 'server.mjs')], { env, stdio: 'ignore' });
 const base = `http://127.0.0.1:${port}/`;
 
@@ -58,7 +67,7 @@ try {
     if (i > 50) throw new Error('server did not start');
     await new Promise((r) => setTimeout(r, 100));
   }
-  browser = await chromium.launch({ executablePath: chrome, args: ['--headless', '--mute-audio'] });
+  browser = await chromium.launch({ ...(chrome ? { executablePath: chrome } : {}), args: ['--headless', '--mute-audio'] });
 
   // 1. the sample meeting plays by itself and ends on Records
   const play = await fresh();
@@ -68,6 +77,27 @@ try {
   await play.screenshot({ path: join(out, 'firstvisit-play.png') });
   check(done, 'sample meeting finished (green done bar)');
   check(/4,850/.test(await play.locator('body').innerText()), 'Records shows cash to withdraw Rs 4,850');
+  const savedDemo = await play.evaluate(() => new Promise((done, fail) => {
+    const open = indexedDB.open('sangha-bol');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const q = db.transaction('log').objectStore('log').getAll();
+      q.onerror = () => { db.close(); fail(q.error); };
+      q.onsuccess = () => { const rows = q.result; db.close(); done(rows); };
+    };
+  }));
+  check(savedDemo.filter((e) => e.type === 'start').length === 1, 'demo has exactly one meeting start');
+  check(savedDemo.at(-1)?.type === 'close', 'demo persisted the final close');
+  check(new Set(savedDemo.map((e) => e.id)).size === savedDemo.length, 'demo transaction IDs are unique');
+  await play.locator('.demobar.done').click();
+  await play.locator('.demobar').waitFor({ state: 'detached' });
+  const restoredCount = await play.evaluate(() => new Promise((done, fail) => {
+    const open = indexedDB.open('sangha-bol');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => { const db = open.result; const q = db.transaction('log').objectStore('log').count(); q.onsuccess = () => { db.close(); done(q.result); }; q.onerror = () => { db.close(); fail(q.error); }; };
+  }));
+  check(restoredCount === 0, 'leaving demo restores the original empty ledger');
   check(play.errs.length === 0, `no page errors during the sample (${play.errs.length})`);
   await play.context().close();
 
@@ -94,8 +124,10 @@ try {
   check(false, 'run: ' + e.message);
 } finally {
   await browser?.close().catch(() => {});
-  server.kill();
-  rmSync(dir, { recursive: true, force: true });
+  if (server.exitCode === null && server.signalCode === null) {
+    await new Promise((done) => { server.once('exit', done); server.kill(); });
+  }
+  rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
 }
 
 console.log(failed ? `${failed} check(s) failed. Screenshots in ${out}` : `All checks passed. Screenshots in ${out}`);
