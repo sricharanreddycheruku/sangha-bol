@@ -140,3 +140,5 @@ The verified reports UI now includes a bank-discussion evidence report based onl
 - Static server hardening: URL path decoding and containment now use `path.resolve` + `path.relative`, reject both slash and backslash traversal (including encoded forms) and reject null bytes. Static assets and `/healthz` now accept only GET/HEAD; sync/API routes retain their own explicit methods. Added path-resolution smoke tests and server method tests. No CI/workflow changes.
 
 - Member statement CSV now includes the purpose for each loan disbursement. Browser coverage reads the actual downloaded sample CSV and checks the `SAMPLE DATA — NOT REAL` marker and event-hash column, rather than only checking the filename.
+
+- Deployment dependency review caught that the new `static-path.mjs` module also needs to be copied into the production Docker runtime image and both temporary E2E server directories. Updated Dockerfile and first-visit/two-device browser harnesses; without this, the server would fail to start in the container and E2E tests. README layout now lists the helper.

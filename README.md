@@ -435,6 +435,7 @@ major version upgrades, left for after this round.
     src/speechtest/ speech-test phrases, verdicts, CSV
     src/app/play.ts the sample meeting script
     server.mjs      static server for the container (also serves /healthz)
+    static-path.mjs safe static path resolution and asset cache scoping
     tests/          Vitest tests and the phrase corpus
     docs/           EVAL.md, DEMO.md, FACTS.md, deck.pdf, shots/
 
