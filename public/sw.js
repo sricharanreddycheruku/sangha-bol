@@ -1,5 +1,5 @@
-// Bump VERSION when this file or the app shell changes; old caches are deleted on activate.
-const VERSION = '10';
+// The production build stamps this marker from the shell and asset manifest.
+const VERSION = 'build';
 const PREFIX = 'sangha-bol-v';
 const CACHE = PREFIX + VERSION;
 const SHELL = ['/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
@@ -10,17 +10,20 @@ async function precache() {
   const page = await fetch('/', { cache: 'no-store' });
   if (!page.ok) throw new Error('App shell unavailable');
   const html = await page.clone().text();
-  const files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+  const entryFiles = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
   // The build manifest includes lazy Reports, About and Speech Test chunks.
   // Require the manifest for a complete production offline install.
   const manifestRes = await fetch('/asset-manifest.json', { cache: 'no-store' });
   if (!manifestRes.ok) throw new Error('Offline asset manifest unavailable');
   const manifest = await manifestRes.json();
+  const files = [];
   for (const item of Object.values(manifest)) {
     for (const path of [item.file, ...(item.css || []), ...(item.assets || [])]) {
       if (typeof path === 'string' && path.startsWith('assets/')) files.push('/' + path);
     }
   }
+  // A deployment between the two requests must not install a mixed shell.
+  if (!entryFiles.length || entryFiles.some((f) => !files.includes(f))) throw new Error('Offline shell and manifest disagree');
   await c.addAll([...new Set([...SHELL, ...files])]);
   await c.put('/', page);
   // Voice clips are optional and never prevent offline text/keypad use.
@@ -36,7 +39,11 @@ async function precache() {
 
 self.addEventListener('install', (e) => e.waitUntil(precache().then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
-  caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  caches.keys().then((ks) => {
+    // Keep one previous complete build for tabs that still reference its lazy chunks.
+    const old = ks.filter((k) => k.startsWith(PREFIX) && k !== CACHE);
+    return Promise.all(old.slice(0, -1).map((k) => caches.delete(k)));
+  }).then(() => self.clients.claim())
 ));
 
 // Audio elements often request a byte range. A full cached clip can answer that
@@ -75,6 +82,13 @@ async function respond(request, url) {
   if (key.startsWith('/assets/') && request.mode !== 'navigate') {
     const hit = await cached();
     if (hit) return hit;
+    // A previous tab may still request an immutable asset from the old build.
+    try {
+      for (const name of (await caches.keys()).filter((n) => n.startsWith(PREFIX) && n !== CACHE)) {
+        const old = await (await caches.open(name)).match(key);
+        if (old) return old;
+      }
+    } catch { /* storage unavailable */ }
   }
   try {
     const res = await fetch(request);
@@ -85,7 +99,12 @@ async function respond(request, url) {
     // Partial responses cannot be stored in CacheStorage. Await writes so the
     // worker cannot be terminated before the offline copy has been saved.
     if (res.status === 200 && c) {
-      try { await c.put(key, res.clone()); } catch { /* quota or unavailable storage: keep serving online */ }
+      try {
+        // Navigation may already be from a new deployment. Only install() can
+        // replace a complete offline shell; never pair fresh HTML with old chunks.
+        if (request.mode === 'navigate') { if (!(await c.match('/'))) await c.put('/', res.clone()); }
+        else await c.put(key, res.clone());
+      } catch { /* quota or unavailable storage: keep serving online */ }
     }
     return res;
   } catch {
@@ -99,6 +118,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   // Financial books, speech APIs and health probes must never be served from the offline cache.
   if (url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
+  if (req.mode !== 'navigate' && !SHELL.includes(url.pathname) && !url.pathname.startsWith('/assets/') && !url.pathname.startsWith('/voice/')) return;
   if (req.headers.has('Range')) {
     if (url.pathname.startsWith('/voice/') && url.pathname.endsWith('.mp3')) e.respondWith(audioRange(req, url.pathname));
     return;

@@ -32,6 +32,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Nonconflicting offline sync merges preserve the originally issued payment or loan receipt code. A rebased event carries its original chain position and hash, and both browser and server recompute that proof against the unchanged payload. A receipt remains a short lookup code, not a digital signature or proof of bank settlement.
 
+- Production builds now stamp the service worker from the actual generated HTML and asset/voice manifests. A deployment mismatch fails installation rather than mixing versions; one previous cache supports already-open tabs, and navigation cannot overwrite a complete offline shell with an uncached new bundle.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root. The dependency-free core smoke suite can be run before installing packages:

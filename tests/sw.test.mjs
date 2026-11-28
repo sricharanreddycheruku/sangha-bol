@@ -41,6 +41,19 @@ describe('offline service worker', () => {
     expect(w.precached).toEqual(expect.arrayContaining(['/assets/main.js', '/assets/main.css', '/assets/reports.js', '/assets/reports.css']));
     expect(await w.items.get('/').text()).toContain('/assets/main.js');
   });
+  it('rejects an install when HTML and the asset manifest came from different deployments', async () => {
+    const w = worker((req) => req === '/' ? new Response('<script src="/assets/new.js"></script>') : new Response(JSON.stringify({ 'index.html': { file: 'assets/old.js' } })));
+    let installed;
+    w.handlers.get('install')({ waitUntil: (p) => { installed = p; } });
+    await expect(installed).rejects.toThrow('manifest disagree');
+    expect(w.items.has('/')).toBe(false);
+  });
+  it('does not replace a complete cached shell during a network navigation', async () => {
+    const w = worker(() => new Response('new deployment'));
+    await w.cache.put('/', new Response('complete previous shell'));
+    expect(await (await w.send('/', { mode: 'navigate' })).text()).toBe('new deployment');
+    expect(await w.items.get('/').text()).toBe('complete previous shell');
+  });
   it('does not intercept financial APIs, health checks, or authorized requests', () => {
     const w = worker(() => new Response('network'));
     for (const path of ['/api', '/api/sync/group', '/healthz']) expect(w.send(path)).toBeUndefined();

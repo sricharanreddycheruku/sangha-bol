@@ -41,6 +41,7 @@ export function rebaseEntry(log: Entry[], entry: Entry): Promise<Entry> {
 /** Compare the same transaction across different chain positions. */
 export async function sameTransaction(a: Entry, b: Entry): Promise<boolean> {
   const { hash: _h, prevHash: _p, seq: _s, receiptOrigin: _o, ...body } = a;
+  if ((a.type === 'turn' || a.type === 'loan') && (a.receiptOrigin?.hash ?? a.hash) !== (b.receiptOrigin?.hash ?? b.hash)) return false;
   const candidate = { ...body, seq: b.seq, prevHash: b.prevHash, ...(b.receiptOrigin ? { receiptOrigin: b.receiptOrigin } : {}) };
   return (await hashEntry(candidate)) === b.hash;
 }
@@ -54,7 +55,8 @@ export async function verifyChain(log: Entry[]): Promise<{ ok: boolean; brokenAt
     const { hash, ...rest } = e;
     if (!validReceiptOrigin(e) || (await hashEntry(rest)) !== hash) return { ok: false, brokenAt: i };
     if (e.receiptOrigin) {
-      const { receiptOrigin: origin, ...body } = rest;
+      const origin = e.receiptOrigin;
+      const { receiptOrigin: _origin, ...body } = rest;
       if (await hashEntry({ ...body, seq: origin.seq, prevHash: origin.prevHash }) !== origin.hash) return { ok: false, brokenAt: i };
     }
     ids.add(e.id);
