@@ -36,6 +36,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - Both API surfaces now reject browser cross-origin requests, cap concurrent requests and total requests per minute, and ignore spoofable forwarding headers unless a trusted proxy is explicitly configured. The AI proxy rejects non-object JSON and malformed base64, and aborts upstream work when a client disconnects. Docker Compose now forwards the optional Gemini key as well. These guards limit resource usage; they do not authenticate users or enforce a billing budget. Use `TRUST_PROXY=1` only behind a proxy that overwrites/appends the real client IP and blocks direct access; `AI_GLOBAL_PER_MINUTE` and `AI_MAX_CONCURRENT` tune the default limits.
 
+- Sync verifies the complete local snapshot when any field changes, not only its stored head. A damaged local copy is never uploaded; a valid remote copy can repair it atomically while retaining the damaged copy for investigation. Adoption compares the full expected books and updates the resume cursor. Network failures use bounded backoff, blocked books/access are distinguished from offline status, and engine shutdown cancels in-flight network work. Incomplete service-worker install caches do not displace the last complete fallback build.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root. The dependency-free core smoke suite can be run before installing packages:
@@ -77,7 +79,7 @@ These tests run locally without GitHub Actions or API keys, exercise the scripte
 - [ ] Restore a different backup while sync is enabled and confirm the old group never overwrites it.
 - [ ] Check real spoken Telugu, Hindi and English on the intended phones. Separate real-speaker results from typed and synthetic-audio benchmarks.
 
-Isolated Node checks executed against matching Git blob hashes: 24 meeting-rule/schema/HTTP checks and 9 receipt checks passed. The full Vitest suite, production build and browser/device checks have not been executed by the branch author in a full checkout. Report actual results only after running them.
+Isolated Node checks executed against matching Git blob hashes: earlier 24 meeting-rule/schema/HTTP checks and 9 receipt checks passed. At commit 485120a, all 12 committed dependency-free financial, HTTP guard and worker-build smoke tests passed (overlapping coverage). The full Vitest suite, production build and browser/device checks have not been executed by the branch author in a full checkout. Report actual results only after running them.
 
 ## Remaining boundaries
 

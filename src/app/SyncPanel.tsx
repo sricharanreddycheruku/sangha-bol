@@ -16,6 +16,7 @@ export const SYNC_TEXT: Record<string, Record<Lang, string>> = {
   synced: { te: 'సింక్ అయింది', hi: 'सिंक हो गया', en: 'Synced' },
   syncing: { te: 'సింక్ అవుతోంది…', hi: 'सिंक हो रहा है…', en: 'Syncing…' },
   offline: { te: 'నెట్ లేదు, తర్వాత పంపుతుంది', hi: 'नेट नहीं, बाद में भेजेगा', en: 'Offline, will send later' },
+  blocked: { te: 'సింక్ ఆగింది: పుస్తకాలు లేదా యాక్సెస్ తనిఖీ చేయండి', hi: 'सिंक रुका: खाता या अनुमति जाँचें', en: 'Sync blocked: check books or access' },
   note: { te: 'మరో పరికరం నుండి అప్‌డేట్ అయింది. మీ పాత పుస్తకం రికవరీ కాపీగా ఉంది. సెట్టింగ్స్‌లో చూడండి.', hi: 'दूसरे डिवाइस से अपडेट हुआ। आपका पुराना खाता रिकवरी कॉपी में सुरक्षित है। सेटिंग्स में देखें।', en: 'Updated from the other device. Your previous books are saved in a recovery copy. Review it in Settings.' },
   recovery: { te: 'రికవరీ కాపీలు (మార్పుల ఘర్షణ)', hi: 'रिकवरी कॉपियाँ (टकराव वाले बदलाव)', en: 'Previous books and conflict recovery copies' },
   recoveryHelp: { te: 'మరో పరికరంతో మార్పులు ఘర్షణ పడితే పాత పుస్తకం ఇక్కడ ఉంటుంది. రెండు కాపీలను పరిశీలించండి.', hi: 'दूसरे डिवाइस से बदलाव टकराने पर पुराना खाता यहाँ रहता है। दोनों कॉपियाँ जाँचें।', en: 'When books are replaced or device edits conflict, the previous books remain here. Compare both copies before re-entering any amounts.' },

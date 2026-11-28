@@ -368,7 +368,7 @@ label.check input { width: 24px; height: 24px; flex: none; }
 /* live sync between devices */
 .syncchip { position: fixed; top: 2px; left: 50%; transform: translateX(-50%); z-index: 40; max-width: min(320px, calc(100% - 16px)); padding: 2px 10px; border-radius: 12px;
   background: var(--green2); color: var(--green); border: 1px solid var(--line); font-size: 0.85rem; font-weight: 700; }
-.syncchip.offline { background: var(--amber2); color: var(--amber); }
+.syncchip.offline, .syncchip.blocked { background: var(--amber2); color: var(--amber); }
 .syncchip div { font-weight: 600; margin-top: 2px; }
 .bar .syncchip { position: relative; top: auto; left: auto; transform: none; flex: 0 0 auto; white-space: nowrap; padding: 2px 6px; }
 .bar .syncchip div { position: absolute; top: 100%; right: 0; width: 220px; white-space: normal; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }

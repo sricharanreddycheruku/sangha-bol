@@ -42,7 +42,10 @@ self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => {
     // Keep one previous complete build for tabs that still reference its lazy chunks.
     const old = ks.filter((k) => k.startsWith(PREFIX) && k !== CACHE);
-    return Promise.all(old.slice(0, -1).map((k) => caches.delete(k)));
+    return Promise.all(old.map(async (name) => ({ name, complete: !!(await (await caches.open(name)).match('/')) }))).then((rows) => {
+      const keep = rows.filter((r) => r.complete).at(-1)?.name;
+      return Promise.all(rows.filter((r) => r.name !== keep).map((r) => caches.delete(r.name)));
+    });
   }).then(() => self.clients.claim())
 ));
 

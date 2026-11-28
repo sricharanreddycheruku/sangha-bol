@@ -4,6 +4,7 @@ import type { Entry } from '../src/ledger';
 import { receiptCode, checkReceipt } from '../src/reports/receipts';
 import { sampleGroup } from '../src/sample';
 import { plan, readCode } from '../src/sync';
+import { bookVerifier } from '../src/sync-plan';
 
 const g = sampleGroup();
 const [a, b] = g.members;
@@ -103,6 +104,18 @@ describe('sync plan', async () => {
     const p = await plan({ group: g, log: mine }, { group: g, log: theirs });
     expect(p.act).toBe('adopt');
     expect(p.lost).toBe(true);
+  });
+});
+
+describe('local sync validation', () => {
+  it('detects a changed earlier entry even if the head was not changed', async () => {
+    const log = await grow([], body('start', null, { date: '2026-11-27' }), body('turn', a.id, { savings: 100, principal: 0, interest: 0, fine: 0 }), body('attendance', a.id, { status: 'present' }));
+    const verify = bookVerifier();
+    expect(await verify({ group: g, log })).toBe(true);
+    const edited = log.map((e, i) => i === 1 ? { ...e, values: { ...e.values, savings: 999 } } : e);
+    expect(edited.at(-1)?.hash).toBe(log.at(-1)?.hash);
+    expect(await verify({ group: g, log: edited })).toBe(false);
+    expect(await verify({ group: g, log })).toBe(true);
   });
 });
 

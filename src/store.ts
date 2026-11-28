@@ -194,7 +194,7 @@ async function connectionSnapshot(tx: IDBPTransaction<unknown, ['kv', 'log'], 'r
     kv.get('sync') as Promise<StoredSync | undefined>, kv.get(DEMO_BACKUP),
   ]);
   return { group, log, matches: !demo && same(group, expected.group) && same(config, expected.sync)
-    && (log.at(-1)?.hash ?? GENESIS) === (expected.log.at(-1)?.hash ?? GENESIS) && log.length === expected.log.length };
+    && same(log, expected.log) };
 }
 
 /** Attach a server connection only if the books that were uploaded still match. */
@@ -228,7 +228,7 @@ export async function installBooks(group: Group, log: Entry[], session: Session 
 
 /** Sync: compare the actual stored head and connection inside the write transaction.
  * Preserve a complete local backup before replacing a divergent ledger. */
-export async function adoptBooks(group: Group, log: Entry[], expected?: { head: string; groupId: string; token: string; recover?: boolean }): Promise<boolean> {
+export async function adoptBooks(group: Group, log: Entry[], expected?: { head: string; groupId: string; token: string; recover?: boolean; local?: { group: Group; log: Entry[] }; session?: Session | null }): Promise<boolean> {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
   const logs = tx.objectStore('log'), kv = tx.objectStore('kv');
   const writes: Promise<unknown>[] = [];
@@ -239,10 +239,12 @@ export async function adoptBooks(group: Group, log: Entry[], expected?: { head: 
       kv.get(SYNC_RECOVERY) as Promise<SyncRecovery[] | undefined>,
       kv.get(DEMO_BACKUP),
     ]);
-    if (demo || !oldGroup || (old.at(-1)?.hash ?? GENESIS) !== expected.head || cfg?.groupId !== expected.groupId || cfg?.token !== expected.token) {
+    if (demo || !oldGroup || (old.at(-1)?.hash ?? GENESIS) !== expected.head || cfg?.groupId !== expected.groupId || cfg?.token !== expected.token
+      || (expected.local && (!same(oldGroup, expected.local.group) || !same(old, expected.local.log)))) {
       await tx.done;
       return false;
     }
+    if (expected.session !== undefined) writes.push(expected.session ? kv.put(expected.session, 'session') : kv.delete('session'));
     if (expected.recover) writes.push(kv.put([...(recoveries ?? []), { group: oldGroup, log: old, savedAt: new Date().toISOString() }], SYNC_RECOVERY));
   }
   await guard(Promise.all([...writes, logs.clear(), ...log.map((e) => logs.add(e)), kv.put(group, 'group'), tx.done]));

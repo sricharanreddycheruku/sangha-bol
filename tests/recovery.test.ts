@@ -105,7 +105,9 @@ describe('sync recovery', () => {
     expect(await adoptBooks(group, [remote], { ...cfg, token: 'wrong', head: local.hash, recover: true })).toBe(false);
     expect((await loadAll()).log).toEqual([local]);
     expect(await getKV(SYNC_RECOVERY)).toEqual([]);
-    expect(await adoptBooks(group, [remote], { ...cfg, head: local.hash, recover: true })).toBe(true);
+    expect(await adoptBooks(group, [remote], { ...cfg, head: local.hash, recover: true, local: { group, log: [{ ...local, values: { date: 'different' } }] } })).toBe(false);
+    expect(await adoptBooks(group, [remote], { ...cfg, head: local.hash, recover: true, local: { group, log: [local] }, session: { meetingId: 'meeting', step: 'rollcall', index: 0 } })).toBe(true);
+    expect((await loadAll()).session).toMatchObject({ meetingId: 'meeting', step: 'rollcall', index: 0 });
     expect((await loadAll()).log).toEqual([remote]);
     const copies = await getKV<SyncRecovery[]>(SYNC_RECOVERY);
     expect(copies).toHaveLength(1);

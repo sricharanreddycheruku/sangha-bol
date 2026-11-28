@@ -1,15 +1,14 @@
 // Live sync of one group's books with other devices through the app's own server (sync.mjs).
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
-import { checkMeetingEvents } from '../meeting-rules.mjs';
-import { GENESIS, rebaseEntry, sameTransaction, groupDigest } from './chain';
-import { type Entry, type Group, type Lang, replay } from './ledger';
+import { GENESIS, groupDigest, verifyBooks } from './chain';
+import { type Entry, type Lang } from './ledger';
+import { plan, bookVerifier, type Books } from './sync-plan';
 import { loadAll, detachSync, adoptBooks, DEMO_BACKUP, attachSync, installBooks } from './store';
 import { getKV } from './app/prefs';
 import { parseBackup, resumeSession } from './reports/restore';
 
 export interface SyncCfg { groupId: string; token: string }
-export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline';
-interface Books { group: Group; log: Entry[] }
+export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline' | 'blocked';
 
 const KEY = 'sync';
 const headOf = (log: Entry[]) => (log.length ? log[log.length - 1].hash : GENESIS);
@@ -33,8 +32,8 @@ export const syncStatus = () => status;
 export const syncNote = () => note;
 export function onSyncStatus(f: () => void): () => void { subs.add(f); return () => { subs.delete(f); }; }
 
-async function put(c: SyncCfg, b: Books): Promise<Response> {
-  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(12000), body: JSON.stringify({ token: c.token, backup: { group: b.group, log: b.log } }) });
+async function put(c: SyncCfg, b: Books, signal?: AbortSignal): Promise<Response> {
+  return fetch(url(c), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000), body: JSON.stringify({ token: c.token, backup: { group: b.group, log: b.log } }) });
 }
 
 /** Turns sync on for this phone's books. Resolves false when the server could not take them. */
@@ -44,6 +43,7 @@ export async function enableSync(): Promise<SyncCfg | null> {
   if (d.sync) return d.sync;
   const c = { groupId: randomId(9), token: randomId(16) };
   try {
+    if (!(await verifyBooks(d.group, d.log)).ok) return null;
     const r = await put(c, { group: d.group, log: d.log });
     if (!r.ok) return null;
   } catch { return null; }
@@ -63,46 +63,7 @@ export async function refreshSyncStatus() {
   if (!(await getSync())) setStatus('off', false);
 }
 
-/**
- * What to do with the server's copy. Pure, so it is tested without a server.
- * same: nothing. push: the server is behind, send ours. adopt: take theirs (lost: some of our entries were set aside).
- */
-export async function plan(local: Books, server: Books): Promise<{ act: 'same' | 'push' | 'adopt'; books?: Books; lost?: boolean }> {
-  const a = local.log, b = server.log;
-  const group = { ...server.group, lang: local.group.lang };
-  if (await groupDigest(local.group) !== await groupDigest(server.group)) {
-    return { act: 'adopt', books: { group, log: b }, lost: true };
-  }
-  let k = 0;
-  while (k < a.length && k < b.length && a[k].hash === b[k].hash) k++;
-  if (k === a.length && k === b.length) return { act: 'same' };
-  if (k === b.length) return { act: 'push' };
-  if (k === a.length) return { act: 'adopt', books: { group, log: b } };
-  // both sides added entries: put ours after theirs when they do not touch the same thing
-  const theirs = b.slice(k), ours: Entry[] = [];
-  const remoteIds = new Map(b.map((e) => [e.id, e]));
-  // A prior push may have reached the server just before its response was lost.
-  // A resealed entry retains its ID and payload but has different chain fields.
-  for (const e of a.slice(k)) {
-    const existing = remoteIds.get(e.id);
-    if (!existing) { ours.push(e); continue; }
-    if (!(await sameTransaction(e, existing))) {
-      return { act: 'adopt', books: { group, log: b }, lost: true };
-    }
-  }
-  if (!ours.length) return { act: 'adopt', books: { group, log: b } };
-  const closed = new Set(b.filter((e) => e.type === 'close').map((e) => e.meetingId));
-  const clash = (e: Entry) => e.type === 'start' || e.type === 'close' || closed.has(e.meetingId)
-    || theirs.some((t) => t.meetingId !== e.meetingId || t.type === 'start'
-      || (t.member === e.member && (t.type === e.type || t.type === 'attendance' || e.type === 'attendance' || t.type === 'loan' || e.type === 'loan'))
-      || (e.corrects !== null && t.corrects === e.corrects));
-  if (ours.some(clash)) return { act: 'adopt', books: { group, log: b }, lost: true };
-  const log = b.slice();
-  for (const e of ours) log.push(await rebaseEntry(log, e));
-  if (!checkMeetingEvents(log).ok) return { act: 'adopt', books: { group, log: b }, lost: true };
-  try { replay(group, log); } catch { return { act: 'adopt', books: { group, log: b }, lost: true }; }
-  return { act: 'push', books: { group, log } };
-}
+export { plan } from './sync-plan';
 
 export interface Engine { nudge(): void; stop(): void }
 
@@ -112,17 +73,24 @@ export interface Engine { nudge(): void; stop(): void }
  */
 export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; reload(): Promise<void>; paused(): boolean }): Engine {
   let busy = false, stopped = false, timer: ReturnType<typeof setTimeout> | null = null;
+  const lifetime = new AbortController();
+  const verifyLocal = bookVerifier();
+  let failures = 0, nextAllowed = 0;
+  const resetBackoff = () => { failures = 0; nextAllowed = 0; };
+  const succeed = (n = note) => { resetBackoff(); setStatus('synced', n); };
+  const fail = (s: SyncStatus) => { nextAllowed = Date.now() + Math.min(30000, 2000 * 2 ** Math.min(++failures, 4)); setStatus(s); };
+  const httpStatus = (code: number): SyncStatus => code === 429 || code >= 500 ? 'offline' : 'blocked';
 
   const active = async (c: SyncCfg) => {
     if (stopped || o.paused()) return false;
     const [current, demo] = await Promise.all([getSync(), getKV(DEMO_BACKUP)]);
     return !demo && !stopped && !o.paused() && current?.groupId === c.groupId && current?.token === c.token;
   };
-  const adopt = async (c: SyncCfg, base: string, books: Books, recover = false) => {
+  const adopt = async (c: SyncCfg, local: Books, books: Books, recover = false) => {
     let applied = false;
     await o.run(async () => {
       if (!(await active(c))) return;
-      applied = await adoptBooks(books.group, books.log, { ...c, head: base, recover });
+      applied = await adoptBooks(books.group, books.log, { ...c, head: headOf(local.log), local, recover, session: resumeSession(books.group, books.log) });
       if (applied) await o.reload();
     });
     return applied;
@@ -132,51 +100,77 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
     const p = await plan(local, server);
     if (!(await active(c))) return;
     if (p.act === 'adopt') {
-      if (await adopt(c, headOf(local.log), p.books!, p.lost)) {
-        if (await active(c)) setStatus('synced', p.lost ? true : note);
+      if (await adopt(c, local, p.books!, p.lost)) {
+        if (await active(c)) succeed(p.lost ? true : note);
       }
       return;
     }
-    if (p.act === 'same') { setStatus('synced'); return; }
+    if (p.act === 'same') { succeed(); return; }
     const send = p.books ?? local;
-    const r = await put(c, send);
+    const r = await put(c, send, lifetime.signal);
     if (!(await active(c))) return;
     if (r.status === 409) return; // the other device pushed first; the next round merges again
-    if (!r.ok) { setStatus('offline'); return; }
-    if (p.books && !(await adopt(c, headOf(local.log), p.books))) return;
-    if (await active(c)) setStatus('synced');
+    if (!r.ok) { fail(httpStatus(r.status)); return; }
+    if (p.books && !(await adopt(c, local, p.books))) return;
+    if (await active(c)) succeed();
   };
 
   const tick = async () => {
-    if (busy || stopped || o.paused()) return;
+    if (busy || stopped || o.paused() || Date.now() < nextAllowed) return;
     busy = true;
+    let cfg: SyncCfg | undefined;
     try {
-      const c = await getSync();
+      cfg = await getSync();
+      const c = cfg;
       if (stopped || o.paused()) return;
-      if (!c) { setStatus('off', false); return; }
+      if (!c) { setStatus('off', false); resetBackoff(); return; }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) { fail('offline'); return; }
       const d = await loadAll();
-      if (!d.group || d.demoActive) return;
+      if (!d.group || d.demoActive || !(await active(c))) return;
       const local = { group: d.group, log: d.log };
+      const localOK = await verifyLocal(local);
+      const setup = localOK ? await groupDigest(d.group) : null;
       if (!(await active(c))) return;
-      const setup = await groupDigest(d.group);
+      // A corrupt entry can retain its old head. Ask for the full remote books
+      // rather than accepting a head-only acknowledgment for unverified data.
+      const query = localOK ? `?have=${headOf(d.log)}&setup=${setup}` : '';
+      const r = await fetch(url(c) + query, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.any([AbortSignal.timeout(12000), lifetime.signal]) });
       if (!(await active(c))) return;
-      const r = await fetch(`${url(c)}?have=${headOf(d.log)}&setup=${setup}`, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(12000) });
-      if (!(await active(c))) return;
-      if (r.status === 404) { setStatus('syncing'); const p = await put(c, local); if (await active(c)) setStatus(p.ok ? 'synced' : 'offline'); return; }
-      if (!r.ok) { setStatus('offline'); return; }
+      if (r.status === 404) {
+        if (!localOK) { fail('blocked'); return; }
+        setStatus('syncing');
+        const p = await put(c, local, lifetime.signal);
+        if (await active(c)) p.ok ? succeed() : fail(httpStatus(p.status));
+        return;
+      }
+      if (!r.ok) { fail(httpStatus(r.status)); return; }
       const j = await r.json();
-      if (j.head === headOf(d.log) && !j.backup && (j.setup === undefined || j.setup === setup)) { setStatus('synced'); return; }
+      if (!(await active(c))) return;
+      if (localOK && j.head === headOf(d.log) && !j.backup && (j.setup === undefined || j.setup === setup)) { succeed(); return; }
       setStatus('syncing');
-      const server = await parseBackup(JSON.stringify(j.backup));
-      await settle(c, local, server);
-    } catch { if (!stopped && !o.paused() && await getSync().catch(() => undefined)) setStatus('offline'); } finally { busy = false; }
+      let remote: Books;
+      try {
+        remote = await parseBackup(JSON.stringify(j.backup));
+        if (headOf(remote.log) !== j.head || remote.log.length !== j.count) throw new Error('Inconsistent sync response');
+      } catch { if (await active(c)) fail('blocked'); return; }
+      if (!(await active(c))) return;
+      if (!localOK) {
+        if (await adopt(c, local, { ...remote, group: { ...remote.group, lang: local.group.lang } }, true) && await active(c)) succeed(true);
+        return;
+      }
+      await settle(c, local, remote);
+    } catch {
+      if (cfg && await active(cfg).catch(() => false)) fail('offline');
+    } finally { busy = false; }
   };
 
+  const online = () => { resetBackoff(); void tick(); };
+  globalThis.addEventListener?.('online', online);
   const every = setInterval(tick, 2000);
   tick();
   return {
     nudge() { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; tick(); }, 500); },
-    stop() { stopped = true; clearInterval(every); if (timer) clearTimeout(timer); },
+    stop() { stopped = true; lifetime.abort(); globalThis.removeEventListener?.('online', online); clearInterval(every); if (timer) clearTimeout(timer); },
   };
 }
 

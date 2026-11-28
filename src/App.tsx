@@ -403,11 +403,17 @@ function Main() {
   };
   const loadBooks = async () => {
     const d = await loadAll();
-    if (logRef.current.at(-1)?.hash !== d.log.at(-1)?.hash) stopMic();
+    if (JSON.stringify(logRef.current) !== JSON.stringify(d.log)) stopMic();
     setGroup(d.group ?? null); logRef.current = d.log; setLog(d.log);
     const open = d.group ? safeReplay(d.group, d.log).meetings.find((m) => !m.locked) : undefined;
-    setSessionS(d.session && open?.id === d.session.meetingId ? d.session : null);
-    if (!open) setScreen((s) => (MEETING_SCREENS.includes(s) ? 'home' : s));
+    const next = d.session && open?.id === d.session.meetingId ? d.session : null;
+    setSessionS(next);
+    setScreen((s) => {
+      if (!MEETING_SCREENS.includes(s)) return s;
+      if (!open) return 'home';
+      if (!next) return 'rollcall';
+      return next.step === 'turns' ? 'turn' : next.step === 'loans' ? 'loan' : next.step === 'close' ? 'close' : 'rollcall';
+    });
     await checkBooks(d.group, d.log);
   };
   // another tab saved something: take its books so this tab does not write on old ones
