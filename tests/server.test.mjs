@@ -39,6 +39,10 @@ describe('static server', () => {
     expect(head).toContain("script-src 'self'");
     expect(head).toContain("object-src 'none'");
   });
+  it('does not expose repository files through encoded traversal paths', async () => {
+    expect(await raw('/%2e%2e%2fpackage.json')).toMatch(/^HTTP\/1\.1 404/);
+    expect(await raw('/..%5cpackage.json')).toMatch(/^HTTP\/1\.1 404/);
+  });
   it('does not serve static assets for write methods', async () => {
     expect(await raw('/', 'POST')).toMatch(/^HTTP\/1\.1 405/);
     expect(await raw('/healthz', 'PUT')).toMatch(/^HTTP\/1\.1 405/);
