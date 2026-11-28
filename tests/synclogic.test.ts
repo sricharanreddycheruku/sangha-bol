@@ -46,6 +46,32 @@ describe('sync plan', async () => {
     expect((await verifyChain(p.books!.log)).ok).toBe(true);
   });
 
+  it('does not duplicate an already accepted resealed entry after a lost response', async () => {
+    const theirs = await grow(base, body('turn', a.id, { savings: 100 }));
+    const mine = await grow(base, body('turn', b.id, { savings: 200 }));
+    const merged = await plan({ group: g, log: mine }, { group: g, log: theirs });
+    const retry = await plan({ group: g, log: mine }, merged.books!);
+    expect(retry.act).toBe('adopt');
+    expect(retry.lost).toBeFalsy();
+    expect(retry.books!.log).toEqual(merged.books!.log);
+  });
+
+  it('does not auto-merge a local close over newly received entries', async () => {
+    const mine = await grow(base, body('close', null));
+    const theirs = await grow(base, body('turn', a.id, { savings: 200 }));
+    expect(await plan({ group: g, log: mine }, { group: g, log: theirs })).toMatchObject({ act: 'adopt', lost: true });
+  });
+
+  it('does not merge attendance and payment changes for the same member', async () => {
+    const mine = await grow(base, body('attendance', a.id, { status: 'absent' }));
+    const theirs = await grow(base, body('turn', a.id, { savings: 200 }));
+    expect(await plan({ group: g, log: mine }, { group: g, log: theirs })).toMatchObject({ act: 'adopt', lost: true });
+  });
+
+  it('retains a recovery copy when group setup differs even with the same head', async () => {
+    expect(await plan({ group: { ...g, savingsAmount: 200 }, log: base }, { group: g, log: base })).toMatchObject({ act: 'adopt', lost: true });
+  });
+
   it('both wrote the same member: keep the server copy and say so', async () => {
     const theirs = await grow(base, body('turn', a.id, { savings: 100 }));
     const mine = await grow(base, body('turn', a.id, { savings: 300 }));

@@ -1,6 +1,6 @@
 // Live sync of one group's books with other devices through the app's own server (sync.mjs).
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
-import { GENESIS, seal } from './chain';
+import { GENESIS, seal, hashEntry, groupDigest } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
 import { loadAll, putKV, delKV, adoptBooks } from './store';
 import { getKV } from './app/prefs';
@@ -58,17 +58,34 @@ export async function disableSync() { await delKV(KEY); setStatus('off', false);
  */
 export async function plan(local: Books, server: Books): Promise<{ act: 'same' | 'push' | 'adopt'; books?: Books; lost?: boolean }> {
   const a = local.log, b = server.log;
+  const group = { ...server.group, lang: local.group.lang };
+  if (await groupDigest(local.group) !== await groupDigest(server.group)) {
+    return { act: 'adopt', books: { group, log: b }, lost: true };
+  }
   let k = 0;
   while (k < a.length && k < b.length && a[k].hash === b[k].hash) k++;
   if (k === a.length && k === b.length) return { act: 'same' };
   if (k === b.length) return { act: 'push' };
-  const group = { ...server.group, lang: local.group.lang };
   if (k === a.length) return { act: 'adopt', books: { group, log: b } };
   // both sides added entries: put ours after theirs when they do not touch the same thing
-  const theirs = b.slice(k), ours = a.slice(k);
+  const theirs = b.slice(k), ours: Entry[] = [];
+  const remoteIds = new Map(b.map((e) => [e.id, e]));
+  // A prior push may have reached the server just before its response was lost.
+  // A resealed entry retains its ID and payload but has different chain fields.
+  for (const e of a.slice(k)) {
+    const existing = remoteIds.get(e.id);
+    if (!existing) { ours.push(e); continue; }
+    const { hash: _h, prevHash: _p, seq: _s, ...body } = e;
+    if (await hashEntry({ ...body, seq: existing.seq, prevHash: existing.prevHash }) !== existing.hash) {
+      return { act: 'adopt', books: { group, log: b }, lost: true };
+    }
+  }
+  if (!ours.length) return { act: 'adopt', books: { group, log: b } };
   const closed = new Set(b.filter((e) => e.type === 'close').map((e) => e.meetingId));
-  const clash = (e: Entry) => e.type === 'start' || closed.has(e.meetingId)
-    || theirs.some((t) => (t.type === e.type && t.member === e.member && t.meetingId === e.meetingId) || (e.corrects !== null && t.corrects === e.corrects));
+  const clash = (e: Entry) => e.type === 'start' || e.type === 'close' || closed.has(e.meetingId)
+    || theirs.some((t) => t.meetingId !== e.meetingId || t.type === 'start'
+      || (t.member === e.member && (t.type === e.type || t.type === 'attendance' || e.type === 'attendance' || t.type === 'loan' || e.type === 'loan'))
+      || (e.corrects !== null && t.corrects === e.corrects));
   if (ours.some(clash)) return { act: 'adopt', books: { group, log: b }, lost: true };
   const log = b.slice();
   for (const e of ours) {
@@ -165,7 +182,7 @@ export async function joinFromCode(code: string, lang?: Lang): Promise<boolean> 
   if (!c) return false;
   let books: Books;
   try {
-    const r = await fetch(url(c), { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` } });
+    const r = await fetch(url(c), { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(12000) });
     if (!r.ok) return false;
     books = await parseBackup(JSON.stringify((await r.json()).backup));
   } catch { return false; }
