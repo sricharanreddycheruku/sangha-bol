@@ -29,12 +29,16 @@ async function guard<T>(p: Promise<T>): Promise<T> {
 }
 
 export async function loadAll() {
-  const d = await db();
+  // A sync adoption or join cannot split the group, ledger and saved meeting position across reads.
+  const tx = (await db()).transaction(['kv', 'log'], 'readonly'), kv = tx.objectStore('kv');
+  const [group, session, settings, log] = await Promise.all([
+    kv.get('group'), kv.get('session'), kv.get('settings'), tx.objectStore('log').getAll(), tx.done,
+  ]);
   return {
-    group: (await d.get('kv', 'group')) as Group | undefined,
-    session: (await d.get('kv', 'session')) as Session | undefined,
-    settings: ((await d.get('kv', 'settings')) as Settings | undefined) ?? { synonyms: '' },
-    log: (await d.getAll('log')) as Entry[],
+    group: group as Group | undefined,
+    session: session as Session | undefined,
+    settings: (settings as Settings | undefined) ?? { synonyms: '' },
+    log: log as Entry[],
   };
 }
 export const putKV = async (k: string, v: unknown) => guard((await db()).put('kv', v, k));
