@@ -63,6 +63,42 @@ try {
       await page.screenshot({ path: join(out, `${lang}-recovered.png`), fullPage: true });
     } catch (e) { check(false, `${lang}: ${e.message}`); await page.screenshot({ path: join(out, `${lang}-failure.png`), fullPage: true }); }
     await context.close();
+    const raceContext = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
+    await raceContext.addInitScript(() => {
+      const add = IDBObjectStore.prototype.add;
+      IDBObjectStore.prototype.add = function (value, ...args) {
+        if (this.name === 'log' && value.type === 'attendance' && window.failAttendanceAt && --window.failAttendanceAt === 0) throw new DOMException('test storage full', 'QuotaExceededError');
+        return add.call(this, value, ...args);
+      };
+    });
+    const racePage = await raceContext.newPage(), raceErrors = []; racePage.on('pageerror', (e) => raceErrors.push(e.message));
+    try {
+      await racePage.goto(base + '?sim&lang=' + lang); await racePage.locator('[data-start]').waitFor(); await type(racePage, 'start meeting');
+      await racePage.locator('.dock button.primary').evaluate((button) => { button.click(); button.click(); });
+      await racePage.locator('.screen:not(.two) .readback').waitFor(); await racePage.waitForTimeout(150);
+      const bulk = await books(racePage);
+      check(bulk.log.filter((e) => e.type === 'attendance').length === 12 && verifyBackup(bulk), `${lang}: a rapid double tap marks the group exactly once`);
+      await racePage.screenshot({ path: join(out, `${lang}-bulk-double.png`), fullPage: true });
+      await racePage.evaluate(() => { window.failAttendanceAt = 4; });
+      await type(racePage, 'no');
+      check((await books(racePage)).log.length === bulk.log.length + 3, `${lang}: failed undo preserves the marks that already reached storage`);
+      await type(racePage, 'no');
+      check(await wait(async () => (await books(racePage)).log.filter((e) => e.type === 'attendance' && e.values.status === 'unmarked').length === 12), `${lang}: undo restores all previous attendance marks`);
+      check((await books(racePage)).log.length === bulk.log.length + 12, `${lang}: retrying undo does not repeat marks already restored`);
+      const beforePartial = await books(racePage); await racePage.evaluate(() => { window.failAttendanceAt = 4; });
+      await racePage.locator('.dock button.primary').click(); await racePage.waitForTimeout(250);
+      check((await books(racePage)).log.length === beforePartial.log.length + 3, `${lang}: a mid-group storage failure retains exactly the marks that reached storage`);
+      await racePage.locator('.dock button.primary').click(); await racePage.locator('.screen:not(.two) .readback').waitFor();
+      const repaired = await books(racePage);
+      check(repaired.log.length === beforePartial.log.length + 12 && verifyBackup(repaired), `${lang}: retry saves only the remaining marks and keeps a valid chain`);
+      const beforeToggle = repaired.log.length;
+      await racePage.locator('.nchip', { hasText: 'Mary' }).evaluate((button) => { button.click(); button.click(); }); await racePage.waitForTimeout(250);
+      const toggled = await books(racePage);
+      check(toggled.log.length === beforeToggle + 1 && toggled.log.at(-1).member === 'm10' && toggled.log.at(-1).values.status === 'absent', `${lang}: a repeated attendance tap saves one deliberate change`);
+      check(raceErrors.length === 0, `${lang}: repeated roll-call actions produce no browser errors`);
+      await racePage.screenshot({ path: join(out, `${lang}-bulk-recovered.png`), fullPage: true });
+    } catch (e) { check(false, `${lang}: repeated actions: ${e.message}`); await racePage.screenshot({ path: join(out, `${lang}-bulk-failure.png`), fullPage: true }); }
+    await raceContext.close();
   }
 } finally { await browser?.close(); if (server.exitCode === null) { const end = once(server, 'exit'); server.kill(); await end; } }
 console.log(`${failed ? failed + ' failed' : 'All checks passed'}. Simulated storage failures only. Screenshots: ${out}`); process.exitCode = failed ? 1 : 0;

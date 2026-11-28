@@ -51,6 +51,13 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const onResRef = useRef<(a: string[]) => void>(() => {});
   const curId = useRef(m?.id);
   curId.current = m?.id;
+  const writing = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const write = async (fn: () => Promise<void>) => {
+    if (writing.current) return;
+    writing.current = true; setBusy(true); ctx.stopMic();
+    try { await fn(); } finally { writing.current = false; setBusy(false); }
+  };
   useEffect(() => { setPick([]); }, [idx]);
   useEffect(() => {
     markOnce.reset(); misses.current = 0;
@@ -61,7 +68,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   }, [idx]);
   const go = () => { ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: 0 }); ctx.go('turn'); };
   // also: members marked by the same answer, whose marks are not in this render's meeting yet
-  const mark = async (status: 'present' | 'absent' | null, keep: typeof last.current = null, also: string[] = []) => {
+  const markCurrent = async (status: 'present' | 'absent' | null, keep: typeof last.current = null, also: string[] = []) => {
     if (!markOnce.take()) return;
     last.current = keep;
     if (status) {
@@ -79,6 +86,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     }
     else ctx.setSession({ meetingId: meeting!.id, step: 'rollcall', index: n });
   };
+  const mark = (...args: Parameters<typeof markCurrent>) => write(() => markCurrent(...args));
   const att = meeting!.attendance;
   const lineFor = (a: Record<string, Status>) => {
     const out = group.members.filter((x) => a[x.id] === 'absent').map((x) => x.name);
@@ -86,7 +94,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     return out.length ? strT('rollLineNames', v) : strT('rollLine', v);
   };
   // marks everyone the sentence names; only members whose mark changes get a new entry
-  const applyBulk = async (b: Bulk, text: string, chosen: Record<string, string>, how: 'voice' | 'keypad' = ctx.mode) => {
+  const applyBulk = async (b: Bulk, text: string, chosen: Record<string, string>, how: 'voice' | 'keypad' = ctx.mode) => write(async () => {
     if (b.ask) { setAsk({ ...b.ask, text, chosen }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
     setAsk(null); setPick([]);
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
@@ -98,7 +106,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     ctx.stopAuto();
     setSummary(true);
     ctx.speakT(lineFor(next));
-  };
+  });
   const bulkOf = (alts: string[], named: boolean) => {
     const found = alts.map((a) => ({ a, b: parseBulkRoll(a, group.members, { named }) })).filter((x): x is { a: string; b: Bulk } => !!x.b);
     if (!found.length) return null;
@@ -116,7 +124,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   };
   // "Mary absent" while another name is on screen: the named members are marked; the roll call
   // moves on only when the name on screen is one of them
-  const applyNamed = async (b: Bulk, text: string, chosen: Record<string, string>) => {
+  const applyNamed = async (b: Bulk, text: string, chosen: Record<string, string>) => write(async () => {
     if (b.ask) { setAsk({ ...b.ask, text, chosen, one: true }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
     setAsk(null); setPick([]);
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
@@ -132,20 +140,21 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     setNote(said[lang]);
     const keep = before(marks);
     const cur = marks.find(([id]) => id === m.id);
-    if (cur) { lead.current = said; mark(cur[1], keep, marks.map(([id]) => id)); return; }
+    if (cur) { lead.current = said; await markCurrent(cur[1], keep, marks.map(([id]) => id)); return; }
     last.current = keep;
     const nm = say.rollName(m.name);
     ctx.speakT({ te: said.te + '. ' + nm.te, hi: said.hi + '. ' + nm.hi, en: said.en + '. ' + nm.en });
-  };
+  });
   // each member's mark before these marks; only members whose mark changes
   const before = (marks: [string, Status][]) => ({ prev: marks.filter(([id, st]) => att[id] !== st).map(([id]): [string, Status | undefined] => [id, att[id]]), idx });
   // "kaadu" after a read-back: every mark it made goes back to what it was, and the roll call asks again from that name
-  const undo = async () => {
-    const l = last.current!;
-    last.current = null;
+  const undo = async () => write(async () => {
+    const l = last.current;
+    if (!l) return;
     try {
-      for (const [id, st] of l.prev) await setOne(id, st ?? 'unmarked', ctx.mode);
+      for (const [id, st] of l.prev) if ((att[id] ?? 'unmarked') !== (st ?? 'unmarked')) await setOne(id, st ?? 'unmarked', ctx.mode);
     } catch { return; } // the save-failed banner explains; the secretary can try again
+    last.current = null;
     setSummary(false); setReview(false); reviewIds.current = null; setAsk(null); setPick([]);
     setNote(str('rollUndone', lang));
     const back = strT('rollUndone');
@@ -153,12 +162,13 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     markOnce.reset(); misses.current = 0;
     const nm = say.rollName(group.members[l.idx].name);
     ctx.speakT({ te: back.te + '. ' + nm.te, hi: back.hi + '. ' + nm.hi, en: back.en + '. ' + nm.en });
-  };
+  });
   const tryAi = (alts: string[]) => {
     const id = m.id;
     return ctx.rescue(alts, { mode: 'rollcall', member: m.name }, (x) => { if (curId.current === id) onResRef.current(x); });
   };
   const onResult = (alts: string[]) => {
+    if (writing.current) return;
     setNote(''); setSoft('ok');
     const ok = aiOk.current; aiOk.current = false;
     aiSaid.current = ok ? alts[0] : '';
@@ -213,13 +223,13 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const toggle = (id: string) => {
     const st: Status = att[id] === 'present' ? 'absent' : 'present';
     last.current = null; aiSaid.current = '';
-    if (!summary && !review && id === m.id) mark(st); else setOne(id, st).catch(() => {});
+    if (!summary && !review && id === m.id) mark(st); else write(async () => { await setOne(id, st); }).catch(() => {});
   };
   const names = group.members.filter((x) => x.id !== m.id).map((x) => x.name);
   const chips = (
     <div className="namechips">{group.members.map((x) => {
       const a = att[x.id];
-      return <button key={x.id} className={'nchip ' + (a ?? 'un') + (!summary && !review && x.id === m.id ? ' cur' : '')} aria-pressed={a === 'present'}
+      return <button key={x.id} disabled={busy} className={'nchip ' + (a ?? 'un') + (!summary && !review && x.id === m.id ? ' cur' : '')} aria-pressed={a === 'present'}
         onClick={() => toggle(x.id)}><b>{a === 'present' ? '✓' : a === 'absent' ? '✕' : '?'}</b><span>{x.name}</span></button>;
     })}</div>
   );
@@ -232,7 +242,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   );
   const quietNote = soft !== 'ok' && <div className="note" role="status">🔉 {str(soft === 'noisy' ? 'tooNoisy' : 'tooQuiet', lang)}</div>;
   // a listen that heard nothing still says why when the room was loud; the miss count is unchanged
-  const talk = () => ctx.listen(onResult, () => setSoft(ctx.take()));
+  const talk = () => { if (!writing.current) ctx.listen(onResult, () => setSoft(ctx.take())); };
   if (summary || review) {
     return (
       <section className="screen">
@@ -242,7 +252,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         <div className="sidehead"><span>{str('rollTap', lang)}</span>{counts}</div>
         {chips}
         <Dock ctx={ctx} onTalk={talk} hint={quoted('roll', lang)} examples={examples(lang, 'rollcall', undefined, names)}>
-          <button className="primary" disabled={unmarked.length > 0} onClick={go}>{unmarked.length ? '? ' + str('rollNeed', lang, { n: unmarked.length }) : '▶ ' + str('rollToTurns', lang)}</button>
+          <button className="primary" disabled={busy || unmarked.length > 0} onClick={go}>{unmarked.length ? '? ' + str('rollNeed', lang, { n: unmarked.length }) : '▶ ' + str('rollToTurns', lang)}</button>
         </Dock>
       </section>
     );
@@ -268,12 +278,12 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         {note && <div className="readback" role="status">🔊 {note}</div>}
         {quietNote}
         <div className="row answer">
-          <button className="yes" onClick={() => mark('present')}>✓ {t('present', lang)}</button>
-          <button className="no" onClick={() => mark('absent')}>✕ {t('absent', lang)}</button>
+          <button className="yes" disabled={busy} onClick={() => mark('present')}>✓ {t('present', lang)}</button>
+          <button className="no" disabled={busy} onClick={() => mark('absent')}>✕ {t('absent', lang)}</button>
         </div>
         <div className="row">
           <button className="secondary" onClick={() => ctx.speakT(say.rollName(m.name))}>🔁 {t('repeat', lang)}</button>
-          <button className="secondary" onClick={() => mark(null)}>⏭ {t('next', lang)}</button>
+          <button className="secondary" disabled={busy} onClick={() => mark(null)}>⏭ {t('next', lang)}</button>
         </div>
         <StopSpeak lang={lang} />
       </div>
@@ -282,7 +292,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         {chips}
       </aside>
       <Dock ctx={ctx} two onTalk={talk} hint={quoted('roll', lang)} examples={examples(lang, 'rollcall', undefined, names)}>
-        <button className="primary" onClick={() => applyBulk({ present: group.members.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}>✓ {str('rollAll', lang)}</button>
+        <button className="primary" disabled={busy} onClick={() => applyBulk({ present: group.members.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}>✓ {str('rollAll', lang)}</button>
       </Dock>
     </section>
   );
