@@ -57,15 +57,19 @@ export function onOtherTab(cb: () => void): () => void {
 /** Sync settings are shared by tabs on one device, so switching them also notifies those tabs. */
 export async function saveSyncConfig(value: unknown | null, expected?: SyncSnapshot): Promise<boolean> {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite'), kv = tx.objectStore('kv');
-  if (expected) {
-    const current = await Promise.all([
-      kv.get('group'), tx.objectStore('log').getAll(), kv.get('sync'), kv.get('session'), kv.get(DEMO_BACKUP),
-    ]);
-    if (JSON.stringify(current) !== JSON.stringify([expected.group, expected.log, expected.sync, expected.session, expected.demo])) {
-      await tx.done; return false;
+  const pending: Promise<unknown>[] = [];
+  try {
+    if (expected) {
+      const current = await Promise.all([
+        kv.get('group'), tx.objectStore('log').getAll(), kv.get('sync'), kv.get('session'), kv.get(DEMO_BACKUP),
+      ]);
+      if (JSON.stringify(current) !== JSON.stringify([expected.group, expected.log, expected.sync, expected.session, expected.demo])) {
+        await tx.done; return false;
+      }
     }
-  }
-  await guard(Promise.all([value === null ? kv.delete('sync') : kv.put(value, 'sync'), tx.done]));
+    pending.push(value === null ? kv.delete('sync') : kv.put(value, 'sync'));
+    await Promise.all([...pending, tx.done]);
+  } catch (error) { return abortWrites(tx, pending, error); }
   tell(); return true;
 }
 
@@ -150,14 +154,19 @@ export async function replaceAll(group: Group, log: Entry[], clearDemo = false) 
 /** Sync: take the books from another device in one transaction, keeping this device's place in the meeting. */
 export async function adoptBooks(group: Group, log: Entry[], expectedHead?: string, expected?: { group: Group; sync: unknown }): Promise<boolean> {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
-  const logs = tx.objectStore('log'), kv = tx.objectStore('kv');
-  const [last, currentGroup, currentSync, currentDemo] = await Promise.all([logs.openCursor(null, 'prev'), kv.get('group'), kv.get('sync'), kv.get(DEMO_BACKUP)]);
-  if ((expectedHead !== undefined && (last?.value.hash ?? '0'.repeat(64)) !== expectedHead)
-    || (expected && (currentDemo !== undefined || JSON.stringify(currentGroup) !== JSON.stringify(expected.group) || JSON.stringify(currentSync) !== JSON.stringify(expected.sync)))) {
-    await tx.done;
-    return false;
-  }
-  await guard(Promise.all([logs.clear(), ...log.map((e) => logs.add(e)), kv.put(group, 'group'), tx.done]));
+  const logs = tx.objectStore('log'), kv = tx.objectStore('kv'), pending: Promise<unknown>[] = [];
+  try {
+    const [last, currentGroup, currentSync, currentDemo] = await Promise.all([logs.openCursor(null, 'prev'), kv.get('group'), kv.get('sync'), kv.get(DEMO_BACKUP)]);
+    if ((expectedHead !== undefined && (last?.value.hash ?? '0'.repeat(64)) !== expectedHead)
+      || (expected && (currentDemo !== undefined || JSON.stringify(currentGroup) !== JSON.stringify(expected.group) || JSON.stringify(currentSync) !== JSON.stringify(expected.sync)))) {
+      await tx.done;
+      return false;
+    }
+    pending.push(logs.clear());
+    for (const e of log) pending.push(logs.add(e));
+    pending.push(kv.put(group, 'group'));
+    await Promise.all([...pending, tx.done]);
+  } catch (error) { return abortWrites(tx, pending, error); }
   tell();
   return true;
 }
@@ -184,17 +193,24 @@ export async function loadSyncSnapshot(): Promise<SyncSnapshot> {
 /** Join replaces books, sync credentials and meeting position together, or changes nothing. */
 export async function joinBooks(group: Group, log: Entry[], sync: unknown, session: Session | null, expected: SyncSnapshot, review?: { key: string; head: string }): Promise<boolean> {
   const tx = (await db()).transaction(['kv', 'log'], 'readwrite'), kv = tx.objectStore('kv'), logs = tx.objectStore('log');
-  const [oldGroup, oldLog, oldSync, oldSession, oldDemo] = await Promise.all([
-    kv.get('group'), logs.getAll(), kv.get('sync'), kv.get('session'), kv.get(DEMO_BACKUP),
-  ]);
-  if (JSON.stringify([oldGroup, oldLog, oldSync, oldSession, oldDemo])
-    !== JSON.stringify([expected.group, expected.log, expected.sync, expected.session, expected.demo])) {
-    await tx.done; return false;
-  }
-  await guard(Promise.all([
-    logs.clear(), ...log.map((e) => logs.add(e)), kv.put(group, 'group'), kv.put(sync, 'sync'),
-    session ? kv.put(session, 'session') : kv.delete('session'), kv.delete(DEMO_BACKUP), review ? kv.put(review.head, review.key) : null, tx.done,
-  ]));
+  const pending: Promise<unknown>[] = [];
+  try {
+    const [oldGroup, oldLog, oldSync, oldSession, oldDemo] = await Promise.all([
+      kv.get('group'), logs.getAll(), kv.get('sync'), kv.get('session'), kv.get(DEMO_BACKUP),
+    ]);
+    if (JSON.stringify([oldGroup, oldLog, oldSync, oldSession, oldDemo])
+      !== JSON.stringify([expected.group, expected.log, expected.sync, expected.session, expected.demo])) {
+      await tx.done; return false;
+    }
+    pending.push(logs.clear());
+    for (const e of log) pending.push(logs.add(e));
+    pending.push(kv.put(group, 'group'));
+    pending.push(kv.put(sync, 'sync'));
+    pending.push(session ? kv.put(session, 'session') : kv.delete('session'));
+    pending.push(kv.delete(DEMO_BACKUP));
+    if (review) pending.push(kv.put(review.head, review.key));
+    await Promise.all([...pending, tx.done]);
+  } catch (error) { return abortWrites(tx, pending, error); }
   tell(); return true;
 }
 
