@@ -79,6 +79,14 @@ describe('sync server', () => {
     expect((await (await get('group0001', TOKEN)).json()).count).toBe(3);
   });
 
+  it('rejects duplicate transaction identifiers despite a valid chain of hashes', async () => {
+    const log = await books(2);
+    const { hash, prevHash, seq, ...body } = log[1];
+    log.push(await seal(log, body));
+    expect(verifyBackup({ group, log })).toBe(false);
+    expect((await put('group0004', { token: TOKEN, backup: { group, log } })).status).toBe(422);
+  });
+
   it('refuses a body over the size limit and a bad group id', async () => {
     const r = await put('group0003', { token: TOKEN, backup: { group, log: [], pad: 'x'.repeat(70 * 1024) } });
     expect(r.status).toBe(413);

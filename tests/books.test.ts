@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { groupDigest, seal, verifyBooks } from '../src/chain';
+import { groupDigest, hashEntry, seal, verifyBooks } from '../src/chain';
 import { commitTurn, csvCell, expectedFor, flagsFor, giveLoan, loanOk, replay, toCSV, type Entry, type Group } from '../src/ledger';
 import { sampleGroup } from '../src/sample';
 import { loanBook } from '../src/reports/loans';
@@ -113,6 +113,21 @@ describe('group setup is under the chain check', () => {
 });
 
 describe('crafted backups', () => {
+  it('rejects a correctly rehashed entry with a non-contiguous sequence', async () => {
+    const log = await books();
+    const { hash: _old, ...body } = log[log.length - 1];
+    const changed = { ...body, seq: body.seq + 1 };
+    log[log.length - 1] = { ...changed, hash: await hashEntry(changed) };
+    expect(await verifyBooks(g, log)).toMatchObject({ ok: false, brokenAt: log.length - 1 });
+    await expect(parseBackup(backup(g, log))).rejects.toMatchObject({ kind: 'tamper' });
+  });
+  it('rejects reused transaction ids even when the hash chain is recomputed', async () => {
+    const log = await books();
+    const { hash: _h, prevHash: _p, seq: _s, ...body } = log[log.length - 1];
+    log.push(await seal(log, body));
+    expect(await verifyBooks(g, log)).toMatchObject({ ok: false, brokenAt: log.length - 1 });
+    await expect(parseBackup(backup(g, log))).rejects.toMatchObject({ kind: 'tamper' });
+  });
   const rehash = async (mk: (log: Entry[]) => Omit<Entry, 'hash' | 'prevHash' | 'seq'>) => {
     const log = await books();
     return [...log, await seal(log, mk(log))];

@@ -50,8 +50,8 @@ const str = (v) => typeof v === 'string';
 
 function goodEntry(e, i) {
   return isObj(e) && e.seq === i && str(e.id) && str(e.meetingId) && str(e.time) && TYPES.includes(e.type)
-    && (e.member === null || str(e.member)) && isObj(e.values) && Array.isArray(e.alternatives)
-    && str(e.chosenText) && str(e.mode) && (e.corrects === null || str(e.corrects)) && str(e.prevHash) && str(e.hash);
+    && (e.member === null || str(e.member)) && isObj(e.values) && Array.isArray(e.alternatives) && e.alternatives.every(str)
+    && str(e.chosenText) && (e.mode === 'voice' || e.mode === 'keypad') && (e.corrects === null || str(e.corrects)) && str(e.prevHash) && str(e.hash);
 }
 
 /** True when the backup has the app's shape, its chain holds, and every meeting start matches the group setup. */
@@ -59,9 +59,11 @@ export function verifyBackup(b) {
   if (!isObj(b) || !isObj(b.group) || !Array.isArray(b.group.members) || !Array.isArray(b.log)) return false;
   if (!b.log.every(goodEntry)) return false;
   let prev = GENESIS;
+  const ids = new Set();
   for (const e of b.log) {
     const { hash, prevHash, ...body } = e;
-    if (prevHash !== prev || sha(prevHash + canonical(body)) !== hash) return false;
+    if (ids.has(e.id) || prevHash !== prev || sha(prevHash + canonical(body)) !== hash) return false;
+    ids.add(e.id);
     prev = hash;
   }
   const { lang: _lang, ...setup } = b.group;
