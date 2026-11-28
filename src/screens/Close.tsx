@@ -4,6 +4,7 @@ import { chooseAlternative, hasCmd } from '../parser';
 import { t, say, inr, quoted, type LabelKey } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { Dock, buzz } from '../app/ui';
+import { isExplicitApproval } from '../confirmation.mjs';
 import { receiptsFor } from '../reports/receipts';
 import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
@@ -39,9 +40,9 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   const onResult = (alts: string[]) => {
     const best = chooseAlternative(alts, {});
     // "yes" and "no" among the guesses: the secretary picks, nothing is locked
-    if (best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
+    if (best.ambiguous === 'consent' || (!isExplicitApproval(alts) && alts.length > 1 && alts.some(a => isExplicitApproval([a])))) { setPick(best.ambiguous ? best.choices : alts.slice(0, 3)); setReviewHead(null); ctx.speakT(strT('whichOne')); return; }
     setPick([]);
-    if (hasCmd(best.text, 'yes') && !hasCmd(best.text, 'no') && !best.parsed.doubt.length && !best.parsed.loose.length && !best.parsed.corrections.length && !Object.keys(best.parsed.fields).length) lock(); else { setReviewHead(null); ctx.speakT(say.totals(x)); }
+    if (!ctx.fromAi(alts) && isExplicitApproval(alts)) lock(); else { setReviewHead(null); ctx.speakT(say.totals(x)); }
   };
   const rows: [string, LabelKey, number, boolean][] = [
     ['👥', 'presentCount', x.present, false], ['💰', 'savings', x.savings, true], ['📅', 'principal', x.principal, true],

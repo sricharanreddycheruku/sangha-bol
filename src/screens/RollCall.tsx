@@ -11,6 +11,7 @@ import { examples } from '../app/samples';
 import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
 import './loan.css';
+import { isExplicitApproval } from '../confirmation.mjs';
 import { AI_TEXT } from '../sarvam';
 
 export default function RollCall({ ctx }: { ctx: Ctx }) {
@@ -44,14 +45,14 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   // a missed take that the recorder measured as soft or noisy
   const [soft, setSoft] = useState<TakeLevel>('ok');
   // marks the AI backup read from a sentence: read back first, marked only after a yes
-  const aiPend = useRef<string | null>(null);
+  const aiPend = useRef<{ text: string; head: string | null; member: string; meetingId: string } | null>(null);
   const aiOk = useRef(false);
   // the AI sentence she just said yes to, so the marks it makes are saved as AI entries
   const aiSaid = useRef('');
   const onResRef = useRef<(a: string[]) => void>(() => {});
   const curId = useRef(m?.id);
   curId.current = m?.id;
-  useEffect(() => { setPick([]); }, [idx]);
+  useEffect(() => { setPick([]); aiPend.current = null; setNote(''); }, [idx, meeting?.id]);
   useEffect(() => {
     markOnce.reset(); misses.current = 0;
     const pre = lead.current; lead.current = null;
@@ -64,6 +65,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const mark = async (status: 'present' | 'absent' | null, keep: typeof last.current = null, also: string[] = []) => {
     if (!markOnce.take()) return;
     last.current = keep;
+    aiPend.current = null;
     if (status) {
       try { await ctx.append({ meetingId: meeting!.id, type: 'attendance', member: m.id, values: { status }, alternatives: aiSaid.current ? [aiSaid.current] : [], chosenText: '', mode: ctx.mode, corrects: null }); }
       catch { markOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
@@ -88,7 +90,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   // marks everyone the sentence names; only members whose mark changes get a new entry
   const applyBulk = async (b: Bulk, text: string, chosen: Record<string, string>, how: 'voice' | 'keypad' = ctx.mode) => {
     if (b.ask) { setAsk({ ...b.ask, text, chosen }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
-    setAsk(null); setPick([]);
+    setAsk(null); setPick([]); aiPend.current = null;
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
     last.current = before(marks);
     try {
@@ -164,7 +166,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     aiSaid.current = ok ? alts[0] : '';
     const aiMarks = ctx.fromAi(alts) && !ok ? namedRoll(alts[0], group.members) : null;
     if (aiMarks) {
-      aiPend.current = alts[0];
+      aiPend.current = { text: alts[0], head: ctx.log.at(-1)?.hash ?? null, member: m.id, meetingId: meeting!.id };
       const list = (ids: string[]) => group.members.filter((x) => ids.includes(x.id)).map((x) => x.name).join(', ');
       const line = (l: Lang) => [aiMarks.absent.length ? str('rollSaidAbsent', l, { names: list(aiMarks.absent) }) : '', aiMarks.present.length ? str('rollSaidPresent', l, { names: list(aiMarks.present) }) : ''].filter(Boolean).join('. ');
       const q = (l: Lang) => AI_TEXT.rollCheck[l].replace('{line}', line(l));
@@ -172,11 +174,12 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       return;
     }
     if (aiPend.current) {
-      const s = aiPend.current; aiPend.current = null;
-      const c = chooseAlternative(alts, {}).parsed.cmds;
-      if (c.includes('yes') && !c.includes('no')) { aiOk.current = true; onResult([s]); return; }
-      if (c.includes('no')) { ctx.speakT(say.rollName(m.name)); return; }
+      const pending = aiPend.current; aiPend.current = null;
+      if (pending.head !== (ctx.log.at(-1)?.hash ?? null) || pending.member !== m.id || pending.meetingId !== meeting!.id) { ctx.speakT(say.rollName(m.name)); return; }
+      if (!ctx.fromAi(alts) && isExplicitApproval(alts)) { aiOk.current = true; onResult([pending.text]); return; }
+      ctx.speakT(say.rollName(m.name)); return;
     }
+    if (ctx.fromAi(alts) && !ok) { ctx.speakT(say.again()); return; }
     if (summary || review) {
       if (onBulk(alts, true)) return;
       const best = chooseAlternative(alts, {});
@@ -191,7 +194,6 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     }
     if (onBulk(alts, false)) return;
     const best = chooseAlternative(alts, {});
-    if (best.ambiguous === 'attendance' && tryAi(alts)) return;
     if (best.ambiguous === 'attendance' || best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     const a = best.text;
     setPick([]);
@@ -212,7 +214,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   // tap a name: unmarked becomes present, then present and absent swap; the current name also moves the roll call on
   const toggle = (id: string) => {
     const st: Status = att[id] === 'present' ? 'absent' : 'present';
-    last.current = null; aiSaid.current = '';
+    last.current = null; aiSaid.current = ''; aiPend.current = null; setNote('');
     if (!summary && !review && id === m.id) mark(st); else setOne(id, st).catch(() => {});
   };
   const names = group.members.filter((x) => x.id !== m.id).map((x) => x.name);
@@ -230,6 +232,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       <span className="c-u">? {unmarked.length}</span>
     </div>
   );
+  const aiReview = aiPend.current && <div className="note" role="group" aria-label={str('confirmSave', lang)}>
+    <div>{note}</div><div className="row"><button className="yes" onClick={() => onResult(['yes'])}>✓ {str('confirmSave', lang)}</button><button className="no" onClick={() => onResult(['no'])}>✕ {t('no', lang)}</button></div>
+  </div>;
   const quietNote = soft !== 'ok' && <div className="note" role="status">🔉 {str(soft === 'noisy' ? 'tooNoisy' : 'tooQuiet', lang)}</div>;
   // a listen that heard nothing still says why when the room was loud; the miss count is unchanged
   const talk = () => ctx.listen(onResult, () => setSoft(ctx.take()));
@@ -238,6 +243,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       <section className="screen">
         <div className="readback" role="status">🔊 {unmarked.length ? str('rollReview', lang) : lineFor(att)[lang]} <StopSpeak lang={lang} /></div>
         {ask && <AskName a={ask} lang={lang} onPick={(n) => { const c = { ...ask.chosen, [ask.heard]: n }; const b = parseBulkRoll(ask.text, group.members, { named: true, chosen: c }); if (b) applyBulk(b, ask.text, c); }} />}
+        {aiReview}
         {quietNote}
         <div className="sidehead"><span>{str('rollTap', lang)}</span>{counts}</div>
         {chips}
@@ -265,7 +271,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
           if (ask.one) { const b = namedRoll(ask.text, group.members, c); if (b) applyNamed(b, ask.text, c); return; }
           const b = parseBulkRoll(ask.text, group.members, { chosen: c }); if (b) applyBulk(b, ask.text, c);
         }} />}
-        {note && <div className="readback" role="status">🔊 {note}</div>}
+        {aiReview || (note && <div className="readback" role="status">🔊 {note}</div>)}
         {quietNote}
         <div className="row answer">
           <button className="yes" onClick={() => mark('present')}>✓ {t('present', lang)}</button>

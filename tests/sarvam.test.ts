@@ -60,6 +60,20 @@ describe('AI backup checks', () => {
     expect(guardAi({ member: 'Lakshmi', values: { savings: 100 } }, 'padma vanda', members))
       .toEqual({ member: null, values: { savings: 100 } });
   });
+  it('does not invent affirmative approval, conflicting attendance or a loan purpose', () => {
+    expect(guardAi({ member: null, values: {}, intent: 'yes' }, 'unreadable', members).intent).toBeUndefined();
+    expect(aiSentence({ member: null, values: {}, intent: 'yes' }, 'turn')).toBe('');
+    expect(checkAi({ present: ['Padma'], absent: ['Padma'] }, members)).toBeNull();
+    expect(guardAi({ member: null, values: {}, purpose: 'medical' }, '5000 loan', members).purpose).toBeUndefined();
+    expect(guardAi({ member: null, values: {}, purpose: 'medical' }, '5000 loan for medical', members).purpose).toBe('medical');
+  });
+  it('does not ask the model to decide between conflicting amounts', async () => {
+    resetSarvam({ sarvam: true, voices: [] });
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    expect(await aiRescue(['savings 100', 'savings 200'], 'en', members)).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+  });
   it('builds a sentence the rule parser reads the same way', () => {
     const s = aiSentence({ member: 'Padma', values: { savings: 200, instalment: 500, interest: 70, fine: 10 } });
     expect(parseUtterance(s).fields).toEqual({ savings: 200, instalment: 500, interest: 70, fine: 10 });

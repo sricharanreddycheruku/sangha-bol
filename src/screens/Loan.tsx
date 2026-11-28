@@ -10,6 +10,7 @@ import './loan.css';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import type { Lang } from '../ledger';
+import { isExplicitApproval, conflictingLoanReadings } from '../confirmation.mjs';
 import { sameLoanTerms, type LoanTerms } from '../loan-confirmation';
 import { examples, type SampleStep } from '../app/samples';
 
@@ -72,6 +73,13 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     const best = chooseAlternative(alts, {});
     const a = stage === 'who' || stage === 'blocked' ? alts[0] ?? '' : best.text;
     setHeardText(a); setErr(''); setPick([]);
+    const readings = alts.map(text => {
+      const parsed = stage === 'who' || stage === 'blocked' ? parseLoanSentence(text, present.map(m => m.name)) : parseLoanRequest(text);
+      return { ...parsed, member: 'name' in parsed ? parsed.name as string | null : null, months: stage === 'months' ? parseMonths(text) : parsed.months, rate: parseRate(text) };
+    });
+    if (best.ambiguous || conflictingLoanReadings(readings)) {
+      setPick(best.ambiguous ? best.choices : [...new Set(alts)].slice(0, 3)); setPend(null); ctx.speakT(strT('whichOne')); return;
+    }
     if (hasCmd(a, 'close')) { leave(); return; }
     // "vaddi okka rupayi" at any step sets this loan's rate; said alone it is read back and the step stays
     const said = parseRate(a);
@@ -80,10 +88,6 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       if (pend) { ctx.speakT(strT('loanReviewAgain')); return; }
       const alone = !parseLoanRequest(a).amount && !(stage === 'months' && parseMonths(a));
       if (alone && stage !== 'who' && stage !== 'blocked') { ctx.speakT(strT('rateSet', { rate: fmtPct(said) })); return; }
-    }
-    // guesses that disagree on money or on yes/no are never settled by the phone
-    if ((best.ambiguous === 'amount' && (stage === 'ask' || stage === 'months')) || (best.ambiguous === 'consent' && stage === 'decide')) {
-      setPick(best.choices); ctx.speakT(strT('whichOne')); return;
     }
     if (stage === 'who' || stage === 'blocked') {
       // "tarvati" finishes the loans, "sare" or "appulu" asks who wants one
@@ -114,14 +118,14 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       else ctx.speakT(say.askMonths());
     } else {
       // a refusal is checked before a give: "don't give" must never save a loan
-      if (pend && hasCmd(a, 'yes') && !hasCmd(a, 'no') && !hasCmd(a, 'refuse') && !hasCmd(a, 'given') && !hasCmd(a, 'nextmonth') && !best.parsed.loose.length && !best.parsed.corrections.length && !Object.keys(best.parsed.fields).length && !best.parsed.doubt.length) commit();
+      if (pend && !ctx.fromAi(alts) && isExplicitApproval(alts)) commit();
       else if (hasCmd(a, 'refuse')) ask('refused', 'voice', alts, a);
       else if (hasCmd(a, 'given')) ask('given', 'voice', alts, a);
       else if (hasCmd(a, 'nextmonth')) ask('next_month', 'voice', alts, a);
       else if (pend && hasCmd(a, 'no')) { setPend(null); ctx.speakT(say.again()); }
       // "sare" alone does not give a loan: say the word that does
       else if (!pend && hasCmd(a, 'yes')) { setErr(str('sayGive', lang)); ctx.speakT(strT('sayGive')); }
-      else { setErr(say.again()[lang]); ctx.speakT(say.again()); }
+      else { setPend(null); setErr(say.again()[lang]); ctx.speakT(say.again()); }
     }
   };
   onResRef.current = onResult;

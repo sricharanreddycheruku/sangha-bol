@@ -9,7 +9,7 @@ import { params, useDev, type Ctx } from '../app/ctx';
 import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
 import { str, strT, type StrKey } from './strings';
 import { money } from '../../meeting-rules.mjs';
-import { samePayment, type PaymentSnapshot } from '../confirmation.mjs';
+import { samePayment, isExplicitApproval, type PaymentSnapshot } from '../confirmation.mjs';
 import { examples } from '../app/samples';
 import { oneShot, MAX_MISSES } from '../app/auto';
 import { correctionMiss, type AiContext } from '../sarvam';
@@ -199,6 +199,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     const p = loneToDue(correctAtConfirm(best.parsed, onlySaid), asked ? undefined : suspect?.pf ?? onlyDue(exp!));
     setLat({ listen: listenMs, understand: performance.now() - t0 });
     setPaused(false); setPick([]); setTie(null); setNotice(''); setLooseAsk(null); setSoft('ok');
+    const approval = !ctx.fromAi(a) && isExplicitApproval(a);
+    if (stage === 'confirm' && !approval) { confirmed.current = null; setStage('idle'); }
     // "aagu": stop the read-back and the mic; nothing is saved and nothing changes
     if (p.cmds.includes('pause')) {
       window.speechSynthesis?.cancel(); speechIn.stop();
@@ -208,7 +210,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     setGuesses([]);
     if (p.cmds.includes('balance')) { const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(tx[lang]); ctx.speakT(tx); return; }
     // guesses that disagree on money or yes/no are never settled by the phone: the secretary picks
-    if (best.ambiguous === 'amount' && tryAi(a, listenMs)) return;
+    // Explicitly conflicting recognizer readings must be picked by a person, not a model.
     if (best.ambiguous === 'amount' || best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     // a sign, a unit or a money word without an amount: ask again, fill nothing from dues
     if (best.ambiguous || p.doubt.length) { if (tryAi(a, listenMs)) return; setGuesses(a.slice(0, 3)); setNotice(str('notUnderstood', lang, { said: best.text })); ctx.speakT(say.retry(ctx.take())); fail(); return; }
@@ -226,7 +228,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       if (hit && hit !== m) { carry.current = { id: hit.id, alts: a }; goTo(queue.indexOf(hit)); return; }
     }
     if (suspect && !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length) {
-      if (p.cmds.includes('yes')) { takeSuspect(); return; }
+      if (approval) { takeSuspect(); return; }
       if (p.cmds.includes('no')) { keepHeard(); return; }
     }
     if ((stage === 'saved' || showDone) && (p.cmds.includes('next') || p.cmds.includes('yes')) && !p.corrections.length && !Object.keys(p.fields).length) { next(); return; }
@@ -249,9 +251,9 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       applyAndRead(base, p.fields, p.corrections, []);
       return;
     }
-    if (stage === 'confirm' && p.cmds.includes('yes')) { save(heard); return; }
+    if (stage === 'confirm' && approval) { save(heard); return; }
     // "sare" after the more-than-owed warning takes the fix it offered
-    if (over && p.cmds.includes('yes')) { fixOver(); return; }
+    if (over && approval) { fixOver(); return; }
     if (stage === 'idle' && !correcting && p.cmds.includes('yes')) {
       // "sare" alone means everything as due; the read-back still asks to confirm
       const h = full(heard);
@@ -272,7 +274,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   onResultRef.current = onResult;
 
   const save = async (h: Partial<TurnValues>) => {
-    if (stage !== 'confirm' || lockedPayment || !saveOnce.take()) return;
+    if (stage !== 'confirm' || lockedPayment || pick.length || tie || looseAsk || whoAsk || kpField || suspect || !saveOnce.take()) return;
     ctx.stopMic();
     const v = full(h);
     if (!samePayment(confirmed.current, paymentSnapshot(v))) {
@@ -342,7 +344,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (!showDone) setTracked(true);
     setKpField(null); setKpVal(''); setHeard(h); doReadBack(h, true);
   };
-  const refuse = () => { setHeard({}); setSaid(new Set()); setTracked(false); setStage('idle'); setReadBack(''); ctx.speakT(say.again()); };
+  const refuse = () => { confirmed.current = null; setHeard({}); setSaid(new Set()); setTracked(false); setStage('idle'); setReadBack(''); ctx.speakT(say.again()); };
   const takeSuspect = () => { const h = { ...heard, [suspect!.f]: suspect!.to }; setHeard(h); doReadBack(h); };
   const keepHeard = () => doReadBack(heard, true);
   const doneN = queue.filter((x) => meeting!.turns[x.id]).length;
@@ -377,7 +379,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
             const how = typed.has(c.f) ? 'tg-typed' : said.has(c.f) ? 'tg-heard' : 'tg-due';
             return (
               <button key={c.f} disabled={lockedPayment} className={'chip' + (red ? ' red' : short ? ' short' : v !== undefined ? ' ok' : '') + (kpField === c.f ? ' sel' : '')}
-                onClick={() => { ctx.stopAuto(true); setKpField(c.f); setKpVal(''); }}>
+                onClick={() => { ctx.stopAuto(true); confirmed.current = null; setStage('idle'); setReadBack(''); setKpField(c.f); setKpVal(''); }}>
                 <span className="ci">{c.icon} {t(c.label, lang)}</span>
                 <span className="cv">{v === undefined ? '-' : (ctx.easy ? c.icon + ' ' : '') + '₹' + inr(v)}</span>
                 {v !== undefined && <span className="cs">{over ? '⚠ ' + str('overpaid', lang) : red ? '⚠ ' + str('checkIt', lang) : short ? '▼ ' + str('lessThan', lang) : '✓'}
@@ -477,7 +479,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
         examples={examples(lang, step, exp, queue.filter((x) => x !== m).map((x) => x.name))}>
         {stage === 'confirm' && <>
           <button className="no" onClick={refuse} aria-label={t('no', lang)}>✕</button>
-          <button className="yes primary" onClick={() => save(heard)}>✓ {str('saveYes', lang)}</button>
+          <button className="yes primary" disabled={!!(pick.length || tie || looseAsk || whoAsk || kpField || suspect)} onClick={() => save(heard)}>✓ {str('saveYes', lang)}</button>
         </>}
         {(stage === 'saved' || showDone) && <button className="primary" onClick={next}>{nextUp ? str('nextName', lang, { name: nextUp.name }) : str('toLoans', lang)} ▶</button>}
         {over && <button className="primary" onClick={fixOver}>✓ {str('useOwed', lang, { owed: inr(owed) })}</button>}

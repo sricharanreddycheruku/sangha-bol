@@ -1,5 +1,5 @@
 import type { Lang } from './ledger';
-import { chooseAlternative, matchName, parseUtterance, type Field } from './parser';
+import { chooseAlternative, matchName, parseUtterance, parseLoanRequest, type Field } from './parser';
 
 // Optional Sarvam voice through our own server (/api/*). Everything here fails soft: any error means
 // the caller uses the browser voice or recogniser instead.
@@ -211,6 +211,7 @@ export function checkAi(obj: unknown, members: string[]): AiResult | null {
       out.purpose = v as string;
     } else return null;
   }
+  if (out.present?.some(name => out.absent?.includes(name))) return null;
   return out;
 }
 
@@ -240,14 +241,14 @@ export function guardAi(r: AiResult, heard: string, members: string[], current?:
   for (const [f, n] of Object.entries(r.values) as [AiField, number][]) if (nums.has(n)) values[f] = n;
   const m = r.member && matchName(heard, members).best === r.member ? r.member : null;
   const out: AiResult = { member: m, values };
-  if (r.intent) out.intent = r.intent;
+  if (r.intent && r.intent !== 'yes' && parseUtterance(heard).cmds.includes(r.intent)) out.intent = r.intent;
   const noName = !members.some((n) => nameSaid(heard, n, members));
   const keepName = (n: string) => nameSaid(heard, n, members) || (n === current && noName);
   if (r.present) out.present = r.present.filter(keepName);
   if (r.absent) out.absent = r.absent.filter(keepName);
   if (r.amount !== undefined && nums.has(r.amount)) out.amount = r.amount;
   if (r.months !== undefined && nums.has(r.months)) out.months = r.months;
-  if (r.purpose) out.purpose = r.purpose;
+  if (r.purpose && parseLoanRequest(heard).purpose === r.purpose) out.purpose = r.purpose;
   return out;
 }
 
@@ -289,7 +290,7 @@ export function aiSentence(r: AiResult, mode: AiMode = 'turn', stage?: 'confirm'
     return [r.member ?? '', r.amount ? String(r.amount) : '', r.purpose ? 'for ' + r.purpose : '', r.months ? r.months + ' months' : ''].filter(Boolean).join(' ');
   }
   const parts = AI_FIELDS.filter((f) => r.values[f] !== undefined).map((f) => `${FIELD_WORD[f]} ${r.values[f]}`);
-  const cmd = !parts.length && r.intent && !(r.intent === 'yes' && stage === 'confirm') ? r.intent : '';
+  const cmd = !parts.length && r.intent && r.intent !== 'yes' ? r.intent : '';
   if (!parts.length && !cmd) return '';
   return [r.member ?? '', ...parts, cmd].filter(Boolean).join(' ');
 }
@@ -302,7 +303,7 @@ export function aiSentence(r: AiResult, mode: AiMode = 'turn', stage?: 'confirm'
 export async function aiRescue(alts: string[], lang: Lang, members: string[], c: AiContext = { mode: 'turn' }, ms = 7000): Promise<string | null> {
   if (!sarvamUp('parse')) return null;
   const heard = alts[0] ?? '';
-  if (!heard.trim()) return null;
+  if (!heard.trim() || chooseAlternative(alts, {}).ambiguous) return null;
   try {
     const j = await fetchJson('/api/parse', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -310,7 +311,7 @@ export async function aiRescue(alts: string[], lang: Lang, members: string[], c:
     }, ms);
     const r = checkAi(j, members);
     if (!r) return null;
-    const s = aiSentence(guardAi(r, alts.join(' '), members, c.member), c.mode, c.stage);
+    const s = aiSentence(guardAi(r, heard, members, c.member), c.mode, c.stage);
     return s || null;
   } catch {
     markDown('parse');
