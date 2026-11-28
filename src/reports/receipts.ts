@@ -24,6 +24,7 @@ export function receiptsFor(M: Pick<MeetingView, 'turns'>): Record<string, strin
 
 export type ReceiptResult =
   | { status: 'unknown' }
+  | { status: 'ambiguous' }
   | { status: 'ok'; entry: Entry; date: string; chainIntact: boolean }
   | { status: 'replaced'; entry: Entry; date: string; by: Entry }
   | { status: 'changed'; entry: Entry; date: string };
@@ -36,12 +37,21 @@ export type ReceiptResult =
 export async function checkReceipt(log: Entry[], code: string): Promise<ReceiptResult> {
   const want = cleanCode(code);
   if (want.length !== 6) return { status: 'unknown' };
-  const entry = log.find((e) => e.type === 'turn' && cleanCode(receiptCode(e)) === want);
-  if (!entry) return { status: 'unknown' };
+  const matches = log.filter((e) => e.type === 'turn' && cleanCode(receiptCode(e)) === want);
+  if (matches.length === 0) return { status: 'unknown' };
+  if (matches.length !== 1) return { status: 'ambiguous' };
+  const entry = matches[0];
   const date = String(log.find((e) => e.type === 'start' && e.meetingId === entry.meetingId)?.values.date ?? '');
-  const by = log.find((e) => e.corrects === entry.id);
-  if (by) return { status: 'replaced', entry, date, by };
   const v = await verifyChain(log);
   if (!v.ok && v.brokenAt <= log.indexOf(entry)) return { status: 'changed', entry, date };
+  // A correction cannot prove anything if its part of the chain is damaged.
+  let latest = entry;
+  for (const candidate of log.slice(log.indexOf(entry) + 1)) {
+    if (candidate.corrects !== latest.id) continue;
+    if (!v.ok && v.brokenAt <= log.indexOf(candidate)) return { status: 'changed', entry, date };
+    if (candidate.type !== 'turn' || candidate.member !== entry.member || candidate.meetingId !== entry.meetingId) return { status: 'changed', entry, date };
+    latest = candidate;
+  }
+  if (latest !== entry) return { status: 'replaced', entry, date, by: latest };
   return { status: 'ok', entry, date, chainIntact: v.ok };
 }

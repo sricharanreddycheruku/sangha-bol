@@ -155,3 +155,24 @@ describe('receipt wording after tamper', () => {
     expect(str('receiptMatch', 'hi', {})).not.toContain('बदले नहीं');
   });
 });
+
+
+describe('receipt verification edge cases', () => {
+  it('does not select an arbitrary member when short receipt codes collide', async () => {
+    const { log, a, b } = await closed();
+    const collision = log.map((e) => e.id === b.id ? { ...e, hash: a.hash.slice(0, 8) + e.hash.slice(8) } : e);
+    expect((await checkReceipt(collision, receiptCode(a))).status).toBe('ambiguous');
+  });
+  it('does not trust a correction with a damaged hash', async () => {
+    const { log, add, a } = await closed();
+    const fix = await add({ meetingId: 'M1', type: 'turn', member: lakshmi.id, values: turn(200), corrects: a.id });
+    const edited = log.map((e) => e.id === fix.id ? { ...e, values: turn(999) } : e);
+    expect((await checkReceipt(edited, receiptCode(a))).status).toBe('changed');
+  });
+  it('points an old receipt at the newest correction', async () => {
+    const { log, add, a } = await closed();
+    const fix = await add({ meetingId: 'M1', type: 'turn', member: lakshmi.id, values: turn(200), corrects: a.id });
+    const final = await add({ meetingId: 'M1', type: 'turn', member: lakshmi.id, values: turn(300), corrects: fix.id });
+    expect(await checkReceipt(log, receiptCode(a))).toMatchObject({ status: 'replaced', by: { id: final.id } });
+  });
+});

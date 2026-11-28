@@ -82,6 +82,7 @@ const S = {
   receiptChanged: { te: '⚠ ఈ నమోదును మీటింగ్ తర్వాత మార్చారు. ఈ రికార్డును నమ్మవద్దు.', hi: '⚠ इस एंट्री को बैठक के बाद बदला गया है। इस रिकॉर्ड पर भरोसा न करें।',
     en: 'This entry was changed after the meeting. Do not trust this record.' },
   loanOwes: { te: '{name} ఇప్పటికే ₹{x} బాకీ ఉంది', hi: '{name} पर पहले से ₹{x} बकाया है', en: '{name} already owes ₹{x}' },
+  receiptAmbiguous: { te: 'ఈ కోడ్ ఒకటి కంటే ఎక్కువ రసీదులకు సరిపోయింది. పాస్‌బుక్‌లో వివరాలు చూడండి.', hi: 'यह कोड एक से अधिक रसीदों से मेल खाता है। पासबुक में विवरण देखें।', en: 'This code matches more than one receipt. Check the member passbook instead.' },
   receiptUnknown: { te: 'ఈ కోడ్ రికార్డుల్లో లేదు. కోడ్ మళ్లీ చూసి రాయండి.', hi: 'यह कोड रिकॉर्ड में नहीं है। कोड देखकर फिर लिखें।', en: 'This code is not in the records. Check it and try again.' },
   stopSpeak: { te: 'ఆపు', hi: 'रोकें', en: 'Stop' },
   whichOne: { te: 'ఏది సరైనది?', hi: 'कौन सा सही है?', en: 'Which one is right?' },

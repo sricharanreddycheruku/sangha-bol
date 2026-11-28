@@ -35,6 +35,8 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   };
   const [code, setCode] = useState('');
   const [rc, setRc] = useState<ReceiptResult | null>(null);
+  const receiptRequest = useRef(0);
+  useEffect(() => { receiptRequest.current++; setRc(null); }, [log]);
   // the result sits low in the right column (laptop) or under the dock (phone): bring it into view
   const rcRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (rc && rcRef.current) { rcRef.current.scrollIntoView({ block: 'center' }); showAboveDock(rcRef.current); } }, [rc]);
@@ -103,12 +105,12 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
         <h2>📗 {t('passbook', lang)}</h2>
         <div className="namegrid">{group.members.map((m) => <button key={m.id} className="pill" onClick={() => setPb(m.id)}>{m.name}</button>)}</div>
         <h2>🧾 {str('receiptTitle', lang)}</h2>
-        <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); setRc(await checkReceipt(log, code)); }}>
+        <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); const request = ++receiptRequest.current; const result = await checkReceipt(log, code); if (request === receiptRequest.current) setRc(result); }}>
           <input aria-label="receipt code" placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
-            onFocus={(e) => e.target.scrollIntoView({ block: 'center' })} onChange={(e) => { setCode(e.target.value); setRc(null); }} />
+            onFocus={(e) => e.target.scrollIntoView({ block: 'center' })} onChange={(e) => { receiptRequest.current++; setCode(e.target.value); setRc(null); }} />
           <button className="mini">{str('checkIt', lang)}</button>
         </form>
-        {rc && <div ref={rcRef}><ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} /></div>}
+        {rc && <div ref={rcRef}><ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf('entry' in rc ? rc.entry.member : null)} /></div>}
       </aside>
       <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('passbook', lang)} />
     </section>
@@ -116,6 +118,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
 }
 
 function ReceiptNote({ r, lang, name, openNot }: { r: ReceiptResult; lang: Ctx['lang']; name: string; openNot: boolean }) {
+  if (r.status === 'ambiguous') return <div className="note warn" role="alert">{str('receiptAmbiguous', lang)}</div>;
   if (r.status === 'unknown') return <div className="note bad" role="alert">❌ {str('receiptUnknown', lang)}</div>;
   if (r.status === 'changed') return <div className="note bad" role="alert">{str('receiptChanged', lang)}</div>;
   if (r.status === 'replaced') return <div className="note" role="status">↻ {str('receiptReplaced', lang, { name, date: r.date, code: receiptCode(r.by) })}</div>;
