@@ -63,6 +63,7 @@ export function joinFinals(results: string[][]): string[] {
 
 const IDLE_CAP_MS = 8000;
 const HARD_MAX_MS = 30000;
+const RESULT_WAIT_MS = 5000;
 /** Quiet after the last words before the session ends; long enough for a slow speaker to pause between fields. */
 export const SILENCE_MS = 2500;
 /** Quiet after speech before a Sarvam recording is sent. */
@@ -203,8 +204,23 @@ class SpeechIn {
     r.continuous = true;
     let finals: string[] = [];
     let sending = false;
-    const tellSending = () => { if (this.rec === r && !sending) { sending = true; this.l?.onSending?.(); } };
-    const finishAudio = () => { if (this.rec !== r) return; tellSending(); r.stop(); };
+    const finish = (abort = false) => {
+      if (this.rec !== r) return;
+      const l2 = this.l; this.cleanup();
+      if (abort) try { r.abort(); } catch { /* capture has ended */ }
+      if (!l2) return;
+      // Telugu or Hindi chosen but the browser heard English words: never parse them, say so instead.
+      if (finals.length && wrongScript(finals, lang)) l2.onError('unsupported');
+      else if (finals.length) l2.onResult(finals); else l2.onError('no-speech');
+      l2.onEnd();
+    };
+    const tellSending = () => {
+      if (this.rec !== r || sending) return;
+      sending = true;
+      this.timers[2] = window.setTimeout(() => finish(true), RESULT_WAIT_MS);
+      this.l?.onSending?.();
+    };
+    const finishAudio = () => { if (this.rec !== r || sending) return; tellSending(); try { r.stop(); } catch { this.fail('other'); } };
     r.onaudioend = tellSending;
     const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(finishAudio, SILENCE_MS); };
     let capTimer = () => {};
@@ -226,16 +242,7 @@ class SpeechIn {
       const map: Record<string, SpeechError> = { network: 'network', 'not-allowed': 'not-allowed', 'service-not-allowed': 'not-allowed', 'audio-capture': 'not-allowed', 'language-not-supported': 'unsupported', 'no-speech': 'no-speech' };
       this.fail(map[ev.error] ?? 'other');
     };
-    r.onend = () => {
-      if (this.rec !== r) return;
-      const l2 = this.l;
-      this.cleanup();
-      if (!l2) return;
-      // Telugu or Hindi chosen but the browser heard English words: never parse them, say so instead
-      if (finals.length && wrongScript(finals, lang)) l2.onError('unsupported');
-      else if (finals.length) l2.onResult(finals); else l2.onError('no-speech');
-      l2.onEnd();
-    };
+    r.onend = () => finish();
     // 8 s of quiet ends the session, but every new result restarts the count, up to a hard maximum
     const started = Date.now();
     capTimer = () => { this.clear(0); this.timers[0] = window.setTimeout(finishAudio, Math.max(0, Math.min(IDLE_CAP_MS, HARD_MAX_MS - (Date.now() - started)))); };

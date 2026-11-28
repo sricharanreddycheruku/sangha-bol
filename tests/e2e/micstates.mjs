@@ -34,7 +34,11 @@ try {
       await page.evaluate(() => window.testRecognizer.onaudioend()); await page.locator('.dock[data-mic-state="sending"]').waitFor();
       check(!!await page.locator('.dhint').innerText(), `${lang} ${screen}: Listening then Sending is visible`);
       await page.screenshot({ path: join(out, `${lang}-${screen}-sending.png`) });
-      await page.evaluate(() => window.testRecognizer.onend()); await page.locator('.dock[data-mic-state="missed"]').waitFor();
+      if (screen === 'rollcall') {
+        await page.locator('.dock[data-mic-state="missed"]').waitFor({ timeout: 8000 });
+        check(true, `${lang} rollcall: a missing native end event recovers to Try again`);
+      } else await page.evaluate(() => window.testRecognizer.onend());
+      await page.locator('.dock[data-mic-state="missed"]').waitFor();
       check(await page.locator('.talk').getAttribute('aria-label') === ({ te: 'మళ్ళీ చెప్పండి', hi: 'फिर कोशिश करें', en: 'Try again' })[lang], `${lang} ${screen}: missed take offers Try again`);
       await page.screenshot({ path: join(out, `${lang}-${screen}-missed.png`) });
       await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();

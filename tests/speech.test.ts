@@ -230,6 +230,32 @@ describe('browser recognition sending state', () => {
     const events = setup(), old = rec; speechIn.stop();
     old.onaudioend(); old.onend(); expect(events).toEqual([]);
   });
+
+  it('finishes a take with final words even when the native end event never arrives', () => {
+    const events = setup(); rec.onaudioend();
+    rec.onresult({ results: [Object.assign([{ transcript: 'savings 100' }], { isFinal: true })] });
+    vi.advanceTimersByTime(4900); expect(events).toEqual(['sending']);
+    vi.advanceTimersByTime(200); expect(events).toEqual(['sending', 'result', 'end']); expect(rec.abort).toHaveBeenCalledTimes(1);
+    rec.onend(); expect(events).toEqual(['sending', 'result', 'end']); expect(speechIn.listening).toBe(false);
+  });
+
+  it.each(['audioend', 'capture cap'])('offers a retry after %s when there are no final words and no end event', (path) => {
+    const events = setup();
+    if (path === 'audioend') rec.onaudioend(); else vi.advanceTimersByTime(8100);
+    vi.advanceTimersByTime(5100);
+    expect(events).toEqual(['sending', 'error', 'end']); expect(rec.abort).toHaveBeenCalledTimes(1); expect(speechIn.listening).toBe(false);
+  });
+
+  it('does not let the pending final-result timer cancel a newer listen', () => {
+    const events = setup(); rec.onaudioend(); speechIn.stop();
+    const next = vi.fn(); speechIn.start('en', { onResult() {}, onError: next, onEnd() {} });
+    vi.advanceTimersByTime(5100); expect(events).toEqual(['sending']); expect(next).not.toHaveBeenCalled(); expect(speechIn.listening).toBe(true);
+  });
+
+  it('offers a retry if the native stop method throws', () => {
+    const events = setup(); rec.stop.mockImplementation(() => { throw new Error('already stopped'); });
+    expect(() => vi.advanceTimersByTime(8100)).not.toThrow(); expect(events).toEqual(['sending', 'error', 'end']); expect(speechIn.listening).toBe(false);
+  });
 });
 
 describe('recogniser lifecycle', () => {
