@@ -1,8 +1,8 @@
 import { checkMeetingEvents } from '../../meeting-rules.mjs';
 import { verifyBooks } from '../chain';
-import type { Entry, Group } from '../ledger';
+import { replay, type Entry, type Group } from '../ledger';
 import { goodEntry, goodGroup, goodValues, isObj } from '../validate';
-import { replaceAll } from '../store';
+import { installBooks, loadAll, type Session } from '../store';
 
 /** "file": not a backup this app wrote. "tamper": the hash chain does not hold; brokenAt is the entry number. "group": the group setup was changed after meetings were recorded. */
 export class BackupError extends Error {
@@ -27,7 +27,19 @@ export async function parseBackup(text: string): Promise<{ group: Group; log: En
   return { group: data.group, log };
 }
 
-/** Replaces this phone's books with the backup. Call only after the user has confirmed. */
-export async function restoreBackup(b: { group: Group; log: Entry[] }) {
-  await replaceAll(b.group, b.log, true); // disconnect old sync in the same transaction
+/** Derive a useful resume position from actual entries, not a possibly stale UI cursor. */
+export function resumeSession(group: Group, log: Entry[]): Session | null {
+  const open = replay(group, log).meetings.find((m) => !m.locked);
+  if (!open) return null;
+  const unmarked = group.members.findIndex((m) => !open.attendance[m.id]);
+  if (unmarked >= 0) return { meetingId: open.id, step: 'rollcall', index: unmarked };
+  const present = group.members.filter((m) => open.attendance[m.id] === 'present');
+  const next = present.findIndex((m) => !open.turns[m.id]);
+  return next >= 0 ? { meetingId: open.id, step: 'turns', index: next } : { meetingId: open.id, step: 'loans', index: 0 };
+}
+
+/** Replaces this phone's books only after the user has confirmed. Preserve a recovery copy. */
+export async function restoreBackup(b: { group: Group; log: Entry[] }, expected?: Awaited<ReturnType<typeof loadAll>>) {
+  const before = expected ?? await loadAll();
+  if (!(await installBooks(b.group, b.log, resumeSession(b.group, b.log), before))) throw new Error('Books changed before restore');
 }

@@ -1,9 +1,10 @@
-import { openDB, type IDBPDatabase } from 'idb';
+import { openDB, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import type { Entry, Group } from './ledger';
 import { GENESIS } from './chain';
 
 export interface Session { meetingId: string; step: 'rollcall' | 'turns' | 'loans' | 'close'; index: number }
 export interface Settings { synonyms: string }
+export interface StoredSync { groupId: string; token: string }
 
 let dbp: Promise<IDBPDatabase> | null = null;
 const db = () => (dbp ??= openDB('sangha-bol', 1, {
@@ -23,15 +24,16 @@ export async function loadAll() {
   const d = await db();
   const tx = d.transaction(['kv', 'log'], 'readonly');
   const kv = tx.objectStore('kv');
-  const [group, session, settings, log, demo] = await Promise.all([
+  const [group, session, settings, log, demo, sync] = await Promise.all([
     kv.get('group') as Promise<Group | undefined>,
     kv.get('session') as Promise<Session | undefined>,
     kv.get('settings') as Promise<Settings | undefined>,
     tx.objectStore('log').getAll() as Promise<Entry[]>,
     kv.get(DEMO_BACKUP),
+    kv.get('sync') as Promise<StoredSync | undefined>,
     tx.done,
   ]);
-  return { group, session, settings: settings ?? { synonyms: '' }, log, demoActive: !!demo };
+  return { group, session, settings: settings ?? { synonyms: '' }, log, demoActive: !!demo, sync };
 }
 export const putKV = async (k: string, v: unknown) => guard((await db()).put('kv', v, k));
 export const delKV = async (k: string) => (await db()).delete('kv', k);
@@ -127,6 +129,48 @@ export async function replaceAll(group: Group, log: Entry[], clearDemo = false, 
 
 export interface SyncRecovery { group: Group; log: Entry[]; savedAt: string }
 export const SYNC_RECOVERY = 'syncRecovery';
+type BookSnapshot = Pick<Awaited<ReturnType<typeof loadAll>>, 'group' | 'log' | 'sync'>;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Compare the local books that were visible when the network operation began. */
+async function connectionSnapshot(tx: IDBPTransaction<unknown, ['kv', 'log'], 'readwrite'>, expected: BookSnapshot) {
+  const kv = tx.objectStore('kv'), logs = tx.objectStore('log');
+  const [group, log, config, demo] = await Promise.all([
+    kv.get('group') as Promise<Group | undefined>, logs.getAll() as Promise<Entry[]>,
+    kv.get('sync') as Promise<StoredSync | undefined>, kv.get(DEMO_BACKUP),
+  ]);
+  return { group, log, matches: !demo && same(group, expected.group) && same(config, expected.sync)
+    && (log.at(-1)?.hash ?? GENESIS) === (expected.log.at(-1)?.hash ?? GENESIS) && log.length === expected.log.length };
+}
+
+/** Attach a server connection only if the books that were uploaded still match. */
+export async function attachSync(expected: BookSnapshot, config: StoredSync): Promise<boolean> {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
+  const old = await connectionSnapshot(tx, expected);
+  if (!old.matches || expected.sync) { await tx.done; return false; }
+  await guard(Promise.all([tx.objectStore('kv').put(config, 'sync'), tx.done]));
+  tell();
+  return true;
+}
+
+/** Atomically join or restore a different ledger; keep the previous books for recovery. */
+export async function installBooks(group: Group, log: Entry[], session: Session | null, expected: BookSnapshot, config?: StoredSync): Promise<boolean> {
+  const tx = (await db()).transaction(['kv', 'log'], 'readwrite');
+  const old = await connectionSnapshot(tx, expected);
+  if (!old.matches) { await tx.done; return false; }
+  const kv = tx.objectStore('kv'), logs = tx.objectStore('log');
+  const writes: Promise<unknown>[] = [];
+  if (old.group && (!same(old.group, group) || !same(old.log, log))) {
+    const recoveries = await kv.get(SYNC_RECOVERY) as SyncRecovery[] | undefined;
+    writes.push(kv.put([...(recoveries ?? []), { group: old.group, log: old.log, savedAt: new Date().toISOString() }], SYNC_RECOVERY));
+  }
+  await guard(Promise.all([...writes, logs.clear(), ...log.map((e) => logs.add(e)), kv.put(group, 'group'),
+    session ? kv.put(session, 'session') : kv.delete('session'),
+    config ? kv.put(config, 'sync') : kv.delete('sync'), tx.done]));
+  tell();
+  return true;
+}
+
 
 /** Sync: compare the actual stored head and connection inside the write transaction.
  * Preserve a complete local backup before replacing a divergent ledger. */

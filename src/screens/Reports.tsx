@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cashView, type Lang, type MeetingView } from '../ledger';
 import type { Ctx } from '../app/ctx';
+import { loadAll } from '../store';
 import { verifyBooks } from '../chain';
 import { inr } from '../i18n';
 import { groupHealth } from '../reports/health';
@@ -36,11 +37,22 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Awaited<ReturnType<typeof parseBackup>> | null>(null);
   const [err, setErr] = useState('');
+  const restoreState = useRef<Awaited<ReturnType<typeof loadAll>> | null>(null);
+  const pickGeneration = useRef(0);
+  const restoreBusy = useRef(false);
+  const [restoring, setRestoring] = useState(false);
   const pick = async (f: File | undefined) => {
-    setPending(null); setErr('');
+    const generation = ++pickGeneration.current;
+    restoreState.current = null; setPending(null); setErr('');
     if (!f) return;
     if (f.size > MAX_BACKUP_BYTES) { setErr(rt('errFile', lang)); if (fileRef.current) fileRef.current.value = ''; return; }
-    try { setPending(await parseBackup(await f.text())); } catch (e) {
+    try {
+      const before = await loadAll();
+      const parsed = await parseBackup(await f.text());
+      if (generation !== pickGeneration.current) return;
+      restoreState.current = before; setPending(parsed);
+    } catch (e) {
+      if (generation !== pickGeneration.current) return;
       if (e instanceof BackupError && e.kind === 'tamper') setErr(`${rt('errTamper', lang)} (${rt('errAt', lang)} ${e.brokenAt + 1})`);
       else if (e instanceof BackupError && e.kind === 'group') setErr(rt('errGroup', lang));
       else setErr(rt('errFile', lang));
@@ -48,9 +60,11 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
     if (fileRef.current) fileRef.current.value = '';
   };
   const replace = async () => {
-    if (!pending) return;
-    await restoreBackup(pending);
-    location.assign(location.pathname);
+    if (!pending || !restoreState.current || restoreBusy.current) return;
+    restoreBusy.current = true; setRestoring(true);
+    try { await restoreBackup(pending, restoreState.current); location.assign(location.pathname); }
+    catch { setErr(rt('errRestore', lang)); setPending(null); }
+    finally { restoreBusy.current = false; setRestoring(false); }
   };
 
   const cash = cashView(health.cashTotal);
@@ -126,7 +140,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
       <h2>💾 {rt('restore', lang)}</h2>
       <p className="muted">{rt('restoreHint', lang)}</p>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pick(e.target.files?.[0])} data-testid="restore-file" />
-      <button className="secondary" onClick={() => fileRef.current?.click()}>📂 {rt('restore', lang)}</button>
+      <button className="secondary" disabled={restoring} onClick={() => fileRef.current?.click()}>📂 {rt('restore', lang)}</button>
       {err && <div ref={answer} className="banner red rp-err" role="alert">{err}</div>}
       {pending && (
         <div ref={answer} className="card rp-confirm" role="alertdialog">
@@ -134,7 +148,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
           <p>{rt('restoreAsk', lang)}</p>
           <div className="row">
             <button className="no" onClick={() => setPending(null)}>{rt('cancel', lang)}</button>
-            <button className="yes" onClick={replace}>{rt('restoreYes', lang)}</button>
+            <button className="yes" disabled={restoring} onClick={replace}>{rt('restoreYes', lang)}</button>
           </div>
         </div>
       )}

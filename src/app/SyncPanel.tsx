@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Lang } from '../ledger';
 import { getKV } from './prefs';
 import { onOtherTab, SYNC_RECOVERY, type SyncRecovery } from '../store';
@@ -29,9 +29,10 @@ export function SyncPanel({ lang }: { lang: Lang }) {
   const [cfg, setCfg] = useState<SyncCfg | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [recoveries, setRecoveries] = useState<SyncRecovery[]>([]);
   useEffect(() => {
-    const refresh = () => { getKV<SyncRecovery[]>(SYNC_RECOVERY).then((v) => setRecoveries(v ?? [])).catch(() => {}); };
+    const refresh = () => { getKV<SyncRecovery[]>(SYNC_RECOVERY).then((v) => setRecoveries(v ?? [])).catch(() => {}); getSync().then((c) => setCfg(c ?? null)).catch(() => {}); };
     refresh();
     const stopStatus = onSyncStatus(refresh), stopTab = onOtherTab(refresh);
     return () => { stopStatus(); stopTab(); };
@@ -42,13 +43,13 @@ export function SyncPanel({ lang }: { lang: Lang }) {
     a.download = 'sangha-recovery-' + v.savedAt.replace(/[:.]/g, '-') + '.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
-  useEffect(() => { getSync().then((c) => setCfg(c ?? null)); }, []);
   const s = (k: string) => SYNC_TEXT[k][lang];
   const turnOn = async () => {
-    setBusy(true); setMsg('');
-    const c = await enableSync();
-    setBusy(false);
-    if (c) setCfg(c); else setMsg(s('fail'));
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setMsg('');
+    try { const c = await enableSync(); if (c) setCfg(c); else setMsg(s('fail')); }
+    catch { setMsg(s('fail')); }
+    finally { busyRef.current = false; setBusy(false); }
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(joinLink(cfg!)); setMsg(s('copied')); } catch { setMsg(''); }

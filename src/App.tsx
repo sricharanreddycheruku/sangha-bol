@@ -151,7 +151,7 @@ function Main() {
         history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : '') + (fragment.toString() ? '#' + fragment.toString() : ''));
         const cur = await loadAll();
         const jl = cur.group?.lang ?? 'te';
-        if (!cur.group || cur.group.sample || !cur.log.length || confirm(SYNC_TEXT.joinAsk[jl])) {
+        if (!cur.group || (cur.group.sample && !cur.log.length) || confirm(SYNC_TEXT.joinAsk[jl])) {
           if (!(await joinFromCode(jc))) alert(SYNC_TEXT.joinFail[jl]);
         }
       }
@@ -159,7 +159,7 @@ function Main() {
       const scr = SCREENS.find((s) => s === wanted) ?? null;
       let d = await loadAll();
       // a link only opens a screen; sample fixtures are written only when the phone holds no real group
-      if (scr && !['speechtest', 'setup', 'about'].includes(scr) && (!d.group || d.group.sample) && !(await getSync())) { await seedDemo(scr); d = await loadAll(); }
+      if (scr && !['speechtest', 'setup', 'about'].includes(scr) && (!d.group || (d.group.sample && !d.log.length)) && !(await getSync())) { await seedDemo(scr); d = await loadAll(); }
       // first visit: start with the sample group so the voice flow works at once
       if (!d.group && scr !== 'setup') { await replaceAll(sampleGroup(), []); d = await loadAll(); }
       const fb = (await getKV<Lang>('voiceFb')) ?? null; // before the group, so the no-voice banner is not shown for a saved choice
@@ -173,7 +173,7 @@ function Main() {
       await checkBooks(d.group, d.log);
       const { meetings } = d.group ? safeReplay(d.group, d.log) : { meetings: [] };
       const open = meetings.find((m) => !m.locked);
-      if (scr) setScreen(scr);
+      if (scr && (!MEETING_SCREENS.includes(scr) || open)) setScreen(scr);
       else if (!d.group) setScreen('setup');
       else if (open && d.session?.meetingId === open.id) {
         setScreen(d.session.step === 'turns' ? 'turn' : d.session.step === 'loans' ? 'loan' : d.session.step === 'close' ? 'close' : 'rollcall');

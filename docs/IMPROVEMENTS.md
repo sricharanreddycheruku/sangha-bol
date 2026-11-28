@@ -14,6 +14,8 @@ This branch preserves the original voice-led SHG meeting flow. Changes focus on 
 
 - A shared meeting-event validator protects browser writes, imports and server sync against duplicate payments, cross-member corrections, events outside an open meeting, repeated starts, and payments after lock. Hash-valid but incoherent historical imports are rejected; retain the original file for manual reconciliation.
 
+- Joining or restoring books is a compare-and-swap operation that atomically installs the ledger, session and connection, preserves a recovery copy, and fails when the local books changed while an import or invite was pending. Sync activation also checks that the original upload still matches the device. Existing sample books are no longer replaced by a screen query.
+
 ## Reproduce locally (no GitHub Actions required)
 
 Use Node 22, from the repository root:

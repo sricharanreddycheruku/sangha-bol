@@ -2,10 +2,26 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { seal, GENESIS } from '../src/chain';
 import { sampleGroup } from '../src/sample';
-import { adoptBooks, beginDemo, endDemo, appendLog, appendEntryWithSession, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
+import { adoptBooks, attachSync, installBooks, beginDemo, endDemo, appendLog, appendEntryWithSession, loadAll, putKV, replaceAll, SYNC_RECOVERY, type SyncRecovery } from '../src/store';
 import { getKV } from '../src/app/prefs';
 
 describe('sync recovery', () => {
+  it('cannot attach a connection to replaced books and joins atomically with a recovery copy', async () => {
+    const original = { ...sampleGroup(), name: 'Original' };
+    const remote = { ...sampleGroup(), name: 'Remote' };
+    const cfg = { groupId: 'newgroup', token: 'a_long_secret_token' };
+    await replaceAll(original, [], true);
+    await putKV(SYNC_RECOVERY, []);
+    const stale = await loadAll();
+    await replaceAll(remote, [], true);
+    expect(await attachSync(stale, cfg)).toBe(false);
+    expect(await installBooks(original, [], null, stale, cfg)).toBe(false);
+    expect(await getKV('sync')).toBeUndefined();
+    const current = await loadAll();
+    expect(await installBooks(original, [], null, current, cfg)).toBe(true);
+    expect(await loadAll()).toMatchObject({ group: original, sync: cfg, log: [] });
+    expect(await getKV<SyncRecovery[]>(SYNC_RECOVERY)).toMatchObject([{ group: remote, log: [] }]);
+  });
   it('preserves the original books and meeting cursor across an interrupted sample demo', async () => {
     const group = { ...sampleGroup(), sample: false, name: 'Real group' };
     const demo = sampleGroup();

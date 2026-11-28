@@ -3,9 +3,9 @@
 import { checkMeetingEvents } from '../meeting-rules.mjs';
 import { GENESIS, seal, hashEntry, groupDigest } from './chain';
 import { type Entry, type Group, type Lang, replay } from './ledger';
-import { loadAll, putKV, delKV, adoptBooks, DEMO_BACKUP } from './store';
+import { loadAll, delKV, adoptBooks, DEMO_BACKUP, attachSync, installBooks } from './store';
 import { getKV } from './app/prefs';
-import { parseBackup, restoreBackup } from './reports/restore';
+import { parseBackup, resumeSession } from './reports/restore';
 
 export interface SyncCfg { groupId: string; token: string }
 export type SyncStatus = 'off' | 'synced' | 'syncing' | 'offline';
@@ -41,12 +41,13 @@ async function put(c: SyncCfg, b: Books): Promise<Response> {
 export async function enableSync(): Promise<SyncCfg | null> {
   const d = await loadAll();
   if (!d.group || d.demoActive) return null;
+  if (d.sync) return d.sync;
   const c = { groupId: randomId(9), token: randomId(16) };
   try {
     const r = await put(c, { group: d.group, log: d.log });
     if (!r.ok) return null;
   } catch { return null; }
-  await putKV(KEY, c);
+  try { if (!(await attachSync(d, c))) return null; } catch { return null; }
   setStatus('synced', false);
   return c;
 }
@@ -186,20 +187,14 @@ export async function joinFromCode(code: string, lang?: Lang): Promise<boolean> 
   if (!c) return false;
   let books: Books;
   try {
+    const expected = await loadAll();
+    if (expected.demoActive) return false;
     const r = await fetch(url(c), { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(12000) });
     if (!r.ok) return false;
     books = await parseBackup(JSON.stringify((await r.json()).backup));
+    const group = lang ? { ...books.group, lang } : books.group;
+    const ok = await installBooks(group, books.log, resumeSession(group, books.log), expected, c);
+    if (ok) setStatus('synced', false);
+    return ok;
   } catch { return false; }
-  await restoreBackup({ group: lang ? { ...books.group, lang } : books.group, log: books.log });
-  // carry on where the meeting is: the first member not yet marked, else the first without a turn
-  const open = replay(books.group, books.log).meetings.find((m) => !m.locked);
-  if (open) {
-    const ms = books.group.members;
-    const un = ms.findIndex((m) => !open.attendance[m.id]);
-    const present = ms.filter((m) => open.attendance[m.id] === 'present');
-    const next = present.findIndex((m) => !open.turns[m.id]);
-    await putKV('session', un >= 0 ? { meetingId: open.id, step: 'rollcall', index: un } : { meetingId: open.id, step: 'turns', index: Math.max(0, next) });
-  }
-  await putKV(KEY, c);
-  return true;
 }
