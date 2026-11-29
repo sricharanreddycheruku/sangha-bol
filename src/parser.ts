@@ -379,6 +379,7 @@ function withinOneEdit(a: string, b: string): boolean {
 // Normalisation splits apostrophes: "doesn't need" arrives as "doesn t need".
 const DECLINED_LOAN = /(?:^| )(?:(?:never|not|don t|doesn t|didn t|dont|doesnt|didnt) (?:need|want)(?! to(?: |$))|(?:avasaram|avasyaram) (?:ledu|ledhu)|(?:akkarledu|akkarledhu)|అవసరం లేదు|అక్కర్లేదు|అక్కరలేదు|(?:nahi|nahin) (?:chahiye|chahie)|(?:chahiye|chahie) (?:nahi|nahin)|(?:नहीं|नही) चाहिए|चाहिए (?:नहीं|नही))(?= |$)/;
 
+const POLITE_DO = new Set(['kijiye', 'kijie', 'keejiye', 'कीजिए', 'कीजिये', 'कीजिऐ']);
 export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
   // "she is not here", "did not come" mean absent; "present" or "here" alone must not survive them
   const normalized = normalise(text);
@@ -394,6 +395,8 @@ export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
     if (w === ',') { out.push({ t: 'sep' }); continue; }
+    // "shuru kijiye" (please start): kijiye is one letter from dijiye (give) but only means "please do"
+    if (POLITE_DO.has(w)) { out.push({ t: 'word', w }); continue; }
     let matched = false;
     for (const p of L.phrases) {
       if (p.toks.every((pt, k) => words[i + k] && (words[i + k] === pt || (pt.length >= 4 && withinOneEdit(words[i + k], pt))))) {
@@ -571,6 +574,8 @@ const DENIED_PAYMENT = /(?:^| )(?:did not pay|didn t pay|didnt pay|not paid|hasn
  * Fields from one utterance. A number counts only after a money word,
  * unless exactly one field was asked for.
  */
+// a paying verb: kattanu, kattesa, paid, jama, chukaya, bhar diya, vapas
+const PAID = /(?:^| )(?:katt\S*|కట్ట\S*|కట్టే\S*|paid|repaid|pay|paying|returned|jama|जमा|chuka\S*|चुका\S*|bhara|bhar|भरा|भर|lautaya|लौटा\S*|wapas|vapas|वापस)(?= |$)/;
 export function parseUtterance(text: string, asked?: Field): Parsed {
   if (NUMERIC_RANGE.test(text)) {
     return { fields: {}, corrections: [], loose: [], cmds: [], words: [], doubt: ['amount-range'] };
@@ -684,6 +689,12 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
   }
   if (pendingWrong) res.cmds.push('no');
 
+  // "వెయ్యి అప్పు కట్టాను", "I paid 1000 loan": paying toward the loan is the instalment, never a new loan
+  if (res.fields.loan !== undefined && res.fields.instalment === undefined && PAID.test(normalized)) {
+    res.fields.instalment = res.fields.loan;
+    delete res.fields.loan;
+  }
+
   // one loose number and a field was asked for: the number belongs to that field
   if (asked && res.loose.length === 1 && Object.keys(res.fields).length === 0 && smallThenWord) res.doubt.push('unclear');
   else if (asked && res.loose.length === 1 && Object.keys(res.fields).length === 0) {
@@ -702,9 +713,49 @@ export function correctAtConfirm(p: Parsed, field?: Field): Parsed {
   return { ...p, fields: { [field]: p.loose[0] }, loose: [], cmds: p.cmds.filter((c) => c !== 'no') };
 }
 
+// Command words by meaning, so "కొత్త మీటింగ్", "nayi baithak" and "open the meeting" all start a meeting.
+// Compared on the romanised sound-alike form; a word of 4 or more letters also matches longer words that start with it,
+// unless it ends in $ ("sure$" must not match the name Surekha).
+// `meeting` words only count when a meeting word is said too: "band" alone is not "close the meeting".
+const MEETING_WORDS = ['meeting', 'meting', 'miting', 'mitting', 'sabha', 'samavesam', 'baithak', 'baitak'];
+const MEANS: Partial<Record<Cmd, { words?: string[]; meeting?: string[] }>> = {
+  start: {
+    words: ['start', 'begin', 'modal', 'prarambh', 'praramb', 'arambh', 'shuru', 'shuroo'],
+    meeting: ['open', 'kholo', 'kholiye', 'chalu', 'kotta', 'kotha', 'new', 'nayi', 'nai', 'naee', 'naya', 'pettu', 'pettandi'],
+  },
+  close: {
+    words: ['clos', 'mugi', 'khatam', 'khatm', 'samapt', 'finish', 'kloj', 'kloz'],
+    meeting: ['end', 'ended', 'band', 'bandh', 'over', 'done', 'aipoy', 'ayipoy', 'aipoi', 'ayipoi'],
+  },
+  yes: { words: ['sare', 'avun', 'alage', 'alaage', 'ok', 'okay', 'yes', 'yeah', 'yep', 'sure$', 'correct$', 'right$', 'sahi$', 'bilkul', 'avnu$', 'sari$', 'karekt', 'haan', 'haa', 'ha', 'thik', 'theek'] },
+  no: { words: ['kaadand', 'kaadamm', 'tappu', 'tappand', 'no', 'nope', 'wrong', 'incorrect', 'galat', 'galti', 'kaadu$', 'kaadhu$', 'nahi', 'nahin'] },
+  next: { words: ['tarvat', 'taruvat', 'next', 'agla', 'agli', 'aage'] },
+  repeat: { words: ['repeat', 'inkosar', 'inkokasar', 'marokasar', 'marosar', 'dobar', 'dubar', 'again', 'malli$', 'phir', 'fir'] },
+  balance: { words: ['balanc', 'balens', 'byalen', 'bailen'] },
+};
+const soundOf = (s: string) => phon(s.replace(/\$$/, '')) + (s.endsWith('$') ? '$' : '');
+const meetingPhon = MEETING_WORDS.map(phon);
+const DECISIONS = new Set<Cmd>(['yes', 'no', 'refuse', 'nextmonth', 'given', 'all', 'present', 'absent']);
+const sounds = (w: string, list: string[]) => list.some((s) => (s.endsWith('$') ? w === s.slice(0, -1) : w === s || (s.length >= 4 && w.startsWith(s))));
+function meansCmd(text: string, c: Cmd): boolean {
+  const m = MEANS[c];
+  if (!m) return false;
+  const n = normalise(text);
+  if (c === 'no' && /\bnot (?:correct|right)\b|\bsahi nahi/.test(n)) return true;
+  if (c === 'next' && /\bmove on\b/.test(n)) return true;
+  // "sahi nahi", "theek nahi": a no beside a yes word is a no
+  if (c === 'yes' && meansCmd(text, 'no')) return false;
+  const words = n.split(' ').filter((w) => w && w !== ',').map((w) => phon(transliterate(w)));
+  if (words.some((w) => sounds(w, (m.words ?? []).map(soundOf)))) return true;
+  return !!m.meeting && words.some((w) => sounds(w, meetingPhon)) && words.some((w) => sounds(w, m.meeting!.map(soundOf)));
+}
+
 /** True if the text contains this command (any language, script or close variant). */
 export function hasCmd(text: string, c: Cmd): boolean {
-  const found = tokenize(text).some((k) => k.t === 'cmd' && k.c === c);
+  const cmds = tokenize(text).filter((k) => k.t === 'cmd');
+  // a decision the word list heard (yes, no, refuse, next month, give) is never overruled by meaning
+  const decided = cmds.some((k) => k.t === 'cmd' && DECISIONS.has(k.c));
+  const found = cmds.some((k) => k.t === 'cmd' && k.c === c) || (!decided && meansCmd(text, c));
   return found && ((c !== 'yes' && c !== 'given') || !hasUnsafeAmount(parseUtterance(text)));
 }
 

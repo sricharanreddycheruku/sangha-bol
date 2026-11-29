@@ -194,6 +194,7 @@ export const say = {
   again: (): Texts => ({ te: 'మళ్ళీ చెప్పండి', hi: 'फिर से बोलिए', en: 'Please say again' }),
   /** after a miss: ask to come closer when the recording was soft or the room loud, else to say it again */
   retry: (level: string): Texts => (level === 'ok' ? say.again() : say.closer()),
+  meanStart: (): Texts => ({ te: 'మీటింగ్ మొదలు పెట్టాలా? సరే అనండి', hi: 'मीटिंग शुरू करें? हाँ बोलिए', en: 'Start the meeting? Say yes' }),
   closer: (): Texts => ({ te: 'కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి', hi: 'थोड़ा पास आकर बोलिए', en: 'Please come closer to the phone' }),
   keypad: (): Texts => ({ te: 'కీప్యాడ్ వాడండి', hi: 'कीपैड इस्तेमाल करें', en: 'Please use the keypad' }),
   noSignal: (): Texts => ({ te: 'సిగ్నల్ లేదు, కీప్యాడ్ వాడండి', hi: 'सिग्नल नहीं है, कीपैड इस्तेमाल करें', en: 'No signal, use the keypad' }),
