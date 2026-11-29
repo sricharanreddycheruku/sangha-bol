@@ -151,7 +151,7 @@ try {
   const text = heard ? await read.first().innerText() : '';
   await own.screenshot({ path: join(out, 'firstvisit-turn.png') });
   check(heard, `typed turn read back the amounts ("${text.replace(/\s+/g, ' ').slice(0, 80)}")`);
-  // 4. naming another member at the open read-back moves the sentence to her, with her own dues
+  // 5. naming another member at the open read-back moves the sentence to her, with her own dues
   await type(own, 'Lakshmi savings 200');
   const moved = own.locator('.readback', { hasText: /Lakshmi, savings 200, instalment 1,000, interest 70/ });
   check(await moved.first().waitFor({ timeout: 5000 }).then(() => true, () => false), 'another member named at the read-back gets her own dues');
