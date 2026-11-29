@@ -4,7 +4,7 @@ import { validLoanVote } from '../../meeting-rules.mjs';
 import { verifyBooks } from '../chain';
 import { localDate } from '../app/prefs';
 import { type MeetingView, toCSV, cashView } from '../ledger';
-import { hasCmd, matchName } from '../parser';
+import { voiceRoute } from '../app/voice-route';
 import { t, say, inr, quoted, decisionName } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
 import { Dock, Empty, showAboveDock } from '../app/ui';
@@ -49,7 +49,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   const nameOf = (id: string | null) => group.members.find((m) => m.id === id)?.name ?? '';
 
   const readPb = (id: string) => { const m = group.members.find((x) => x.id === id)!; const s = members[id]; ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding)); };
-  useEffect(() => { if (ctx.pbStart?.id) readPb(ctx.pbStart.id); else if (ctx.pbStart) ctx.speakT({ te: str('whoBalance', 'te'), hi: str('whoBalance', 'hi'), en: str('whoBalance', 'en') }); }, []);
+  useEffect(() => { if (ctx.pbStart?.id && chainOk && members[ctx.pbStart.id]) readPb(ctx.pbStart.id); else if (ctx.pbStart && !ctx.pbStart.id) ctx.speakT({ te: str('whoBalance', 'te'), hi: str('whoBalance', 'hi'), en: str('whoBalance', 'en') }); }, []);
   const base = (date = M?.date ?? localDate()) => `${group.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}${group.sample ? '_SAMPLE' : ''}_${date}`;
   const save = (f: File) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   // one file per tap, so the browser does not block a second download; saving to the phone needs no network
@@ -77,11 +77,15 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   });
 
   const onResult = (alts: string[]) => {
-    const a = alts.join(' ');
-    if (hasCmd(a, 'sendfile')) { share(); return; }
-    const r = matchName(a, group.members.map((m) => m.name));
-    if (r.best) { const id = group.members.find((m) => m.name === r.best)!.id; setPb(id); readPb(id); }
-    else { setMsg(r.close.join(', ')); ctx.speakT(say.closest(r.close)); }
+    const route = voiceRoute(alts, group.members.map(m => m.name), 'records');
+    if (route.kind === 'share') { share(); return; }
+    if (route.kind === 'member') {
+      const id = group.members.find(m => m.name === route.names[0])?.id;
+      if (id) { setMsg(''); setPb(id); if (chainOk) readPb(id); }
+      return;
+    }
+    setMsg(route.kind === 'choose' ? str('whoBalance', lang) + (route.names.length ? ': ' + route.names.join(', ') : '') : str('voiceRouteRetry', lang));
+    ctx.speakT(route.kind === 'choose' && route.names.length ? say.closest(route.names) : say.again());
   };
 
   if (pb && group.members.some((m) => m.id === pb) && members[pb]) return <Passbook ctx={ctx} meetings={meetings} id={pb} chainOk={chainOk} onBack={() => setPb(null)} />;

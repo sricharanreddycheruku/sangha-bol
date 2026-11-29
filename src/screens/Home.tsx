@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { expectedFor, owedOf, type Lang, type MeetingView } from '../ledger';
-import { hasCmd, matchName, parseSynonymLines } from '../parser';
+import { parseSynonymLines } from '../parser';
+import { voiceRoute } from '../app/voice-route';
 import { t, say, cashLine, quoted, hint } from '../i18n';
 import type { Settings } from '../store';
 import type { Ctx } from '../app/ctx';
@@ -36,20 +37,18 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   useEffect(() => { if (new URLSearchParams(location.search).has('tips')) setTips(true); }, []);
   const [miss, setMiss] = useState('');
   const onResult = (alts: string[]) => {
-    const a = alts.join(' ');
-    setMiss('');
-    if (hasCmd(a, 'start')) { if (meeting) resume(); else if (chainOk) onStart(); }
-    else if (hasCmd(a, 'balance') || hasCmd(a, 'passbook')) {
-      // "naa balance entha" alone asks who; a name opens that member
-      const r = matchName(a, group.members.map((m) => m.name));
-      if (r.ambiguous) {
-        // two names sound alike: ask which one and let her tap
-        setWhich(r.close);
-        const q = say.closest(r.close);
-        ctx.speakT({ te: t('whichOne', 'te') + ' ' + q.te, hi: t('whichOne', 'hi') + ' ' + q.hi, en: t('whichOne', 'en') + ' ' + q.en });
-      } else ctx.openPassbook(r.best ? group.members.find((m) => m.name === r.best)!.id : null);
+    setMiss(''); setWhich([]);
+    const route = voiceRoute(alts, group.members.map(m => m.name), 'home');
+    if (route.kind === 'start') { if (meeting) resume(); else if (chainOk) onStart(); return; }
+    if (route.kind === 'member') { ctx.openPassbook(group.members.find(m => m.name === route.names[0])?.id ?? null); return; }
+    if (route.kind === 'choose') {
+      if (!route.names.length) { ctx.openPassbook(null); return; }
+      setWhich(route.names);
+      const q = say.closest(route.names);
+      ctx.speakT({ te: t('whichOne', 'te') + ' ' + q.te, hi: t('whichOne', 'hi') + ' ' + q.hi, en: t('whichOne', 'en') + ' ' + q.en });
+      return;
     }
-    else { setMiss(str('notUnderstood', lang, { said: alts[0] ?? '' })); ctx.speakT(say.again()); }
+    setMiss(str('voiceRouteRetry', lang)); ctx.speakT(say.again());
   };
   const resume = () => ctx.go(ctx.session?.step === 'turns' ? 'turn' : ctx.session?.step === 'loans' ? 'loan' : ctx.session?.step === 'close' ? 'close' : 'rollcall');
   const past = meetings.filter((m) => m.locked).reverse();

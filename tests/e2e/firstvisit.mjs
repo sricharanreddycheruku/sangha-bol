@@ -126,6 +126,7 @@ try {
   const cashbook = await fresh();
   await cashbook.goto(base + '?screen=reports&lang=en');
   await cashbook.locator('.evidence-report').waitFor({ timeout: 10000 });
+  check(await cashbook.locator('.evidence-readback button').count() === 1, 'verified report includes explicit spoken summary control');
   const cashbookButton = cashbook.locator('button', { hasText: 'Download meeting cashbook CSV' });
   await cashbook.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent?.includes('Download meeting cashbook CSV') && !b.disabled), null, { timeout: 10000 });
   const cashbookDownload = cashbook.waitForEvent('download');

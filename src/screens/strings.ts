@@ -44,6 +44,7 @@ const S = {
   loanCancelled: { te: 'ఈ అప్పు అడగడం రద్దు చేశాం', hi: 'यह कर्ज़ का अनुरोध रद्द हुआ', en: 'This loan request was cancelled' },
   checkIt: { te: 'చూడండి', hi: 'देखें', en: 'check' },
   last6: { te: 'చివరి 6 మీటింగ్లు', hi: 'पिछली 6 बैठकें', en: 'Last 6 meetings' },
+  voiceRouteRetry: { te: 'మాట స్పష్టంగా వినిపించలేదు. ఒక ఆదేశం మాత్రమే మళ్లీ చెప్పండి.', hi: 'बात साफ़ नहीं सुनी। एक ही निर्देश फिर बोलें।', en: 'Speech alternatives disagree. Please repeat one instruction.' },
   whoBalance: { te: 'ఎవరి బ్యాలెన్స్? పేరు చెప్పండి లేదా నొక్కండి', hi: 'किसका बैलेंस? नाम बोलें या दबाएं', en: 'Whose balance? Say or tap a name' },
   noTurns: { te: 'ఇంకా ఏ మీటింగ్ లేదు', hi: 'अभी कोई बैठक नहीं', en: 'No meetings yet' },
   install: { te: 'యాప్ ఇన్స్టాల్ చేయండి', hi: 'ऐप इंस्टॉल करें', en: 'Install the app' },
