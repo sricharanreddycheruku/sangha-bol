@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { Ctx } from '../app/ctx';
 import { csvCell, type MeetingView } from '../ledger';
-import { inr } from '../i18n';
 import { cashbookRows } from './cashbook.mjs';
-import { closedEvidence, evidenceRows, evidenceText } from './evidence-report';
+import { closedEvidence, evidenceRows, evidenceText, practiceRows, PRACTICE_SOURCE } from './evidence-report';
 import { shareText } from './minutes';
 import { rt } from './strings';
 
@@ -38,13 +37,9 @@ export default function EvidenceReport({ ctx, meetings, checked, onPrint }: { ct
       <h3>{rt('panchasutraTitle', lang)}</h3>
       <p className="muted">{rt('panchasutraIntro', lang)}</p>
       <dl>
-        <div><dt>{rt('panchasutraMeetings', lang)}</dt><dd>{report.summary.closedMeetings} · {report.summary.firstDate} – {report.summary.lastDate}<small>{rt('panchasutraGap', lang)}: {report.summary.meetingGapDays ? report.summary.meetingGapDays.min + '–' + report.summary.meetingGapDays.max + ' ' + rt('panchasutraDays', lang) : rt('panchasutraNotEnough', lang)}</small></dd></div>
-        <div><dt>{rt('panchasutraSavings', lang)}</dt><dd>₹{inr(report.summary.flow.savings)} · {report.summary.counts.paidPresent}/{report.summary.counts.present}<small>{rt('panchasutraVoluntaryLimit', lang)}</small></dd></div>
-        <div><dt>{rt('panchasutraLending', lang)}</dt><dd>{report.summary.loansDisbursedCount} · ₹{inr(report.summary.flow.loansGiven)}<small>{rt('outstanding', lang)}: ₹{inr(report.summary.loanBalance)}</small></dd></div>
-        <div><dt>{rt('panchasutraRepayment', lang)}</dt><dd>₹{inr(report.summary.principalCollectedAgainstDue)} / ₹{inr(report.summary.principalDue)}<small>{rt('panchasutraMissed', lang)}: {report.summary.missedInstallments} · {rt('panchasutraAtRisk', lang)}: {report.summary.membersAtRisk}</small></dd></div>
-        <div><dt>{rt('panchasutraBooks', lang)}</dt><dd>{rt('panchasutraVerified', lang)}<small>{rt(report.setupCovered ? 'panchasutraSetupCovered' : 'panchasutraLegacy', lang)} · {rt('evidenceAttendanceMarked', lang)}: {report.summary.counts.present + report.summary.counts.absent}/{report.summary.counts.present + report.summary.counts.absent + report.summary.counts.unmarked} · {rt('evidenceCashCounted', lang)}: {report.summary.cash.counted}/{report.summary.closedMeetings}</small></dd></div>
+        {practiceRows(report, lang).map(([key, value, detail]) => <div key={key}><dt>{rt(key, lang)}</dt><dd>{value}<small>{detail}</small></dd></div>)}
       </dl>
-      <p className="muted">{rt('panchasutraNoScore', lang)} <a href="https://m.rbi.org.in/FinancialEducation/content/04SELFHELP20042018.pdf" target="_blank" rel="noreferrer">{rt('panchasutraSource', lang)}</a></p>
+      <p className="muted">{rt('panchasutraNoScore', lang)} <a href={PRACTICE_SOURCE} target="_blank" rel="noreferrer">{rt('panchasutraSource', lang)}</a></p>
     </section>
     <p className="muted">{rt('evidenceNotes', lang)}</p>
     <p>{rt(report.setupCovered ? 'evidenceSetupCovered' : 'evidenceSetupLegacy', lang)}</p>

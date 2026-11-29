@@ -59,3 +59,27 @@ test('summarizes SHG practice evidence without grading the group-selected meetin
   assert.equal(result.membersAtRisk, 1);
   assert.deepEqual(result.meetingGapDays, { min: 7, max: 7 });
 });
+
+test('only closed, given loans contribute to practice counts and irregular gaps remain descriptive', () => {
+  const given = { values: { decision: 'given' } };
+  const a = meeting('2026-11-01', { loans: [given, { values: { decision: 'denied' } }] });
+  const b = meeting('2026-11-01');
+  const c = meeting('2026-11-21', { loans: [given] });
+  const open = meeting('2026-12-01', { locked: false, loans: [given, given] });
+  const result = evidenceSummary(group, [a,b,c,open], members, { due: 0, got: 0 });
+  assert.equal(result.loansDisbursedCount, 2);
+  assert.deepEqual(result.meetingGapDays, { min: 0, max: 20 });
+  assert.equal(result.missedInstallments, 0);
+  assert.equal(result.membersWithMissed, 0);
+  assert.equal(result.membersAtRisk, 0);
+  assert.equal(percentage(result.principalCollectedAgainstDue, result.principalDue), null);
+  assert.equal(evidenceSummary(group, [a,open], members, repayment).meetingGapDays, null);
+});
+
+test('percentage rejects unsafe and malformed inputs and rounds exact half-up boundaries', () => {
+  for (const [n, d] of [[-1, 2], [1, -2], [1.1, 2], [1, Infinity], [NaN, 2], [1, Number.MAX_SAFE_INTEGER + 1]]) {
+    assert.equal(percentage(n, d), null);
+  }
+  assert.equal(percentage(1, 16), 6.3);
+  assert.equal(percentage(15, 16), 93.8);
+});

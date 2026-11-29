@@ -6,7 +6,8 @@ import { sampleGroup } from '../src/sample';
 import { loadAll } from '../src/store';
 import { loanBook } from '../src/reports/loans';
 import { groupHealth } from '../src/reports/health';
-import { closedEvidence, evidenceText } from '../src/reports/evidence-report';
+import { rt } from '../src/reports/strings';
+import { closedEvidence, evidenceText, practiceRows, PRACTICE_SOURCE } from '../src/reports/evidence-report';
 import { memberStatement } from '../src/reports/member-statement.mjs';
 import { cashbookRows } from '../src/reports/cashbook.mjs';
 import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, waLink, WA, WA_MAX } from '../src/reports/minutes';
@@ -267,4 +268,37 @@ it('financial evidence uses the closed prefix and excludes open meeting cash and
   expect(evidenceText(g, first, 'en')).toContain(first.head);
   expect(evidenceText(g, first, 'en')).toContain('not a credit score');
   expect(closedEvidence(g, log.filter(e => e.meetingId === 'open'))).toBeNull();
+});
+
+it('all five practice indicators and their limitations survive print/share in every supported language', async () => {
+  const report = closedEvidence(g, await twoMeetings())!;
+  expect(report.summary.meetingGapDays).toEqual({ min: 31, max: 31 });
+  expect(report.summary.loansDisbursedCount).toBe(1);
+  expect(report.summary.membersAtRisk).toBe(1);
+  for (const lang of ['en', 'hi', 'te'] as const) {
+    const rows = practiceRows(report, lang);
+    const text = evidenceText(g, report, lang);
+    expect(rows).toHaveLength(5);
+    expect(new Set(rows.map(([key]) => key)).size).toBe(5);
+    for (const [key, value, detail] of rows) {
+      expect(text).toContain(rt(key, lang) + ': ' + value + ' — ' + detail);
+    }
+    for (const key of ['panchasutraIntro', 'panchasutraVoluntaryLimit', 'panchasutraNoScore', 'evidenceDisclaimer'] as const) {
+      expect(text).toContain(rt(key, lang));
+    }
+    expect(text).toContain(PRACTICE_SOURCE);
+    expect(text).toContain(report.head);
+    expect(text).toContain(rt('evidenceSample', lang));
+  }
+});
+
+it('one meeting reports unknown cadence rather than a zero-day interval', async () => {
+  const log: Entry[] = [];
+  await addMeeting(log, 'M1', '2026-10-14');
+  const report = closedEvidence(g, log)!;
+  expect(report.summary.meetingGapDays).toBeNull();
+  for (const lang of ['en', 'hi', 'te'] as const) {
+    expect(evidenceText(g, report, lang)).toContain(rt('panchasutraNotEnough', lang));
+    expect(evidenceText(g, report, lang)).toContain(rt('panchasutraLegacy', lang));
+  }
 });

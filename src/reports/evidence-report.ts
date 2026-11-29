@@ -47,12 +47,43 @@ export function evidenceRows(s: Evidence, lang: Lang): [RKey, string][] {
   ];
 }
 
+export const PRACTICE_SOURCE = 'https://m.rbi.org.in/FinancialEducation/content/04SELFHELP20042018.pdf';
+
+/** Shared localized facts for the screen, print and share; no eligibility score. */
+export function practiceRows(report: NonNullable<ReturnType<typeof closedEvidence>>, lang: Lang): [RKey, string, string][] {
+  const s = report.summary;
+  const money = (v: number) => '₹' + inr(v);
+  const gaps = s.meetingGapDays;
+  const slots = s.counts.present + s.counts.absent + s.counts.unmarked;
+  return [
+    ['panchasutraMeetings', s.closedMeetings + ' · ' + s.firstDate + ' – ' + s.lastDate,
+      rt('panchasutraGap', lang) + ': ' + (gaps ? gaps.min + '–' + gaps.max + ' ' + rt('panchasutraDays', lang) : rt('panchasutraNotEnough', lang))],
+    ['panchasutraSavings', money(s.flow.savings) + ' · ' + s.counts.paidPresent + '/' + s.counts.present,
+      rt('panchasutraVoluntaryLimit', lang)],
+    ['panchasutraLending', s.loansDisbursedCount + ' · ' + money(s.flow.loansGiven),
+      rt('outstanding', lang) + ': ' + money(s.loanBalance)],
+    ['panchasutraRepayment', money(s.principalCollectedAgainstDue) + ' / ' + money(s.principalDue),
+      rt('panchasutraMissed', lang) + ': ' + s.missedInstallments + ' · ' + rt('panchasutraAtRisk', lang) + ': ' + s.membersAtRisk],
+    ['panchasutraBooks', rt('panchasutraVerified', lang),
+      rt(report.setupCovered ? 'panchasutraSetupCovered' : 'panchasutraLegacy', lang) + ' · ' +
+      rt('evidenceAttendanceMarked', lang) + ': ' + (s.counts.present + s.counts.absent) + '/' + slots + ' · ' +
+      rt('evidenceCashCounted', lang) + ': ' + s.cash.counted + '/' + s.closedMeetings],
+  ];
+}
+
 export function evidenceText(group: Group, report: NonNullable<ReturnType<typeof closedEvidence>>, lang: Lang) {
   return [
     group.name + ' — ' + rt('evidenceTitle', lang),
     report.summary.firstDate + ' – ' + report.summary.lastDate,
     group.sample ? rt('evidenceSample', lang) : rt('evidenceRecorded', lang),
     ...evidenceRows(report.summary, lang).map(([key, value]) => rt(key, lang) + ': ' + value),
+    '',
+    rt('panchasutraTitle', lang),
+    rt('panchasutraIntro', lang),
+    ...practiceRows(report, lang).map(([key, value, detail]) => rt(key, lang) + ': ' + value + ' — ' + detail),
+    rt('panchasutraNoScore', lang),
+    rt('panchasutraSource', lang) + ': ' + PRACTICE_SOURCE,
+    '',
     rt('evidenceNotes', lang),
     rt(report.setupCovered ? 'evidenceSetupCovered' : 'evidenceSetupLegacy', lang),
     rt('evidenceHead', lang) + ': ' + report.head,
