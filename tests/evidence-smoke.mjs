@@ -48,3 +48,14 @@ test('cash discrepancy totals remain exact beyond Number.MAX_SAFE_INTEGER', () =
   const result = evidenceSummary(group, [meeting('a', { reconciliation: { status: 'difference', difference: large } }), meeting('b', { reconciliation: { status: 'difference', difference: 2 } })], members, repayment);
   assert.equal(result.cash.absoluteDifference, '9007199254740993');
 });
+
+test('summarizes SHG practice evidence without grading the group-selected meeting frequency', () => {
+  const a = meeting('2026-11-01', { loans: [{ values: { decision: 'given' } }] });
+  const b = meeting('2026-11-08', { loans: [{ values: { decision: 'given' } }] });
+  const result = evidenceSummary(group, [a,b], members, { due: 20, got: 10, rows: [{ missed: 2 }, { missed: 1 }, { missed: 0 }] });
+  assert.equal(result.loansDisbursedCount, 2);
+  assert.equal(result.missedInstallments, 3);
+  assert.equal(result.membersWithMissed, 2);
+  assert.equal(result.membersAtRisk, 1);
+  assert.deepEqual(result.meetingGapDays, { min: 7, max: 7 });
+});

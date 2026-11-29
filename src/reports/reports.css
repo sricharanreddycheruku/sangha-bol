@@ -41,3 +41,8 @@
 .settlement summary { font-weight: 700; cursor: pointer; padding: 8px 0; }
 .settlement label { display: block; margin: 12px 0; }
 .settlement .mtable tfoot { font-weight: 700; }
+
+.panchasutra { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.panchasutra h3 { margin: 4px 0 8px; }
+.panchasutra dl { margin-bottom: 8px; }
+.panchasutra dl small { display: block; color: var(--muted); font-weight: 400; margin-top: 3px; }
