@@ -29,3 +29,14 @@ export function joinFinals(results) {
   }
   return [...out];
 }
+
+/** An async audio request owns its playback only until cancellation or completion. */
+export function playbackLease() {
+  const controller = new AbortController();
+  let live = true;
+  return {
+    signal: controller.signal,
+    active: () => live,
+    close() { if (!live) return false; live = false; controller.abort(); return true; }
+  };
+}

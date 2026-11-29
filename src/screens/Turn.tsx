@@ -3,7 +3,7 @@ import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, flagsFor
 import { chooseAlternative, correctAtConfirm, isLoanRequest, type Field } from '../parser';
 import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, conflictingTurnTargets, type Applied, type Fix } from './turnLogic';
 import StopSpeak from './StopSpeak';
-import { speechIn, type TakeLevel } from '../speech';
+import { cancelSpeech, speechIn, type TakeLevel } from '../speech';
 import { t, say, inr, quoted, turnHint, shortfalls, type LabelKey } from '../i18n';
 import { params, useDev, type Ctx } from '../app/ctx';
 import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
@@ -203,7 +203,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (stage === 'confirm' && !approval) { confirmed.current = null; setStage('idle'); }
     // "aagu": stop the read-back and the mic; nothing is saved and nothing changes
     if (p.cmds.includes('pause')) {
-      window.speechSynthesis?.cancel(); speechIn.stop();
+      cancelSpeech(); speechIn.stop();
       setPaused(true); setLat({ listen: listenMs, understand: performance.now() - t0 });
       return;
     }

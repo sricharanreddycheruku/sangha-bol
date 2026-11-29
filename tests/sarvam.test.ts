@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCloudAllowed } from '../src/cloud-consent.mjs';
 import { parseUtterance } from '../src/parser';
-import { aiRescue, aiSentence, checkAi, correctionMiss, guardAi, needsAi, resetSarvam, loadCaps, setKeyterms, transcribe, setClips, wrongScript, sarvamUp, markDown } from '../src/sarvam';
+import { fetchTts, aiRescue, aiSentence, checkAi, correctionMiss, guardAi, needsAi, resetSarvam, loadCaps, setKeyterms, transcribe, setClips, wrongScript, sarvamUp, markDown } from '../src/sarvam';
 import { listVoices, setVoiceChoice, getVoiceChoice, speak, voicePath, voiceState, micPath, speechIn, setSimulated } from '../src/speech';
 
 const members = ['Lakshmi', 'Padma', 'Saraswathi'];
@@ -269,5 +269,17 @@ describe('capability recovery and cancelled audio', () => {
     setKeyterms(['Next group']);
     expect(await result).toBe('yes');
     expect(JSON.parse(fetcher.mock.calls[0][1].body).keyterms).toEqual(['Original']);
+  });
+});
+
+describe('cancelled cloud speech', () => {
+  afterEach(() => { vi.unstubAllGlobals(); resetSarvam(); });
+  it('rejects an already cancelled playback before network access', async () => {
+    setCloudAllowed(true);
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const ac = new AbortController(); ac.abort();
+    await expect(fetchTts('test', 'en', 'priya', 6000, ac.signal)).rejects.toThrow();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

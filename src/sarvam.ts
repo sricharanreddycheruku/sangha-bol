@@ -76,8 +76,9 @@ const TTS_CACHE_MAX = 80;
 onCloudConsent(() => { ttsCache.clear(); keyterms = []; capsListeners.forEach(f => f()); });
 
 /** Sarvam speech for one text, kept in memory so repeated prompts start at once. */
-export async function fetchTts(text: string, lang: Lang, voice: string, ms = 6000): Promise<Blob> {
+export async function fetchTts(text: string, lang: Lang, voice: string, ms = 6000, signal?: AbortSignal): Promise<Blob> {
   const consent = cloudSignal();
+  if (signal?.aborted) throw new DOMException('Speech cancelled', 'AbortError');
   const k = `${lang}|${voice}|${text}`;
   const hit = ttsCache.get(k);
   if (hit) return hit;
@@ -85,12 +86,12 @@ export async function fetchTts(text: string, lang: Lang, voice: string, ms = 600
   const t = setTimeout(() => ac.abort(), ms);
   try {
     const r = await fetch('/api/tts', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([ac.signal, consent]),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([ac.signal, consent, ...(signal ? [signal] : [])]),
       body: JSON.stringify({ text, lang, voice }),
     });
     if (!r.ok) throw new Error('http ' + r.status);
     const b = await r.blob();
-    if (consent.aborted || ac.signal.aborted) throw new DOMException('Speech cancelled', 'AbortError');
+    if (consent.aborted || ac.signal.aborted || signal?.aborted) throw new DOMException('Speech cancelled', 'AbortError');
     if (!b.size) throw new Error('empty');
     if (ttsCache.size >= TTS_CACHE_MAX) ttsCache.delete(ttsCache.keys().next().value!);
     ttsCache.set(k, b);

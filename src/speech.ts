@@ -27,7 +27,7 @@ export interface Listener {
 export type TakeLevel = 'ok' | 'quiet' | 'noisy';
 // Shared dependency-free signal and transcript logic for reproducible regression tests.
 export { NOISY_FLOOR, SOFT_PEAK, speechLevel, quietTake, joinFinals } from './speech-safety.mjs';
-import { roomProfile, quietTake, joinFinals } from './speech-safety.mjs';
+import { roomProfile, quietTake, joinFinals, playbackLease } from './speech-safety.mjs';
 
 const LOCALE: Record<Lang, string> = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
 const IDLE_CAP_MS = 8000;
@@ -64,7 +64,7 @@ class SpeechIn {
 
   start(lang: Lang, l: Listener) {
     this.stop();
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     this.l = l;
     if (this.forcedError) { const e = this.forcedError; queueMicrotask(() => { if (this.l === l) this.fail(e); }); return; }
     if (simulated) return;
@@ -283,10 +283,12 @@ let utterSeq = 0;
 let audio: HTMLAudioElement | null = null;
 let audioUrl = '';
 let audioBusy = false;
-// ends the audio now playing as finished, the way a cancelled browser utterance reports its end
-let audioDone: (() => void) | null = null;
+let activeAudio: ReturnType<typeof playbackLease> | null = null;
+let audioTimer: ReturnType<typeof setTimeout> | null = null;
 function stopAudio() {
-  audioBusy = false; audioDone = null;
+  activeAudio?.close(); activeAudio = null;
+  if (audioTimer !== null) clearTimeout(audioTimer); audioTimer = null;
+  audioBusy = false;
   if (audio) { audio.onended = audio.onerror = audio.onplaying = null; audio.pause(); audio = null; }
   if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = ''; }
 }
@@ -299,7 +301,7 @@ function bindSynth() {
   const synth = window.speechSynthesis;
   if (realCancel || typeof SpeechSynthesis === 'undefined' || !(synth instanceof SpeechSynthesis)) return;
   realCancel = synth.cancel.bind(synth);
-  synth.cancel = () => { audioDone?.(); stopAudio(); realCancel!(); };
+  synth.cancel = () => { utterSeq++; stopAudio(); realCancel!(); };
   const proto = Object.getPrototypeOf(synth);
   for (const k of ['speaking', 'pending'] as const) {
     const get = Object.getOwnPropertyDescriptor(proto, k)?.get;
@@ -342,27 +344,41 @@ export function listVoices(lang: Lang): { id: string; label: string }[] {
 function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: number, onStart: (() => void) | undefined, done: (ok: boolean) => void) {
   const choice = getVoiceChoice(lang);
   const voice = choice?.startsWith('sarvam:') ? choice.slice(7) : sarvamVoices()[0] ?? 'priya';
+  const lease = playbackLease();
+  activeAudio = lease;
   audioBusy = true;
+  const current = () => lease.active() && activeAudio === lease && seq === utterSeq;
   const src: Promise<string> = path === 'sarvam'
-    ? fetchTts(text, lang, voice).then((b) => {
-        if (seq !== utterSeq || !cloudAllowed()) throw new DOMException('Speech cancelled', 'AbortError');
+    ? fetchTts(text, lang, voice, 6000, lease.signal).then(b => {
+        if (!current() || !cloudAllowed()) throw new DOMException('Speech cancelled', 'AbortError');
         return (audioUrl = URL.createObjectURL(b));
       })
-    : Promise.resolve(clipFor(text, lang) ?? Promise.reject(new Error('no clip')));
-  let settled = false;
-  const finish = (ok: boolean) => { if (settled || seq !== utterSeq) return; settled = true; audioBusy = false; audioDone = null; done(ok); };
-  audioDone = () => finish(true);
-  src.then((url) => {
-    if (seq !== utterSeq) return;
-    const a = new Audio(url);
-    audio = a;
-    a.onplaying = () => onStart?.();
-    a.onended = () => finish(true);
-    a.onerror = () => finish(false);
-    // a clip that never reports its end still lets the meeting go on
-    setTimeout(() => finish(true), 30000);
-    a.play().catch(() => finish(false));
-  }, () => { if (path === 'sarvam' && cloudAllowed()) markDown('tts'); finish(false); });
+    : Promise.resolve().then(() => {
+        const url = clipFor(text, lang);
+        if (!url) throw new Error('no clip');
+        return url;
+      });
+  const finish = (ok: boolean) => {
+    if (!current()) return;
+    stopAudio();
+    done(ok);
+  };
+  src.then(url => {
+    if (!current()) return;
+    try {
+      const a = new Audio(url);
+      audio = a;
+      a.onplaying = () => { if (current()) onStart?.(); };
+      a.onended = () => finish(true);
+      a.onerror = () => finish(false);
+      audioTimer = setTimeout(() => finish(false), 30000);
+      a.play().catch(() => finish(false));
+    } catch { finish(false); }
+  }, () => {
+    if (!current()) return;
+    if (path === 'sarvam' && cloudAllowed()) markDown('tts');
+    finish(false);
+  });
 }
 
 /**

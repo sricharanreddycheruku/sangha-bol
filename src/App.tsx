@@ -497,7 +497,7 @@ function Main() {
     const run = { stopped: false };
     demoRef.current = run;
     stopMic();
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     try {
       await queue.current;
       if (!(await beginDemo({ ...sampleGroup(), lang }))) { demoRef.current = null; addBanner('saveFail'); return; }
