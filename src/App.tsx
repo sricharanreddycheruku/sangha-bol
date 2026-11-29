@@ -1,8 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
 import { groupDigest, seal, verifyBooks } from './chain';
-import { parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
-import { hasCmd } from './parser';
+import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
 import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say } from './i18n';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT } from './sarvam';
@@ -12,16 +11,16 @@ const MEETING_WORDS: Record<Lang, string[]> = {
   hi: ['बचत', 'किस्त', 'ब्याज', 'जुर्माना', 'कर्ज', 'नहीं', 'हाँ', 'सौ', 'हज़ार', 'bachat', 'kist', 'byaaj'],
   en: ['loan', 'yes', 'no', 'hundred', 'thousand'],
 };
-import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, StorageFullError, type Session, type Settings } from './store';
+import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, beginSampleBooks, restoreSampleBooks, BooksChangedError, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
-import { seedDemo, saveBooks, restoreBooks } from './demo';
+import { seedDemo } from './demo';
 import { PLAY_SCRIPT } from './app/play';
 import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
 import { Shell, Empty, HttpsNote } from './app/ui';
 import { backStep, fwdStep } from './app/back';
 import { getKV, localDate } from './app/prefs';
-import { startSync, joinFromCode, disableSync, type Engine } from './sync';
-import { SyncChip, SYNC_TEXT } from './app/SyncPanel';
+import { startSync, joinFromCode, disableSync, syncIssue, type Engine } from './sync';
+import { SyncChip, SyncReview, SYNC_TEXT } from './app/SyncPanel';
 import { str } from './screens/strings';
 import Setup from './screens/Setup';
 import Home from './screens/Home';
@@ -89,6 +88,7 @@ function Main() {
   const aiText = useRef('');
   // what was heard when the AI backup made that sentence, kept on the saved entry
   const aiHeard = useRef('');
+  const dueHeard = useRef<string[]>([]);
   // the words already sent to the AI backup for this listen, so its fallback is not sent again
   const aiTried = useRef('');
   // bumped by every listen: an AI answer that comes back after something new was said is dropped
@@ -98,7 +98,7 @@ function Main() {
   const queue = useRef(Promise.resolve<unknown>(null));
   const wake = useRef<any>(null);
   // set while the sample meeting is on screen: speech output stays silent
-  const demoRef = useRef<{ stopped: boolean } | null>(null);
+  const demoRef = useRef<{ stopped: boolean; owner: string } | null>(null);
   const syncRef = useRef<Engine | null>(null);
   const [demo, setDemo] = useState<'off' | 'playing' | 'done'>('off');
   const [caption, setCaption] = useState('');
@@ -139,17 +139,21 @@ function Main() {
         params.delete('join');
         history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
         const cur = await loadAll();
-        const jl = cur.group?.lang ?? 'te';
+        const jl = (['te', 'hi', 'en'].includes(params.get('lang') ?? '') ? params.get('lang') : cur.group?.lang ?? 'te') as Lang;
         if (!cur.group || cur.group.sample || !cur.log.length || confirm(SYNC_TEXT.joinAsk[jl])) {
-          if (!(await joinFromCode(jc))) alert(SYNC_TEXT.joinFail[jl]);
+          const code = prompt(SYNC_TEXT.codeAsk[jl]);
+          if (code !== null && !(await joinFromCode(jc, jl, code, cur))) alert(SYNC_TEXT[syncIssue()][jl]);
         }
       }
-      await restoreBooks(); // a sample meeting that was cut short by a reload
+      await restoreSampleBooks(sampleGroup()); // a sample meeting that was cut short by a reload
       const wanted = params.get('screen') ?? (params.has('speechtest') ? 'speechtest' : null);
       const scr = SCREENS.find((s) => s === wanted) ?? null;
       let d = await loadAll();
-      // a link only opens a screen; sample fixtures are written only when the phone holds no real group
-      if (scr && !['speechtest', 'setup', 'about'].includes(scr) && (!d.group || d.group.sample)) { await seedDemo(scr); d = await loadAll(); }
+      // Screen links may seed an empty sample group. Preserve any entries already on this device.
+      if (scr && !['speechtest', 'setup', 'about'].includes(scr) && !d.log.length && (!d.group || d.group.sample)) {
+        await seedDemo(scr);
+        d = await loadAll();
+      }
       // first visit: start with the sample group so the voice flow works at once
       if (!d.group && scr !== 'setup') { await replaceAll(sampleGroup(), []); d = await loadAll(); }
       const fb = (await getKV<Lang>('voiceFb')) ?? null; // before the group, so the no-voice banner is not shown for a saved choice
@@ -163,7 +167,7 @@ function Main() {
       await checkBooks(d.group, d.log);
       const { meetings } = d.group ? safeReplay(d.group, d.log) : { meetings: [] };
       const open = meetings.find((m) => !m.locked);
-      if (scr) setScreen(scr);
+      if (scr && (open || !MEETING_SCREENS.includes(scr))) setScreen(scr);
       else if (!d.group) setScreen('setup');
       else if (open && d.session?.meetingId === open.id) {
         setScreen(d.session.step === 'turns' ? 'turn' : d.session.step === 'loans' ? 'loan' : d.session.step === 'close' ? 'close' : 'rollcall');
@@ -175,8 +179,17 @@ function Main() {
       if (err === 'mic') speechIn.forcedError = 'not-allowed';
       setReady(true);
     })();
-    if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
+  useEffect(() => {
+    if (!ready || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    const register = () => { void navigator.serviceWorker.register('/sw.js').catch(() => {}); };
+    if (typeof window.requestIdleCallback === 'function') {
+      const task = window.requestIdleCallback(register, { timeout: 1000 });
+      return () => window.cancelIdleCallback(task);
+    }
+    const task = window.setTimeout(register, 0);
+    return () => window.clearTimeout(task);
+  }, [ready]);
 
   const { members, meetings } = useMemo(() => (group ? safeReplay(group, log) : { members: {}, meetings: [] as MeetingView[] }), [group, log]);
   const meeting = meetings.find((m) => !m.locked);
@@ -192,7 +205,15 @@ function Main() {
 
   const chooseVoice = (l: Lang) => { setVoiceFb(l); putKV('voiceFb', l); setBanners((x) => x.filter((b) => b !== 'novoice')); };
 
-  const append: Ctx['append'] = (b0, next) => {
+  const sampleOwner = demoRef.current?.owner;
+  const finishSample = (owner: string) => {
+    if (demoRef.current?.owner !== owner) return;
+    demoRef.current.stopped = true; demoRef.current = null;
+    setDemo('off'); setCaption(''); setScreen('home');
+  };
+  const append: Ctx['append'] = (entry, next) => {
+    const b0 = entry.type === 'turn' && entry.chosenText === 'all as due' && dueHeard.current.length
+      ? { ...entry, alternatives: dueHeard.current, chosenText: dueHeard.current[0] } : entry;
     const viaAi = !!aiText.current && b0.mode !== 'keypad' && b0.alternatives[0] === aiText.current;
     const b = viaAi ? { ...b0, values: { ...b0.values, via: 'ai', heard: aiHeard.current } } : viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
     const p = queue.current.then(async () => {
@@ -201,7 +222,8 @@ function Main() {
       logRef.current = [...before, e];
       setLog(logRef.current);
       try {
-        if (next === undefined) await appendLog(e); else await appendEntryWithSession(e, next);
+        const scope = { group: group!, sampleOwner };
+        if (next === undefined) await appendLog(e, scope); else await appendEntryWithSession(e, next, scope);
         setBanners((x) => x.filter((k) => k !== 'saveFail'));
         syncRef.current?.nudge();
         // a new meeting carries the group fingerprint, so the opening balances are covered from here on
@@ -210,7 +232,8 @@ function Main() {
       } catch (err) {
         // nothing was saved: take the entry back out, show why, and show what the phone really holds
         logRef.current = before; setLog(before);
-        if (err instanceof StorageFullError) { addBanner('storage'); speakT(say.exportNow()); }
+        if (err instanceof BooksChangedError && sampleOwner) finishSample(sampleOwner);
+        else if (err instanceof StorageFullError) { addBanner('storage'); speakT(say.exportNow()); }
         else { addBanner('saveFail'); speakT({ te: str('saveFail', 'te'), hi: str('saveFail', 'hi'), en: str('saveFail', 'en') }); }
         await loadBooks().catch(() => {});
         throw new SaveError('not saved');
@@ -246,7 +269,9 @@ function Main() {
     const finish = (alts: string[]) => {
       if (done) return;
       done = true; a.silent = 0; setSending(false);
-      onResult(alts, performance.now() - t0);
+      if (alts.includes('all as due')) dueHeard.current = [];
+      const loan = screenRef.current === 'turn' && alts.find(isLoanRequest);
+      onResult(loan ? [loan] : alts, performance.now() - t0);
     };
     a.live = isAuto;
     const l: Listener = {
@@ -334,6 +359,11 @@ function Main() {
   // a sentence a screen could not read goes to the AI backup once, with what is on screen; its answer
   // comes back through the same screen handler, so the read-back and the yes step still decide
   const rescue: Ctx['rescue'] = (alts, c, again) => {
+    if (c.mode === 'turn' && c.stage !== 'confirm' && alts.length > 0 && alts.every((a) => hasCmd(a, 'all'))) {
+      dueHeard.current = alts;
+      again(['all as due']);
+      return true;
+    }
     const heard = alts[0] ?? '';
     if (demoRef.current || !group || !sarvamUp('parse') || !heard.trim() || heard === aiText.current || heard === aiTried.current) return false;
     aiTried.current = heard;
@@ -365,7 +395,11 @@ function Main() {
   // another tab saved something: take its books so this tab does not write on old ones
   useEffect(() => {
     if (!ready) return;
-    const reload = () => { if (!demoRef.current) queue.current.then(loadBooks).catch(() => {}); };
+    const reload = () => { queue.current.then(async () => {
+      const run = demoRef.current;
+      if (run && (await getKV<{ owner?: string }>('demoBackup'))?.owner !== run.owner) finishSample(run.owner);
+      if (!demoRef.current) await loadBooks();
+    }).catch(() => {}); };
     const stop = onOtherTab(reload);
     const vis = () => { if (document.visibilityState === 'visible' && typeof BroadcastChannel === 'undefined') reload(); };
     document.addEventListener('visibilitychange', vis);
@@ -386,16 +420,18 @@ function Main() {
   /** Play the scripted sample meeting on the sample group; the real books are put back when it is stopped. */
   const startDemo = async () => {
     if (demoRef.current) return;
-    const run = { stopped: false };
+    const run = { stopped: false, owner: crypto.randomUUID() };
+    try {
+      if (!(await beginSampleBooks({ ...sampleGroup(), lang }, run.owner))) { alert(str('sampleInUse', lang)); return; }
+    } catch (err) { addBanner(err instanceof StorageFullError ? 'storage' : 'saveFail'); return; }
     demoRef.current = run;
     window.speechSynthesis?.cancel();
-    await saveBooks();
-    await replaceAll({ ...sampleGroup(), lang }, []);
     await loadBooks();
     setMode('voice'); setBanners((x) => x.filter((b) => b !== 'network')); setScreen('home'); setDemo('playing');
     await sleep(1200);
     for (const st of PLAY_SCRIPT) {
       if (run.stopped) return;
+      if ((await getKV<{ owner?: string }>('demoBackup'))?.owner !== run.owner) { finishSample(run.owner); await loadBooks(); return; }
       setCaption(st.say); runSim(st.say);
       await sleep(st.wait);
     }
@@ -403,11 +439,11 @@ function Main() {
   };
   const stopDemo = async () => {
     if (!demoRef.current) return;
-    demoRef.current.stopped = true;
+    const run = demoRef.current; run.stopped = true;
     await queue.current; await sleep(150); await queue.current; // let a half-written entry land before the books are swapped back
-    await restoreBooks();
+    await restoreSampleBooks(sampleGroup(), run.owner);
     await loadBooks();
-    demoRef.current = null; setDemo('off'); setCaption(''); setScreen('home');
+    finishSample(run.owner);
   };
   useEffect(() => { if (ready && params.has('play')) startDemo(); }, [ready]);
 
@@ -467,6 +503,7 @@ function Main() {
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
       {thinking && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>⏳ {AI_TEXT.thinking[lang]}</div>}
       {!MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
+      <SyncReview lang={lang} />
       {screen === 'home' && <Home ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} settings={settings}
         onInstall={installEv ? async () => { installEv.prompt(); await installEv.userChoice?.catch(() => {}); setInstallEv(null); } : undefined}
         onTamper={async () => {

@@ -10,7 +10,7 @@ export const VOICES = ['priya', 'ishita', 'kavya', 'neha', 'ritu', 'kavitha'];
 export const FIELDS = ['savings', 'instalment', 'interest', 'fine'];
 const MAX_AMOUNT = 200000;
 const LIMITS = { tts: 4096, stt: 3 * 1024 * 1024, parse: 16384 };
-const TIMEOUT = { tts: 10000, stt: 20000, parse: 12000, gemini: 6000 };
+const TIMEOUT = { tts: 10000, stt: 20000, parse: 3600, geminiWithFallback: 2300 };
 
 class HttpError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
@@ -19,6 +19,24 @@ class HttpError extends Error {
 function send(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   res.end(JSON.stringify(body));
+}
+
+async function withinParseBudget(run, ms) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    return await Promise.race([
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new HttpError(504, 'timeout'));
+          controller.abort();
+        }, ms);
+      }),
+      run(controller.signal),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function readBody(req, limit) {
@@ -103,6 +121,10 @@ export function validateParse(obj, fields, members, mode = 'turn') {
     } else return null;
   }
   if (out.present && out.absent && out.present.some((n) => out.absent.includes(n))) return null;
+  const useful = mode === 'rollcall' ? out.present?.length || out.absent?.length || out.intent
+    : mode === 'loan' ? out.member || out.amount || out.months || out.purpose || out.intent
+      : Object.keys(out.values).length || out.intent;
+  if (!useful) return null;
   return out;
 }
 
@@ -128,7 +150,7 @@ function parsePrompt(fields, members, c) {
   const head = 'You read one sentence said at a monthly meeting of a women\'s self-help group in India. '
     + 'It may be Telugu, Hindi or English, often mixed, in Telugu, Devanagari or English letters, and speech recognition may have misheard words. '
     + `Names must be copied exactly from this member list: ${JSON.stringify(members)}. `
-    + 'Never guess an amount or a name that was not said. ';
+    + 'Never guess an amount or a name that was not said. If she corrects a member ("Lakshmi kaadu, Padma"), use only the replacement name. If you cannot tell which member she means, return null for the member and leave amounts empty. ';
   const intent = 'intent is one of "yes", "no", "next", "pause", "balance", or null: yes when she agrees (avunu, sare, haan, correct), '
     + 'no when she only says it is wrong without giving a new amount, next to go to the next member, pause to stop for a moment, balance to hear what the member has saved and owes. ';
   if (c.mode === 'rollcall') {
@@ -140,6 +162,7 @@ function parsePrompt(fields, members, c) {
   if (c.mode === 'loan') {
     return head + 'This is the loan step. Reply with only one JSON object with the keys: member, amount, months, purpose, intent. '
       + 'member is the member asking for the loan, or null. amount is the whole number of rupees asked for, or null. months is the number of months to repay (nelalu, mahine), or null. '
+      + 'When she says that she does not need or want the loan, leave all keys null, even if she mentions an amount or term. '
       + `purpose is one of ${JSON.stringify(PURPOSES)} (mekalu = goats, gedelu, barrelu, bhains = buffalo, avu = cow, chaduvu = education, vaidyam = medical, pelli, shaadi = wedding, vyapaaram, dukaan = business, vyavasayam, kheti = farming), or null. `
       + (c.member ? `The member on screen is ${c.member}. ` : '') + intent + WORDS;
   }
@@ -150,6 +173,8 @@ function parsePrompt(fields, members, c) {
     + (c.confirm && Object.keys(c.shown).length ? `These amounts were just read back to her for a yes: ${JSON.stringify(c.shown)}. ` : '')
     + 'A correction ("500 kaadu 400", "not 500, 400", "nahi, 400", "change interest to 50", "instalment tappu, 400 raasuko", "no, savings was 300") replaces the field she names, '
     + 'or else the field that held the old amount. Give the FINAL new amount only for the fields she changed or said, and null for every other field; never give the old amount. '
+    + 'Leave amounts and intent null when she denies making a payment without giving an explicit replacement, or gives a range instead of one amount. Never use a denied figure as paid. '
+    + 'If she switches names mid-sentence ("Padma, no, Lakshmi" or "Saraswathi kaadu Lakshmi"), member is the final intended member. '
     + intent + WORDS;
 }
 
@@ -166,6 +191,7 @@ export function makeApi(opts = {}) {
   // text understanding prefers Gemini when its key is set, and falls back to the Sarvam chat model
   const gemKey = 'geminiKey' in opts ? opts.geminiKey || '' : process.env.GEMINI_API_KEY || '';
   const gemModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const parseTimeout = opts.parseTimeoutMs ?? TIMEOUT.parse;
   const parser = gemKey ? 'gemini' : key ? 'sarvam' : null;
   const hits = new Map();
 
@@ -177,19 +203,19 @@ export function makeApi(opts = {}) {
     return ++h.n > perMinute;
   };
 
-  const upstream = async (path, init, ms) => {
+  const upstream = async (path, init, signal) => {
     let r;
     try {
-      r = await doFetch(SARVAM + path, { ...init, headers: { 'api-subscription-key': key, ...init.headers }, signal: AbortSignal.timeout(ms) });
+      r = await doFetch(SARVAM + path, { ...init, headers: { 'api-subscription-key': key, ...init.headers }, signal });
     } catch (e) {
-      throw new HttpError(504, e?.name === 'TimeoutError' ? 'timeout' : 'upstream unreachable');
+      throw new HttpError(504, e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'timeout' : 'upstream unreachable');
     }
     if (r.status === 429) throw new HttpError(429, 'busy');
     if (!r.ok) throw new HttpError(502, 'upstream error');
     try { return await r.json(); } catch { throw new HttpError(502, 'upstream error'); }
   };
 
-  const gemini = async (prompt, text) => {
+  const gemini = async (prompt, text, signal) => {
     let r;
     try {
       r = await doFetch(`${GEMINI}/${gemModel}:generateContent`, {
@@ -199,10 +225,10 @@ export function makeApi(opts = {}) {
           contents: [{ role: 'user', parts: [{ text }] }],
           generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } },
         }),
-        signal: AbortSignal.timeout(TIMEOUT.gemini),
+        signal,
       });
     } catch (e) {
-      throw new HttpError(504, e?.name === 'TimeoutError' ? 'timeout' : 'upstream unreachable');
+      throw new HttpError(504, e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'timeout' : 'upstream unreachable');
     }
     if (r.status === 429) throw new HttpError(429, 'busy');
     if (!r.ok) throw new HttpError(502, 'upstream error');
@@ -223,7 +249,7 @@ export function makeApi(opts = {}) {
       const j = await upstream('/text-to-speech', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, language_code: lang(b.lang), model: 'bulbul:v3', speaker, pace, output_audio_codec: 'mp3', speech_sample_rate: 24000 }),
-      }, TIMEOUT.tts);
+      }, AbortSignal.timeout(TIMEOUT.tts));
       const audios = Array.isArray(j?.audios) ? j.audios.filter((a) => typeof a === 'string') : [];
       if (!audios.length) throw new HttpError(502, 'no audio');
       const audio = Buffer.concat(audios.map((a) => Buffer.from(a, 'base64')));
@@ -243,31 +269,39 @@ export function makeApi(opts = {}) {
       form.append('language_code', language);
       const terms = Array.isArray(b.keyterms) ? b.keyterms.filter((t) => typeof t === 'string' && t.trim() && t.length <= 64).slice(0, 50) : [];
       if (terms.length) form.append('keyterms', JSON.stringify(terms));
-      const j = await upstream('/speech-to-text', { method: 'POST', body: form }, TIMEOUT.stt);
+      const j = await upstream('/speech-to-text', { method: 'POST', body: form }, AbortSignal.timeout(TIMEOUT.stt));
       send(res, 200, { transcript: typeof j?.transcript === 'string' ? j.transcript : '' });
     },
     async parse(req, res) {
       const b = await readJson(req, LIMITS.parse);
-      const text = typeof b.text === 'string' ? b.text.trim() : '';
+      const text = typeof b?.text === 'string' ? b.text.trim() : '';
       if (!text || text.length > 400) throw new HttpError(400, 'bad text');
       const fields = Array.isArray(b.fields) ? FIELDS.filter((f) => b.fields.includes(f)) : FIELDS;
       const members = Array.isArray(b.members) ? b.members.filter((m) => typeof m === 'string' && m.trim() && m.length <= 60).slice(0, 80) : [];
       const c = readContext(b, members);
       const prompt = parsePrompt(fields, members, c);
-      if (gemKey) {
-        let got = null, err = null;
-        try { got = validateParse(jsonFrom(await gemini(prompt, text)), fields, members, c.mode); } catch (e) { err = e; }
-        if (got) { send(res, 200, got); return; }
-        if (!key) throw err ?? new HttpError(422, 'unreadable');
-      }
-      const j = await upstream('/v1/chat/completions', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-        body: JSON.stringify({
-          model: chatModel, temperature: 0, max_tokens: 300, response_format: { type: 'json_object' },
-          messages: [{ role: 'system', content: prompt }, { role: 'user', content: text }],
-        }),
-      }, TIMEOUT.parse);
-      const got = validateParse(jsonFrom(j?.choices?.[0]?.message?.content), fields, members, c.mode);
+      const checked = (reply) => validateParse(jsonFrom(reply), fields, members, c.mode);
+      const got = await withinParseBudget(async (signal) => {
+        if (gemKey) {
+          try {
+            const reply = key
+              ? await withinParseBudget((short) => gemini(prompt, text, AbortSignal.any([signal, short])), TIMEOUT.geminiWithFallback)
+              : await gemini(prompt, text, signal);
+            const result = checked(reply);
+            if (result || !key) return result;
+          } catch (e) {
+            if (!key || signal.aborted) throw e;
+          }
+        }
+        const reply = await upstream('/v1/chat/completions', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+          body: JSON.stringify({
+            model: chatModel, temperature: 0, max_tokens: 300, response_format: { type: 'json_object' },
+            messages: [{ role: 'system', content: prompt }, { role: 'user', content: text }],
+          }),
+        }, signal);
+        return checked(reply?.choices?.[0]?.message?.content);
+      }, parseTimeout);
       if (!got) throw new HttpError(422, 'unreadable');
       send(res, 200, got);
     },

@@ -1,0 +1,61 @@
+# Sangha Bol in two minutes
+
+A voice book for the monthly meeting of a women's self-help group (SHG). Telugu first, also Hindi and English.
+
+## 1. Open it (20 s)
+
+- Live link: see the "Live app" row in [README.md](README.md).
+- Or on your machine, no keys and no accounts:
+
+      docker compose up --build
+
+  then open http://localhost:8080
+
+## 2. Watch the sample meeting (about a minute, no microphone, no sound)
+
+Open http://localhost:8080/?play&lang=en (or `lang=te`, `lang=hi`).
+
+The sample group of 12 runs a whole meeting by itself: roll call, each member's payment, one spoken
+correction, a loan, close and lock. It ends on Records with **Cash to withdraw Rs 4,850**, the minutes
+and a CSV download. A green bar at the top says the sample is done.
+
+## 3. Try it yourself with the typed box (40 s)
+
+Open http://localhost:8080/?lang=en in a new private window. Type each line in the box at the bottom
+and press Enter. The typed box goes through the same path as speech.
+
+1. `start meeting`
+2. `all present`, then tap **Go to turns**
+3. One of the phrases below. Each was checked in the running build with the typed box:
+
+| Language | Type this | The read-back shows |
+|---|---|---|
+| Telugu (Roman) | `Lakshmi podupu rendu vandalu, vaayida veyyi, vaddi debbai` | Lakshmi: savings 200, instalment 1,000, interest 70; loan left 7,000 to 6,000 |
+| Telugu (script) | `లక్ష్మి పొదుపు వంద, వాయిదా ఐదు వందలు` | savings 100, instalment 500 marked short (due 1,000), interest 70 filled as due |
+| Hindi (Roman) | `Lakshmi bachat do sau, kisht ek hazaar, byaaj sattar` | savings 200, instalment 1,000, interest 70 |
+| English | `Lakshmi savings 150, instalment 500, interest 70` | savings 150, instalment 500 "short", asks "Correct?" |
+
+Nothing is saved until you say or type `yes` (`sare`, `avunu`, `haan`). On a fresh turn, `sare` alone
+fills everything as due and reads it back; a second `sare` saves it.
+
+4. Cash box check. In a fresh private window: `start meeting`, `all present`, **Go to turns**, then
+   `sare` twice (Saraswathi pays her Rs 100 savings as due). Tap **Close** in the top bar and type
+   `veyyi` (one thousand; `one thousand` and `ek hazaar` work too), or tap **Count the cash box** and
+   use the keypad. It shows **Rs 900 extra** and the likely cause: *Saraswathi, Savings Rs 100: a zero
+   may have slipped*. It also names an entry that may be counted twice, or a present member whose due
+   was paid but not said, when the gap equals one of those. Type `yes` to lock; the count is saved on
+   the close entry.
+
+**Keypad:** the **Keypad** button at the top right turns off the mic; every step then works by taps.
+
+## What needs keys
+
+Nothing above. Optional server keys: `SARVAM_API_KEY` (Sarvam speech in and voice out) and
+`GEMINI_API_KEY` (server text fallback when the rules parser misses). Without them the browser's speech
+recognition, the rules parser, the keypad and the typed box run the full meeting.
+
+## Honest limits
+
+- Speech recognition needs a network connection. We do not claim offline Telugu recognition.
+- Real-phone speech accuracy: NOT VERIFIED YET.
+- Real SHG member use: NOT VERIFIED YET. No member has used it.

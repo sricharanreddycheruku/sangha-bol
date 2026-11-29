@@ -1,5 +1,273 @@
 import { describe, expect, it } from 'vitest';
-import { chooseAlternative, correctAtConfirm, hasCmd, matchName, parseLoanRequest, parseLoanSentence, parseMonths, setMemberNames, parseNumber, parseRate, parseUtterance } from '../src/parser';
+import { chooseAlternative, correctAtConfirm, hasCmd, isLoanRequest, matchName, parseLoanRequest, parseLoanSentence, parseMonths, setMemberNames, parseNumber, parseRate, parseUtterance } from '../src/parser';
+
+describe('payment and loan intent', () => {
+  it('reads anni as all due without turning it into consent', () => {
+    expect(parseUtterance('anni').cmds).toEqual(['all']);
+    expect(parseUtterance('అన్నీ.').cmds).toEqual(['all']);
+  });
+
+  it('distinguishes a new loan from repayments and keeps a bare loan amount ambiguous', () => {
+    expect(isLoanRequest('Padma ki padi vela appu kavali')).toBe(true);
+    expect(isLoanRequest('appu vaayida 500 kattindi')).toBe(false);
+    expect(isLoanRequest('loan 500')).toBe(false);
+  });
+
+  it('asks about an ambiguous thousand in a correction', () => {
+    const result = parseUtterance('జరిమానా పది కాదు ఐదు వేయి');
+    expect(result.doubt).toContain('ambiguous-thousand');
+    expect(result.fields).toEqual({});
+    expect(result.corrections).toEqual([]);
+    expect(parseNumber('ఐదు వేయి')).toBe(5000);
+    expect(parseUtterance('జరిమానా పది కాదు ఐదు రూపాయలు వేయి').corrections)
+      .toEqual([{ from: 10, to: 5, field: 'fine' }]);
+  });
+});
+
+describe('competing payment amounts', () => {
+  it.each([
+    ['podupu 100, podupu 150', 'savings'],
+    ['పొదుపు వంద, పొదుపు నూట యాభై', 'savings'],
+    ['kisht 400, kisht 500', 'instalment'],
+  ])('asks for a repeat when %s gives two amounts for one field', (heard, field) => {
+    const parsed = parseUtterance(heard);
+    expect(parsed.doubt).toContain('conflicting-amount');
+    expect(parsed.fields).not.toHaveProperty(field);
+  });
+
+  it('accepts a repeated amount and preserves the other field during a correction', () => {
+    expect(parseUtterance('podupu 100, podupu 100')).toMatchObject({ fields: { savings: 100 }, doubt: [] });
+    const corrected = parseUtterance('savings 100 fine 100 kaadu 50');
+    expect(corrected.fields).toEqual({ savings: 100 });
+    expect(corrected.corrections).toEqual([{ from: 100, to: 50, field: 'fine' }]);
+  });
+
+  it('leaves an unnamed correction unresolved when two fields have the same amount', () => {
+    const parsed = parseUtterance('savings 100 fine 100, 100 kaadu 50');
+    expect(parsed.fields).toEqual({ savings: 100, fine: 100 });
+    expect(parsed.corrections).toEqual([{ from: 100, to: 50 }]);
+  });
+
+  it('asks who paid when transcripts agree on the amount but name different people', () => {
+    setMemberNames(['Padma', 'Lakshmi']);
+    try {
+      const result = chooseAlternative(['Padma savings 100', 'Lakshmi savings 100'], {});
+      expect(result.ambiguous).toBe('amount');
+      expect(result.choices).toEqual(['Padma savings 100', 'Lakshmi savings 100']);
+      const varied = chooseAlternative([
+        'Padma savings 100', 'Padma savings 200', 'Padma savings 300', 'Lakshmi savings 100',
+      ], {});
+      expect(varied.choices).toEqual(['Padma savings 100', 'Lakshmi savings 100', 'Padma savings 200']);
+      expect(chooseAlternative(['Padma savings 100', 'పద్మ పొదుపు వంద'], {}).ambiguous).toBeNull();
+      expect(chooseAlternative(['Lakshmi kaadu Padma savings 100', 'Padma savings 100'], {}).ambiguous).toBeNull();
+    } finally {
+      setMemberNames([]);
+    }
+  });
+
+  it('asks about a bare recognition amount that conflicts with a labeled payment', () => {
+    expect(chooseAlternative(['savings 100', '150'], {}).ambiguous).toBe('amount');
+    expect(chooseAlternative(['150', 'savings 100'], {}).choices).toEqual(['150', 'savings 100']);
+    expect(chooseAlternative(['vaayida 500 kaadu 400', '500'], {}).ambiguous).toBe('amount');
+    expect(chooseAlternative(['savings 100 fine 20', '100'], {}).ambiguous).toBeNull();
+  });
+  it('compares what will be recorded even if one recognition alternative is a correction', () => {
+    expect(chooseAlternative(['vaayida 500 kaadu 400', 'vaayida 500'], {}).ambiguous).toBe('amount');
+    expect(chooseAlternative(['vaayida 500 kaadu 400', 'vaayida 400'], {}).ambiguous).toBeNull();
+    expect(chooseAlternative(['fine 100 kaadu 50', 'savings 100 kaadu 50'], {}).ambiguous).toBe('amount');
+    expect(chooseAlternative(['savings 100', 'fine 100'], {}).ambiguous).toBe('amount');
+    expect(chooseAlternative(['savings 100', 'savings 100 fine 5'], {}).ambiguous).toBeNull();
+  });
+});
+
+describe('negated payments', () => {
+  it.each([
+    "didn't pay the savings 100",
+    'savings 100 was not paid',
+    'paid no savings',
+    'పొదుపు వంద కట్టలేదు',
+    'వాయిదా 500 చెల్లించలేదు',
+    'vaayida 500 kattaledu',
+    'kisht 500 jama nahi kiya',
+    'किस्त 500 जमा नहीं की',
+    'sare, kattaledu',
+  ])('asks for the actual payment after %s', (heard) => {
+    expect(parseUtterance(heard)).toMatchObject({
+      fields: {}, corrections: [], loose: [], cmds: [], doubt: ['negated-payment'],
+    });
+  });
+
+  it('keeps an explicit zero and ordinary corrections usable', () => {
+    expect(parseUtterance('podupu sunna').fields).toEqual({ savings: 0 });
+    expect(parseUtterance('vaayida 500 kaadu 400').corrections).toEqual([{ from: 500, to: 400, field: 'instalment' }]);
+  });
+
+  it('asks when another transcript drops the payment denial', () => {
+    for (const alternate of ['savings 100', 'anni', 'yes']) {
+      expect(chooseAlternative(['savings 100 kattaledu', alternate], {}).ambiguous).toBe('amount');
+    }
+  });
+});
+
+describe('signed amounts and numeric ranges', () => {
+  it.each(['savings ₹-50', 'savings:-50', 'పొదుపు −₹౫౦', 'savings Rs.-50'])(
+    'does not interpret %s as a positive payment',
+    (text) => {
+      expect(parseUtterance(text)).toMatchObject({ fields: {}, doubt: expect.arrayContaining(['negative']) });
+    },
+  );
+
+  it.each(['savings 100-150', 'పొదుపు ౧౦౦–౧౫౦', 'bachat ₹100 to ₹150'])(
+    'asks for one actual amount after %s',
+    (text) => {
+      expect(parseUtterance(text)).toMatchObject({ fields: {}, loose: [], doubt: ['amount-range'] });
+    },
+  );
+
+  it('rejects signed and ranged loans and terms while keeping whole positive values', () => {
+    expect(parseLoanRequest('loan ₹-5000 for goats 10 months').amount).toBeNull();
+    expect(parseLoanRequest('loan 5000-8000 for goats 10 months').amount).toBeNull();
+    expect(parseLoanRequest('loan 5000 for goats 10-12 months').amount).toBeNull();
+    expect(parseMonths('-10 months')).toBeNull();
+    expect(parseMonths('10–12 months')).toBeNull();
+    expect(parseRate('interest 1-2 percent')).toBeNull();
+    expect(parseRate('vaddi −2 percent')).toBeNull();
+    expect(parseMonths('1.5 years')).toBe(18);
+    expect(parseLoanRequest('loan ₹5,000 for goats 10 months')).toMatchObject({ amount: 5000, months: 10 });
+  });
+});
+
+describe('declined loan requests', () => {
+  const names = ['Padma', 'Lakshmi'];
+  it.each([
+    "Padma doesn't need a loan of 5000 for goats 10 months",
+    'Padma, I do not want a 5000 loan for goats',
+    'పద్మకు 5000 అప్పు అవసరం లేదు',
+    'Padma ki padi vela appu avasaram ledu',
+    'Padma ko 5000 ka loan nahi chahiye',
+    'पद्मा को 5000 का लोन नहीं चाहिए',
+    'Padma loan 5000 for goats 10 months vaddu',
+  ])('does not stage a request from %s', (text) => {
+    expect(hasCmd(text, 'refuse')).toBe(true);
+    expect(hasCmd(text, 'yes')).toBe(false);
+    expect(isLoanRequest(text)).toBe(false);
+    expect(parseLoanRequest(text)).toEqual({ amount: null, purpose: '' });
+    expect(parseLoanSentence(text, names)).toMatchObject({ name: null, amount: null });
+    expect(parseMonths(text)).toBeNull();
+  });
+  it('ignores a stated interest rate when the loan was declined', () => {
+    expect(parseRate('Padma loan 5000 vaddu, 2 percent')).toBeNull();
+    expect(parseRate("Padma doesn't need a loan of 5000 at 2 percent")).toBeNull();
+    expect(parseRate('Padma needs a loan of 5000 at 2 percent')).toBe(0.02);
+  });
+  it('keeps positive and corrected loan requests usable', () => {
+    const text = 'Padma needs a loan of 5000 kaadu 6000 for goats 10 months';
+    expect(isLoanRequest(text)).toBe(true);
+    expect(parseLoanSentence(text, names)).toMatchObject({ name: 'Padma', amount: 6000, months: 10 });
+  });
+});
+
+describe('competing figures in a loan request', () => {
+  it('leaves the amount empty when two different principals were stated', () => {
+    expect(parseLoanRequest('loan 5000, 6000 for goats 10 months'))
+      .toMatchObject({ amount: null, purpose: 'goats', months: 10 });
+    expect(parseLoanRequest('loan 5000, 5000 for goats 10 months'))
+      .toMatchObject({ amount: 5000, months: 10 });
+  });
+
+  it('preserves conventional thousands grouping and rejects unspaced competing figures', () => {
+    expect(parseLoanRequest('loan 5000,6000 for goats 10 months').amount).toBeNull();
+    expect(parseMonths('10,12 months')).toBeNull();
+    expect(parseNumber('10,12')).toBeNull();
+    expect(parseLoanRequest('loan ₹1,25,000 for goats 10 months').amount).toBe(125000);
+    expect(parseLoanRequest('loan ₹125,000 for goats 10 months').amount).toBe(125000);
+  });
+
+  it('leaves fractional rupees and partial months for clarification', () => {
+    expect(parseLoanRequest('loan 5000.5 for goats 10 months').amount).toBeNull();
+    expect(parseLoanRequest('loan 5000 for goats 10.5 months').months).toBeUndefined();
+    expect(parseLoanRequest('loan 5000 for goats 1.5 years').months).toBe(18);
+  });
+
+  it('asks for the term again when two different terms were stated', () => {
+    expect(parseLoanRequest('loan 5000 for goats 10 months, 12 months'))
+      .toEqual({ amount: 5000, purpose: 'goats' });
+    expect(parseMonths('10 months, 12 months')).toBeNull();
+    expect(parseMonths('10 months, 10 months')).toBe(10);
+    expect(parseMonths('1 year, 12 months')).toBe(12);
+  });
+});
+
+describe('competing monthly interest rates', () => {
+  it('leaves a loan and term unstaged when conflicting rates are spoken', () => {
+    expect(parseRate('1 percent, 2 percent')).toBeNull();
+    expect(parseRate('1 percent 2 percent')).toBeNull();
+    expect(parseRate('వడ్డీ ఒక రూపాయి, వడ్డీ రెండు రూపాయలు')).toBeNull();
+    expect(parseRate('१ percent, २ percent')).toBeNull();
+    expect(parseNumber('1 percent 2 percent')).toBeNull();
+    expect(hasCmd('yes, 1 percent, 2 percent', 'yes')).toBe(false);
+    expect(hasCmd('give, 1 percent, 2 percent', 'given')).toBe(false);
+    expect(hasCmd('yes, 1 to 2 percent', 'yes')).toBe(false);
+    expect(hasCmd('yes, minus 2 percent', 'yes')).toBe(false);
+    expect(hasCmd('give 5000-6000', 'given')).toBe(false);
+    expect(hasCmd('yes', 'yes')).toBe(true);
+    expect(parseLoanRequest('loan 5000 for goats 10 months, 1 percent, 2 percent').amount).toBeNull();
+    expect(parseMonths('10 months, 1 percent, 2 percent')).toBeNull();
+    expect(parseUtterance('1 percent, 2 percent').doubt).toContain('conflicting-rate');
+  });
+
+  it('accepts repeated rates and a clearly stated replacement', () => {
+    expect(parseRate('2 percent, 2 percent')).toBe(0.02);
+    expect(parseRate('1 percent kaadu 2 percent')).toBe(0.02);
+    expect(parseRate('1 percent kaadu')).toBeNull();
+    expect(parseRate('1 percent, 8 percent')).toBeNull();
+    expect(parseRate('8 percent kaadu 2 percent')).toBe(0.02);
+    expect(parseLoanRequest('loan 5000 for goats 10 months at 1 percent kaadu 2 percent'))
+      .toMatchObject({ amount: 5000, months: 10, rate: 0.02 });
+  });
+});
+
+describe('loan request corrections', () => {
+  it('uses the replacement loan amount and does not stage a rejected amount alone', () => {
+    expect(parseLoanRequest('loan 5000 kaadu, 6000 for goats 10 months'))
+      .toMatchObject({ amount: 6000, purpose: 'goats', months: 10 });
+    expect(parseLoanRequest('loan 5000 kaadu').amount).toBeNull();
+    expect(parseLoanRequest('loan 5000 or 8000 for goats').amount).toBeNull();
+  });
+  it('replaces a stated term instead of adding both versions', () => {
+    expect(parseMonths('12 kaadu 10 months')).toBe(10);
+    expect(parseMonths('1 year kaadu 10 months')).toBe(10);
+    expect(parseMonths('12 months kaadu')).toBeNull();
+    expect(parseMonths('no, 10 months')).toBe(10);
+    expect(parseLoanRequest('loan 5000 for goats 12 months kaadu 10 months'))
+      .toMatchObject({ amount: 5000, months: 10 });
+    expect(parseLoanRequest('loan 5000 for goats 12 months kaadu'))
+      .toMatchObject({ amount: 5000 });
+    expect(parseLoanRequest('loan 5000 for goats 12 months kaadu').months).toBeUndefined();
+  });
+});
+
+describe('loan decision and confirmation', () => {
+  it.each(['sare ivvoddu', 'అవును, ఇవ్వొద్దు', "yes, don't give", 'haan, mat do'])(
+    'treats %s as a refusal without confirming the pending loan',
+    (text) => {
+      expect(hasCmd(text, 'refuse')).toBe(true);
+      expect(hasCmd(text, 'yes')).toBe(false);
+    },
+  );
+  it('requires a fresh confirmation after deferring a loan', () => {
+    for (const text of ['sare vachhe nela', 'yes, give next month', 'haan, agle mahine']) {
+      expect(hasCmd(text, 'nextmonth'), text).toBe(true);
+      expect(hasCmd(text, 'yes'), text).toBe(false);
+      expect(hasCmd(text, 'given'), text).toBe(false);
+    }
+    expect(hasCmd('sare', 'yes')).toBe(true);
+  });
+  it('asks when separate alternatives disagree on the decision', () => {
+    expect(chooseAlternative(['sare', 'ivvoddu'], {}).ambiguous).toBe('consent');
+    expect(chooseAlternative(['ivvandi', 'vachhe nela'], {}).ambiguous).toBe('consent');
+  });
+});
 
 describe('numbers', () => {
   it('compressed speech', () => {
@@ -385,6 +653,10 @@ describe('loan in one sentence', () => {
       expect([r.name, r.amount, r.purpose, r.months]).toEqual([name, amount, purpose, months]);
     });
   }
+  it('uses the corrected member for a loan request', () => {
+    expect(parseLoanSentence('Padma kaadu Lakshmi, 5000 appu kavali', names))
+      .toMatchObject({ name: 'Lakshmi', amount: 5000 });
+  });
   it('a bare amount offers no member as a close name', () => {
     expect(parseLoanSentence('పది వేలు', names).close).toEqual([]);
     expect(parseLoanSentence('అప్పు కావాలి', names).close).toEqual([]);

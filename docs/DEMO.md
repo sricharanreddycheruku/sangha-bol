@@ -1,69 +1,122 @@
-# Demo path for judges
+# Demo script and judge paths
 
-Browser check of this path: `node tests/e2e/firstvisit.mjs` (after `npm run build`). The "Checked by" column names the test files in `tests/` that cover each step.
+Browser check of the judge flow: `node tests/e2e/firstvisit.mjs` (after `npm run build`). The "Checked by" column in the judge path names the test files in `tests/` that cover each step.
 
-Two paths: 90 seconds and 3 minutes. Both start the same way. Buttons are shown
-as they read in the app: Telugu label, then the English meaning in brackets. The
-app opens in Telugu. Tap **English** at the top of Home to read English labels.
+Two ways to run this:
+- **3-minute video script**: click-by-click recording guide with exact screen labels and voiceover lines (0:00 to 3:00).
+- **90-second judge path**: fast self-guided tour using the built-in silent sample meeting (`?play`).
 
-You need the app open at http://localhost:8080 (after `docker compose up --build`)
-or at the live link in the README. No microphone is needed: the sample meeting
-plays by itself, and the **⌨ Type** box at the bottom does what the voice does.
+All labels below match the real app in Telugu and English (`తెలుగు label (English label)`). The app opens in Telugu; tap **English** at the top of Home to switch labels to English. The first visit loads the sample group **Sri Lakshmi Podupu Sangham** with 12 sample members (made-up data, not real people).
 
-The first visit loads the sample group "Sri Lakshmi Podupu Sangham" with 12
-sample members. They are not real people.
+You need the app running at `http://localhost:8080` (`docker compose up`, or `npm run build && PORT=8080 node server.mjs`). No API keys and no microphone are required: `Play sample meeting` plays the whole meeting silently, and the `⌨ టైప్ (Type)` box at the bottom uses the exact same parser as voice.
 
-## 90-second path
+---
+
+## 3-minute video script (click by click, with voiceover)
+
+Target setup for recording: open `http://localhost:8080` in Chrome at phone width (for example 412 x 915 in DevTools, or a phone screen share). Keep audio muted if using the typed box, or use a real microphone in Chrome with internet for Part 2.
+
+### 0:00 to 0:20 | Home: the trust problem and 4-step meeting flow
+
+- **Click / Action:**
+  1. Open `http://localhost:8080` (starts in Telugu; optionally tap **English** at the top if presenting to a non-Telugu audience, or keep Telugu so judges see the primary language).
+  2. Point at the purple banner (`ఇది నమూనా సంఘం, నిజం లెక్కలు కావు / Sample group, not real data`), the green lock (`🔒 రికార్డులు సురక్షితం / Records intact`), and the 4-step strip (`1 హాజరు / Roll call`, `2 చెల్లింపులు / Payments`, `3 అప్పులు / Loans`, `4 ముగింపు / Close`).
+- **On screen:** Home screen of **Sri Lakshmi Podupu Sangham** with the big green `▶ మీటింగ్ మొదలుపెట్టండి (Start meeting)` button and `▶ నమూనా మీటింగ్ ప్లే చేయండి (Play sample meeting)` right below it.
+- **Say:**
+  "In a women's self-help group meeting, 10 to 15 women already speak every rupee out loud, while one person writes the register and everyone else has to trust it. Sangha Bol lets the group run that monthly meeting by voice in Telugu, Hindi, or English, reads every line back aloud to the circle, and locks the record with a hash chain."
+
+### 0:20 to 0:45 | Step 1: Start meeting and Roll call
+
+- **Click / Action:**
+  1. Tap `⌨ టైప్ (Type)` at the bottom right to open the text box `⌨ ఇక్కడ టైప్ చేయండి (Type instead of speaking)` (or tap the green mic button `🎤` and speak).
+  2. Type or say `meeting modalu pettu` and press Enter.
+  3. On **హాజరు (Roll call)** (`Saraswathi గారు?`), type or say `unnanu` (marks Saraswathi present and moves to Lakshmi).
+  4. Type or say `all present except Rani and Mary` (marks the whole group in one sentence and opens the roll call summary).
+  5. Tap `▶ చెల్లింపులకు వెళ్ళండి (Go to turns)`.
+- **On screen:** Stepper advances to step 2 (`💰 చెల్లింపులు / Payments`) with `← వెనక్కి (Back)` and `ముందుకు → (Next)` at the top. Roll call chips show 10 present (`✓`) and 2 absent (`✕` Rani, Mary).
+- **Say:**
+  "I start the meeting with 'meeting modalu pettu'. On roll call, the app calls one name at a time and listens hands-free, or the leader can mark everyone in one sentence like 'all present except Rani and Mary'."
+
+### 0:45 to 1:35 | Step 2 & Step 3: Payments, read-back, spoken correction, short payment, and a new loan
+
+- **Click / Action:**
+  1. On **Saraswathi** (`సభ్యురాలు 1/10`), type or say `sare`. Read-back fills everything due (`పొదుపు ₹100`). Tap `✓ సరే, సేవ్ (Yes, save)` or say `sare`. It saves and moves to **Lakshmi**.
+  2. On **Lakshmi** (`సభ్యురాలు 2/10`), type or say `podupu vanda, vaayida veyyi, vaddi debbai`. Point at the green `విన్నది (heard)` tags on Savings, Instalment, Interest and the grey `రావాల్సింది (due)` tag on Fine, plus `📉 మిగిలిన అప్పు: ₹7,000 -> ₹6,000`. Tap `✓ సరే, సేవ్ (Yes, save)` (saves the `₹100` entry and moves to Padma).
+  3. To show an append-only correction in the audit log, tap `← వెనక్కి (Back)` to return to Lakshmi (now marked `✓ అయిపోయింది / Already done`), type or say `vanda kaadu, rendu vandalu`, and confirm with `✓ సరే, సేవ్ (Yes, save)`. (In `?play`, the correction happens before save; correcting after save adds a second entry pointing to the first, leaving the original `₹100` line struck through in her Passbook.)
+  4. Now back on **Padma** (`సభ్యురాలు 3/10`), type or say `podupu yabhai, vaayida 500, vaddi 50`. Point out the amber Savings chip (`▼ తక్కువ / less`) and read-back shortfall warning (`పొదుపు 50 తక్కువ / Savings 50 short`). Tap `✓ సరే, సేవ్ (Yes, save)`.
+  5. Tap `⌨ కీప్యాడ్ (Keypad)` at the top right briefly to show the large numeric keypad, then tap `🎤 మాట (Voice)` (or step through the remaining turns with `✓ అన్నీ రావాల్సినంత (All as due)` + `✓ సరే, సేవ్ (Yes, save)`, or tap `🏦` in the top stepper to jump to **🏦 అప్పులు (Loans)**).
+  6. On **🏦 అప్పు అడగండి (Loan request)**, tap **Venkayamma** (or say `Venkayamma`). Type or say `naaku padi vela appu kavali, mekala kosam`, then `padi nelalu`, then `ivvandi` (or tap `✓ ఇవ్వండి / Give`). Tap `✓ సరే, సేవ్ చేయి (Confirm and save)`. Then tap `🔒 మీటింగ్ ముగింపు ▶ (Close meeting)` at the bottom.
+- **On screen:** Each turn is checked against deterministic ledger rules, read back before saving, and Venkayamma's Rs 10,000 goat loan is recorded with computed monthly instalment (Rs 1,000) and loan-left preview.
+- **Say:**
+  "On each turn, saying 'sare' fills what is due, or a member states her amounts. If we need to fix an already saved entry, 'vanda kaadu, rendu vandalu' adds a new correction entry instead of overwriting, so the old 100 line stays in the log. When Padma pays 50 instead of 100, the chip turns amber and the phone announces 'Savings 50 short' before saving. Money maths is plain tested code, never an LLM. Next we record Venkayamma's Rs 10,000 loan for goats over 10 months."
+
+### 1:35 to 2:00 | Step 4: Close meeting, cash to withdraw, and member receipts
+
+- **Click / Action:**
+  1. On **🔒 మీటింగ్ ముగింపు (Close meeting)**, point at the gold cash card `🏧 బ్యాంకు నుంచి తీసుకోవాల్సింది (Cash to withdraw)` showing `₹4,850` if all 10 turns ran (or the meeting's computed withdrawal total if turns 4 to 10 were skipped) with no minus sign, and the breakdown (`హాజరు / Present`, `పొదుపు / Savings`, `అసలు / Principal`, `వడ్డీ / Interest`, `జరిమానాలు / Fines`, `ఇచ్చిన అప్పులు / Loans given`).
+  2. Scroll slightly to show **🧾 సభ్యుల రసీదులు (Member receipts)** (6-character codes like `7K2-9QF`) and the `📈 ఈ మీటింగ్ ఎలా జరిగింది (How this meeting went)` card.
+  3. Tap `🔒 సరే, లాక్ చేయండి (Yes, lock)` (or say `sare`).
+- **On screen:** Meeting locks and opens **📒 రికార్డులు (Records)** with minutes, cash box, and export buttons (`⬇ ఫోన్‌లో దాచు (CSV) / Download CSV`, `📤 ఫైల్ పంపండి (CSV) / Send file (CSV)`, `💾 పూర్తి బ్యాకప్ (JSON) / JSON backup`).
+- **Say:**
+  "At close, the app adds everything up and shows the cash to deposit or withdraw from the bank with no confusing minus sign. Each paying member gets a 6-character receipt code to write down. Locking the meeting writes the minutes and builds a LokOS-ready CSV and JSON backup."
+
+### 2:00 to 2:30 | Receipt check and tamper detection
+
+- **Click / Action:**
+  1. On **📒 రికార్డులు (Records)**, under **📗 పాస్‌బుక్ (Passbook)** tap **Lakshmi** to show her struck-through `100` entry above the `200` entry and her latest receipt code, then tap `← రికార్డులు (Records)`.
+  2. Tap the last member who paid (**Padma** if you jumped from Padma to Loans, or **Bhavani** if all 10 turns ran), note her **🧾 చివరి రసీదు (Latest receipt)** code, and tap `← రికార్డులు (Records)`.
+  3. Under **🧾 నా రసీదు చూడండి (Check my receipt)**, type that code and tap `చూడండి (check)`. Point out the green match note (`✔ సరిపోయింది ... రికార్డులు మారలేదు / Match ... Records are intact`).
+  4. Tap `← హోమ్ (Home)`, open `⚙ సెట్టింగ్స్ (Settings)`, scroll to `🧪 డెమో, సహాయం (Demo and help)`, tick `డెమో సాధనాలు చూపించు (Show demo tools)`, and tap `సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)` (this edits the last saved turn in the log).
+  5. Point out the red banner `⚠ మీటింగ్ బయట రికార్డులు మారాయి (Records changed outside a meeting)`. Return to `📒 రికార్డులు (Records)` and tap `చూడండి (check)` on that same receipt code again.
+- **On screen:** Red warning box: `⚠ ఈ నమోదును మీటింగ్ తర్వాత మార్చారు. ఈ రికార్డును నమ్మవద్దు (This entry was changed after the meeting. Do not trust this record)`.
+- **Say:**
+  "Every entry chains its SHA-256 hash to the previous one, and every meeting start hashes the group setup. A member can verify her paper code in Records anytime. If someone alters a saved figure outside a meeting, the red tamper banner fires across the app and the member's receipt check fails."
+
+### 2:30 to 2:50 | Reports, backup restore, and offline fallback
+
+- **Click / Action:**
+  1. Tap `← హోమ్ (Home)` and tap `📊 నివేదికలు (Reports)` right on Home.
+  2. Scroll through **సంఘం ఆరోగ్యం (Group health)** (savings pool, loans outstanding, repayment rate, attendance bar, 2+ missed instalments), **📒 అప్పుల పుస్తకం (Loan book)** (showing Venkayamma's new loan), **📝 మీటింగ్ మినిట్స్ (Meeting minutes)** (`🖨 ప్రింట్ / Print`, `📤 షేర్ / Share`), and **💾 బ్యాకప్ నుంచి తిరిగి తెచ్చు (Restore from backup)**.
+  3. Open `http://localhost:8080/?error=network&lang=en` in a tab (or mention offline behavior) to show the amber `📶 No signal: keypad mode` banner and working keypad.
+- **On screen:** Reports screen with live group metrics and loan book, followed by the no-signal fallback state.
+- **Say:**
+  "Reports gives the group leader and bookkeeper group health, the loan book, printable minutes, and tamper-checked backup restore. Voice recognition needs a network, so we never claim offline Telugu recognition; when signal drops, the amber banner switches straight to the keypad and typed box offline."
+
+### 2:50 to 3:00 | Honest limits and close (About, data)
+
+- **Click / Action:**
+  1. Return to **Home** -> `⚙ సెట్టింగ్స్ (Settings)` -> `ℹ గురించి, డేటా (About, data)` (or open `http://localhost:8080/?screen=about&lang=en`).
+  2. Scroll to the yellow **Not checked yet** box.
+- **On screen:** Plain-language privacy and verification summary: `760` corpus phrases, `9` tamper tests, held-out set 2 scores, and the yellow "Not checked yet" list.
+- **Say:**
+  "Sangha Bol starts with one command, `docker compose up`, with zero API keys required. All automated tests and our 760-phrase typed corpus pass, and we state clearly on the About screen what is still not verified yet: real SHG members, real low-end phones, and noisy rooms. Thank you."
+
+---
+
+## 90-second judge path (silent `?play` walkthrough)
 
 | # | Do this | You see | Checked by |
 |---|---|---|---|
-| 1 | Open the app. Tap **English** (top of Home). | Home: group name, "Records intact" with a lock, a big "Start meeting" button. | `robust.test.ts` (books state: intact or broken); `tests/e2e/firstvisit.mjs` opens Home |
-| 2 | Tap **⚙ సెట్టింగ్స్ (Settings)**, then under **డెమో, సహాయం (Demo and help)** tap **▶ నమూనా మీటింగ్ ప్లే చేయండి (Play sample meeting)**. Or open `/?play&lang=en` (English) or `/?play` (Telugu). | A purple bar "Demo playing, tap to stop". The meeting runs for about a minute: roll call, turns, one short payment (Padma, savings 50) read back with "Podupu 50 takkuva", a spoken correction for Lakshmi, a loan to Venkayamma. It ends on Records. At the end the bar turns green, "Sample meeting done ... tap to go back to your books". Do not tap it until the last step: the Reports and Records steps need the sample. | `tests/e2e/firstvisit.mjs` (done bar, 0 page errors); `parser.test.ts`; `ledger.test.ts` (short flag on "yabhai", a correction keeps the original); `rollcall.test.ts` |
-| 3 | On **రికార్డులు (Records)** look at the minutes, the cash box, and the buttons **ఫైల్ పంపండి (Send file)** (CSV) and **JSON బ్యాకప్ (JSON backup)**. | Cash box says "Cash to withdraw" with Rs 4,850 and no minus sign. | `tests/e2e/firstvisit.mjs` (Rs 4,850 on Records); `ledger.test.ts` (cash to deposit shown as withdraw, one CSV row per member); `books.test.ts` (CSV escaping) |
-| 4 | Scroll to **పాస్‌బుక్ (Passbook)**, tap **Bhavani**. Copy the code under **చివరి రసీదు (Latest receipt)**, for example `7K2-9QF`. Tap **← రికార్డులు (Records)**. | Her savings, loan left and last meeting. | `receipts.test.ts` (one code per member who paid). The passbook screen itself has no automated test. |
-| 5 | Under **నా రసీదు చూడండి (Check my receipt)** type the code and tap **చూడండి (check)**. | Green: "Match. Bhavani, date, Savings, instalment, interest, fine. Records are intact." | `receipts.test.ts` (check a receipt: good, unknown and corrected codes) |
-| 6 | Tap **← హోమ్ (Home)**, **⚙ Settings**, tick **డెమో సాధనాలు చూపించు (Show demo tools)**, then **సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)**. Go to Records and check Bhavani's code again. | Red banner on every screen: "Records changed outside a meeting". The check says: "This entry was changed after the meeting. Do not trust this record." | `receipts.test.ts` (9 tamper tests, receipt wording after tamper); `robust.test.ts` (books state) |
-| 7 | Home > **⚙ Settings** > **ℹ గురించి, డేటా (About, data)**. | Five cards: where the data is, what leaves the phone, what works without internet, how it was checked (726 phrases, 9 tamper tests), and a yellow box "Not checked yet" (real SHG members, noisy rooms on real phones, low-end phones). | `about.test.ts` (corpus size, tamper count, floor, Sarvam wording, te/hi/en) |
+| 1 | Open `http://localhost:8080`. Tap **English** at the top of Home if you do not read Telugu. | Home: **Sri Lakshmi Podupu Sangham**, `🔒 Records intact`, the 4-step strip, big `▶ Start meeting` button, `▶ Play sample meeting`, `📒 Records`, `📊 Reports`, `⚙ Settings`. | `robust.test.ts` (books state); `tests/e2e/firstvisit.mjs` |
+| 2 | Tap `▶ నమూనా మీటింగ్ ప్లే చేయండి (Play sample meeting)` right below Start meeting (or open `/?play&lang=en` or `/?play`). | A purple bar `▶ Demo playing, tap to stop`. For ~67 seconds it runs silently: roll call, turns with a short payment (`Savings 50 short`), Lakshmi's spoken correction (`200`), Venkayamma's Rs 10,000 goat loan, and Close. It ends on Records and the bar turns green (`✔ Sample meeting done ... Tap to go back to your books`). Do not tap the green bar until step 8. | `tests/e2e/firstvisit.mjs` (done bar, 0 page errors); `parser.test.ts`; `ledger.test.ts`; `rollcall.test.ts` |
+| 3 | On **రికార్డులు (Records)** look at the cash box, minutes, and export buttons: `⬇ ఫోన్‌లో దాచు (Download CSV)`, `📤 ఫైల్ పంపండి (Send file (CSV))`, `💾 పూర్తి బ్యాకప్ (JSON backup)`. | Cash box says `Cash to withdraw` `₹4,850` with no minus sign. | `tests/e2e/firstvisit.mjs` (Rs 4,850 on Records); `ledger.test.ts`; `books.test.ts` |
+| 4 | Scroll to **పాస్‌బుక్ (Passbook)**, tap **Bhavani**, copy her **చివరి రసీదు (Latest receipt)** code (6 characters, e.g. `7K2-9QF`), and tap `← రికార్డులు (Records)`. | Her savings, loan left, and entry history table. | `receipts.test.ts` (one code per paying member) |
+| 5 | Under **నా రసీదు చూడండి (Check my receipt)** type Bhavani's code and tap `చూడండి (check)`. | Green box: `Match. Bhavani, <date>. Savings ₹100, instalment ₹0, interest ₹0, fine ₹0. Records are intact.` | `receipts.test.ts` (good, unknown, and corrected codes) |
+| 6 | Tap `← హోమ్ (Home)`, `⚙ సెట్టింగ్స్ (Settings)`, under `డెమో, సహాయం (Demo and help)` tick `డెమో సాధనాలు చూపించు (Show demo tools)`, and tap `సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)`. Return to Records and check Bhavani's code again. | Red banner on every screen: `Records changed outside a meeting`. Receipt check warns: `This entry was changed after the meeting. Do not trust this record.` | `receipts.test.ts` (9 tamper tests, receipt wording after tamper); `robust.test.ts` |
+| 7 | Tap `← హోమ్ (Home)` and tap `📊 నివేదికలు (Reports)`. | **Group health**, **Loan book** (with Venkayamma's Rs 10,000 loan), **Meeting minutes** (`Print` / `Share`), **How this meeting went**, and **Restore from backup**. | `reports.test.ts`; `trial.test.ts` |
+| 8 | Return to Home, open `⚙ Settings > Demo and help > ℹ గురించి, డేటా (About, data)` (`?screen=about`), and optionally `🎙 మాట పరీక్ష (Speech test)` (`?speechtest`). Then tap the green bar at the top. | About shows 5 cards (`760` phrases, `9` tamper tests, held-out set 2, yellow `Not checked yet` card). Tapping the green bar restores your own books. | `about.test.ts`; `speechtest.test.ts` |
 
-Stop here and tap the green bar to put your own books back (the last step of the
-3-minute path does the same), or carry on with the 3-minute path first.
+## Additional interactive checks
 
-## 3-minute path
-
-Steps 1 to 7 above with the sample still loaded, then:
-
-| # | Do this | You see | Checked by |
-|---|---|---|---|
-| 8 | Home > **⚙ Settings** > **📊 నివేదికలు (Reports)**. | **గ్రూప్ ఆరోగ్యం (Group health)**: savings pool, loans outstanding, repayment rate, attendance, members who missed 2 or more instalments, cash in and out of the bank. **అప్పుల పుస్తకం (Loan book)**: Venkayamma's loan with months, instalment, paid and balance. **మీటింగ్ మినిట్స్ (Meeting minutes)** with **ప్రింట్ (Print)** and **షేర్ (Share)**. | `reports.test.ts` (loan book, group health, minutes, share) |
-| 9 | Under **బ్యాకప్ నుంచి తిరిగి తెచ్చు (Restore from backup)** pick a JSON file saved from Records. | A good file asks "replace the books on this phone?". A file with one number changed by hand is refused, with the entry number, and nothing is replaced. | `reports.test.ts` (restore from backup); `books.test.ts` (crafted and edited backups); `robust.test.ts` (restore limits) |
-| 10 | Home > **⚙ Settings** > **🎙 మాట పరీక్ష (Speech test)**. Or open `/?speechtest` for typed mode (simulated speech). | 9 phrases to say. Each is marked "Understood" (అర్థమైంది) or "Not understood" (అర్థం కాలేదు). You can override a mark. At the end, the tally and **CSV డౌన్‌లోడ్ (Download CSV)**. With a microphone and Chrome the test uses your voice; the `?speechtest` link types instead. | `speechtest.test.ts` (9 phrases, verdicts, overrides, CSV) |
-| 11 | Home. In the box at the bottom ("⌨ మాట్లాడే బదులు టైప్ చేయండి", Type instead of speaking) type `meeting modalu pettu` and press the arrow. | The meeting starts. Roll call opens. This is the same parser the voice uses. Type `unnanu` to mark a member present. | `parser.test.ts` (start and present commands); `rollcall.test.ts` (bulk roll call); `tests/e2e/firstvisit.mjs` (typed start and roll call) |
-| 12 | On a turn, type `sare`, then `sare`, then `tarvati`. Or type `podupu yabhai` to make a short payment. | The app fills the amounts due, reads all four back, saves on the second "sare", moves to the next member. A short amount turns the chip amber and the read-back says how much is short. | `ledger.test.ts` ("sare" gives everything as due, short flag); `turnlogic.test.ts`; `tests/e2e/firstvisit.mjs` (typed turn ends in a read-back) |
-| 13 | **Try my microphone.** Open the ordinary production link from the README (no `?play`, `?sim`, `?say=` or `?screen=`) in Chrome or Edge with a microphone and a network. Allow the mic, tap the big talk button (నొక్కి మాట్లాడండి, Tap to talk) and say the same words. On roll call and turns the mic then opens by itself after each name call and read-back; the loan decision and close need a tap on Talk. | Same result as typing, using the browser's real speech recognition. If the mic is blocked or there is no signal, an amber banner appears and the keypad opens. | `auto.test.ts` (hands-free mic and banners); `speech.test.ts`; `sarvam.test.ts` (mic path, browser fallback). Real recognition on a real mic is not tested automatically. |
-| 14 | Back in the sample session, tap the green bar. | The bar goes away. Your own books are back. | None (manual). |
+- **Typed meeting without `?play`:** On Home, tap `⌨ టైప్ (Type)` at the bottom right, type `meeting modalu pettu` into `⌨ ఇక్కడ టైప్ చేయండి (Type instead of speaking)`, then `all present`, tap `▶ Go to turns`, type `sare` then `sare` (or `podupu yabhai`), and confirm it reads back and advances just like live voice.
+- **Try your microphone:** Open `http://localhost:8080` (no `?play`, `?sim`, `?say=`, or `?screen=`) in Chrome or Edge with a microphone and internet, allow the mic, tap the green mic button (`🎤`), and say `meeting modalu pettu`. On roll call and turns, hands-free re-opens the mic automatically after each name prompt and read-back; loans and close require tapping the mic button.
+- **Restore from backup:** Save a JSON backup from **Records** (`💾 JSON backup`), then pick it under **Reports > Restore from backup**. A valid file asks to confirm replacement; a modified file is refused with the broken entry number.
 
 ## Notes
 
-- `?play`, `?sim`, `?say=` and `?screen=` links (`?screen=home`, `turn`, `close`,
-  `reports`, `about` and so on) use simulated speech and a sample state. The
-  `?screen=` links replace the books in that browser, so use a fresh profile.
-  Only step 13 uses real speech recognition.
-- Try `/?error=network` or `/?error=mic` to see the banners.
-- While the sample group is loaded, every screen has a purple note "Sample group,
-  not real data" with a button to start your own group.
-- On a turn, a visible Stop button next to the read-back cuts the voice (the mic
-  is closed while the phone talks). While the mic is open, saying or typing
-  `aagu` pauses the turn; nothing is saved. After something is heard, each amount shows a green "heard" or a grey
-  "due" tag, and a strip shows Listening, Understanding and Speaking times. The
-  times are measured on the device; in headless tests the speech is simulated,
-  so real-phone times are NOT VERIFIED YET.
-- The speech-test CSV has `listen_ms` and `understand_ms` columns.
-- The sample meeting needs no network. Real voice input in Telugu needs Chrome or
-  Edge and a network, because the browser sends the audio to its recognition
-  service.
-- Optional Sarvam voice: when the server has `SARVAM_API_KEY`, the read-back is a
-  Sarvam voice and the mic in step 13 records and sends the audio to Sarvam in the
-  app's language (this also needs a network). Without the key everything above
-  works the same with the browser voice.
-- Nothing here claims offline Telugu speech recognition. Without a network the
-  typed box and keypad run the meeting.
+- `?play`, `?sim`, `?say=`, and `?screen=` (`home`, `rollcall`, `turn`, `loan`, `close`, `records`, `reports`, `about`, `speechtest`, `setup`) use simulated speech and sample data. `?screen=` replaces the books in that browser profile, so test it in a fresh profile.
+- Try `/?error=network`, `/?error=mic`, `/?error=storage`, or `/?error=novoice` to inspect fallback banners.
+- On a turn, a visible `ఆపు (Stop)` button cuts read-back speech (the mic stays closed while the phone speaks). While listening, saying or typing `aagu` pauses the turn without saving.
+- After input is heard, chips show green `heard` or grey `due` tags; with demo tools on, the timing strip shows `Listening`, `Understanding`, and `Speaking` milliseconds measured in the browser (simulated in headless runs, so real-phone times are NOT VERIFIED YET).
+- We do not claim offline Telugu speech recognition. Both browser speech recognition and optional Sarvam Saaras require internet; without a network, the typed box and numeric keypad complete the entire meeting offline.
+- With `SARVAM_API_KEY` set on the server, `/api/tts` and `/api/stt` use Sarvam Bulbul v3 and Saaras v4; with `GEMINI_API_KEY` (or `SARVAM_API_KEY` chat fallback), `/api/parse` rescues sentences the rules parser misses, always reading them back for confirmation.

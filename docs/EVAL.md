@@ -1,8 +1,9 @@
 # Accuracy and checks
 
 What we measured, how to re-run it, and what we have not measured yet.
-All numbers below were produced on 27 Nov 2026 by the commands in "How to
-re-run". Nothing here is estimated.
+All numbers below were re-run on 28 Nov 2026 by the commands in "How to
+re-run" (AI backup live and synthetic-voice audio runs are from 27 Nov 2026).
+Nothing here is estimated.
 
 ## Read this first
 
@@ -16,9 +17,9 @@ below uses synthetic voices). No real SHG member has used the app yet.
 
 | Check | Result | Source |
 |---|---|---|
-| All tests | 394 tests in 27 files (measured 27 Nov, after the AI backup round) | `npx vitest run` |
+| All tests | 394 tests in 27 files (re-run 28 Nov 2026) | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 19 rescued; 51 it got right: 0 changed | `tests/ai_live/`, section "AI backup (live)" |
-| Phrase corpus (parser on typed text) | 726 of 726 understood (100.0%) | `tests/corpus.test.ts` |
+| Phrase corpus (parser on typed text) | 760 of 760 understood (100.0%) | `tests/corpus.test.ts` |
 | Tamper tests | 9 (all caught) | `tests/receipts.test.ts`, block "tamper tests" |
 | Receipt tests | 6 | `tests/receipts.test.ts` |
 | Money logic tests | 8 (plus 2 meeting-replay tests) | `tests/ledger.test.ts` |
@@ -34,15 +35,15 @@ the score drops under 95%. Every miss is printed.
 | Set | Phrases | Understood |
 |---|---|---|
 | numbers (words and digits, Telugu, Hindi, English) | 175 | 175 |
-| turns (savings, instalment, interest, corrections) | 118 | 118 |
+| turns (savings, instalment, interest, corrections) | 134 | 134 |
 | commands (start, present, absent, pause, yes, close and so on) | 165 | 165 |
-| loans (amount, purpose, months, rate) | 94 | 94 |
+| loans (amount, purpose, months, rate) | 112 | 112 |
 | names (spoken name to member, sound-alikes) | 49 | 49 |
 | noisy variants (numbers 44, turns 28, commands 16, loans 11, names 26) | 125 | 125 |
-| **Total** | **726** | **726 (100.0%)** |
+| **Total** | **760** | **760 (100.0%)** |
 
-By language of the phrase: Telugu script 276 of 276, Telugu in English letters
-136 of 136, Hindi 122 of 122, English 105 of 105, mixed 12 of 12, names 75 of 75.
+By language of the phrase: Telugu script 304 of 304, Telugu in English letters
+136 of 136, Hindi 127 of 127, English 106 of 106, mixed 12 of 12, names 75 of 75.
 
 What this means and what it does not:
 
@@ -62,7 +63,7 @@ overlaps what the parser was built on. We keep it as dev and regression data. Th
 honest accuracy numbers are in "Held-out set 2" below. The first-run score of this
 set (75.3% on the test half) is kept here as history.
 
-The 726-phrase corpus above was written next to the parser, so a high score there
+The 760-phrase corpus above was written next to the parser, so a high score there
 proves little. To check for that, a second set was written first, before any parser
 fix in this round, and kept separate so the corpus number keeps its meaning.
 
@@ -118,7 +119,7 @@ the parser until the audio test round (last row below). `HELDOUT_SHOW=1 npx vite
 |---|---|---|
 | First run, before any parser change | 112 of 125 (89.6%) | 109 of 121 (90.1%) |
 | After one parser round | 117 of 125 (93.6%) | 113 of 121 (93.4%) |
-| After the audio test parser round (not blind) | 122 of 125 (97.6%) | not counted |
+| After the audio test parser round (not blind) | 122 of 125 (97.6%) | 118 of 121 (97.5%) |
 
 Four phrases also occur in the corpus, held-out set 1 or dev set 3, which is why the
 121 line is the cleaner one. The last row is not a blind score: 29 of the 40 audio test
@@ -182,7 +183,7 @@ adds 17 tests on the loan book, group health, minutes, sharing (WhatsApp link in
 
 ## Other tests
 
-`npx vitest run` on 27 Nov 2026: 394 tests in 27 files. The files below, plus auto 6, back 4, books 16, ledger 15, receipts 16, reports 17, robust 4, samples 5, scale 5, setupfmt 7, rollcall 33, sweep 7, sync 6, synclogic 7, trial 10, turnlogic 16 and heldout2 1.
+`npx vitest run` on 28 Nov 2026: 394 tests in 27 files. The files below, plus auto 6, back 4, books 16, ledger 15, receipts 16, reports 17, robust 4, samples 5, scale 5, setupfmt 7, rollcall 33, sweep 7, sync 6, synclogic 7, trial 10, turnlogic 16 and heldout2 1.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -276,6 +277,8 @@ one run. Real SHG use and real-phone accuracy are NOT VERIFIED YET.
 | iPhone and Safari | NOT VERIFIED YET. Chrome or Edge is the target. | Try the same path on an iPhone |
 | Sarvam voice (Bulbul read-back, Saaras recognition, AI backup) on real speakers | NOT VERIFIED YET. Only checked with a fake Sarvam in tests and headless runs. | Run the speech test on a phone with the server key set |
 | Telugu voice for the read-back on common phones | NOT VERIFIED YET. Many phones have none; the app falls back to Hindi or English and prints the numbers. | List the phones tried and whether a Telugu voice was present |
+| Live two-device sync on real phones | NOT VERIFIED YET. Checked only in headless two-browser tests on localhost. | Run a meeting across a real phone and a second phone or laptop on mobile networks |
+| Gemini AI backup live run | NOT MEASURED YET. Checked with a fake upstream in `tests/api.test.mjs`; live key check was rejected by Google. | Re-run `tests/ai_live/live.ts` against a server with a valid `GEMINI_API_KEY` |
 
 ## Speech test with real speakers
 
@@ -310,7 +313,7 @@ Node 20 or newer.
     npx tsc --noEmit                       # type check
     npm run build                          # production build
 
-The corpus line looks like `corpus accuracy 726/726 = 100.0%`, followed by the
+The corpus line looks like `corpus accuracy 760/760 = 100.0%`, followed by the
 count per set and per language.
 
 Real-user results go in [USER_TEST.md](USER_TEST.md). It is empty until someone

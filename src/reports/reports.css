@@ -1,6 +1,6 @@
 .rp .rp-bar { display: grid; grid-template-columns: 92px 1fr 44px; gap: 8px; align-items: center; margin: 6px 0; font-size: 15px; }
 .rp .rp-bar b { text-align: right; }
-.rp .rp-track { background: var(--green2); border-radius: 8px; height: 12px; overflow: hidden; }
+.rp .rp-track { display: block; background: var(--green2); border-radius: 8px; height: 12px; overflow: hidden; margin-top: 6px; }
 .rp .rp-track i { display: block; height: 100%; background: var(--green); }
 .rp .rp-risk { margin-top: 10px; }
 .rp .rp-risk.bad { border-color: var(--red); background: var(--red2); }
@@ -19,9 +19,24 @@
 
 @media print {
   .modebar, .sim, .banner, .rp > :not(.rp-print) { display: none !important; }
-  .rp .rp-text { border: 0; font-size: 14pt; line-height: 1.6; }
+  .rp .rp-text { border: 1px solid #888; background: #fff; color: #000; padding: 12pt; font-size: 13pt; line-height: 1.6; }
 }
 .rp .rp-scroll { overflow-x: auto; }
+
+@media (max-width: 599px) { .rp .rp-scroll { display: none; } }
+@media (min-width: 600px) { .rp .rp-loancards { display: none; } }
+.rp .rp-loancards { display: grid; gap: 8px; margin: 10px 0; }
+.rp .rp-lcard { background: var(--card); border: 2px solid var(--line); border-radius: var(--r); padding: 10px 12px; }
+.rp .rp-lhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rp .rp-lmeta { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
+.rp .rp-lgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; font-size: 14px; }
+.rp .rp-lgrid div { display: flex; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 1px solid var(--line); }
+.rp .rp-pancha { margin-top: 10px; }
+.rp .rp-prow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.rp .rp-prow:last-child { border-bottom: 0; padding-bottom: 0; }
+.rp .rp-pok { color: var(--green); font-weight: 800; }
+.rp .rp-pwarn { color: var(--amber); font-weight: 800; }
+.rp .rp-pbad { color: var(--red); font-weight: 800; }
 
 .trial { margin: 14px 0; }
 .trial .rp-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--green2); color: var(--green); font-size: 12px; font-style: normal; font-weight: 700; vertical-align: middle; }
@@ -29,3 +44,6 @@
 .trial .tt { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 6px 4px; text-align: center; min-width: 0; }
 .trial .tt b { display: block; font-size: 20px; }
 .trial .tt span { display: block; font-size: 12px; line-height: 1.2; color: var(--muted, inherit); overflow-wrap: anywhere; }
+.rp .rp-srow { border-bottom: 1px solid var(--line); padding: 8px 0 4px; }
+.rp .rp-srow:last-child { border-bottom: 0; }
+.rp .rp-srow .rp-prow { padding: 2px 0; }

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf } from '../src/screens/turnLogic';
-import { chooseAlternative, hasCmd, isLoanRequest, parseUtterance } from '../src/parser';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, toLast, movesOn, bigOf, saysUndo, saysNo, saysPrevious, FIX_MS, spansOf, missCount, textOf, focusLost, loanEdit, switchReply, saysSkip, saysRepeat, noneOf, dropsAsk, dropsPick, whileOn, lastSaveKept, savedLineOf, saveAge, plainCmd, aliasWord, learnAlias, withAlias, loadAliases, rememberAlias, ALIAS_MAX } from '../src/screens/turnLogic';
+import { createElement } from 'react';
+import { chooseAlternative, hasCmd, isLoanRequest, parseUtterance, parseLoanSentence } from '../src/parser';
 
 const CH = [{ f: 'savings', pf: 'savings' }, { f: 'principal', pf: 'instalment' }, { f: 'interest', pf: 'interest' }, { f: 'fine', pf: 'fine' }] as const;
 const due = { savings: 100, principal: 1000, interest: 20, fine: 0 };
@@ -66,6 +67,9 @@ describe('a loan asked for during turns', () => {
   const pays = ['appu 500', 'loan repayment 500', 'savings 100 instalment 500', 'అప్పు వాయిదా 500', 'ee nela podupu 100', 'sare'];
   it('is a loan request', () => { for (const s of asks) expect(isLoanRequest(s), s).toBe(true); });
   it('a payment is not', () => { for (const s of pays) expect(isLoanRequest(s), s).toBe(false); });
+  it('treats anni alone as yes (all as due)', () => {
+    for (const s of ['anni', 'అన్నీ', 'అన్ని']) expect(hasCmd(s, 'all'), s).toBe(true);
+  });
 });
 
 describe('a lone amount when one field is due', () => {
@@ -109,5 +113,427 @@ describe('did you mean the amount due (suspectOf)', () => {
     expect(suspectOf('interest', 500, exp)).toBeNull();
     expect(suspectOf('instalment', 1500, { ...exp, instalment: 0 })).toBeNull();
     expect(suspectOf('savings', 50, {})).toBeNull();
+  });
+});
+
+describe('correcting the member saved just before', () => {
+  const parsed = (x: string) => chooseAlternative([x], {}).parsed;
+  // Saraswathi was saved with savings 100, instalment 0, interest 70, fine 0
+  const s = (over: Partial<{ age: number; empty: boolean }> = {}) => ({ age: 4000, saved: [100, 0, 70, 0], empty: true, ...over });
+  it('a "previous" word in each language goes back', () => {
+    for (const x of ['ఇంతకు ముందుది తప్పు', 'pichla wala galat hai', 'previous one is wrong', 'intaku mundudi']) expect(toLast(x, parsed(x), s())).toBe(true);
+  });
+  it('a correction of one of her saved amounts within a few seconds goes back', () => {
+    expect(toLast('70 kaadu 80', parsed('70 kaadu 80'), s())).toBe(true);
+    expect(toLast('debbai kaadu enabhai', parsed('debbai kaadu enabhai'), s())).toBe(true);
+  });
+  it('a correction word alone goes back: te, hi and en', () => {
+    for (const x of ['kaadu', 'కాదు', 'tappu', 'తప్పు', 'wrong', 'no', 'correct it', 'नहीं', 'galat', 'गलत']) expect(toLast(x, parsed(x), s())).toBe(true);
+  });
+  it('too late, or after something was heard on this turn, it stays here', () => {
+    expect(toLast('70 kaadu 80', parsed('70 kaadu 80'), s({ age: FIX_MS + 5000 }))).toBe(false);
+    expect(toLast('kaadu', parsed('kaadu'), s({ age: 15000 }))).toBe(false);
+    expect(toLast('70 kaadu 80', parsed('70 kaadu 80'), s({ empty: false }))).toBe(false);
+    expect(toLast('previous', parsed('previous'), s({ empty: false }))).toBe(false);
+  });
+  it('an old amount she did not save stays with the member on screen', () => {
+    expect(toLast('300 kaadu 400', parsed('300 kaadu 400'), s())).toBe(false);
+  });
+  it('an ordinary answer stays here', () => {
+    for (const x of ['savings 200', 'sare', 'podupu vanda', 'yes']) expect(toLast(x, parsed(x), s())).toBe(false);
+  });
+  it('a field said as nothing is an answer for this member, not a correction', () => {
+    for (const x of ['किस्त नहीं', 'kist nahi', 'बचत 100, किस्त नहीं', 'कुछ नहीं दिया', 'kuch nahi', 'savings 100 no fine', 'podupu ledu'])
+      expect(toLast(x, parsed(x), s()), x).toBe(false);
+    for (const x of ['नहीं', 'nahi, galat', 'no']) expect(toLast(x, parsed(x), s()), x).toBe(true);
+  });
+  it('word lists', () => {
+    expect(saysUndo('savings 100')).toBe(false);
+    expect(saysUndo('nota')).toBe(false);
+    expect(saysPrevious('last one')).toBe(true);
+    expect(saysPrevious('savings 100')).toBe(false);
+  });
+  it('a correction word is a no to the question on screen in every language', () => {
+    for (const x of ['wrong', 'that is wrong', 'correct it', 'tappu', 'తప్పు', 'kaadu', 'కాదు', 'galat', 'गलत', 'nahi', 'नहीं', 'no']) expect(saysNo(x)).toBe(true);
+    for (const x of ['yes', 'sare', 'హాజరు', 'savings 100', 'nota', 'present']) expect(saysNo(x)).toBe(false);
+  });
+  it('a yes on a reopened turn that was not changed keeps the saved entry and moves on', () => {
+    const open = { stage: 'idle' as const, done: true, correcting: true };
+    for (const x of ['हाँ', 'haan', 'sare', 'సరే', 'yes', 'agla', 'next']) expect(movesOn(parsed(x), open)).toBe(true);
+    // an amount on the reopened turn is a correction, not a move
+    for (const x of ['बचत तीन सौ', 'savings 300', 'सौ नहीं दो सौ']) expect(movesOn(parsed(x), open)).toBe(false);
+    // at the read-back of a correction the yes saves it instead
+    expect(movesOn(parsed('हाँ'), { ...open, stage: 'confirm' })).toBe(false);
+    // a member with no saved turn: yes is the read-back of the amounts due, not a move
+    expect(movesOn(parsed('हाँ'), { stage: 'idle', done: false, correcting: false })).toBe(false);
+    expect(movesOn(parsed('हाँ'), { stage: 'idle', done: true, correcting: false })).toBe(true);
+    expect(movesOn(parsed('next'), { stage: 'saved', done: false, correcting: false })).toBe(true);
+  });
+});
+
+describe('unusual amount check', () => {
+  const exp = { savings: 100, instalment: 500, interest: 70, fine: 10 };
+  it('asks when savings or fine is five times what is due or more', () => {
+    expect(bigOf('savings', 600, exp)).toBe(true);
+    expect(bigOf('savings', 500, exp)).toBe(true);
+    expect(bigOf('fine', 50, exp)).toBe(true);
+  });
+  it('does not ask for ordinary amounts', () => {
+    expect(bigOf('savings', 400, exp)).toBe(false);
+    expect(bigOf('savings', 100, exp)).toBe(false);
+    expect(bigOf('fine', 20, exp)).toBe(false);
+  });
+  it('a lost or added zero is asked as a slip, not as big', () => {
+    expect(bigOf('savings', 1000, exp)).toBe(false);
+    expect(suspectOf('savings', 1000, exp)).toBe(100);
+  });
+  it('instalment and interest are left to their own checks, and nothing due means no ask', () => {
+    expect(bigOf('instalment', 5000, exp)).toBe(false);
+    expect(bigOf('interest', 700, exp)).toBe(false);
+    expect(bigOf('fine', 500, { ...exp, fine: 0 })).toBe(false);
+  });
+});
+
+
+describe('words behind each amount', () => {
+  const marks = (text: string, fields: Parameters<typeof spansOf>[1]) => spansOf(text, fields).map((s) => [s.field, text.slice(s.from, s.to)]);
+  it('marks the money word with its amount', () => {
+    expect(marks('podupu 200 appu vayida 500', { savings: 200, instalment: 500 })).toEqual([['savings', 'podupu 200'], ['instalment', 'appu vayida 500']]);
+  });
+  it('works in Telugu script and with number words', () => {
+    expect(marks('పొదుపు 200 వాయిదా 500', { savings: 200, instalment: 500 })).toEqual([['savings', 'పొదుపు 200'], ['instalment', 'వాయిదా 500']]);
+    expect(marks('పొదుపు రెండు వందలు వాయిదా ఐదు వందలు', { savings: 200, instalment: 500 })).toEqual([['savings', 'పొదుపు రెండు వందలు'], ['instalment', 'వాయిదా ఐదు వందలు']]);
+    expect(marks('podupu rendu vandalu vaddi iravai', { savings: 200, interest: 20 })).toEqual([['savings', 'podupu rendu vandalu'], ['interest', 'vaddi iravai']]);
+  });
+  it('takes a number said in words as one amount', () => {
+    expect(marks('two hundred savings', { savings: 200 })).toEqual([['savings', 'two hundred']]);
+    expect(marks('savings two hundred and fifty, interest 20.', { savings: 250, interest: 20 })).toEqual([['savings', 'savings two hundred and fifty'], ['interest', 'interest 20']]);
+  });
+  it('marks only the corrected amount', () => {
+    expect(marks('savings 500 kaadu 400', { savings: 400 })).toEqual([['savings', '400']]);
+  });
+  it('uses the money word when two fields hold the same amount', () => {
+    expect(marks('podupu 100 jarimana 100', { savings: 100, fine: 100 })).toEqual([['savings', 'podupu 100'], ['fine', 'jarimana 100']]);
+    expect(marks('jarimana 100 podupu 100', { savings: 100, fine: 100 })).toEqual([['fine', 'jarimana 100'], ['savings', 'podupu 100']]);
+  });
+  it('gives nothing when no amount was said', () => {
+    expect(spansOf('avunu', { savings: 100 })).toEqual([]);
+    expect(spansOf('', {})).toEqual([]);
+    expect(spansOf('podupu 300', { savings: 200 })).toEqual([]);
+  });
+  it('spans never overlap and stay inside the text', () => {
+    for (const text of ['200 200', 'podupu 200 200', 'vaddi 20 podupu 20 jarimana 20', '₹200, ₹500!', 'savings two hundred two hundred']) {
+      const sp = spansOf(text, { savings: 200, interest: 20, fine: 20, instalment: 500 });
+      sp.forEach((s, k) => {
+        expect(s.from).toBeGreaterThanOrEqual(0); expect(s.to).toBeLessThanOrEqual(text.length); expect(s.from).toBeLessThan(s.to);
+        if (k) expect(s.from).toBeGreaterThanOrEqual(sp[k - 1].to);
+      });
+    }
+  });
+});
+
+describe('misses in a row', () => {
+  it('steers to the keypad or the buttons on the second miss in a row', () => {
+    const a = missCount(0, false);
+    expect(a).toEqual({ n: 1, steer: false });
+    expect(missCount(a.n, false)).toEqual({ n: 2, steer: true });
+  });
+  it('an understood answer starts the count again', () => {
+    const a = missCount(missCount(0, false).n, true);
+    expect(a).toEqual({ n: 0, steer: false });
+    expect(missCount(a.n, false).steer).toBe(false);
+  });
+});
+
+describe('spoken label of a hint', () => {
+  it('reads the words inside a warning element, never [object Object]', () => {
+    const hint = createElement('span', { className: 'dwarn' }, '⚠ ', "Didn't understand. Try again");
+    expect(textOf(hint)).toBe("⚠ Didn't understand. Try again");
+    expect(textOf('Say "present"')).toBe('Say "present"');
+    expect(textOf(null)).toBe('');
+    expect(textOf(createElement('b', null, createElement('i', null, 'a'), 2))).toBe('a2');
+  });
+});
+
+describe('focus after a tapped button goes away', () => {
+  it('is lost when it sits on the page itself', () => {
+    const body = {} as Element, btn = {} as Element;
+    expect(focusLost(body, body)).toBe(true);
+    expect(focusLost(null, body)).toBe(true);
+    expect(focusLost(btn, body)).toBe(false);
+  });
+});
+
+describe('loanEdit', () => {
+  it('changes months or amount said before the decision, in te, hi and en', () => {
+    expect(loanEdit('12 months')).toEqual({ months: 12 });
+    expect(loanEdit('పన్నెండు నెలలు')).toEqual({ months: 12 });
+    expect(loanEdit('बारह महीने')).toEqual({ months: 12 });
+    expect(loanEdit('make it 6000')).toEqual({ amount: 6000 });
+    expect(loanEdit('ఆరు వేలు చేయండి')).toEqual({ amount: 6000 });
+    expect(loanEdit('छह हज़ार कर दो')).toEqual({ amount: 6000 });
+    expect(loanEdit('6000 for house 12 months')).toEqual({ amount: 6000, months: 12, purpose: 'house' });
+  });
+  it('leaves decision words to the decision', () => {
+    for (const x of ['give', '5000 ivvandi', 'ఇవ్వండి', 'दे दो', 'vaddu', 'next month', 'yes', 'the cat is blue']) expect(loanEdit(x)).toBeNull();
+  });
+});
+
+describe('switchReply (another member at the loan decision)', () => {
+  it('switches on a yes in te, hi and en', () => {
+    for (const x of ['yes', 'ok', 'సరే', 'అవును', 'हाँ', 'ठीक है']) expect(switchReply(x)).toBe('yes');
+  });
+  it('keeps the loan on a no, a refusal or a wrong', () => {
+    for (const x of ['no', 'wrong', 'కాదు', 'వద్దు', 'తప్పు', 'नहीं', 'गलत']) expect(switchReply(x)).toBe('no');
+  });
+  it('is neither for other words', () => {
+    for (const x of ['the cat is blue', '12 months', 'Lakshmi']) expect(switchReply(x)).toBeNull();
+  });
+  it('a different member named at the decision is not an edit of the current request', () => {
+    expect(parseLoanSentence('Lakshmi 90000 for house 20 months', ['Saraswathi', 'Lakshmi']).name).toBe('Lakshmi');
+    expect(parseLoanSentence('లక్ష్మికి తొంభై వేలు ఇల్లు కోసం ఇరవై నెలలు', ['Saraswathi', 'Lakshmi']).name).toBe('Lakshmi');
+  });
+});
+
+describe('skip and repeat by voice on a turn', () => {
+  const p = (s: string) => chooseAlternative([s], {}).parsed;
+  it('skips on natural te, hi and en words', () => {
+    for (const s of ['తర్వాత చూద్దాం', 'తర్వాత చేద్దాం', 'tarvata chuddam', 'taruvata cheddam', 'skip', 'Skip her', 'बाद में', 'baad mein', 'come back later', 'later'])
+      expect(saysSkip(s), s).toBe(true);
+  });
+  it('does not skip on a bare next, a yes, a no or amounts', () => {
+    for (const s of ['తర్వాత', 'tarvata', 'next', 'agla', 'sare', 'kaadu', 'podupu 100', 'savings 200 instalment 500'])
+      expect(saysSkip(s), s).toBe(false);
+  });
+  it('repeats on te, hi and en words', () => {
+    for (const s of ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్ళీ చెప్పండి', 'inkosari cheppandi', 'फिर से बोलो', 'phir se bolo', 'दोबारा बोलो', 'dobara', 'repeat', 'say that again'])
+      expect(saysRepeat(s, p(s)), s).toBe(true);
+  });
+  it('a no or plain words are never a repeat', () => {
+    for (const s of ['kaadu', 'no', 'galat', 'sare', 'podupu 100', 'tarvata chuddam'])
+      expect(saysRepeat(s, p(s)), s).toBe(false);
+  });
+  it('a repeat word carries no amount, so nothing on screen changes', () => {
+    for (const s of ['malli cheppu', 'phir se bolo', 'repeat']) {
+      const x = p(s);
+      expect([x.corrections.length, Object.keys(x.fields).length, x.loose.length], s).toEqual([0, 0, 0]);
+    }
+  });
+});
+
+describe('noneOf (a field said as none)', () => {
+  it('sets the named field to 0 in te, hi and en', () => {
+    expect(noneOf('పొదుపు లేదు')).toEqual({ savings: 0 });
+    expect(noneOf('vayida ledu')).toEqual({ instalment: 0 });
+    expect(noneOf('ఈ నెల వాయిదా లేదు')).toEqual({ instalment: 0 });
+    expect(noneOf('bachat nahi')).toEqual({ savings: 0 });
+    expect(noneOf('किस्त नहीं')).toEqual({ instalment: 0 });
+    expect(noneOf('vaddi ledu jarimana ledu')).toEqual({ interest: 0, fine: 0 });
+    expect(noneOf('appu vayida kattaledu')).toEqual({ instalment: 0 });
+    // "emi" is also EMI, the instalment
+    expect(noneOf('emi kattaledu')).toEqual({ instalment: 0 });
+  });
+  it('sets all four to 0 for paid nothing', () => {
+    const z = { savings: 0, instalment: 0, interest: 0, fine: 0 };
+    for (const s of ['ఏమీ కట్టలేదు', 'कुछ नहीं दिया', 'kuch nahi', 'paid nothing', 'nothing', "didn't pay"]) expect(noneOf(s), s).toEqual(z);
+  });
+  it('leaves amounts, loans, a wrong and other words to the usual rules', () => {
+    for (const s of ['podupu 100', 'savings ledu instalment 500', 'podupu kaadu', 'no savings', 'galat bachat', 'appu ledu', 'Lakshmi podupu ledu', 'podupu', 'sare', 'kaadu'])
+      expect(noneOf(s), s).toBeNull();
+  });
+});
+
+describe('dropsAsk', () => {
+  const p = (s: string) => chooseAlternative([s], {}).parsed;
+  it('drops "which one is ₹X?" or "which member?" on a bare no or vaddu', () => {
+    for (const s of ['kaadu', 'కాదు', 'no', 'wrong', 'tappu', 'తప్పు', 'galat', 'गलत', 'nahi', 'नहीं', 'vaddu', 'వద్దు', 'cancel'])
+      expect(dropsAsk(s, p(s)), s).toBe(true);
+  });
+  it('keeps an answer with an amount, a field or a yes', () => {
+    for (const s of ['kaadu podupu 400', 'no, savings 100', 'kaadu 400', 'podupu', 'sare', 'avunu', 'yes', 'Lakshmi'])
+      expect(dropsAsk(s, p(s)), s).toBe(false);
+  });
+});
+
+describe('dropsPick', () => {
+  const p = (x: string) => chooseAlternative([x], {}).parsed;
+  it('a no drops "which one is right?" over amounts or present against absent', () => {
+    for (const [s, c] of [['kaadu', ['savings 500', 'savings 5000']], ['नहीं', ['हाज़िर', 'नहीं आई']], ['no', ['5000', '50000']], ['వద్దు', ['ఉన్నారు', 'రాలేదు']]] as [string, string[]][])
+      expect(dropsPick(s, p(s), c), s).toBe(true);
+  });
+  it('keeps a no that is one of the answers, an absent word, an amount and an empty question', () => {
+    expect(dropsPick('kaadu', p('kaadu'), ['avunu', 'kaadu'])).toBe(false);
+    expect(dropsPick('vaddu', p('vaddu'), ['ivvandi', 'vaddu'])).toBe(false);
+    expect(dropsPick('नहीं आई', p('नहीं आई'), ['हाज़िर', 'नहीं आई'])).toBe(false);
+    expect(dropsPick('kaadu 500', p('kaadu 500'), ['savings 500', 'savings 5000'])).toBe(false);
+    expect(dropsPick('kaadu', p('kaadu'), [])).toBe(false);
+  });
+});
+
+describe('a late AI answer and the member on screen', () => {
+  it('is used only while the same member is still on screen', () => {
+    const cur = { current: 'm1' as string | null };
+    const got: string[][] = [];
+    const cb = whileOn(cur, 'm1', (x) => got.push(x));
+    cb(['5000 for a cow']);
+    cur.current = 'm5';
+    cb(['Sarsa 5000']);
+    cur.current = null;
+    cb(['Sarsa 5000']);
+    expect(got).toEqual([['5000 for a cow']]);
+    const none: string[][] = [];
+    whileOn(cur, null, (x) => none.push(x))(['Lakshmi']);
+    cur.current = 'm2';
+    whileOn(cur, null, (x) => none.push(x))(['Lakshmi']);
+    expect(none).toEqual([['Lakshmi']]);
+  });
+});
+
+describe('correction window across a reload', () => {
+  const at = Date.parse('2026-11-28T10:00:00Z');
+  const k = { meetingId: 'mt', id: 'm1', entry: 'e1', at, saved: [100, 0, 0, 0] };
+  const turns = { m1: { id: 'e1', seq: 5 }, m2: { id: 'e0', seq: 4 } };
+  it('keeps the last save inside the window', () => {
+    expect(lastSaveKept(k, 'mt', turns, at + 3000)).toBe(k);
+  });
+  it('drops it after the window, in another meeting, or when nothing was kept', () => {
+    expect(lastSaveKept(k, 'mt', turns, at + FIX_MS + 1)).toBeNull();
+    expect(lastSaveKept(k, 'other', turns, at + 1000)).toBeNull();
+    expect(lastSaveKept(null, 'mt', turns, at)).toBeNull();
+    expect(lastSaveKept(k, 'mt', turns, at - 5000)).toBeNull();
+  });
+  it('never reaches across a member saved since, or a newer entry of hers', () => {
+    expect(lastSaveKept(k, 'mt', { ...turns, m3: { id: 'e2', seq: 6 } }, at + 3000)).toBeNull();
+    expect(lastSaveKept(k, 'mt', { ...turns, m1: { id: 'e9', seq: 7 } }, at + 3000)).toBeNull();
+    expect(lastSaveKept(k, 'mt', { m2: turns.m2 }, at + 3000)).toBeNull();
+  });
+  it('keeps it when the phone clock stepped back a little since the save', () => {
+    expect(lastSaveKept(k, 'mt', turns, at - 700)).toBe(k);
+    expect(lastSaveKept(k, 'mt', turns, at - 2001)).toBeNull();
+  });
+  it('on the same page uses the page clock, so a wall clock step back or forward does not move the window', () => {
+    const kp = { ...k, page: 77, t: 1000 };
+    expect(saveAge(kp, at - 2000, 77, 5000)).toBe(4000);
+    expect(saveAge(kp, at + 60000, 77, 5000)).toBe(4000);
+    expect(lastSaveKept(kp, 'mt', turns, at - 2000, 77, 5000)).toBe(kp);
+    expect(lastSaveKept(kp, 'mt', turns, at, 77, 1000 + FIX_MS + 1)).toBeNull();
+    expect(toLast('kaadu', chooseAlternative(['kaadu'], {}).parsed, { age: saveAge(kp, at - 2000, 77, 5000), saved: k.saved, empty: true })).toBe(true);
+  });
+  it('after a reload uses the wall clock, where a step back of up to 2 s counts as no time', () => {
+    const kp = { ...k, page: 77, t: 1000 };
+    expect(saveAge(kp, at + 3000, 78, 10)).toBe(3000);
+    expect(saveAge(kp, at - 1500, 78, 10)).toBe(0);
+    expect(savedLineOf({ ...kp, line: { text: 'x', flags: {} } }, 'en', saveAge(kp, at - 1500, 78, 10))?.left).toBe(FIX_MS);
+    expect(saveAge(kp, at - 2500, 78, 10)).toBe(-2500);
+  });
+  it('ignores a damaged stored value', () => {
+    expect(lastSaveKept({ ...k, saved: 'x' } as never, 'mt', turns, at + 1000)).toBeNull();
+  });
+  it('brings back her saved line in the language on screen, until the window ends', () => {
+    const kl = { ...k, line: { text: 'Lakshmi ₹100', flags: { te: 'కిస్తీ తక్కువ', en: 'instalment short', hi: '' } } };
+    expect(savedLineOf(kl, 'en')).toEqual({ text: 'Lakshmi ₹100', flags: 'instalment short', id: 'm1', left: FIX_MS });
+    expect(savedLineOf(kl, 'en', 4000)?.left).toBe(FIX_MS - 4000);
+    expect(savedLineOf(kl, 'en', FIX_MS + 1)?.left).toBe(0);
+    expect(savedLineOf(kl, 'te')?.flags).toBe('కిస్తీ తక్కువ');
+    expect(savedLineOf(kl, 'hi')?.flags).toBe('');
+  });
+  it('shows no line when none was kept or the stored line is damaged', () => {
+    expect(savedLineOf(null, 'te')).toBeNull();
+    expect(savedLineOf(k, 'te')).toBeNull();
+    expect(savedLineOf({ ...k, line: { text: 5 } } as never, 'te')).toBeNull();
+    expect(savedLineOf({ ...k, line: { text: 'Lakshmi ₹100' } } as never, 'te')?.flags).toBe('');
+  });
+});
+
+describe('short answers kept from the echo word rule (roll call, loan, turn)', () => {
+  const pc = (x: string) => plainCmd(x, chooseAlternative([x], {}).parsed);
+  it('treats a lone yes, no, wrong, present, absent or give as a command', () => {
+    for (const x of ['yes', 'no', 'wrong', 'present', 'absent', 'give', 'అవును', 'हाज़िर', 'नहीं आई']) expect(pc(x), x).toBe(true);
+  });
+  it('treats a sentence with an amount as more than a command', () => {
+    for (const x of ['savings 300', 'Saraswathi 5000 for buffalo 10 months', 'no 300']) expect(pc(x), x).toBe(false);
+  });
+});
+
+describe('learned name words', () => {
+  const NAMES = ['Saraswathi', 'Lakshmi', 'Padma', 'Ramanamma', 'Rani', 'Mary'];
+  const MEM = NAMES.map((name, i) => ({ id: 'm' + (i + 1), name }));
+  const store = (throws = false) => {
+    const m = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => { if (throws) throw new Error('blocked'); return m.get(k) ?? null; },
+      setItem: (k: string, v: string) => { if (throws) throw new Error('blocked'); m.set(k, v); },
+    };
+    return m;
+  };
+
+  it('learns the one unknown word of what was said for the member picked', () => {
+    expect(aliasWord('ranamma 100', NAMES, 'Ramanamma')).toBe('ranamma');
+    expect(aliasWord('lacchiki 5000 gede kosam', NAMES, 'Lakshmi')).toBe('lacchi');
+    expect(aliasWord('లచ్చి వంద', NAMES, 'Lakshmi')).toBe('లచ్చి');
+    expect(aliasWord('लच्छी को पाँच हज़ार', NAMES, 'Lakshmi')).toBe('लच्छी');
+    expect(aliasWord('లచ్చికి ఐదు వేలు', NAMES, 'Lakshmi')).toBe('లచ్చి');
+  });
+
+  it('never learns a number, command, field or purpose word, or an honorific', () => {
+    expect(aliasWord('500', NAMES, 'Lakshmi')).toBeNull();
+    expect(aliasWord('aidu vandalu podupu', NAMES, 'Lakshmi')).toBeNull();
+    expect(aliasWord('yes', NAMES, 'Lakshmi')).toBeNull();
+    expect(aliasWord('gede', NAMES, 'Lakshmi')).toBeNull();
+    expect(aliasWord('garu', NAMES, 'Lakshmi')).toBeNull();
+    expect(aliasWord('గారు', NAMES, 'Lakshmi')).toBeNull();
+    expect(aliasWord('जी', NAMES, 'Lakshmi')).toBeNull();
+  });
+
+  it('never learns another member\'s name or a word that matches another member better', () => {
+    expect(aliasWord('padma', NAMES, 'Lakshmi')).toBeNull();
+    expect(aliasWord('padmaki', NAMES, 'Lakshmi')).toBeNull();
+    expect(aliasWord('laxmi', NAMES, 'Padma')).toBeNull();
+    // a sentence that names someone clearly is not a misheard name
+    expect(aliasWord('laxmi ranamma', NAMES, 'Ramanamma')).toBeNull();
+  });
+
+  it('with two unknown words, takes the one that sounds closest to her, else none', () => {
+    expect(aliasWord('lacchi pinni', NAMES, 'Lakshmi')).toBe('lacchi');
+    expect(aliasWord('lacchi lalli', NAMES, 'Lakshmi')).toBeNull();
+  });
+
+  it('applies a learned word, but never over a name said in full or heard clearly', () => {
+    const map = { ranamma: 'm4', lacchi: 'm2' };
+    expect(withAlias('ranamma', MEM, map)).toBe('Ramanamma');
+    expect(withAlias('lacchiki 5000', MEM, map)).toBe('Lakshmi 5000');
+    expect(namedIn(withAlias('ranamma', MEM, map), NAMES, [])).toEqual({ kind: 'present', name: 'Ramanamma' });
+    expect(withAlias('rani', MEM, map)).toBe('rani');
+    expect(withAlias('padma ranamma', MEM, map)).toBe('padma ranamma');
+    expect(withAlias('pinni', MEM, map)).toBe('pinni');
+    // a member who is not in the list (left the group, or not here today) is not used
+    expect(withAlias('ranamma', MEM.filter((m) => m.id !== 'm4'), map)).toBe('ranamma');
+  });
+
+  it('keeps at most ALIAS_MAX words, newest last, and a word learned again moves to the end', () => {
+    let map = {};
+    for (let i = 0; i < ALIAS_MAX + 5; i++) map = learnAlias(map, 'w' + i, 'm1');
+    expect(Object.keys(map)).toHaveLength(ALIAS_MAX);
+    expect(Object.keys(map)[0]).toBe('w5');
+    map = learnAlias(map, 'w5', 'm2');
+    expect(Object.keys(map).at(-1)).toBe('w5');
+    expect((map as Record<string, string>).w5).toBe('m2');
+  });
+
+  it('stores per group, and ignores storage that is blocked or holds something else', () => {
+    const m = store();
+    expect(rememberAlias('G1', 'ranamma 100', MEM, 'm4')).toBe('ranamma');
+    expect(loadAliases('G1')).toEqual({ ranamma: 'm4' });
+    expect(loadAliases('G2')).toEqual({});
+    expect(rememberAlias('G1', 'padma 100', MEM, 'm2')).toBeNull();
+    m.set('sb-names-G3', '[1,2]');
+    expect(loadAliases('G3')).toEqual({});
+    m.set('sb-names-G4', 'not json');
+    expect(loadAliases('G4')).toEqual({});
+    store(true);
+    expect(loadAliases('G1')).toEqual({});
+    expect(rememberAlias('G1', 'ranamma 100', MEM, 'm4')).toBeNull();
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+    expect(loadAliases('G1')).toEqual({});
   });
 });

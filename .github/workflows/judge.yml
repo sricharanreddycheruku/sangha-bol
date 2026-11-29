@@ -1,0 +1,47 @@
+name: judge
+# A judge's first run: fresh checkout, no keys, docker compose, then the sample meeting in headless Chromium.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: No keys in the checkout
+        run: test ! -e .env
+      - name: Start the app with docker compose
+        run: docker compose up -d --build
+      - name: Wait for /healthz
+        run: |
+          for i in $(seq 1 60); do
+            curl -fs http://127.0.0.1:8080/healthz && exit 0
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Headless Chromium (outside the app's packages)
+        run: |
+          npm install --prefix /tmp/pw --no-save --no-package-lock playwright-core@1.49.1
+          /tmp/pw/node_modules/.bin/playwright-core install --with-deps chromium
+      - name: Sample meeting finishes with totals shown
+        env:
+          PLAYWRIGHT_CORE: /tmp/pw/node_modules/playwright-core
+          OUT: ${{ runner.temp }}
+        run: node tests/e2e/judge-check.mjs
+      - name: Keep the screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: judge-check
+          path: ${{ runner.temp }}/judge-check.png
+      - name: Stop
+        if: always()
+        run: docker compose down

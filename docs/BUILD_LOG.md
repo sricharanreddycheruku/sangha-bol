@@ -6,7 +6,55 @@ and how we fixed it. Times are IST. Accuracy numbers come from [EVAL.md](EVAL.md
 We dictated our specs and the prompts we gave to the coding tool with Wispr Flow
 instead of typing them. The app itself does not run on Wispr Flow.
 
+## 28 Nov 2026
+
+- **Docs, judge README, fresh screenshots, and measured counts.** Re-ran the full
+  suite (`394 tests in 27 files`, `760/760` corpus at `100.0%`, held-out set 2
+  `122/125` = `97.6%` / `118/121` = `97.5%` non-overlapping). Synced `README.md`,
+  `docs/EVAL.md`, `docs/FACTS.md`, and `docs/DEMO.md` to `760` so they agree with
+  `src/about.ts` and `tests/about.test.ts`. Rewrote `README.md` top-to-bottom for
+  judges, added a 3-minute click-by-click video script in `docs/DEMO.md` matching
+  the current labels (`Home > Reports`, `Type`, `Go to turns`), created the
+  headings template in `docs/WISPR_FLOW.md`, and captured fresh `412 x 915`
+  screenshots in `docs/shots/` from a fresh build (`?play` and Home).
+- **Headless cross-viewport and backup checks.** Verified Hindi at `360 x 780`
+  and Telugu/English at `1366 x 768` (0 horizontal overflow, 0 page errors),
+  9-phrase `?speechtest` with manual override, two-device live sync on `server.mjs`,
+  and tampered vs valid JSON backup restore in Reports.
+- **Live `DEMO.md` dry run and accuracy fixes.** Ran the full `docs/DEMO.md`
+  click-by-click walkthrough in headless Chrome against `server.mjs` and caught
+  two script mismatches: correcting Lakshmi before saving leaves a single entry,
+  whereas saving `100` first, clicking Back, and then speaking `vanda kaadu, rendu vandalu`
+  produces the struck-through row in Passbook; and the Settings tamper test edits
+  the last saved turn in IndexedDB (`Padma` when turns `4-10` are skipped via
+  stepper jump, or `Bhavani` after a full `?play` meeting). Updated `docs/DEMO.md`,
+  documented `cleanCode` normalization, CSV formula escaping, `tamperOne` target,
+  `sync.mjs` chain verification, and `scripts/` in `README.md`, and re-verified
+  the walkthrough with 0 page errors.
+
 ## 27 Nov 2026
+
+**Night**
+
+- **Competitor-informed UI and docs pass.** Reviewed public SHG tools and open-source ledgers: added responsive mobile Loan Book cards (no horizontal scroll at 360 px), visual repayment progress bar and a 5-point Panchasutra readiness card computed from real ledger state in Reports; added savings/loan balance summaries on Records member pills, a Passbook member jump switcher, group-name subtitle, loan repayment progress bar, print verification footer and printable `@media print` styles (without table column clipping) for Passbook/Reports; added a replay totals button and labeled receipt Copy buttons on Close; fixed mobile/laptop Turn and Close spacing under sticky nav and dock bars, improved disabled primary button contrast, capped Easy-read zoom on narrow phones, refined Telugu stamp wording in `aboutText.ts`, added quick savings/rate preset chips in Setup, and aligned `README.md` sync notes and comparison table with `docs/DEMO.md`.
+
+**Late evening**
+
+- **UI polish and accessibility pass (`ui-polish`).** Audited all screens in `te`,
+  `hi` and `en` at `360x780` and `1366x768` in headless Chromium: fixed sticky nav
+  overlap, brought all interactive controls to 48 px minimum height (from 248
+  sub-48 px controls before to 0 after across 53 audited states), restored visible
+  focus rings, kept keyboard focus on the next primary action across async
+  saves, and added full keyboard inputs in Setup.
+- **Reports, Passbook and Telugu wording.** Added at-a-glance meeting totals,
+  short/unpaid member list and next-meeting loan dues in Reports; moved the
+  member receipt code, next-due box and one-tap "Check this receipt" action to
+  the top of Passbook and Records; unified spoken village Telugu terms across
+  screens.
+- **Docs and fresh screenshots.** Updated `README.md`, `docs/EVAL.md`,
+  `docs/FACTS.md`, `docs/DEMO.md` (with the 3-minute script) to match the
+  current counts (394 tests, 760 corpus phrases), added headings-only
+  `docs/WISPR_FLOW.md`, and re-captured `docs/shots/*.png` from the built app.
 
 **Evening**
 

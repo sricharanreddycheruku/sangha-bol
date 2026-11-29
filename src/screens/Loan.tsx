@@ -4,13 +4,15 @@ import { chooseAlternative, hasCmd, parseLoanRequest, parseLoanSentence, parseMo
 import { fmtPct } from '../app/setup';
 import { t, say, inr, quoted, purposeName, decisionName } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
-import { Dock, Keypad, Empty, buzz } from '../app/ui';
+import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
 import { str, strT } from './strings';
 import './loan.css';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import type { Lang } from '../ledger';
 import { examples, type SampleStep } from '../app/samples';
+import { saysNo, dropsPick, missCount, loanEdit, switchReply, focusLost, whileOn, plainCmd, withAlias, loadAliases, rememberAlias } from './turnLogic';
+import { speechIn } from '../speech';
 
 export default function Loan({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
@@ -29,23 +31,64 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const [pend, setPend] = useState<{ decision: string; alts: string[]; text: string; mode: 'voice' | 'keypad' } | null>(null);
   const [pick, setPick] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  // the last answer was heard but not understood
+  const [retry, setRetry] = useState(false);
+  // "Changed: ..." after a spoken edit or "staying with" after a no to a switch, shown as well as spoken
+  const [changed, setChanged] = useState<Record<Lang, string> | null>(null);
+  // another member's request at the decision waits for a yes before the loan on screen is dropped
+  const [sw, setSw] = useState<{ id: string; name: string; text: string } | null>(null);
+  const changedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (changed) showAboveDock(changedRef.current); }, [changed]);
+  const swRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (sw) showAboveDock(swRef.current); }, [sw]);
   const saveOnce = useRef(oneShot()).current;
   const onResRef = useRef<(a: string[]) => void>(() => {});
+  // the read-back waiting for a yes sits under the dock on a small phone: bring it into view
+  const pendRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (pend) showAboveDock(pendRef.current); }, [pend]);
+  // misses in a row; steer: stop asking again and point to the keypad or the buttons
+  const misses = useRef(0);
+  const [steer, setSteer] = useState(false);
+  const kpRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (steer && fix) showAboveDock(kpRef.current); }, [steer, fix]);
+  const miss = (prior = misses.current, again: () => void = () => ctx.speakT(say.again())) => {
+    const r = missCount(prior, false);
+    misses.current = r.n;
+    if (!r.steer) { again(); return; }
+    ctx.stopAuto(); setSteer(true);
+    if (stage === 'ask' || stage === 'months') { setFix(true); ctx.speakT(say.keypad()); } else ctx.speakT(strT('tapSay'));
+  };
   const present = group.members.filter((m) => meeting!.attendance[m.id] === 'present');
   const owed = who ? owedOf(ctx.members[who]) : 0;
   // one active loan per member: someone who still owes gets no new loan
   const blocked = !!who && !canGiveLoan(ctx.members[who]);
   const stage = !who ? 'who' : blocked ? 'blocked' : amount == null ? 'ask' : months == null ? 'months' : 'decide';
+  useEffect(() => { misses.current = 0; setSteer(false); setRetry(false); }, [stage]);
   const blockText = () => strT('loanBlocked', { name: group.members.find((m) => m.id === who)?.name ?? '', x: inr(owed) });
-  useEffect(() => { if (blocked) ctx.speakT(blockText()); }, [who]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (blocked && !saving.current) { setPend(null); ctx.speakT(blockText()); }
+  }, [who, blocked]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a mic opened for one request closes when another member is chosen or the screen is left, so a later
+  // "give" or "yes" never acts on the request that is gone; leaving also stops the read-back
+  useEffect(() => () => ctx.stopMic(), [who]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  // back to the member list (pick someone else, saved, cancelled): the tapped button is gone, so focus the first name
+  const gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (who) return;
+    const t = setTimeout(() => { if (focusLost(document.activeElement, document.body)) gridRef.current?.querySelector('button')?.focus({ preventScroll: true }); });
+    return () => clearTimeout(t);
+  }, [who]);
 
   // closing with a loan waiting for confirm: the first try only warns, the second leaves
   const warned = useRef(false);
   const leave = () => {
+    if (saving.current) return;
     if (pend && !warned.current) { warned.current = true; setErr(str('loanPending', lang)); ctx.speakT(strT('loanPending')); return; }
     ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close');
   };
-  const reset = () => { warned.current = false; setWho(null); setAmount(null); setPurpose(''); setMonths(null); setRate(null); setHeardText(''); setFix(false); setErr(''); setPend(null); setPick([]); };
+  const reset = () => { warned.current = false; setWho(null); setAmount(null); setPurpose(''); setMonths(null); setRate(null); setHeardText(''); setKp(''); setFix(false); setErr(''); setPend(null); setPick([]); setChanged(null); setSw(null); setLearnt(''); };
   // "tarvati", "vaddu" or "kaadu" while a request is open drops it and asks who is next
   const dropsRequest = (a: string) => hasCmd(a, 'next') || hasCmd(a, 'refuse') || hasCmd(a, 'no') || hasCmd(a, 'absent');
   const badLoan = () => { setErr(str('loanBad', lang)); ctx.speakT({ te: str('loanBad', 'te'), hi: str('loanBad', 'hi'), en: str('loanBad', 'en') }); };
@@ -58,18 +101,49 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     if (r.months && r.months >= 1) setMonths(r.months); else if (!haveMonths) ctx.speakT(say.askMonths());
     return true;
   };
+  const keep = () => { const line = strT('loanKeep', { name: wm?.name ?? '' }); setChanged(line); ctx.speakT(line); };
+  // her name first, then the rest of the same sentence is her request; the old request is dropped
+  const switchTo = (id: string, text: string) => {
+    const r = parseLoanSentence(text, present.map((m) => m.name));
+    reset(); setWho(id);
+    if (r.amount && r.amount > 0) { setAmount(r.amount); setPurpose(r.purpose); setMonths(r.months && r.months >= 1 ? r.months : null); }
+    if (r.amount && !(r.months && r.months >= 1) && canGiveLoan(ctx.members[id])) ctx.speakT(say.askMonths());
+  };
+  // what was said when no member was heard; the one tapped next is remembered for that word on this phone
+  const unmatched = useRef('');
+  const [learnt, setLearnt] = useState('');
   const choose = (id: string) => {
+    const w = unmatched.current ? rememberAlias(group.name, unmatched.current, present, id) : null;
+    unmatched.current = '';
+    setLearnt(w ? str('nameLearnt', lang, { word: w, name: present.find((m) => m.id === id)!.name }) : '');
     setWho(id); setClose([]);
     if (amount != null && months == null && canGiveLoan(ctx.members[id])) ctx.speakT(say.askMonths());
   };
 
   // a request the rules could not read goes to the AI backup; what it reads fills the same steps, and the
   // decision word and the confirm still come from the secretary
-  const tryAi = (alts: string[]) => ctx.rescue(alts, { mode: 'loan', member: group.members.find((m) => m.id === who)?.name ?? null }, (x) => onResRef.current(x));
+  const curWho = useRef(who);
+  curWho.current = who;
+  const tryAi = (alts: string[]) => ctx.rescue(alts, { mode: 'loan', member: group.members.find((m) => m.id === who)?.name ?? null }, whileOn(curWho, who, (x) => onResRef.current(x)));
+  const wm = group.members.find((m) => m.id === who);
   const onResult = (alts: string[]) => {
+    if (saving.current) return;
     const best = chooseAlternative(alts, {});
+    // the phone heard its own question or read-back: nothing changes and the mic listens again
+    if (speechIn.echoOf(best.text, plainCmd(best.text, best.parsed))) { setTimeout(() => ctx.talkRef.current?.(), 0); return; }
     const a = stage === 'who' || stage === 'blocked' ? alts[0] ?? '' : best.text;
-    setHeardText(a); setErr(''); setPick([]);
+    setHeardText(a); setErr(''); setLearnt(''); setPick([]); setRetry(false); setSteer(false); setChanged(null);
+    // the answer to "Switch to Lakshmi?": yes takes her request, no keeps this loan, other words go on as usual
+    const asked = sw; setSw(null);
+    if (asked) {
+      const y = switchReply(a);
+      if (y === 'yes') { switchTo(asked.id, asked.text); return; }
+      if (y === 'no') { keep(); return; }
+    }
+    // anything understood starts the miss count again
+    const prior = misses.current; misses.current = 0;
+    // "kaadu" to "which one is right?" over guesses that disagree: the question goes, the request stays
+    if (dropsPick(best.text, best.parsed, pick)) { setErr(str('pickNo', lang)); ctx.speakT(strT('pickNo')); return; }
     if (hasCmd(a, 'close')) { leave(); return; }
     // "vaddi okka rupayi" at any step sets this loan's rate; said alone it is read back and the step stays
     const said = parseRate(a);
@@ -86,7 +160,8 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       // "tarvati" finishes the loans, "sare" or "appulu" asks who wants one
       if (hasCmd(a, 'next')) { ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close'); return; }
       // the member first ("సరస్వతికి", "Saraswathi ko"), then the rest of the same sentence is her request
-      const r = parseLoanSentence(a, present.map((m) => m.name));
+      const r = parseLoanSentence(withAlias(a, present, loadAliases(group.name)), present.map((m) => m.name));
+      unmatched.current = '';
       if (r.amount && r.amount > 0) { setAmount(r.amount); setPurpose(r.purpose); setMonths(r.months && r.months >= 1 ? r.months : null); }
       const hit = present.find((m) => m.name === r.name);
       if (hit) {
@@ -96,29 +171,42 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       }
       // no name heard: keep what was said and ask who; close names only when a word sounded like one
       if (tryAi(alts)) return;
+      unmatched.current = a;
       setClose(r.close); ctx.speakT(r.close.length ? say.closest(r.close) : say.loanWho());
     } else if (stage === 'ask') {
       const wm = present.find((m) => m.id === who);
       if (takeRequest(wm ? withoutName(a, wm.name) : a, months != null)) return;
       if (dropsRequest(a)) cancelRequest();
       else if (tryAi(alts)) return;
-      else { setErr(say.again()[lang]); ctx.speakT(say.again()); }
+      else { setErr(say.again()[lang]); setRetry(true); miss(prior); }
     } else if (stage === 'months') {
       const n = parseMonths(a);
       if (n && n >= 1) setMonths(n);
       else if (dropsRequest(a)) cancelRequest();
       else if (tryAi(alts)) return;
-      else ctx.speakT(say.askMonths());
+      else miss(prior, () => ctx.speakT(say.askMonths()));
     } else {
+      // "12 months" or "make it 6000" before the decision changes that field; another member's name does not
+      const other = parseLoanSentence(a, present.map((m) => m.name)).name;
+      const edit = !(pend && hasCmd(a, 'yes')) && (!other || other === wm?.name) ? loanEdit(wm ? withoutName(a, wm.name) : a) : null;
+      if (edit) {
+        const amt = edit.amount ?? amount ?? 0, mo = edit.months ?? months ?? 0;
+        setAmount(amt); setMonths(mo); if (edit.purpose) setPurpose(edit.purpose); setPend(null);
+        const line = strT('loanChanged', { amt: inr(amt), months: mo });
+        setChanged(line); ctx.speakT(line);
+        return;
+      }
+      const om = other && other !== wm?.name ? present.find((m) => m.name === other) : undefined;
+      if (om) { setSw({ id: om.id, name: om.name, text: a }); ctx.speakT(strT('loanSwitch', { name: om.name })); return; }
       // a refusal is checked before a give: "don't give" must never save a loan
-      if (pend && hasCmd(a, 'yes')) commit();
-      else if (hasCmd(a, 'refuse')) ask('refused', 'voice', alts, a);
-      else if (hasCmd(a, 'given')) ask('given', 'voice', alts, a);
+      if (hasCmd(a, 'refuse')) ask('refused', 'voice', alts, a);
       else if (hasCmd(a, 'nextmonth')) ask('next_month', 'voice', alts, a);
-      else if (pend && hasCmd(a, 'no')) { setPend(null); ctx.speakT(say.again()); }
+      else if (hasCmd(a, 'given')) ask('given', 'voice', alts, a);
+      else if (pend && saysNo(a)) { setPend(null); ctx.speakT(say.again()); }
+      else if (pend && hasCmd(a, 'yes')) commit();
       // "sare" alone does not give a loan: say the word that does
       else if (!pend && hasCmd(a, 'yes')) { setErr(str('sayGive', lang)); ctx.speakT(strT('sayGive')); }
-      else { setErr(say.again()[lang]); ctx.speakT(say.again()); }
+      else { setErr(say.again()[lang]); setRetry(true); miss(prior); }
     }
   };
   onResRef.current = onResult;
@@ -136,18 +224,23 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     ctx.speakT(confirmText(decision));
   };
   const commit = async () => {
-    if (!pend || !saveOnce.take()) return;
+    if (!pend || saving.current) return;
+    if (pend.decision === 'given' && blocked) { setPend(null); ctx.speakT(blockText()); return; }
+    if (!saveOnce.take()) return;
+    saving.current = true; ctx.stopMic();
     setBusy(true);
     try {
       await ctx.append({ meetingId: meeting!.id, type: 'loan', member: who, values: { amount, purpose, months, decision: pend.decision, instalment: instalmentFor(amount ?? 0, months ?? 1), rate: rate ?? group.rate },
         alternatives: pend.alts, chosenText: pend.text, mode: pend.mode, corrects: null });
       reset();
       buzz();
-    } finally { setBusy(false); }
+    } catch { saveOnce.reset(); } // The save-failed banner explains; keep the request ready for a retry.
+    finally { saving.current = false; setBusy(false); }
   };
-  const wm = group.members.find((m) => m.id === who);
   const step: SampleStep = stage === 'who' || stage === 'blocked' ? 'loan-who' : stage === 'ask' ? 'loan-ask' : stage === 'months' ? 'loan-months' : pend ? 'loan-confirm' : 'loan-decide';
-  const hint = stage === 'ask' ? quoted('loanAsk', lang) : stage === 'months' ? quoted('months', lang) : stage === 'decide' ? quoted('give', lang) : quoted('loanWho', lang);
+  const steerHint = stage === 'ask' || stage === 'months' ? <span className="dwarn" role="alert">⌨ {str('useKeypad', lang)}</span>
+    : <span className="dwarn" role="alert">👆 {str('tapAnswer', lang)}</span>;
+  const hint = sw ? <span>"{t('yes', lang)}" / "{t('no', lang)}"</span> : steer && stage !== 'who' && stage !== 'blocked' ? steerHint : retry ? <span className="dwarn" role="alert">⚠ {str('tryAgain', lang)}</span> : stage === 'ask' ? quoted('loanAsk', lang) : stage === 'months' ? quoted('months', lang) : stage === 'decide' ? quoted('give', lang) : quoted('loanWho', lang);
   return (
     <section className="screen two">
       <div className="pane">
@@ -156,11 +249,17 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           <>
             <div className="muted big">{t('loanPrompt', lang)}</div>
             {present.length === 0 && <Empty icon="🪑" text={str('emptyPresent', lang)} />}
-            <div className="namegrid">{(close.length ? present.filter((m) => close.includes(m.name)) : present).map((m) => <button key={m.id} className="pill"
+            {meeting!.loans.length > 0 && (() => { const l = meeting!.loans[meeting!.loans.length - 1];
+              // the list of today's loans is a side panel that phones hide, so the last one decided shows here too
+              return <div className="mlist lastloan" role="status"><div className="mrow done"><b>{l.values.decision === 'given' ? '✓' : l.values.decision === 'refused' ? '✕' : '📅'}</b>
+                <span>{group.members.find((m) => m.id === l.member)?.name}</span>
+                <small>₹{inr(Number(l.values.amount))} · {purposeName(String(l.values.purpose), lang)} · {decisionName(String(l.values.decision), lang)}</small></div></div>; })()}
+            <div className="namegrid" ref={gridRef}>{(close.length ? present.filter((m) => close.includes(m.name)) : present).map((m) => <button key={m.id} className="pill"
               onClick={() => choose(m.id)}>{m.name}</button>)}</div>
           </>
         )}
         {wm && <div className="who"><div className="bigname">{wm.name}</div></div>}
+        {learnt && <div className="note" role="status">💡 {learnt}</div>}
         {blocked && <div className="note warn" role="alert">⛔ {blockText()[lang]}</div>}
         {((who && !blocked) || (!who && amount != null)) && (
           <div className="grid2">
@@ -176,7 +275,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           ? <button className="heard" onClick={() => setFix(true)}>🗣 {str('heard', lang)}: “{heardText}” <span>✎ {str('tapFix', lang)}</span></button>
           : heardText && <div className="heard">🗣 {str('heard', lang)}: “{heardText}”</div>}
         {(ctx.mode === 'keypad' || fix) && (stage === 'ask' || stage === 'months') && (
-          <div className="kpwrap">
+          <div className="kpwrap" ref={kpRef}>
             {stage === 'ask' && <div className="row wrap">{[...new Set(Object.values(PURPOSES))].map((x) => <button key={x} className={'pill' + (purpose === x ? ' on' : '')}
               onClick={() => setPurpose(x)}>{purposeName(x, lang)}</button>)}</div>}
             <div className="lbl">⌨ {t(stage === 'ask' ? 'amount' : 'months', lang)}</div>
@@ -196,7 +295,17 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
             <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
           </div>
         )}
-        {pend && <div className="readback" role="status">🔊 {confirmText(pend.decision)[lang]}</div>}
+        {changed && <div ref={changedRef} className="readback" role="status">🔊 {changed[lang]}</div>}
+        {sw && (
+          <div ref={swRef} role="group" aria-label={str('loanSwitch', lang, { name: sw.name })}>
+            <div className="readback">❓ {str('loanSwitch', lang, { name: sw.name })}</div>
+            <div className="choice">
+              <button className="pill" onClick={() => { setSw(null); switchTo(sw.id, sw.text); }}>✓ {t('yes', lang)}</button>
+              <button className="pill" onClick={() => { setSw(null); keep(); }}>✕ {t('no', lang)}</button>
+            </div>
+          </div>
+        )}
+        {pend && <div ref={pendRef} className="readback" role="status">🔊 {confirmText(pend.decision)[lang]}</div>}
         {pend?.decision === 'given' && who && (() => { const l = loanLeftGive(ctx.members[who], amount ?? 0, months ?? 0);
           return <div className="loanleft" role="status">📈 {str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
         {stage === 'decide' && (
@@ -216,7 +325,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
             <small>₹{inr(Number(l.values.amount))} · {purposeName(String(l.values.purpose), lang)} · {decisionName(String(l.values.decision), lang)}</small></div>
         ))}</div>}
       </aside>
-      <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={hint}
+      <Dock ctx={ctx} two onTalk={() => { setRetry(false); ctx.listen(onResult, () => { if (stage !== 'who' && stage !== 'blocked') miss(); }); }} hint={hint}
         examples={examples(lang, step, undefined, present.filter((m) => !meeting!.loans.some((l) => l.member === m.id)).map((m) => m.name))}>
         {pend && <>
           <button className="secondary" disabled={busy} onClick={() => setPend(null)}>✎ {str('changeIt', lang)}</button>

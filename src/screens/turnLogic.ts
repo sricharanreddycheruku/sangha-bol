@@ -1,5 +1,6 @@
-import type { TurnValues } from '../ledger';
-import { matchName, type Field, type Parsed } from '../parser';
+import type { Lang, TurnValues } from '../ledger';
+import { PURPOSES, hasCmd, knownWord, matchName, normalise, parseLoanRequest, parseNumber, tokenize, transliterate, type Field, type Parsed } from '../parser';
+import { MAX_MISSES } from '../app/auto';
 
 export interface ChipRef { f: keyof TurnValues; pf: Field }
 export interface Fix { from: number; to: number; field?: Field }
@@ -74,4 +75,299 @@ export function suspectOf(field: Field, heard: number, exp: Partial<Record<Field
   if (field === 'interest' && heard !== due && due >= 0 && (due === 0 || due >= 10) && ((heard > 0 && heard <= 5) || (heard > 100 && heard <= 105))) return due;
   if ((field !== 'savings' && field !== 'instalment') || !(due > 0) || !(heard > 0) || heard === due) return null;
   return [10, 100, 1000].some((k) => heard === due * k || heard * k === due) ? due : null;
+}
+
+/** How long after a save a correction word still goes back to the member just saved. */
+export const FIX_MS = 10000;
+const PREV = /ఇంతకు ముందు|ముందు వాళ్ళ|intaku mundu|पिछल|pichl|\bprevious\b|\blast one\b/i;
+const UNDO = /కాదు|తప్పు|సరిచేయ|नहीं|नही|गलत|सुधार|\b(kaadu|kadu|kaadandi|tappu|wrong|no|nahi|nahin|galat|sudharo|sudhaar)\b|\bcorrect (it|that)\b|\bsari ?cheyy?i?\b/i;
+/** "previous", "intaku mundudi", "pichla": the member before this one. */
+export const saysPrevious = (text: string) => PREV.test(text);
+/** "kaadu", "tappu", "wrong", "correct it" and the like: something just said or saved is wrong. */
+export const saysUndo = (text: string) => UNDO.test(text);
+/** Only a yes, no, wrong or other command word, no amount: such a short answer is dropped as an echo only by time. */
+export const plainCmd = (text: string, p: Parsed) =>
+  !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length && (p.cmds.length > 0 || saysNo(text) || saysUndo(text));
+/** A no to the question on screen: the usual no words, and "wrong", "tappu" or "correct it" said instead. */
+export const saysNo = (text: string) => hasCmd(text, 'no') || saysUndo(text);
+/** "kaadu" or "vaddu" alone to "which one is ₹X?" or "which member?": that question is dropped. An amount with it is an answer. */
+export const dropsAsk = (text: string, p: Parsed) =>
+  (saysNo(text) || hasCmd(text, 'refuse')) && !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length;
+/**
+ * A no to "Which one is right?" over guesses that disagree: the question is dropped. Not when the guesses were a yes
+ * against a no, where the no is one of the answers, and not for "nahi aayi", which says absent.
+ */
+export function dropsPick(text: string, p: Parsed, choices: string[]): boolean {
+  const yes = (c: string) => hasCmd(c, 'yes') || hasCmd(c, 'given');
+  const no = (c: string) => saysNo(c) || hasCmd(c, 'refuse');
+  if (!choices.length || (choices.some(yes) && choices.some(no))) return false;
+  return dropsAsk(text, p) && !hasCmd(text, 'present') && !hasCmd(text, 'absent');
+}
+
+const SKIP = /తర్వాత (చూద్దాం|చేద్దాం)|తరువాత (చూద్దాం|చేద్దాం)|बाद में|\b(skip|come back later|baad me(i?n)?|ta(ru|r)vaa?ta (chuddam|cheddam))\b/i;
+// a bare "tarvata" is "next", which at a read-back asks for a yes, so only the English word stands alone
+const LATER = /^\s*(later|do it later)\s*[.!]?\s*$/i;
+/** "tarvata chuddam", "baad mein", "skip": leave this member for later, as the Skip button does. */
+export const saysSkip = (text: string) => SKIP.test(text) || LATER.test(text);
+/** "malli cheppu", "phir se bolo", "dobara", "repeat": say the last question or read-back again. A no is never a repeat. */
+export const saysRepeat = (text: string, p: Parsed) => !saysNo(text) && (p.cmds.includes('repeat') || /दोबारा|\bdobara\b/i.test(text));
+
+const NOTHING = /ఏమీ (కట్టలేదు|ఇవ్వలేదు|లేదు)|కట్టలేదు|कुछ नहीं|नहीं दिया|\b(kattaledu|kuch nahi?n?|nahi?n? diya|(paid|gave) nothing|did ?n.?t pay|not paid)\b|^\s*nothing\s*$/i;
+const NONE_WORD = /^(లేదు|ledu|ledhu|nahi|nahin|नहीं|नही|కట్టలేదు|kattaledu|nil)$/i;
+const FILLER = /^(ఈ|ee|is|this|month|इस|और|aur|and|కూడా|kuda|kooda|bhi|भी)$/i;
+const ALL_FIELDS: Field[] = ['savings', 'instalment', 'interest', 'fine'];
+/**
+ * "podupu ledu", "vayida kattaledu", "bachat nahi": that field is 0; "emi kattaledu" or "paid nothing" with no money
+ * word: all four are 0. Returns null when there is a number, a loan word or any other word, and for "kaadu", "no" or
+ * "galat", which say an amount is wrong rather than nothing.
+ */
+export function noneOf(text: string): Partial<Record<Field, number>> | null {
+  if (/కాదు|गलत|\b(kaadu|kadu|kaadandi|galat|no|not (the|this))\b/i.test(text)) return null;
+  const words = text.toLowerCase().replace(/[,.;:!?।]/g, ' ').split(/\s+/).filter(Boolean);
+  const toks = tokenize(text);
+  if (toks.some((k) => k.t === 'num' || k.t === 'mult' || (k.t === 'field' && k.f === 'loan'))) return null;
+  if (!toks.some((k) => k.t === 'field')) return NOTHING.test(text) ? Object.fromEntries(ALL_FIELDS.map((f) => [f, 0])) : null;
+  const out: Partial<Record<Field, number>> = {};
+  for (let i = 0; i < words.length; i++) {
+    const k = tokenize(words[i]);
+    // a two-word money word ("appu vayida") is read as one
+    const k2 = i + 1 < words.length ? tokenize(words[i] + ' ' + words[i + 1]) : [];
+    const two = k2.length === 1 && k2[0].t === 'field' && !(k.length === 1 && k[0].t === 'field' && k[0].f !== 'loan');
+    const f = two ? k2[0] : k.length === 1 && k[0].t === 'field' ? k[0] : null;
+    if (f && f.t === 'field') {
+      const j = i + (two ? 2 : 1);
+      if (j >= words.length || !NONE_WORD.test(words[j])) return null;
+      out[f.f] = 0; i = j;
+      continue;
+    }
+    if (!FILLER.test(words[i]) && !(k.length === 1 && k[0].t === 'cmd' && k[0].c === 'months')) return null;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** The answer to "Switch to Lakshmi?": a no or a refusal keeps the loan on screen, a yes switches, anything else is neither. */
+export const switchReply = (text: string): 'yes' | 'no' | null =>
+  saysNo(text) || hasCmd(text, 'refuse') ? 'no' : hasCmd(text, 'yes') ? 'yes' : null;
+
+/** "12 months" or "make it 6000" once a loan waits for its decision: the fields it changes, or null when
+ *  the words decide the loan instead. */
+export function loanEdit(text: string): { amount?: number; months?: number; purpose?: string } | null {
+  if (hasCmd(text, 'given') || hasCmd(text, 'refuse') || hasCmd(text, 'nextmonth')) return null;
+  const r = parseLoanRequest(text);
+  const out: { amount?: number; months?: number; purpose?: string } = {};
+  if (r.amount && r.amount > 0) out.amount = r.amount;
+  if (r.months && r.months >= 1) out.months = r.months;
+  if (r.purpose && out.amount) out.purpose = r.purpose;
+  return out.amount || out.months ? out : null;
+}
+
+/** The member saved last, kept for the page's session so a reload right after a save keeps the correction window.
+ *  at: wall clock; page and t: the page it was saved on (performance.timeOrigin) and performance.now() there. */
+export interface LastSave { meetingId: string; id: string; entry: string; at: number; page?: number; t?: number; saved: number[]; line?: { text: string; flags: Partial<Record<Lang, string>> } }
+
+/** How far the phone clock may step back (a time sync) between a save and the reload. */
+const CLOCK_BACK_MS = 2000;
+
+/** Time since the save: by the page's own clock while still on the page it was saved on, which never steps back;
+ *  after a reload by the wall clock, where a step back of up to CLOCK_BACK_MS counts as no time. */
+export function saveAge(k: LastSave, now: number, page?: number, t?: number): number {
+  if (page !== undefined && t !== undefined && k.page === page && typeof k.t === 'number') return t - k.t;
+  const d = now - k.at;
+  return d < 0 && d >= -CLOCK_BACK_MS ? 0 : d;
+}
+
+/** The saved line with its Fix button for a kept save, shown for what is left of her correction window. */
+export function savedLineOf(k: LastSave | null, lang: Lang, age = 0): { text: string; flags: string; id: string; left: number } | null {
+  if (!k || typeof k.line?.text !== 'string') return null;
+  const f = k.line.flags?.[lang];
+  return { text: k.line.text, flags: typeof f === 'string' ? f : '', id: k.id, left: Math.min(FIX_MS, Math.max(0, FIX_MS - age)) };
+}
+
+/** The kept save while it is inside FIX_MS and still the newest turn of the meeting: her entry unchanged, no one saved after her.
+ *  Newest is by place in the log, not by entry time, since the clock can step back between two saves. */
+export function lastSaveKept(k: LastSave | null, meetingId: string, turns: Record<string, { id: string; seq: number }>, now: number, page?: number, t?: number): LastSave | null {
+  if (!k || k.meetingId !== meetingId || !Array.isArray(k.saved)) return null;
+  const age = saveAge(k, now, page, t);
+  if (!(age >= 0 && age <= FIX_MS)) return null;
+  const own = turns[k.id];
+  if (!own || own.id !== k.entry) return null;
+  return Object.values(turns).some((e) => e !== own && e.seq > own.seq) ? null : k;
+}
+
+/**
+ * True when a sentence said on a new member's turn is really a correction of the member saved just before:
+ * a "previous" word, or, within FIX_MS of that save and with nothing heard yet on this turn, a correction word or a
+ * correction whose old amount is one of her saved amounts. A correction of an amount she did not save stays here.
+ */
+export function toLast(text: string, p: Parsed, s: { age: number; saved: number[]; empty: boolean }): boolean {
+  if (!s.empty) return false;
+  if (saysPrevious(text)) return true;
+  if (s.age > FIX_MS) return false;
+  if (p.corrections.length) return p.corrections.every((c) => s.saved.includes(c.from));
+  return saysUndo(withoutNone(text));
+}
+
+/** The sentence without "kist nahi", "no fine" or "kuch nahi diya", which say an amount is nothing, not that the last save was wrong. */
+function withoutNone(text: string): string {
+  const words = text.replace(new RegExp(NOTHING.source, 'gi'), ' ').replace(/[,.;:!?।]/g, ' ').split(/\s+/).filter(Boolean);
+  const field = (w?: string) => { const k = w ? tokenize(w) : []; return k.length === 1 && k[0].t === 'field'; };
+  return words.filter((w, i) => !((NONE_WORD.test(w) && field(words[i - 1])) || (/^no$/i.test(w) && field(words[i + 1])))).join(' ');
+}
+
+/**
+ * A yes or "next" with no amount on a turn that is already saved: the meeting moves on and nothing new is saved.
+ * This holds for a saved turn reopened by "pichla" or "kaadu" that has not been changed yet, so "sare" keeps it.
+ */
+export function movesOn(p: Parsed, s: { stage: 'idle' | 'confirm' | 'saved'; done: boolean; correcting: boolean }): boolean {
+  if (p.corrections.length || Object.keys(p.fields).length || !(p.cmds.includes('yes') || p.cmds.includes('next'))) return false;
+  return s.stage === 'saved' || (s.done && (!s.correcting || s.stage === 'idle'));
+}
+
+/**
+ * A savings or fine amount five times what is due or more that is not a lost or added zero (1,000 for 100 is asked
+ * as a slip instead): returns true so the amount is asked about once before the read-back.
+ */
+export function bigOf(field: Field, heard: number, exp: Partial<Record<Field, number>>): boolean {
+  const due = Number(exp[field]);
+  if ((field !== 'savings' && field !== 'fine') || !(due > 0) || suspectOf(field, heard, exp) !== null) return false;
+  return heard >= 5 * due;
+}
+
+export interface Span { from: number; to: number; field: Field }
+const JOIN = new Set(['and', 'aur']);
+
+/**
+ * Where in the heard text each amount came from, so the heard line can mark those words. A run of number words
+ * is tried longest first and kept only when it equals an amount on screen that is not marked yet; a money word right
+ * before it ("podupu 200") is marked with it and decides the field when two fields hold the same amount.
+ */
+export function spansOf(text: string, fields: Partial<Record<Field, number>>): Span[] {
+  const words = [...text.matchAll(/\S+/g)].map((m) => {
+    const w = m[0].replace(/[,.;:!?।"“”']+$/u, '');
+    return { w, from: m.index!, to: m.index! + w.length };
+  }).filter((x) => x.w);
+  const toks = words.map((x) => tokenize(x.w));
+  const isNum = (i: number) => toks[i].length > 0 && toks[i].every((k) => k.t === 'num' || k.t === 'mult');
+  const isJoin = (i: number) => JOIN.has(words[i].w.toLowerCase());
+  // the money word before word i, one word or two ("appu vayida"): its field and where it starts
+  const before = (i: number): { f: Field; at: number } | undefined => {
+    for (const n of [2, 1]) {
+      if (i - n < 0) continue;
+      const k = tokenize(words.slice(i - n, i).map((x) => x.w).join(' '));
+      if (k.length === 1 && k[0].t === 'field') return { f: k[0].f, at: i - n };
+    }
+  };
+  const used = new Set<Field>();
+  const out: Span[] = [];
+  for (let i = 0; i < words.length; i++) {
+    if (!isNum(i)) continue;
+    let end = i;
+    while (end + 1 < words.length && end - i < 5 && (isNum(end + 1) || (isJoin(end + 1) && end + 2 < words.length && isNum(end + 2)))) end++;
+    for (let j = end; j >= i; j--) {
+      if (!isNum(j)) continue;
+      const v = parseNumber(words.slice(i, j + 1).map((x) => x.w).join(' '));
+      const named = before(i);
+      const field = named && !used.has(named.f) && fields[named.f] === v ? named.f
+        : (Object.keys(fields) as Field[]).find((f) => !used.has(f) && fields[f] === v);
+      if (!field) continue;
+      used.add(field);
+      // the money word is marked only when it is not already inside the span before
+      const at = named?.f === field && (!out.length || out[out.length - 1].to <= words[named.at].from) ? named.at : i;
+      out.push({ from: words[at].from, to: words[j].to, field });
+      i = j;
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Misses in a row on a voice screen. An answer that was understood starts the count again; from MAX_MISSES on
+ * the screen stops asking to repeat and points to the keypad or the buttons instead (steer).
+ */
+export function missCount(prev: number, understood: boolean): { n: number; steer: boolean } {
+  const n = understood ? 0 : prev + 1;
+  return { n, steer: n >= MAX_MISSES };
+}
+
+/** The words inside a hint, which may be plain text or a small element, for a button's spoken label. */
+export function textOf(x: unknown): string {
+  if (x === null || x === undefined || typeof x === 'boolean') return '';
+  if (typeof x === 'string' || typeof x === 'number') return String(x);
+  if (Array.isArray(x)) return x.map(textOf).join('');
+  if (typeof x === 'object' && 'props' in x) return textOf((x as { props: { children?: unknown } }).props.children);
+  return '';
+}
+
+/** The tapped button that had focus is gone (saved, moved on): focus sits on the page itself. */
+export const focusLost = (active: Element | null, body: Element | null) => !active || active === body;
+
+/** A late answer (the AI backup) is used only while the same member is still on screen. */
+export const whileOn = <T,>(cur: { current: T }, id: T, f: (x: string[]) => void) => (x: string[]) => { if (cur.current === id) f(x); };
+
+/** Heard word -> member id, learned on this phone when the secretary picked the member a spoken word did not match. */
+export type Aliases = Record<string, string>;
+export const ALIAS_MAX = 50;
+const HONOUR = new Set(['garu', 'gaaru', 'gari', 'akka', 'akkaa', 'amma', 'ama', 'madam', 'mam', 'ji', 'jee', 'didi', 'deedee', 'behen', 'bahan', 'sister', 'aunty', 'bhabhi']);
+// joining words ("Lakshmi ko", "for buffalo") that are never part of a name
+const LINK = new Set(['को', 'के', 'का', 'की', 'लिए', 'ने', 'से', 'ko', 'ke', 'ka', 'ki', 'liye', 'ne', 'se', 'to', 'for', 'of', 'the', 'kosam', 'కోసం', 'కి', 'కు']);
+const TO_END = /(గారికి|గారికీ|కి|కు|కీ|gaariki|gariki|ki|ku|kee)$/;
+// "లచ్చికి" and "లచ్చి" are the same word heard: the word for "to" is not kept
+const stemWord = (w: string) => { const b = w.replace(TO_END, ''); return b.length >= 2 ? b : w; };
+const wordsOf = (s: string) => normalise(s).split(' ').filter((w) => w && w !== ',');
+
+/**
+ * The word to remember for `chosen` after the secretary picked her for what was said, or null. Never a number,
+ * command, money or purpose word, an honorific, a word of any member's name, or anything when a word in the
+ * sentence already matches a member; with several unknown words, only the one that sounds closest to her.
+ */
+export function aliasWord(said: string, names: string[], chosen: string): string | null {
+  const parts = new Set(names.flatMap(wordsOf));
+  const words = wordsOf(said).filter((w) => w.length >= 2 && parseNumber(w) === null && !knownWord(w) && !HONOUR.has(transliterate(w)) && !LINK.has(w)
+    && !Object.hasOwn(PURPOSES, w) && !parts.has(w) && !parts.has(stemWord(w)));
+  const hits = words.map((w) => ({ w, r: matchName(w, names) }));
+  if (!hits.length || hits.some((h) => h.r.best && !h.r.ambiguous)) return null;
+  const near = hits.length === 1 ? hits : hits.filter((h) => (h.r.ambiguous ? h.r.close.includes(chosen) : h.r.close[0] === chosen));
+  return near.length === 1 ? stemWord(near[0].w) : null;
+}
+
+/** The map with word -> id added as the newest; the oldest go past ALIAS_MAX. */
+export function learnAlias(map: Aliases, word: string, id: string): Aliases {
+  const next = Object.fromEntries(Object.entries(map).filter(([w]) => w !== word));
+  next[word] = id;
+  const keys = Object.keys(next);
+  return Object.fromEntries(keys.slice(Math.max(0, keys.length - ALIAS_MAX)).map((k) => [k, next[k]]));
+}
+
+/**
+ * What was said with a learned word swapped for her name, so the usual name match finds her. A name already heard
+ * clearly (said in full or close enough) is kept as it is, and so is a sentence with no learned word.
+ */
+export function withAlias(said: string, members: { id: string; name: string }[], map: Aliases): string {
+  const r = matchName(said, members.map((m) => m.name));
+  if (r.best && !r.ambiguous) return said;
+  const words = wordsOf(said);
+  for (const w of words) {
+    const id = Object.hasOwn(map, stemWord(w)) ? map[stemWord(w)] : undefined;
+    const m = members.find((x) => x.id === id);
+    if (m) return words.map((x) => (x === w ? m.name : x)).join(' ');
+  }
+  return said;
+}
+
+const aliasKey = (group: string) => 'sb-names-' + group;
+/** The words learned for this group on this phone; empty when storage is blocked or holds something else. */
+export function loadAliases(group: string): Aliases {
+  try {
+    const v = JSON.parse(localStorage.getItem(aliasKey(group)) ?? '{}');
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).filter(([, id]) => typeof id === 'string')) as Aliases;
+  } catch { return {}; }
+}
+/** Learns the word in `said` for the member picked and keeps it; returns the word, or null when nothing was kept. */
+export function rememberAlias(group: string, said: string, members: { id: string; name: string }[], id: string): string | null {
+  const chosen = members.find((m) => m.id === id);
+  const w = chosen ? aliasWord(said, members.map((m) => m.name), chosen.name) : null;
+  if (!w) return null;
+  try { localStorage.setItem(aliasKey(group), JSON.stringify(learnAlias(loadAliases(group), w, id))); return w; } catch { return null; }
 }
