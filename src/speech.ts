@@ -24,21 +24,34 @@ export interface Listener {
 }
 
 export type TakeLevel = 'ok' | 'quiet' | 'noisy';
-/** Room level (rms) above which the room itself is too loud, as with a fan or many voices close by. */
-export const NOISY_FLOOR = 0.04;
+/**
+ * Room level (rms, after the browser's noise suppression) at or above which the room itself is too loud, as with a
+ * fan close by or many voices. A loud fan measured 0.039 in a headless test, a moderate one 0.005, a quiet room 0.003.
+ */
+export const NOISY_FLOOR = 0.03;
 /** Voice peak (rms) below which speech that was heard is still too soft. */
 export const SOFT_PEAK = 0.03;
 /** The level that counts as speech over a room with this noise level. */
 export const speechLevel = (floor: number) => Math.max(0.015, floor * 2.5);
 
 /**
- * How one recording sounded, from the room's noise level and the loudest moment: 'noisy' when the room
- * is loud, 'quiet' when speech was heard but stayed soft against the room, else 'ok'.
+ * How one recording sounded, from the level at the start, the loudest moment and the room level measured
+ * over the whole take: 'noisy' when the room is loud, 'quiet' when speech was heard but stayed soft, else 'ok'.
  */
-export function quietTake(floor: number, peak: number): TakeLevel {
-  if (floor >= NOISY_FLOOR) return 'noisy';
+export function quietTake(floor: number, peak: number, room = floor): TakeLevel {
+  if (room >= NOISY_FLOOR) return 'noisy';
   if (peak > speechLevel(floor) && peak < Math.max(SOFT_PEAK, floor * 4)) return 'quiet';
   return 'ok';
+}
+
+/**
+ * The room's own level over a take: the quietest tenth of the 100 ms levels, which falls between words.
+ * The first 300 ms alone cannot tell, because noise suppression has not settled yet and a voice may start at the tap.
+ */
+export function roomLevel(levels: number[]): number {
+  if (!levels.length) return 0;
+  const s = [...levels].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 10)];
 }
 
 const LOCALE: Record<Lang, string> = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
@@ -47,12 +60,55 @@ const LOCALE: Record<Lang, string> = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
  * One final result per pause. Earlier results are joined in front of each
  * guess of the last result, so nothing said before a pause is lost. A pause is kept
  * as a comma, so a list of names said with pauses still comes out as a list.
+ * Chrome on Android can give the same final twice, or again with more words on the end: a result that repeats
+ * or grows the one before it replaces it, so "100" never becomes "100 , 100".
  */
 export function joinFinals(results: string[][]): string[] {
-  if (!results.length) return [];
-  const head = results.slice(0, -1).map((r) => r[0]).join(' , ');
-  return results[results.length - 1].map((a) => (head ? head + ' , ' + a : a));
+  const kept: string[][] = [];
+  for (const r of results) {
+    const prev = kept[kept.length - 1];
+    if (prev) {
+      const a = wordsOf(prev[0] ?? ''), b = wordsOf(r[0] ?? '');
+      if (startsWithWords(b, a)) { kept[kept.length - 1] = r; continue; }
+      if (startsWithWords(a, b)) continue;
+    }
+    kept.push(r);
+  }
+  if (!kept.length) return [];
+  const head = kept.slice(0, -1).map((r) => r[0]).join(' , ');
+  return kept[kept.length - 1].map((a) => (head ? head + ' , ' + a : a));
 }
+const wordsOf = (s: string) => s.toLowerCase().replace(/[.,!?।|]/g, ' ').split(/\s+/).filter(Boolean);
+const startsWithWords = (a: string[], b: string[]) => b.length <= a.length && b.every((w, i) => a[i] === w);
+
+/** Sound over the speech line for this long, within the last half second, before a recording counts as speech. */
+export const VOICED_MS = 250;
+const TICK_MS = 100;
+/** True when the recent level checks (one per 100 ms, true when over the line) hold enough sound to be a voice, not a tap or a knock. */
+export function voiced(loud: boolean[]): boolean {
+  return loud.slice(-5).filter(Boolean).length * TICK_MS >= VOICED_MS;
+}
+
+/** An answer whose first words came this soon after a read-back ended is the phone hearing itself. */
+export const ECHO_MS = 800;
+/**
+ * True when what was heard is the read-back just spoken coming back: first words within ECHO_MS of its end, or
+ * 60% or more of the words heard are in it. A short yes, no or wrong (cmd) is only dropped by the time rule,
+ * since it is often a word of the question itself.
+ */
+export function isEcho(heard: string, spokenWords: string[], gapMs: number, cmd = false): boolean {
+  if (gapMs >= 0 && gapMs < ECHO_MS) return true;
+  if (cmd) return false;
+  const w = wordsOf(heard);
+  if (!w.length) return false;
+  const said = new Set(spokenWords);
+  return w.filter((x) => said.has(x)).length / w.length >= 0.6;
+}
+// time for in-page intervals: never steps back when the phone sets its wall clock
+const mono = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+// the read-back that just ended, until the next take has been heard
+let lastSpoke: { words: string[]; at: number } | null = null;
+const spokeEnded = (texts: string[]) => { lastSpoke = { words: texts.flatMap(wordsOf), at: mono() }; };
 
 const IDLE_CAP_MS = 8000;
 const HARD_MAX_MS = 30000;
@@ -73,12 +129,91 @@ export function micPath(): 'sarvam' | 'browser' {
   return !simulated && sarvamUp('stt') && recSupported() ? 'sarvam' : 'browser';
 }
 
+/** Length of the mic tones, and the wait after the open tone before the mic is used, so the tone is never recorded. */
+export const TONE_MS = 70;
+export const TONE_GAP_MS = TONE_MS + 60;
+let toneCtx: AudioContext | null = null;
+// the sample meeting (?play) and typed speech (?sim) stay silent
+const quietPage = () => typeof location !== 'undefined' && /[?&](play|sim)(=|&|$)/.test(location.search);
+// Chrome on Android plays its own sounds when its recogniser starts and stops
+const ownBeeps = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent ?? '');
+
+/**
+ * A short soft beep: 880 Hz when the mic opens, 520 Hz when it closes. Silent in the sample meeting, with typed
+ * speech, while the app is speaking and where Web Audio is missing. Returns true when it played; never throws.
+ */
+export function tone(kind: 'open' | 'close'): boolean {
+  try {
+    if (quietPage() || simulated || !speechIdle()) return false;
+    const C = (globalThis as any).AudioContext ?? (globalThis as any).webkitAudioContext;
+    if (!C) return false;
+    if (!toneCtx || toneCtx.state === 'closed') toneCtx = new C() as AudioContext;
+    const c = toneCtx;
+    c.resume?.().catch(() => {});
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = kind === 'open' ? 880 : 520;
+    const t0 = c.currentTime, t1 = t0 + TONE_MS / 1000;
+    // a quick fade in and out, so the beep does not click
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(0.08, t0 + 0.01);
+    g.gain.linearRampToValueAtTime(0, t1);
+    o.connect(g).connect(c.destination);
+    o.start(t0); o.stop(t1);
+    return true;
+  } catch { return false; }
+}
+
+// the line saying the voice goes to the speech service, shown on the recorder path until the first take is sent
+const NOTICE_KEY = 'sb-voice-notice';
+let noticeMem = false;
+const noticeSubs = new Set<() => void>();
+const noticeSeen = () => { if (noticeMem) return true; try { return localStorage.getItem(NOTICE_KEY) === '1'; } catch { return false; } };
+/**
+ * True while the voice notice should be on screen: nothing was sent yet, and the recorder sends audio to the server
+ * or the browser's own recogniser sends it to its speech service.
+ */
+export function noticeDue(): boolean {
+  return !quietPage() && !simulated && (micPath() === 'sarvam' || (typeof window !== 'undefined' && speechIn.supported)) && !noticeSeen();
+}
+/** Call back when the notice may have changed (first take sent, server answer arrived); returns the way to stop. */
+export function onNotice(cb: () => void): () => void {
+  noticeSubs.add(cb);
+  const off = onCaps(cb);
+  return () => { noticeSubs.delete(cb); off(); };
+}
+function noticeDone() {
+  if (noticeSeen()) return;
+  // a private window that blocks storage still keeps it for this visit
+  try { localStorage.setItem(NOTICE_KEY, '1'); } catch { noticeMem = true; }
+  noticeSubs.forEach((f) => f());
+}
+
 /** Tap-to-talk recogniser. Simulated input goes through the same handler. */
 class SpeechIn {
   private rec: any = null;
   private l: Listener | null = null;
   private timers: number[] = [];
+  // the open tone played for this listen, so the close tone follows when the mic is let go
+  private opened = false;
+  // ends this take now and sends what was heard; false when nothing was heard yet
+  private now: (() => boolean) | null = null;
   forcedError: SpeechError | null = null;
+  // the read-back the last browser take followed, kept for one check of the answer it gave
+  private echo: { words: string[]; gap: number; at: number } | null = null;
+  private openedAt = 0;
+
+  /**
+   * True when the answer just heard is the app's own read-back coming back through the mic; checked once per take.
+   * cmd: the answer is only a yes, no or wrong.
+   */
+  echoOf(text: string, cmd: boolean): boolean {
+    const e = this.echo;
+    this.echo = null;
+    return !!e && mono() - e.at < 1000 && isEcho(text, e.words, e.gap, cmd);
+  }
+
+  /** The mic opened less than 300 ms ago, so a tap now was meant to open it, not to end the take. */
+  get fresh() { return !!this.l && mono() - this.openedAt < 300; }
 
   get supported() {
     return !!((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition);
@@ -88,7 +223,11 @@ class SpeechIn {
   start(lang: Lang, l: Listener) {
     this.stop();
     window.speechSynthesis?.cancel();
+    // never opens while the app is in the background: the take ends at once, with nothing heard
+    if (pageHidden()) { queueMicrotask(() => l.onEnd()); return; }
     this.l = l;
+    this.echo = null;
+    this.openedAt = mono();
     if (this.forcedError) { const e = this.forcedError; queueMicrotask(() => this.fail(e)); return; }
     if (simulated) return;
     if (micPath() === 'sarvam') { this.record(lang, l); return; }
@@ -125,6 +264,7 @@ class SpeechIn {
       mr.onstop = () => {
         if (this.rec !== token || !sending) return;
         const blob = new Blob(chunks, { type: mr?.mimeType || type || 'audio/webm' });
+        noticeDone();
         transcribe(blob, lang).then((text) => {
           if (this.rec !== token) return;
           const l2 = this.l; this.cleanup();
@@ -140,35 +280,67 @@ class SpeechIn {
         });
       };
       if (!ctx) return;
+      const meter = ctx;
       const an = ctx.createAnalyser();
       an.fftSize = 1024;
       ctx.createMediaStreamSource(s).connect(an);
       const buf = new Float32Array(an.fftSize);
-      const started = Date.now();
-      let floor = 0, n = 0, heard = false, loudAt = 0, peak = 0;
-      const finish = () => { level = quietTake(floor, peak); sending = true; this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { /* stopped */ } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
-      mr.start(250);
-      tick = window.setInterval(() => {
-        an.getFloatTimeDomainData(buf);
-        let sum = 0;
-        for (const v of buf) sum += v * v;
-        const rms = Math.sqrt(sum / buf.length);
-        const now = Date.now();
-        // the first 300 ms give the room's noise level; capped, so a voice that starts at the tap is not taken for the room
-        if (now - started < 300) { floor = Math.min(ROOM_CAP, (floor * n + rms) / ++n); return; }
-        peak = Math.max(peak, rms);
-        if (rms > speechLevel(floor)) { heard = true; loudAt = now; this.l?.onInterim?.('…'); }
-        if (heard && now - loudAt > REC_SILENCE_MS) finish();
-        // some sound came in but never crossed the speech line: send it anyway, the recogniser decides
-        else if (!heard && now - started > IDLE_CAP_MS && peak > 0.01) finish();
-        else if (!heard && now - started > IDLE_CAP_MS) {
-          level = quietTake(floor, peak);
-          const l2 = this.l; token.abort(); this.cleanup();
-          if (l2) tell(l2);
-          l2?.onError('no-speech'); l2?.onEnd();
-        }
-        else if (now - started > REC_MAX_MS) finish();
-      }, 100);
+      let started = mono();
+      let floor = 0, heard = false, loudAt = 0, peak = 0;
+      const levels: number[] = [];
+      // the levels of the first 300 ms, and one over-the-line check per tick after them
+      let early: number[] | null = [];
+      const loud: boolean[] = [];
+      const finish = () => { level = quietTake(floor, peak, roomLevel(levels)); sending = true; this.l?.onInterim?.(''); this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { /* stopped */ } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); this.shut(); };
+      const rec = mr;
+      const begin = () => {
+        if (this.rec !== token) return;
+        started = mono();
+        const clock = meter.currentTime;
+        this.now = () => { if (sending) return true; if (!heard) return false; finish(); return true; };
+        rec.start(250);
+        tick = window.setInterval(() => {
+          an.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (const v of buf) sum += v * v;
+          const rms = Math.sqrt(sum / buf.length);
+          const now = mono();
+          // the first 300 ms give the room's noise level: their quietest moment, capped, so a voice that starts at the
+          // tap is not taken for the room; that voice is then checked against the line like any later sound
+          if (now - started < 300) { early?.push(rms); return; }
+          const check = (v: number) => {
+            peak = Math.max(peak, v);
+            const over = v > speechLevel(floor);
+            loud.push(over);
+            if (over) loudAt = now;
+            // one loud moment is a tap or a knock; speech holds for about 250 ms
+            if (!heard && voiced(loud)) heard = true;
+            if (heard && over) this.l?.onInterim?.('…');
+          };
+          if (early) {
+            floor = early.length ? Math.min(ROOM_CAP, ...early) : 0;
+            early.forEach(check);
+            early = null;
+          }
+          levels.push(rms);
+          check(rms);
+          if (heard && now - loudAt > REC_SILENCE_MS) finish();
+          // some sound came in but never crossed the speech line, or the level meter's clock stood still for over a
+          // second (it started late, as after a phone call, or never ran) so it may have missed the voice: send it
+          // anyway, the recogniser decides
+          else if (!heard && now - started > IDLE_CAP_MS && (peak > 0.01 || meter.currentTime - clock < (now - started) / 1000 - 1)) finish();
+          else if (!heard && now - started > IDLE_CAP_MS) {
+            level = quietTake(floor, peak, roomLevel(levels));
+            const l2 = this.l; token.abort(); this.cleanup();
+            if (l2) tell(l2);
+            l2?.onError('no-speech'); l2?.onEnd();
+          }
+          else if (now - started > REC_MAX_MS) finish();
+        }, 100);
+      };
+      // the recording starts once the open tone has ended
+      this.opened = tone('open');
+      if (this.opened) window.setTimeout(begin, TONE_GAP_MS); else begin();
     }, (e) => {
       if (this.rec !== token) return;
       if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { this.fail('not-allowed'); return; }
@@ -188,8 +360,18 @@ class SpeechIn {
     r.interimResults = true;
     r.continuous = true;
     let finals: string[] = [];
-    const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(() => r.stop(), SILENCE_MS); };
+    let words = false;
+    // Chrome on Android can end the session on its own mid-answer: it is started once more, keeping the finals so far
+    let before: string[][] = [], doneNow: string[][] = [], partial = false, lastAt = 0, ours = false, again = false;
+    // the read-back this take follows, and how soon after its end the first words came
+    const after = lastSpoke;
+    lastSpoke = null;
+    let gap = -1;
+    // the session is ending after words were heard: the last words are still being turned into text
+    const end = () => { ours = true; if (words) this.l?.onSending?.(); r.stop(); };
+    const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(end, SILENCE_MS); };
     let capTimer = () => {};
+    this.now = () => { if (!words) return false; this.clear(0); this.clear(1); end(); return true; };
     r.onresult = (ev: any) => {
       if (this.rec !== r) return;
       silence();
@@ -200,51 +382,90 @@ class SpeechIn {
         sofar.push(ev.results[i][0]?.transcript ?? '');
         if (ev.results[i].isFinal) done.push(Array.from(ev.results[i] as ArrayLike<any>).map((a: any) => a.transcript));
       }
-      this.l?.onInterim?.(sofar.join(' ').trim());
-      finals = joinFinals(done);
+      const now = sofar.join(' ').trim();
+      if (now && !words && after) gap = mono() - after.at;
+      if (now) words = true;
+      this.l?.onInterim?.(now);
+      doneNow = done; partial = done.length < ev.results.length; lastAt = mono();
+      finals = joinFinals([...before, ...done]);
     };
     r.onerror = (ev: any) => {
       if (this.rec !== r) return;
       const map: Record<string, SpeechError> = { network: 'network', 'not-allowed': 'not-allowed', 'service-not-allowed': 'not-allowed', 'audio-capture': 'not-allowed', 'language-not-supported': 'unsupported', 'no-speech': 'no-speech' };
-      this.fail(map[ev.error] ?? 'other');
+      const e = map[ev.error] ?? 'other';
+      // the signal dropped after some words were already turned into text: those words are still used
+      if (finals.length && (e === 'network' || e === 'other' || e === 'no-speech')) { try { r.abort(); } catch { /* stopped */ } deliver(); return; }
+      this.fail(e);
     };
-    r.onend = () => {
-      if (this.rec !== r) return;
+    const deliver = () => {
       const l2 = this.l;
       this.cleanup();
+      if (words) noticeDone();
       if (!l2) return;
+      this.echo = after && finals.length ? { words: after.words, gap, at: mono() } : null;
       // Telugu or Hindi chosen but the browser heard English words: never parse them, say so instead
       if (finals.length && wrongScript(finals, lang)) l2.onError('unsupported');
       else if (finals.length) l2.onResult(finals); else l2.onError('no-speech');
       l2.onEnd();
     };
+    r.onend = () => {
+      if (this.rec !== r) return;
+      if (!ours && !again && words && partial && mono() - lastAt < SILENCE_MS) {
+        again = true; before = [...before, ...doneNow]; doneNow = []; partial = false;
+        try { r.start(); return; } catch { /* could not start again: use what was heard */ }
+      }
+      deliver();
+    };
     // 8 s of quiet ends the session, but every new result restarts the count, up to a hard maximum
-    const started = Date.now();
-    capTimer = () => { this.clear(0); this.timers[0] = window.setTimeout(() => r.stop(), Math.max(0, Math.min(IDLE_CAP_MS, HARD_MAX_MS - (Date.now() - started)))); };
+    const started = mono();
+    capTimer = () => { this.clear(0); this.timers[0] = window.setTimeout(end, Math.max(0, Math.min(IDLE_CAP_MS, HARD_MAX_MS - (mono() - started)))); };
     capTimer();
     this.rec = r;
-    try { r.start(); } catch { this.fail('other'); }
+    const go = () => { if (this.rec !== r) return; try { r.start(); } catch { this.fail('other'); } };
+    // the recogniser starts once the open tone has ended, so it never hears the tone
+    this.opened = !ownBeeps() && tone('open');
+    if (this.opened) window.setTimeout(go, TONE_GAP_MS); else go();
   }
 
   /** Feed typed text as if heard; "a | b" gives two alternatives. */
   simulate(text: string) {
     const l = this.l;
     this.cleanup();
+    this.echo = null;
     if (!l) return false;
     l.onResult(text.split('|').map((s) => s.trim()).filter(Boolean));
     l.onEnd();
     return true;
   }
 
+  /** The speaker tapped the mic when done: send what was heard now. False when nothing was heard yet. */
+  done(): boolean { return this.now?.() ?? false; }
+
   stop() { try { this.rec?.abort(); } catch { /* already stopped */ } this.cleanup(); }
+  /** The app went to the background: the take is dropped unsent and ends, so the screen shows the tap button again. */
+  leave() { const l = this.l; this.stop(); l?.onEnd(); }
   private clear(i: number) { if (this.timers[i]) clearTimeout(this.timers[i]); }
-  private cleanup() { this.timers.forEach((t) => clearTimeout(t)); this.timers = []; this.rec = null; this.l = null; }
+  private cleanup() { this.timers.forEach((t) => clearTimeout(t)); this.timers = []; this.rec = null; this.l = null; this.now = null; this.shut(); }
+  /** The close tone, once, when an open tone was played for this listen. */
+  private shut() { if (this.opened) { this.opened = false; tone('close'); } }
   private fail(e: SpeechError) { const l = this.l; this.stop(); l?.onError(e); l?.onEnd(); }
 }
 
 export let simulated = false;
 export const setSimulated = (v: boolean) => { simulated = v; };
 export const speechIn = new SpeechIn();
+
+function pageHidden() { return typeof document !== 'undefined' && document.visibilityState === 'hidden'; }
+// an app switch or a phone call: whatever the mic hears meanwhile is never used, and the phone stops speaking
+if (typeof document !== 'undefined' && typeof window !== 'undefined' && window.addEventListener) {
+  const away = (e: Event) => {
+    if (e.type !== 'pagehide' && !pageHidden()) return;
+    speechIn.leave();
+    window.speechSynthesis?.cancel();
+  };
+  document.addEventListener('visibilitychange', away);
+  window.addEventListener('pagehide', away);
+}
 
 // match on the language part, so an en-US voice counts as English
 const langOf = (tag: string) => tag.replace('_', '-').split('-')[0].toLowerCase();
@@ -363,10 +584,10 @@ export function speak(texts: Record<Lang, string>, lang: Lang, useLang?: Lang, o
   bindSynth();
   const synth = window.speechSynthesis;
   const seq = ++utterSeq;
-  const end = onEnd ? () => { if (seq === utterSeq) onEnd(); } : undefined;
+  const own = spoken(texts[lang], lang);
+  const end = onEnd ? () => { if (seq === utterSeq) { spokeEnded([own, texts.te, texts.hi, texts.en]); onEnd(); } } : undefined;
   stopAudio();
   (realCancel ?? (() => synth?.cancel()))();
-  const own = spoken(texts[lang], lang);
   const path = voicePath(lang, own);
   if (path !== 'browser') {
     playAudio(own, lang, path, seq, onStart, (ok) => { if (ok) end?.(); else browserSpeak(texts, lang, useLang, onStart, end, seq); });
@@ -396,10 +617,10 @@ function browserSpeak(texts: Record<Lang, string>, lang: Lang, useLang: Lang | u
     let fired = false;
     const once = () => { if (!fired) { fired = true; end(); } };
     u.onend = once; u.onerror = once;
-    const deadline = Date.now() + 20000;
+    const deadline = mono() + 20000;
     const check = () => {
       if (fired || seq !== utterSeq) return;
-      if (!speechIdle() && Date.now() < deadline) { setTimeout(check, 400); return; }
+      if (!speechIdle() && mono() < deadline) { setTimeout(check, 400); return; }
       once();
     };
     setTimeout(check, Math.min(600 + 90 * text.length, 20000));
