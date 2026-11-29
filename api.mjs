@@ -236,7 +236,9 @@ export function makeApi(opts = {}) {
       const form = new FormData();
       form.append('file', new Blob([Buffer.from(b.audio, 'base64')], { type: mime.split(';')[0] }), 'speech.' + ext);
       form.append('model', 'saaras:v4');
-      form.append('mode', 'transcribe');
+      // Keep English words in Latin script and Indic words in their native scripts.
+      // The meeting language remains the recognition hint, not a restriction on parser vocabulary.
+      form.append('mode', 'codemix');
       form.append('language_code', language);
       const terms = Array.isArray(b.keyterms) ? b.keyterms.filter((t) => typeof t === 'string' && t.trim() && t.length <= 64).slice(0, 50) : [];
       if (terms.length) form.append('keyterms', JSON.stringify(terms));
