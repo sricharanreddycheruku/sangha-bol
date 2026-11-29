@@ -10,7 +10,7 @@ import { rt } from '../src/reports/strings';
 import { closedEvidence, evidenceText, practiceRows, PRACTICE_SOURCE, evidenceReadback } from '../src/reports/evidence-report';
 import { memberStatement } from '../src/reports/member-statement.mjs';
 import { cashbookRows } from '../src/reports/cashbook.mjs';
-import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, waLink, WA, WA_MAX } from '../src/reports/minutes';
+import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, reportLabels, waLink, WA, WA_MAX } from '../src/reports/minutes';
 import { receiptCode } from '../src/reports/receipts';
 import { BackupError, parseBackup, restoreBackup } from '../src/reports/restore';
 
@@ -238,7 +238,7 @@ it('cash count is preserved in replay and the minutes without changing member-le
   expect(shortMinutes(g, closed, 'en')).not.toContain('Count short');
   const cashbook = cashbookRows(g, [closed], log);
   expect(cashbook?.rows[0]).toMatchObject({ countStatus: 'difference', countedNetCash: actual, difference: -5, note: 'Count short' });
-  expect(toCSV(g, M, true)).toEqual(toCSV(g, closed, true));
+  expect(toCSV(g, M, true).replace(/ ?draft_meeting_not_closed/g, '')).toEqual(toCSV(g, closed, true));
 });
 
 it('member statements and the group cashbook agree with the real ledger replay', async () => {
@@ -317,5 +317,27 @@ it('spoken financial summary uses only verified-prefix aggregates and preserves 
     expect(text).not.toContain(report.head);
     for (const member of g.members) expect(text).not.toContain(member.name);
     expect(evidenceReadback(g, closedEvidence(g, log)!, lang)).toEqual(text);
+  }
+});
+
+it('sample, draft and unverified provenance precedes amounts in every language and survives WhatsApp fallback', async () => {
+  const log: Entry[] = [];
+  await addMeeting(log, 'draft', '2026-11-14', { close: false });
+  const M = replay(g, log).meetings[0];
+  for (const lang of ['te', 'hi', 'en'] as const) {
+    const labels = reportLabels(g, M, lang, false);
+    expect(labels).toEqual([rt('reportSample', lang), rt('reportDraft', lang), rt('chainBad', lang)]);
+    for (const text of [minutes(g, M, lang, false), shortMinutes(g, M, lang, false), receiptLine(g, M, id('Lakshmi'), lang, false)]) {
+      expect(text.startsWith(labels.join('\n'))).toBe(true);
+    }
+    expect(decodeURIComponent(waLink([shortMinutes(g, M, lang, false)]).slice(WA.length))).toContain(labels[0]);
+    expect(reportLabels({ sample: false }, { locked: true }, lang, true)).toEqual([]);
+  }
+  const csv = toCSV(g, M, false);
+  expect(csv.split('\n')[0]).toBe('group,date,member,member code,attendance,savings,principal,interest,fine,new loan,purpose,flags');
+  for (const row of csv.trim().split('\n').slice(1)) {
+    expect(row).toContain('sample_data_not_real');
+    expect(row).toContain('draft_meeting_not_closed');
+    expect(row).toContain('records_changed');
   }
 });

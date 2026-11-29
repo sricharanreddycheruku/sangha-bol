@@ -6,7 +6,7 @@ import { localReportVoice } from './local-report-voice.mjs';
 import { rt } from './strings';
 
 /** Financial read-back intentionally never falls back to an online voice or server TTS. */
-export default function EvidenceReadback({ text, lang }: { text: string; lang: Lang }) {
+export default function EvidenceReadback({ text, lang, label }: { text: string; lang: Lang; label?: string }) {
   const active = useRef<SpeechSynthesisUtterance | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [status, setStatus] = useState<'idle' | 'playing' | 'unavailable' | 'failed'>('idle');
@@ -43,7 +43,7 @@ export default function EvidenceReadback({ text, lang }: { text: string; lang: L
     try { synth.speak(u); } catch { stop(); setStatus('failed'); }
   };
   return <div className="evidence-readback">
-    <button type="button" className="secondary" onClick={play}>{status === 'playing' ? '■ ' + rt('evidenceStopVoice', lang) : '🔊 ' + rt('evidenceListen', lang)}</button>
+    <button type="button" className="secondary" onClick={play}>{status === 'playing' ? '■ ' + rt('evidenceStopVoice', lang) : '🔊 ' + (label ?? rt('evidenceListen', lang))}</button>
     <p className="muted">{rt('evidenceLocalVoice', lang)}</p>
     {status === 'unavailable' && <p role="status">{rt('evidenceVoiceUnavailable', lang)}</p>}
     {status === 'failed' && <p role="status">{rt('evidenceVoiceFailed', lang)}</p>}

@@ -8,6 +8,8 @@ import { receiptCode } from '../reports/receipts';
 import { memberStatement } from '../reports/member-statement.mjs';
 import { shareText, receiptLine, waLink, openWa } from '../reports/minutes';
 import { str } from './strings';
+import { rt } from '../reports/strings';
+import EvidenceReadback from '../reports/EvidenceReadback';
 
 /** One member: savings total, loan left and every meeting's entries. */
 export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: Ctx; meetings: MeetingView[]; id: string; onBack(): void; chainOk: boolean }) {
@@ -79,8 +81,11 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
         <div className="card"><div className="lbl">🏦 {t('loanLeft', lang)}</div><div className="num xl">₹{inr(s.loanOutstanding)}</div></div>
       </div>
       {last && <div className="card"><div className="lbl">🧾 {str('receiptLatest', lang)} ({last.date})</div><div className="num"><code>{receiptCode(last.turn)}</code></div>
-        <button className="secondary" onClick={() => openWa(waLink([receiptLine(group, last.M, id, lang)]))}>💬 {str('whatsapp', lang)}</button></div>}
-      <button className="talk" onClick={read}><span className="mic">▶</span><span>{t('play', lang)}</span></button>
+        <button className="secondary" disabled={!chainOk || !last.M.locked} onClick={() => openWa(waLink([receiptLine(group, last.M, id, lang, chainOk)]))}>💬 {str('whatsapp', lang)}</button></div>}
+      {exportAllowed && statement ? <EvidenceReadback key={statement.sourceHead + ':' + id + ':' + lang} lang={lang} label={rt('memberListen', lang)} text={[
+        ...(group.sample ? [str('sampleBanner', lang)] : []),
+        say.balance(m.name, statement.closingSavings, statement.closingLoan)[lang],
+      ].join('. ')} /> : <button className="talk" disabled={!chainOk} onClick={read}><span className="mic">▶</span><span>{t('play', lang)}</span></button>}
       <h2>{str('memberStatement', lang)}</h2>
       {!statement && <div className="note warn">{str('statementMismatch', lang)}</div>}
       {statement && <>
@@ -91,7 +96,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
         <div className="row wrap statement-actions">
           <button className="primary" disabled={!exportAllowed} onClick={downloadStatement}>⬇ {str('statementExport', lang)}</button>
           <button className="secondary" disabled={!exportAllowed} onClick={shareStatement}>📤 {str('statementShare', lang)}</button>
-          <button className="secondary" onClick={() => window.print()}>🖨 {str('statementPrint', lang)}</button>
+          <button className="secondary" disabled={!exportAllowed} onClick={() => window.print()}>🖨 {str('statementPrint', lang)}</button>
         </div>
         {shareNotice && <p role="status">{shareNotice}</p>}
         {!chainOk && <p className="note warn">{str('statementUnverified', lang)}</p>}

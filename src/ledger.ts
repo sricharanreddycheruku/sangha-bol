@@ -253,6 +253,8 @@ export function toCSV(g: Group, M: MeetingView, chainOk: boolean): string {
     if (unpaid.has(m.id)) flags.push('absent_unpaid');
     if (unmarked.has(m.id)) flags.push('attendance_unmarked');
     if (missing.has(m.id)) flags.push('payment_unrecorded');
+    if (g.sample) flags.push('sample_data_not_real');
+    if (!M.locked) flags.push('draft_meeting_not_closed');
     if (!chainOk) flags.push('records_changed');
     rows.push([g.name, M.date, m.name, m.code, M.attendance[m.id] ?? '', v.savings ?? 0, v.principal ?? 0, v.interest ?? 0, v.fine ?? 0,
       given.reduce((n, l) => n + Number(l.values.amount), 0), given.map((l) => l.values.purpose).filter(Boolean).join('; '), flags.join(' ')].map(csvCell).join(','));

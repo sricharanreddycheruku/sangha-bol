@@ -50,10 +50,10 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
 
   const readPb = (id: string) => { const m = group.members.find((x) => x.id === id)!; const s = members[id]; ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding)); };
   useEffect(() => { if (ctx.pbStart?.id) readPb(ctx.pbStart.id); else if (ctx.pbStart) ctx.speakT({ te: str('whoBalance', 'te'), hi: str('whoBalance', 'hi'), en: str('whoBalance', 'en') }); }, []);
-  const base = (date = M?.date ?? localDate()) => `${group.name.replace(/\s+/g, '_')}_${date}`;
+  const base = (date = M?.date ?? localDate()) => `${group.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}${group.sample ? '_SAMPLE' : ''}_${date}`;
   const save = (f: File) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   // one file per tap, so the browser does not block a second download; saving to the phone needs no network
-  const csvFile = async () => new File(['\uFEFF', toCSV(group, M!, (await verifyBooks(group, log)).ok)], base() + '.csv', { type: 'text/csv;charset=utf-8' });
+  const csvFile = async () => new File(['\uFEFF', toCSV(group, M!, (await verifyBooks(group, log)).ok)], base() + (!M!.locked ? '_DRAFT' : '') + '.csv', { type: 'text/csv;charset=utf-8' });
   const download = () => exportingTask(async () => { if (M) save(await csvFile()); });
   const share = () => exportingTask(async () => {
     if (!M) return;
