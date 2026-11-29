@@ -1,0 +1,522 @@
+[
+{
+"l": "mix",
+"say": "meeting start chesukundam",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "start chestunnam",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "ippudu modalu pedadam",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "సభ మొదలు పెడదాం",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "ఈ నెల మీటింగ్ మొదలు",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ ఓపెన్ చేయండి",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "let us start the meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "can we start",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "start now",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "begin the meeting please",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "shuru karte hain",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "chalo meeting shuru",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "बैठक शुरू करें",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "अब शुरू करो",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting shuru kar do",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "samavesam prarambhinchandi",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "kotha meeting pettu",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "open new meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting ayipoyindi ika",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "ika mugiddam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "ఈ రోజుకి ముగిద్దాం",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "సభ ముగించండి",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting close cheyyandi",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "close cheyyi",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "we are done with the meeting",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "end the meeting now",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "finish the meeting",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting over",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting samapt karo",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "बैठक खत्म करें",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting band kar do",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "aaj ki meeting khatam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "मीटिंग बंद करो",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "mugimpu cheddam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "sare sare",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "avunu andi",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "అవును సరే",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "ok sare",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "correct",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "that is right",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "yes correct",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "haan ji",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "haan theek hai",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "हाँ जी",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "ठीक है जी",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sahi hai",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "సరేనమ్మా",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "alage cheyyandi",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "yes please",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "okay done",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "kaadu kaadu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "కాదమ్మా",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "అది కాదు",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "tappu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "తప్పు",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "no no",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "that is wrong",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "wrong",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "nahi nahi",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "नहीं जी",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "galat hai",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "गलत है",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "not correct",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "kaadandi tappu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "next member",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "next please",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "తర్వాతి వాళ్ళు",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "tarvata evaru",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "agla member",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "अगली",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "aage badho",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "move on",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "next one",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "తరువాతి సభ్యురాలు",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "malli cheppandi please",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "inkosari",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "ఇంకొకసారి చెప్పండి",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "phir se boliye",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "dubara bolo",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "please repeat",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "repeat that",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "say it again",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "మరోసారి చెప్పండి",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "fir se",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "naa balance enta",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "నా బ్యాలెన్స్ ఎంత ఉంది",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "balance cheppandi",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "mera balance kitna hai",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "मेरा बैलेंस बताओ",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "what is my balance",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "balance please",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "check balance",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "podupu vanda vaayida veyyi",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Bandi Lakshmi",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "savings 200",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "vaddi debbai",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Lakshmi ki padi vela appu",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "reNdu vandalu",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+}
+]

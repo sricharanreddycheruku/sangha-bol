@@ -1,0 +1,1772 @@
+[
+{
+"l": "mix",
+"say": "start the meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "lets start",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "let's begin",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "new meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "open meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "begin",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "start a new meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "ok start",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "please start the meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "start meeting now",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "begin meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "open the meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "start today's meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "can you start the meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "we will start",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "starting the meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "begin now",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "new meeting please",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting start cheyyi",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting start cheddam",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "start cheyyandi",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting modalu pettandi",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "modaledadam",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting prarambham",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "ippudu meeting modalu",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "kotha meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting ni start cheyyi",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "modalu pettu",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting modaledadam",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "sabha modalu",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "samavesam modalu pettandi",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting open cheyyi",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "prarambhinchandi",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "kotha sabha",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting modalupedadam",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "start cheddam",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ ప్రారంభించండి",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "కొత్త మీటింగ్",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "సమావేశం మొదలు పెట్టండి",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ స్టార్ట్ చేయండి",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "మొదలు పెడదాం",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "ప్రారంభం",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "సభ మొదలు పెట్టండి",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ మొదలెడదాం",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "ఇప్పుడు మొదలు పెడదాం",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ ఓపెన్",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "కొత్త సమావేశం",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "స్టార్ట్ చేద్దాం",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "chalo shuru karte hain",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting shuru kijiye",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "nayi meeting",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "baithak shuru karo",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting chalu karo",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "shuru karo",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "shuru kijiye",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "nayi baithak",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting start kijiye",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "chalo shuru",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "baithak chalu karo",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "meeting kholo",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "मीटिंग चालू करो",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "शुरू कीजिए",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "नई मीटिंग",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "बैठक शुरू करो",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "मीटिंग शुरू कीजिए",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "चलो शुरू करते हैं",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "नई बैठक",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "बैठक चालू करो",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "शुरू करते हैं",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "मीटिंग खोलो",
+"cmd": "start"
+},
+{
+"l": "mix",
+"say": "close the meeting",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "end meeting",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "finish meeting",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting over",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting is over",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "end the meeting now",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "close meeting please",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "we are done, close the meeting",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "finish the meeting",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting finished",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "close it",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting done",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "end today's meeting",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "closing the meeting",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting end cheyyi",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting aipoyindi",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting mugiddam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting mugimpu",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting close cheyyandi",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "mugiddam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting mugisindi",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "ika mugiddam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting ayipoyindi ika",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "sabha mugiddam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "samavesam mugimpu",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting close cheddam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "mugincheddam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting ni close cheyyi",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting ayipoindi",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "close cheddam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ ముగించండి",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ అయిపోయింది",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "ముగిద్దాం",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "సభ ముగిద్దాం",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "సమావేశం ముగించండి",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ క్లోజ్ చేయండి",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ ముగిసింది",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "ఇక ముగిద్దాం",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "మీటింగ్ ముగింపు",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "క్లోజ్ చేద్దాం",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "ముగించండి",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "సభ ముగింపు",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting band karo",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting khatam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting khatam karo",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "baithak khatam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting samapt",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting band kijiye",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "baithak band karo",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "khatam karo",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "meeting khatam ho gayi",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "aaj ki baithak khatam",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "मीटिंग खत्म करो",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "मीटिंग बंद करो",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "बैठक खत्म",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "बैठक समाप्त",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "खत्म कीजिए",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "मीटिंग समाप्त करो",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "बैठक बंद कीजिए",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "मीटिंग खत्म हो गई",
+"cmd": "close"
+},
+{
+"l": "mix",
+"say": "yes",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "ok",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "okay",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "yes ok",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "correct",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "right",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "that is correct",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "all right",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "yes correct",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "fine",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "yes yes",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "ok done",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sure",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "yeah",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "yep",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sare",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "avunu",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sare andi",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "avunandi",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "alage",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "ok sare",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sarenandi",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sari",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "avnu",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sare sare",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "alaage cheyyandi",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "correct ey",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sare sare andi",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "avunu sare",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sareley",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "సరే",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "అవును",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "సరేనండి",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "అలాగే",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "ఓకే",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "అవునండి",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "సరే సరే",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "అవును సరే",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "సరేనమ్మా",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "కరెక్ట్",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "అలాగే చేయండి",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "సరి",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "haan",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "haan ji",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "theek hai",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "ji haan",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "sahi hai",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "haan theek hai",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "haa",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "ji",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "bilkul",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "haan sahi",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "thik hai",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "achha theek hai",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "हाँ",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "हां",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "ठीक है",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "जी हाँ",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "सही है",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "हाँ जी",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "बिल्कुल",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "हाँ ठीक है",
+"cmd": "yes"
+},
+{
+"l": "mix",
+"say": "no",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "no no",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "wrong",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "that is wrong",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "not correct",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "incorrect",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "no not that",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "nope",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "no it is wrong",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "that is not right",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "kaadu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "kaadandi",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "kadu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "kaadu kaadu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "tappu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "adi kaadu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "kaadu tappu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "tappu andi",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "ledu kaadu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "kaadamma",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "కాదు",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "కాదండి",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "తప్పు",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "అది కాదు",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "కాదు కాదు",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "తప్పండి",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "కాదమ్మా",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "తప్పు చెప్పారు",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "nahi",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "nahin",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "galat",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "nahi nahi",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "galat hai",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "nahi ji",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "ye galat hai",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "sahi nahi",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "nahi ye nahi",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "galat bola",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "नहीं",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "नही",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "गलत",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "गलत है",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "नहीं जी",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "नहीं नहीं",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "सही नहीं",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "यह गलत है",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "no that is not it",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "no madam",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "no wait",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "wrong amount",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "tappu amount",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "kaadu andi",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "kaadhu",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "nahi galat",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "not right",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "నో",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "కాదు అండి",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "galti hai",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "गलती है",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "no sir",
+"cmd": "no"
+},
+{
+"l": "mix",
+"say": "next",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "next member",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "next please",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "next one",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "move on",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "tarvata",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "tarvati",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "tarvata evaru",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "next person",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "తర్వాతి",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "తరువాత",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "తర్వాత వాళ్ళు",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "agla",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "agli",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "agla member",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "aage",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "aage badho",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "अगला",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "अगली",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "आगे बढ़ो",
+"cmd": "next"
+},
+{
+"l": "mix",
+"say": "repeat",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "say again",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "once more",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "say that again",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "malli cheppu",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "malli cheppandi",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "inkosari",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "inkosari cheppandi",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "marokkasari",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "మళ్ళీ చెప్పండి",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "ఇంకోసారి చెప్పండి",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "మరొక్కసారి",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "phir se",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "phir se bolo",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "dobara",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "dubara boliye",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "फिर से",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "दोबारा बोलिए",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "please repeat",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "repeat please",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"say": "balance",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "my balance",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "naa balance entha",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "balance entha",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "నా బ్యాలెన్స్ ఎంత",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "బ్యాలెన్స్",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "mera balance",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "mera balance kitna hai",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "मेरा बैलेंस",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "बैलेंस कितना है",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "what is my balance",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "balance cheppandi",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "check balance",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "balance batao",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "బ్యాలెన్స్ చెప్పండి",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "show my balance",
+"cmd": "balance"
+},
+{
+"l": "mix",
+"say": "podupu vanda vaayida veyyi vaddi debbai",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "savings 100 instalment 1000 interest 70",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Bandi Lakshmi",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Bandi Lakshmi podupu vanda",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "vanda podupu katta",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Lakshmi ki padi vela appu",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "bachat sau rupaye",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "రెండు వందలు పొదుపు",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "వెయ్యి అప్పు కట్టాను",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "nenu vanda kattanu",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Padma",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Saraswathi unnaru",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "sau rupaye jama",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "loan 5000 for buffalo",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "pelli kosam appu kavali",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "vaddi debbai",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Ramanamma",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Kavitha garu",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "Endi",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "kitna",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "podupu",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "meeting",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+},
+{
+"l": "mix",
+"say": "sabha",
+"not": [
+"start",
+"close",
+"yes",
+"no"
+]
+}
+]
