@@ -140,6 +140,22 @@ the parser round and used to fix it. Dev data, not an accuracy claim.
 |---|---|---|
 | Dev set 3 (248 phrases) | 232 of 248 (93.5%) | 247 of 248 (99.6%) |
 
+## Commands said in everyday words
+
+Start, close, yes, no, next, repeat and balance were an exact word list. They are now matched by
+meaning: word families across Telugu script, romanised Telugu, Hindi and English, with sound-alike
+matching, and "start"/"close" words like "kotha" or "band" count only next to a meeting word.
+`tests/cmdheld/commands_heldout.json` (98 phrases) was written before this change and scored once;
+`commands_dev.json` (331 phrases, 60 or more each for start, close, yes, no) was used to build it.
+
+| Set | Before | After |
+|---|---|---|
+| Held-out commands (98) | 65 of 98 (66.3%) | 98 of 98 (100%), first and only run |
+| Dev commands (331) | 208 of 317 (65.6%) | 329 of 331 (99.4%) |
+
+The two dev misses are "fine" and "ji" as yes, left out because they are a field word and a name
+honorific. Typed text only; real-phone accuracy is NOT VERIFIED YET.
+
 ## Tamper and receipt checks
 
 "Tamper test" means one test inside the `tamper tests` block of
