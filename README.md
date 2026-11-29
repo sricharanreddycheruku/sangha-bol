@@ -59,7 +59,7 @@ Open a meeting and say these (taken from `tests/corpus/`, all parse):
 | One core flow, end to end | Meeting to read-back to locked record to minutes, cash to deposit or withdraw, CSV for the bookkeeper and a receipt code each member can check later. |
 | A real problem | SHG books are written by one person and the rest must trust them; only 15% of SHGs keep good records (MicroSave 2018, 2006 data). Sources in [docs/FACTS.md](docs/FACTS.md). |
 | Starts with one command and no keys | `docker compose up --build`, open http://localhost:8080. No keys, no accounts. The Sarvam voice is optional; without its key the browser voice, the rules parser and the keypad run the full meeting. |
-| Own code | The app in `src/` (over 5,000 lines of TypeScript), `server.mjs`, `api.mjs` and `tests/` (394 tests). Libraries are listed in `THIRD_PARTY.md`. |
+| Own code | The app in `src/`, `server.mjs`, `api.mjs` and `tests/` (historical baseline: 394 tests; current total requires a fresh run). Libraries are listed in `THIRD_PARTY.md`. |
 | A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
 
 ### How we used Wispr Flow
@@ -103,12 +103,8 @@ sample members (not real people). Full steps with button labels are in
 3. In **Records**, tap **Bhavani** under Passbook. Review her opening/closing balances and effective payment/loan history in the member statement; export its CSV only after the books verify and all meetings are closed. Copy her "Latest receipt"
    code. Go back, type it under **Check my receipt** and press **check**. It
    matches.
-4. Home > **Settings > Demo and help**, tick **Show demo tools**, then **Edit one saved amount by hand**. This edits
-   the last saved turn (Bhavani's) behind the app's back. The red banner
-   "Records changed outside a meeting" shows on every screen. Check her code
-   again: "This entry was changed after the meeting. Do not trust this record."
-5. Home > **Reports**: group health, the loan book with Venkayamma's
-   loan from the sample meeting, meeting minutes, restore from backup.
+4. Home > **Reports**: show the verified financial evidence report, five SHG practices, sample-data label and cash count. Download the meeting cashbook CSV. Listen to the summary if a compatible on-device voice is installed. Show the loan book and group health while the ledger is intact.
+5. Home > **Settings > Demo and help**, tick **Show demo tools**, then **Edit one saved amount by hand**. This edits the last saved turn (Bhavani's). Check her code again: the red warning reports the change. Verified evidence and member-statement exports are blocked.
 6. Home > Settings > **Speech test** (or `?speechtest`, which opens it in typed
    mode): 9 phrases, the app marks each one understood or not.
 7. Home > Settings > **About, data**: where the data is kept, what leaves the

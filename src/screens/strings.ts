@@ -41,6 +41,7 @@ const S = {
     en: 'The loan is not saved yet. Confirm it, or say close again to leave without saving it.' },
   loanRefusedRow: { te: 'అప్పు ఇవ్వలేదు ₹{amt}, {months} నెలలు', hi: 'कर्ज़ नहीं दिया ₹{amt}, {months} महीने', en: 'Loan not given ₹{amt}, {months} months' },
   loanBad: { te: 'మొత్తం 0 కంటే ఎక్కువ, నెలలు కనీసం 1 ఉండాలి', hi: 'राशि 0 से ज़्यादा और महीने कम से कम 1 होने चाहिए', en: 'The amount must be above 0 and the months at least 1' },
+  loanOtherBorrower: { te: 'మరో సభ్యురాలి అప్పు కోసం ముందు ఈ అభ్యర్థనను రద్దు చేయండి.', hi: 'दूसरे सदस्य के ऋण के लिए पहले यह अनुरोध रद्द करें।', en: 'Cancel this request before entering a loan for another member.' },
   loanCancelled: { te: 'ఈ అప్పు అడగడం రద్దు చేశాం', hi: 'यह कर्ज़ का अनुरोध रद्द हुआ', en: 'This loan request was cancelled' },
   checkIt: { te: 'చూడండి', hi: 'देखें', en: 'check' },
   last6: { te: 'చివరి 6 మీటింగ్లు', hi: 'पिछली 6 बैठकें', en: 'Last 6 meetings' },

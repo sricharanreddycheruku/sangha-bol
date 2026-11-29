@@ -11,7 +11,7 @@ import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import type { Lang } from '../ledger';
 import { makeLoanVote, voteAllowsLoan } from '../../meeting-rules.mjs';
-import { isExplicitApproval, conflictingLoanReadings } from '../confirmation.mjs';
+import { isExplicitApproval, conflictingLoanReadings, conflictingLoanActions, loanDraftForBorrower } from '../confirmation.mjs';
 import { sameLoanTerms, type LoanTerms } from '../loan-confirmation';
 import { examples, type SampleStep } from '../app/samples';
 
@@ -65,10 +65,14 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     if (r.months && r.months >= 1) setMonths(r.months); else if (!haveMonths) ctx.speakT(say.askMonths());
     return true;
   };
-  const choose = (id: string) => {
-    ctx.stopMic(); setWho(id); setClose([]); setPend(null); setVoteEnabled(false); setTally({ support: '', oppose: '', abstain: '' });
-    if (amount != null && months == null && canGiveLoan(ctx.members[id])) ctx.speakT(say.askMonths());
+  const selectBorrower = (id: string, spoken: Parameters<typeof loanDraftForBorrower>[3] = {}) => {
+    const draft = loanDraftForBorrower(who, id, { amount, months, purpose, rate }, spoken);
+    setWho(id); setClose([]); setPend(null); setPick([]); setFix(false); setKp('');
+    if (who !== id) { setVoteEnabled(false); setTally({ support: '', oppose: '', abstain: '' }); warned.current = false; }
+    setAmount(draft.amount); setMonths(draft.months); setPurpose(draft.purpose); setRate(draft.rate);
+    if (draft.amount != null && draft.months == null && canGiveLoan(ctx.members[id])) ctx.speakT(say.askMonths());
   };
+  const choose = (id: string) => { ctx.stopMic(); selectBorrower(id); };
 
   // a request the rules could not read goes to the AI backup; what it reads fills the same steps, and the
   // decision word and the confirm still come from the secretary
@@ -76,15 +80,22 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const onResult = (alts: string[]) => {
     if (busy) return;
     const best = chooseAlternative(alts, {});
-    const a = stage === 'who' || stage === 'blocked' ? alts[0] ?? '' : best.text;
+    const a = stage === 'who' || stage === 'blocked' ? alts.find(text => text.trim()) ?? '' : best.text;
     setHeardText(a); setErr(''); setPick([]);
-    const readings = alts.map(text => {
+    const spokenAlts = alts.filter(text => text.trim());
+    const actions = spokenAlts.map(text => {
+      const cmds = (['close', 'next', 'given', 'refuse', 'nextmonth', 'no'] as const).filter(c => hasCmd(text, c));
+      return isExplicitApproval([text]) ? ['approve'] : cmds;
+    });
+    const readings = spokenAlts.map(text => {
       const parsed = stage === 'who' || stage === 'blocked' ? parseLoanSentence(text, present.map(m => m.name)) : parseLoanRequest(text);
       return { ...parsed, member: 'name' in parsed ? parsed.name as string | null : null, months: stage === 'months' ? parseMonths(text) : parsed.months, rate: parseRate(text) };
     });
-    if (best.ambiguous || conflictingLoanReadings(readings)) {
-      setPick(best.ambiguous ? best.choices : [...new Set(alts)].slice(0, 3)); setPend(null); ctx.speakT(strT('whichOne')); return;
+    if (best.ambiguous || conflictingLoanActions(actions) || conflictingLoanReadings(readings)) {
+      setPick(best.ambiguous ? best.choices : [...new Set(alts)].slice(0, 3)); setPend(null); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return;
     }
+    // Never act on AI-generated control words.
+    if (ctx.fromAi(alts) && actions.some(x => x.length)) { setPend(null); ctx.speakT(strT('voiceRouteRetry')); return; }
     if (hasCmd(a, 'close')) { leave(); return; }
     // "vaddi okka rupayi" at any step sets this loan's rate; said alone it is read back and the step stays
     const said = parseRate(a);
@@ -99,19 +110,20 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       if (hasCmd(a, 'next')) { ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close'); return; }
       // the member first ("సరస్వతికి", "Saraswathi ko"), then the rest of the same sentence is her request
       const r = parseLoanSentence(a, present.map((m) => m.name));
-      if (r.amount && r.amount > 0) { setAmount(r.amount); setPurpose(r.purpose); setMonths(r.months && r.months >= 1 ? r.months : null); }
       const hit = present.find((m) => m.name === r.name);
-      if (hit) {
-        if (hit.id !== who) { setVoteEnabled(false); setTally({ support: '', oppose: '', abstain: '' }); }
-        setWho(hit.id); setClose([]);
-        if ((r.amount || amount != null) && !(r.amount ? r.months : months) && canGiveLoan(ctx.members[hit.id])) ctx.speakT(say.askMonths());
-        return;
+      if (hit) { selectBorrower(hit.id, { amount: r.amount, months: r.months && r.months >= 1 ? r.months : null, purpose: r.purpose, rate: said }); return; }
+      if (r.amount && r.amount > 0) {
+        // A new unnamed request can never inherit the blocked borrower's rate or vote.
+        if (who) { setWho(null); setRate(said); setVoteEnabled(false); setTally({ support: '', oppose: '', abstain: '' }); }
+        setAmount(r.amount); setPurpose(r.purpose); setMonths(r.months && r.months >= 1 ? r.months : null);
       }
       // no name heard: keep what was said and ask who; close names only when a word sounded like one
       if (tryAi(alts)) return;
       setClose(r.close); ctx.speakT(r.close.length ? say.closest(r.close) : say.loanWho());
     } else if (stage === 'ask') {
       const wm = present.find((m) => m.id === who);
+      const named = parseLoanSentence(a, group.members.map(m => m.name));
+      if (named.name && named.name !== wm?.name) { setErr(str('loanOtherBorrower', lang)); ctx.speakT(strT('loanOtherBorrower')); return; }
       if (takeRequest(wm ? withoutName(a, wm.name) : a, months != null)) return;
       if (dropsRequest(a)) cancelRequest();
       else if (tryAi(alts)) return;

@@ -31,3 +31,22 @@ export function conflictingLoanReadings(readings) {
     return new Set(values).size > 1;
   });
 }
+
+/** Do not choose a loan decision by parser score when another transcript says something else. */
+export function conflictingLoanActions(actions) {
+  const signatures = actions.map(a => [...new Set(a)].sort().join('|'));
+  return signatures.some(s => s.includes('|')) || new Set(signatures).size > 1;
+}
+
+/** Switching from an identified borrower must discard all unstated old terms.
+ * A request entered before any borrower is identified may retain those terms. */
+export function loanDraftForBorrower(previous, next, draft, spoken) {
+  const switched = previous !== null && previous !== next;
+  const fresh = spoken.amount != null && spoken.amount > 0;
+  return {
+    amount: fresh ? spoken.amount : switched ? null : draft.amount,
+    months: fresh ? spoken.months ?? null : switched ? null : spoken.months ?? draft.months,
+    purpose: fresh ? spoken.purpose ?? '' : switched ? '' : draft.purpose,
+    rate: spoken.rate ?? (switched ? null : draft.rate),
+  };
+}

@@ -331,6 +331,7 @@ it('sample, draft and unverified provenance precedes amounts in every language a
       expect(text.startsWith(labels.join('\n'))).toBe(true);
     }
     expect(decodeURIComponent(waLink([shortMinutes(g, M, lang, false)]).slice(WA.length))).toContain(labels[0]);
+    expect(decodeURIComponent(waLink([minutes(g, M, lang, false)], 600).slice(WA.length))).toContain(labels[0]);
     expect(reportLabels({ sample: false }, { locked: true }, lang, true)).toEqual([]);
   }
   const csv = toCSV(g, M, false);

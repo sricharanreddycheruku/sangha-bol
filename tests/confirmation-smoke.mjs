@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendDigit, samePayment, isExplicitApproval, conflictingLoanReadings } from '../src/confirmation.mjs';
+import { appendDigit, samePayment, isExplicitApproval, conflictingLoanReadings, conflictingLoanActions, loanDraftForBorrower } from '../src/confirmation.mjs';
 test('explicit zero survives keypad entry and differs from an empty field', () => {
   assert.equal(appendDigit('', '0'), '0');
   assert.equal(appendDigit('0', '0'), '0');
@@ -26,4 +26,22 @@ test('loan alternatives that disagree on name, principal, term, rate or purpose 
   assert.equal(conflictingLoanReadings([reading, {...reading}]), false);
   assert.equal(conflictingLoanReadings([reading, { member: null }]), false);
   for (const change of [{member:'B'}, {amount:600}, {months:6}, {rate:.02}, {purpose:'medical'}]) assert.equal(conflictingLoanReadings([reading, {...reading, ...change}]), true);
+});
+
+test('loan commands cannot be inferred from competing transcripts', () => {
+  for (const action of ['given','refuse','nextmonth','close','next','approve']) {
+    assert.equal(conflictingLoanActions([[action], []]), true);
+    assert.equal(conflictingLoanActions([[action], [action]]), false);
+  }
+  assert.equal(conflictingLoanActions([['given','refuse']]), true);
+  assert.equal(conflictingLoanActions([['given'],['nextmonth']]), true);
+  assert.equal(conflictingLoanActions([[],[]]), false);
+});
+test('borrower changes never carry over an old loan or rate', () => {
+  const draft = {amount:1000, months:5, purpose:'goats', rate:0.02};
+  assert.deepEqual(loanDraftForBorrower('a','b',draft,{}), {amount:null, months:null, purpose:'', rate:null});
+  assert.deepEqual(loanDraftForBorrower('a','b',draft,{amount:500,purpose:'medical'}), {amount:500,months:null,purpose:'medical',rate:null});
+  assert.deepEqual(loanDraftForBorrower('a','b',draft,{amount:500,months:3,rate:0}), {amount:500,months:3,purpose:'',rate:0});
+  assert.deepEqual(loanDraftForBorrower(null,'b',draft,{}),draft);
+  assert.deepEqual(loanDraftForBorrower('a','a',draft,{}),draft);
 });
