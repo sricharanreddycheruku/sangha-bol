@@ -56,3 +56,25 @@ test('AI HTTP proxy rejects invalid payloads and bounds concurrent upstream call
     assert.equal(calls, 2);
   } finally { release(); await new Promise((resolve) => server.close(resolve)); }
 });
+
+test('Sarvam STT requests code-mixed text with the meeting language as hint', async () => {
+  let calls = 0;
+  const api = makeApi({ key: 'test-key', geminiKey: '', fetch: async (_url, options) => {
+    calls++;
+    assert.equal(options.body.get('model'), 'saaras:v4');
+    assert.equal(options.body.get('mode'), 'codemix');
+    assert.equal(options.body.get('language_code'), 'te-IN');
+    return new Response(JSON.stringify({ transcript: 'పొదుపు 500 repayment 200' }));
+  } });
+  const server = createServer((req, res) => api(req, res, new URL(req.url, 'http://localhost').pathname));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/stt', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang: 'te', audio: 'AA==', mime: 'audio/webm' }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { transcript: 'పొదుపు 500 repayment 200' });
+    assert.equal(calls, 1);
+  } finally { await new Promise(resolve => server.close(resolve)); }
+});
