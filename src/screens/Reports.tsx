@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cashView, type Lang, type MeetingView } from '../ledger';
 import type { Ctx } from '../app/ctx';
 import { loadAll } from '../store';
-import { verifyBooks } from '../chain';
+import { useVerifiedBooks } from '../reports/use-verified-books';
 import { inr } from '../i18n';
 import { groupHealth } from '../reports/health';
 import { loanBook } from '../reports/loans';
@@ -21,10 +21,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const { group, log, lang } = ctx;
   const health = useMemo(() => groupHealth(group, log), [group, log]);
   const book = useMemo(() => loanBook(group, log), [group, log]);
-  const [checked, setChecked] = useState<{ group: typeof group; log: typeof log; ok: boolean } | null>(null);
-  const checkCurrent = checked?.group === group && checked.log === log;
-  const chainOk = checkCurrent && checked.ok;
-  useEffect(() => { let active = true; verifyBooks(group, log).then((r) => { if (active) setChecked({ group, log, ok: r.ok }); }).catch(() => { if (active) setChecked({ group, log, ok: false }); }); return () => { active = false; }; }, [group, log]);
+  const {current:checkCurrent,ok:chainOk}=useVerifiedBooks(group,log);
 
   const [sel, setSel] = useState(meetings.filter((m) => m.locked).at(-1)?.id ?? meetings.at(-1)?.id ?? null);
   const [mlang, setMlang] = useState<Lang>(lang);
@@ -36,7 +33,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const text = M ? minutes(group, M, mlang, chainOk) : '';
 
   const share = async () => {
-    if (!M || !checkCurrent) return;
+    if (!M?.locked || !chainOk) return;
     const r = await shareText(`${group.name} ${M.date}`, text);
     setNote(r === 'copied' ? rt('copied', lang) : '');
   };
@@ -165,7 +162,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
           </div>
           <div className="row">
             <button className="secondary" disabled={!checkCurrent} onClick={() => window.print()}>🖨 {rt('print', lang)}</button>
-            <button className="secondary" disabled={!checkCurrent} onClick={share}>📤 {rt('share', lang)}</button>
+            <button className="secondary" disabled={!chainOk || !M.locked} onClick={share}>📤 {rt('share', lang)}</button>
           </div>
           {note && <div className="note" role="status">{note}</div>}
           <TrialCard ctx={ctx} meetingId={M.id} />

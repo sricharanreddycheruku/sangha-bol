@@ -3,6 +3,7 @@ import { inr, purposeName, decisionName } from '../i18n';
 import { rt } from './strings';
 import { str } from '../screens/strings';
 import { receiptCode } from './receipts';
+import { exactWaText } from './export-safety.mjs';
 import { validLoanVote } from '../../meeting-rules.mjs';
 
 const dash = '-';
@@ -133,6 +134,12 @@ export function receiptLine(g: Group, M: MeetingView, id: string, lang: Lang, ch
 export const WA = 'https://wa.me/?text=';
 /** Longest encoded text we put in a wa.me link; long links fail on some phones. */
 export const WA_MAX = 1500;
+
+/** Receipts must retain their entire content and code; never truncate them. */
+export function exactWaLink(text:string,max=WA_MAX):string|null {
+  const encoded=exactWaText(text,max);
+  return encoded===null?null:WA+encoded;
+}
 
 /** WhatsApp link for the first text that fits; if none does, the last one cut to fit. */
 export function waLink(texts: string[], max = WA_MAX): string {

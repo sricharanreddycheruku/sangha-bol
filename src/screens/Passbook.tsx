@@ -6,7 +6,7 @@ import type { Ctx } from '../app/ctx';
 import { Empty } from '../app/ui';
 import { receiptCode } from '../reports/receipts';
 import { memberStatement } from '../reports/member-statement.mjs';
-import { shareText, receiptLine, waLink, openWa } from '../reports/minutes';
+import { shareText, receiptLine, exactWaLink, openWa } from '../reports/minutes';
 import { str } from './strings';
 import { rt } from '../reports/strings';
 import EvidenceReadback from '../reports/EvidenceReadback';
@@ -58,6 +58,14 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
     setShareNotice(result === 'shared' ? str('statementShared', lang) : result === 'copied' ? str('statementCopied', lang) : '');
   };
   const last = meetings.filter((x) => x.turns[id]).map((x) => ({ date: x.date, turn: x.turns[id], M: x })).at(-1);
+  const receiptText = last ? receiptLine(group,last.M,id,lang,chainOk) : '';
+  const receiptUrl = exactWaLink(receiptText);
+  const shareReceipt = async () => {
+    if (!chainOk || !last?.M.locked) return;
+    if (receiptUrl) { openWa(receiptUrl); return; }
+    const result=await shareText(str('receiptLatest',lang),receiptText);
+    setShareNotice(result==='shared'?str('statementShared',lang):result==='copied'?str('receiptCopied',lang):str('shareFailed',lang));
+  };
   // every meeting: payment turns (with fines), replaced turns struck out, and loans given
   const rows = meetings.flatMap((x) => {
     const row = (e: Entry, old: boolean) => { const v = e.values as unknown as TurnValues; return <tr key={e.id} className={old ? 'struck'
@@ -80,7 +88,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
         <div className="card"><div className="lbl">🏦 {t('loanLeft', lang)}</div><div className="num xl">₹{inr(s.loanOutstanding)}</div></div>
       </div>
       {last && <div className="card"><div className="lbl">🧾 {str('receiptLatest', lang)} ({last.date})</div><div className="num"><code>{receiptCode(last.turn)}</code></div>
-        <button className="secondary" disabled={!chainOk || !last.M.locked} onClick={() => openWa(waLink([receiptLine(group, last.M, id, lang, chainOk)]))}>💬 {str('whatsapp', lang)}</button></div>}
+        <button className="secondary" disabled={!chainOk || !last.M.locked} onClick={shareReceipt}>💬 {str(receiptUrl ? 'whatsapp' : 'shareFullReceipt', lang)}</button></div>}
       {chainOk && statement && <EvidenceReadback key={(statement.sourceHead ?? 'opening') + ':' + id + ':' + lang + ':' + Number(exportAllowed)} lang={lang} label={rt(exportAllowed ? 'memberListen' : 'memberListenDraft', lang)} text={[
         ...(group.sample ? [str('sampleBanner', lang)] : []),
         ...(!exportAllowed ? [rt('memberBalanceDraft', lang)] : []),

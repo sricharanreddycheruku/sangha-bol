@@ -10,7 +10,7 @@ import { rt } from '../src/reports/strings';
 import { closedEvidence, evidenceText, practiceRows, PRACTICE_SOURCE, evidenceReadback } from '../src/reports/evidence-report';
 import { memberStatement } from '../src/reports/member-statement.mjs';
 import { cashbookRows } from '../src/reports/cashbook.mjs';
-import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, reportLabels, waLink, WA, WA_MAX } from '../src/reports/minutes';
+import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, reportLabels, exactWaLink, waLink, WA, WA_MAX } from '../src/reports/minutes';
 import { receiptCode } from '../src/reports/receipts';
 import { BackupError, parseBackup, restoreBackup } from '../src/reports/restore';
 
@@ -341,4 +341,10 @@ it('sample, draft and unverified provenance precedes amounts in every language a
     expect(row).toContain('draft_meeting_not_closed');
     expect(row).toContain('records_changed');
   }
+});
+
+it('never truncates a payment receipt or drops its verification code',()=>{
+  const text='వడ్డీ '.repeat(400)+'Receipt code: ABC-DEF';
+  expect(exactWaLink(text)).toBeNull();
+  expect(exactWaLink('Receipt code: ABC-DEF')).toBe(WA+encodeURIComponent('Receipt code: ABC-DEF'));
 });

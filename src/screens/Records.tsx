@@ -12,7 +12,9 @@ import Passbook from './Passbook';
 import { SyncPanel } from '../app/SyncPanel';
 import { minutes } from '../reports/minutes';
 import { checkReceipt, receiptCode, type ReceiptResult } from '../reports/receipts';
-import { str, receiptKey } from './strings';
+import { useVerifiedBooks } from '../reports/use-verified-books';
+import { sameExportSnapshot, type ExportSnapshot } from '../reports/export-safety.mjs';
+import { str, strT, receiptKey } from './strings';
 
 export default function Records({ ctx, meetings, chainOk, covered, verify }: { ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; verify(): Promise<boolean> }) {
   const { group, lang, members, log } = ctx;
@@ -21,6 +23,14 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   const [sel, setSel] = useState<string | null>(ctx.recSel ?? meetings.filter((m) => m.locked).at(-1)?.id ?? null);
   const [msg, setMsg] = useState(ctx.pbStart && !ctx.pbStart.id ? str('whoBalance', ctx.lang) : '');
   const M = meetings.find((m) => m.id === sel) ?? meetings.filter((m) => m.locked).at(-1) ?? meetings.at(-1);
+  const verified = useVerifiedBooks(group, log);
+  const snapshot = {group,log,meeting:M?.id ?? null};
+  const latest = useRef<ExportSnapshot|null>(snapshot);
+  latest.current = snapshot;
+  const [pendingShare,setPendingShare] = useState<ExportSnapshot|null>(null);
+  const shareReady = verified.ok && chainOk && !!M?.locked;
+  useEffect(()=>{setPendingShare(null);},[group,log,M?.id,pb]);
+  useEffect(()=>()=>{latest.current=null;},[]);
   const [exporting, setExporting] = useState(false);
   const exportLock = useRef(false);
   const exportText = {
@@ -54,13 +64,20 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   // one file per tap, so the browser does not block a second download; saving to the phone needs no network
   const csvFile = async () => new File(['\uFEFF', toCSV(group, M!, (await verifyBooks(group, log)).ok)], base() + (!M!.locked ? '_DRAFT' : '') + '.csv', { type: 'text/csv;charset=utf-8' });
   const download = () => exportingTask(async () => { if (M) save(await csvFile()); });
+  const requestShare = () => {
+    if (!shareReady) { setMsg(str('shareNeedsVerified',lang)); return; }
+    setMsg(''); setPendingShare(snapshot); ctx.stopAuto(); ctx.stopMic();
+  };
   const share = () => exportingTask(async () => {
-    if (!M) return;
-    const csv = await csvFile();
+    if (!M || !shareReady || !sameExportSnapshot(pendingShare, latest.current)) { setPendingShare(null); return; }
+    const approved = pendingShare;
+    setPendingShare(null);
+    const csv = new File(['\uFEFF', toCSV(group, M, true)], base()+'.csv',{type:'text/csv;charset=utf-8'});
+    if (!sameExportSnapshot(approved, latest.current)) return;
     try {
       if (navigator.canShare?.({ files: [csv] })) { await navigator.share({ files: [csv], title: base() }); return; }
     } catch (e) { if (e instanceof DOMException && e.name === 'AbortError') return; }
-    save(csv);
+    if (sameExportSnapshot(approved, latest.current)) save(csv);
   });
   const backup = () => exportingTask(async () => {
     const ok = (await verifyBooks(group, log)).ok;
@@ -77,7 +94,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
 
   const onResult = (alts: string[]) => {
     const route = voiceRoute(alts, group.members.map(m => m.name), 'records');
-    if (route.kind === 'share') { share(); return; }
+    if (route.kind === 'share') { requestShare(); ctx.speakT(strT(shareReady ? 'shareReview' : 'shareNeedsVerified')); return; }
     if (route.kind === 'member') {
       const id = group.members.find(m => m.name === route.names[0])?.id;
       if (id) { setMsg(''); setPb(id); }
@@ -87,7 +104,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     ctx.speakT(route.kind === 'choose' && route.names.length ? say.closest(route.names) : say.again());
   };
 
-  if (pb && group.members.some((m) => m.id === pb) && members[pb]) return <Passbook ctx={ctx} meetings={meetings} id={pb} chainOk={chainOk} onBack={() => setPb(null)} />;
+  if (pb && group.members.some((m) => m.id === pb) && members[pb]) return <Passbook ctx={ctx} meetings={meetings} id={pb} chainOk={chainOk && verified.ok} onBack={() => setPb(null)} />;
 
   return (
     <section className="screen two">
@@ -102,11 +119,18 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
               lang)}</div><div className="num">₹{inr(cashView(M.totals.cash).amount)}</div></div>
             <div className="row wrap">
               <button className="primary" disabled={exporting} onClick={download}>⬇ {str('downloadCsv', lang)}</button>
-              <button className="secondary" disabled={exporting} onClick={share}>📤 {t('sendFile', lang)} (CSV)</button>
+              <button className="secondary" disabled={exporting || !shareReady} onClick={requestShare}>📤 {t('sendFile', lang)} (CSV)</button>
             </div>
+            {!shareReady && <p className="muted">{verified.current ? str('shareNeedsVerified',lang) : str('shareChecking',lang)}</p>}
+            {pendingShare && sameExportSnapshot(pendingShare,snapshot) && shareReady && <div className="card" role="group" aria-label={str('shareReview',lang)}>
+              <p>{str('shareReview',lang)}</p><b>{M.date} · {group.name}</b>
+              <p className="muted">{str('sharePrivate',lang)}</p>
+              <div className="row wrap"><button className="secondary" onClick={()=>setPendingShare(null)}>{t('cancel',lang)}</button>
+              <button className="primary" disabled={exporting} onClick={share}>{str('shareConfirm',lang)}</button></div>
+            </div>}
             <h2>📝 {t('minutes', lang)}</h2>
-            <p className="minutes">{minutes(group, M, lang, chainOk)}</p>
-            {lang !== 'en' && <p className="minutes">{minutes(group, M, 'en', chainOk)}</p>}
+            <p className="minutes">{minutes(group, M, lang, chainOk && verified.ok)}</p>
+            {lang !== 'en' && <p className="minutes">{minutes(group, M, 'en', chainOk && verified.ok)}</p>}
           </>
         )}
         <div className="card">
