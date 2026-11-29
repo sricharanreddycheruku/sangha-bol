@@ -118,6 +118,19 @@ export function shortMinutes(g: Group, M: MeetingView, lang: Lang, chainOk = tru
     `${cash.withdraw ? 'Cash to withdraw from bank' : 'Cash to deposit in bank'}: ${n(cash.amount)}`, `Paid short or not paid: ${names}`, reconciliationLine(M, lang, false), chain].join('\n');
 }
 
+/** Group-only summary: never include member names, individual loans or free-text notes. */
+export function aggregateMinutes(g: Group,M: MeetingView,lang:Lang,chainOk=true):string {
+  const x=M.totals,cash=cashView(x.cash),n=(v:number)=>'₹'+inr(v);
+  const labels=reportLabels(g,M,lang,chainOk);
+  const gap=meetingGaps(g,M);
+  const coverage={te:'నమోదు కాని హాజరు / చెల్లింపులు',hi:'बिना दर्ज हाजिरी / भुगतान',en:'Unmarked attendance / unrecorded payments'}[lang];
+  // Names, amounts per person and reconciliation notes are intentionally omitted.
+  const summary=lang==='te'?[g.name+' — '+M.date,`హాజరు ${x.present}/${g.members.length}`,`పొదుపు ${n(x.savings)}, అసలు ${n(x.principal)}, వడ్డీ ${n(x.interest)}, జరిమానాలు ${n(x.fines)}, అప్పులు ${n(x.loansGiven)}`,`${cash.withdraw?'బ్యాంకు నుంచి తీసుకోవాల్సిన నగదు':'బ్యాంకులో జమ చేయాల్సిన నగదు'}: ${n(cash.amount)}`]:
+    lang==='hi'?[g.name+' — '+M.date,`उपस्थित ${x.present}/${g.members.length}`,`बचत ${n(x.savings)}, मूलधन ${n(x.principal)}, ब्याज ${n(x.interest)}, जुर्माना ${n(x.fines)}, कर्ज़ ${n(x.loansGiven)}`,`${cash.withdraw?'बैंक से निकालने की राशि':'बैंक में जमा करने की राशि'}: ${n(cash.amount)}`]:
+    [g.name+' — '+M.date,`Present ${x.present} of ${g.members.length}`,`Savings ${n(x.savings)}, principal ${n(x.principal)}, interest ${n(x.interest)}, fines ${n(x.fines)}, loans ${n(x.loansGiven)}`,`${cash.withdraw?'Cash to withdraw from bank':'Cash to deposit in bank'}: ${n(cash.amount)}`];
+  return [...labels,...summary,`${coverage}: ${gap.unmarked.length} / ${gap.unpaidPresent.length}`,reconciliationLine(M,lang,false),rt(chainOk?'chainOk':'chainBad',lang)].join('\n');
+}
+
 /** One member's payment in a meeting and its receipt code, or '' when she has no turn there. */
 export function receiptLine(g: Group, M: MeetingView, id: string, lang: Lang, chainOk = true): string {
   const e = M.turns[id];

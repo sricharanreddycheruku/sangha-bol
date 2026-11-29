@@ -94,6 +94,24 @@ try {
   check(savedDemo.at(-1)?.type === 'close', 'demo persisted the final close');
   check(savedDemo.at(-1)?.values?.reconciliation?.status === 'matched' && savedDemo.at(-1)?.values?.reconciliation?.actual === -4850, 'demo recorded and confirmed the simulated cash count');
   check(new Set(savedDemo.map((e) => e.id)).size === savedDemo.length, 'demo transaction IDs are unique');
+  // Sharing is a separate, explicit user decision; the first tap never exports.
+  await play.evaluate(()=>{
+    window.__shareCalls=[];
+    Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+    Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.__shareCalls.push(payload.files[0].name);}});
+  });
+  const sendFile=play.getByRole('button',{name:/Send file \(CSV\)/});
+  await sendFile.waitFor({state:'visible'});
+  await sendFile.click();
+  const review=play.getByRole('group',{name:'Review before sharing the meeting CSV.'});
+  await review.waitFor();
+  check(await play.evaluate(()=>window.__shareCalls.length===0),'initial share request never exports financial data');
+  await review.getByRole('button',{name:'Back',exact:true}).click();
+  check(await review.count()===0,'cancelling CSV review closes the pending request');
+  await sendFile.click();
+  await review.getByRole('button',{name:'Confirm sharing CSV'}).click();
+  await play.waitForFunction(()=>window.__shareCalls.length===1);
+  check(await play.evaluate(()=>window.__shareCalls[0].includes('_SAMPLE_')),'confirmed share includes explicit sample filename');
   await play.locator('.demobar.done, .demobar.failed').click();
   await play.locator('.demobar').waitFor({ state: 'detached' });
   const restoredCount = await play.evaluate(() => new Promise((done, fail) => {

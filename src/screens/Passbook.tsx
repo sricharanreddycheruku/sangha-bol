@@ -12,7 +12,7 @@ import { rt } from '../reports/strings';
 import EvidenceReadback from '../reports/EvidenceReadback';
 
 /** One member: savings total, loan left and every meeting's entries. */
-export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: Ctx; meetings: MeetingView[]; id: string; onBack(): void; chainOk: boolean }) {
+export default function Passbook({ ctx, meetings, id, onBack, chainOk, checking = false }: { ctx: Ctx; meetings: MeetingView[]; id: string; onBack(): void; chainOk: boolean; checking?: boolean }) {
   const { group, lang, members, log } = ctx;
   const m = group.members.find((x) => x.id === id)!;
   const s = members[id];
@@ -107,7 +107,7 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
           <button className="secondary" disabled={!exportAllowed} onClick={() => window.print()}>🖨 {str('statementPrint', lang)}</button>
         </div>
         {shareNotice && <p role="status">{shareNotice}</p>}
-        {!chainOk && <p className="note warn">{str('statementUnverified', lang)}</p>}
+        {checking ? <p className="muted">{str('shareChecking',lang)}</p> : !chainOk && <p className="note warn">{str('statementUnverified', lang)}</p>}
         {!statement.allMeetingsClosed && <p className="note warn">{str('statementOpenWarning', lang)}</p>}
         {group.sample && <p className="note warn">{str('sampleBanner', lang)}</p>}
         <p className="muted">{str('statementPrivate', lang)}</p>

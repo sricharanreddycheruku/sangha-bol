@@ -24,7 +24,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   const [msg, setMsg] = useState(ctx.pbStart && !ctx.pbStart.id ? str('whoBalance', ctx.lang) : '');
   const M = meetings.find((m) => m.id === sel) ?? meetings.filter((m) => m.locked).at(-1) ?? meetings.at(-1);
   const verified = useVerifiedBooks(group, log);
-  const snapshot = {group,log,meeting:M?.id ?? null};
+  const snapshot = {group,log,meeting:pb ? 'member:'+pb : M?.id ?? null};
   const latest = useRef<ExportSnapshot|null>(snapshot);
   latest.current = snapshot;
   const [pendingShare,setPendingShare] = useState<ExportSnapshot|null>(null);
@@ -63,7 +63,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   const save = (f: File) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   // one file per tap, so the browser does not block a second download; saving to the phone needs no network
   const csvFile = async () => new File(['\uFEFF', toCSV(group, M!, (await verifyBooks(group, log)).ok)], base() + (!M!.locked ? '_DRAFT' : '') + '.csv', { type: 'text/csv;charset=utf-8' });
-  const download = () => exportingTask(async () => { if (M) save(await csvFile()); });
+  const download = () => exportingTask(async () => { if (!M) return; const file=await csvFile(); if(sameExportSnapshot(snapshot,latest.current)) save(file); });
   const requestShare = () => {
     if (!shareReady) { setMsg(str('shareNeedsVerified',lang)); return; }
     setMsg(''); setPendingShare(snapshot); ctx.stopAuto(); ctx.stopMic();
@@ -104,7 +104,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     ctx.speakT(route.kind === 'choose' && route.names.length ? say.closest(route.names) : say.again());
   };
 
-  if (pb && group.members.some((m) => m.id === pb) && members[pb]) return <Passbook ctx={ctx} meetings={meetings} id={pb} chainOk={chainOk && verified.ok} onBack={() => setPb(null)} />;
+  if (pb && group.members.some((m) => m.id === pb) && members[pb]) return <Passbook ctx={ctx} meetings={meetings} id={pb} chainOk={chainOk && verified.ok} checking={!verified.current} onBack={() => setPb(null)} />;
 
   return (
     <section className="screen two">
@@ -129,8 +129,8 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
               <button className="primary" disabled={exporting} onClick={share}>{str('shareConfirm',lang)}</button></div>
             </div>}
             <h2>📝 {t('minutes', lang)}</h2>
-            <p className="minutes">{minutes(group, M, lang, chainOk && verified.ok)}</p>
-            {lang !== 'en' && <p className="minutes">{minutes(group, M, 'en', chainOk && verified.ok)}</p>}
+            <p className="minutes">{verified.current ? minutes(group, M, lang, chainOk && verified.ok) : str('shareChecking',lang)}</p>
+            {lang !== 'en' && verified.current && <p className="minutes">{minutes(group, M, 'en', chainOk && verified.ok)}</p>}
           </>
         )}
         <div className="card">

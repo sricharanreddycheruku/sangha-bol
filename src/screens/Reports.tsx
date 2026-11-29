@@ -6,10 +6,11 @@ import { useVerifiedBooks } from '../reports/use-verified-books';
 import { inr } from '../i18n';
 import { groupHealth } from '../reports/health';
 import { loanBook } from '../reports/loans';
-import { minutes, shareText } from '../reports/minutes';
+import { minutes, aggregateMinutes, exactWaLink, openWa, shareText } from '../reports/minutes';
 import { encryptedEnvelope, decryptBackup, MAX_ENCRYPTED_BACKUP, validPassphrase, type EncryptedBackup } from '../reports/backup-crypto.mjs';
 import { BackupError, parseBackup, restoreBackup } from '../reports/restore';
 import { rt } from '../reports/strings';
+import { str } from './strings';
 import '../reports/reports.css';
 import TrialCard from '../reports/TrialCard';
 import EvidenceReport from '../reports/EvidenceReport';
@@ -26,16 +27,21 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const [sel, setSel] = useState(meetings.filter((m) => m.locked).at(-1)?.id ?? meetings.at(-1)?.id ?? null);
   const [mlang, setMlang] = useState<Lang>(lang);
   const [note, setNote] = useState('');
+  const [includeNames,setIncludeNames]=useState(false);
   const [printEvidence, setPrintEvidence] = useState<string | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!printEvidence) return; window.print(); setPrintEvidence(null); }, [printEvidence]);
   const M = meetings.find((m) => m.id === sel) ?? meetings.filter((m) => m.locked).at(-1) ?? meetings.at(-1);
   const text = M ? minutes(group, M, mlang, chainOk) : '';
 
-  const share = async () => {
-    if (!M?.locked || !chainOk) return;
-    const r = await shareText(`${group.name} ${M.date}`, text);
-    setNote(r === 'copied' ? rt('copied', lang) : '');
+  const outbound=M?(includeNames?text:aggregateMinutes(group,M,mlang,chainOk)):'';
+  const waUrl=exactWaLink(outbound);
+  useEffect(()=>{setIncludeNames(false);setNote('');},[group,log,M?.id,mlang]);
+  const share=async(viaWa=false)=>{
+    if(!M?.locked || !chainOk)return;
+    if(viaWa && waUrl){openWa(waUrl);return;}
+    const r=await shareText(`${group.name} ${M.date}`,outbound);
+    setNote(r==='copied'?rt('copied',lang):'');
   };
 
   // restore: pick a file, check it, ask, then replace
@@ -160,9 +166,15 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
           <div className="rp-print minutes-print">
             <div className="minutes rp-text">{checkCurrent ? text : rt('checkingBooks', mlang)}</div>
           </div>
-          <div className="row">
-            <button className="secondary" disabled={!checkCurrent} onClick={() => window.print()}>🖨 {rt('print', lang)}</button>
-            <button className="secondary" disabled={!chainOk || !M.locked} onClick={share}>📤 {rt('share', lang)}</button>
+          <div className="card">
+            <label><input type="checkbox" checked={includeNames} disabled={!chainOk || !M.locked} onChange={e=>setIncludeNames(e.target.checked)} /> {str('shareIncludeNames',lang)}</label>
+            <p className="muted">{str(includeNames?'sharePrivate':'shareAggregate',lang)}</p>
+            {chainOk && M.locked && <details><summary>{str('sharePreview',lang)}</summary><p className="minutes">{outbound}</p></details>}
+            <div className="row wrap">
+              <button className="secondary" disabled={!checkCurrent} onClick={()=>window.print()}>🖨 {rt('print',lang)}</button>
+              <button className="secondary" disabled={!chainOk || !M.locked} onClick={()=>void share()}>📤 {rt('share',lang)}</button>
+              {waUrl && <button className="secondary" disabled={!chainOk || !M.locked} onClick={()=>void share(true)}>💬 {str('whatsapp',lang)}</button>}
+            </div>
           </div>
           {note && <div className="note" role="status">{note}</div>}
           <TrialCard ctx={ctx} meetingId={M.id} />

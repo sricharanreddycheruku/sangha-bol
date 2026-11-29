@@ -10,7 +10,7 @@ import { rt } from '../src/reports/strings';
 import { closedEvidence, evidenceText, practiceRows, PRACTICE_SOURCE, evidenceReadback } from '../src/reports/evidence-report';
 import { memberStatement } from '../src/reports/member-statement.mjs';
 import { cashbookRows } from '../src/reports/cashbook.mjs';
-import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, reportLabels, exactWaLink, waLink, WA, WA_MAX } from '../src/reports/minutes';
+import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, reportLabels, aggregateMinutes, exactWaLink, waLink, WA, WA_MAX } from '../src/reports/minutes';
 import { receiptCode } from '../src/reports/receipts';
 import { BackupError, parseBackup, restoreBackup } from '../src/reports/restore';
 
@@ -347,4 +347,16 @@ it('never truncates a payment receipt or drops its verification code',()=>{
   const text='వడ్డీ '.repeat(400)+'Receipt code: ABC-DEF';
   expect(exactWaLink(text)).toBeNull();
   expect(exactWaLink('Receipt code: ABC-DEF')).toBe(WA+encodeURIComponent('Receipt code: ABC-DEF'));
+});
+
+it('aggregate minutes preserve group totals and provenance without individual details or cash notes',async()=>{
+  const log=await twoMeetings();
+  const M=replay(g,log).meetings[0];
+  for(const lang of ['te','hi','en'] as const){
+    const summary=aggregateMinutes(g,M,lang,false);
+    expect(summary).toContain(rt('reportSample',lang));
+    expect(summary).toContain(rt('chainBad',lang));
+    expect(summary).toContain(M.date);
+    for(const member of g.members) expect(summary).not.toContain(member.name);
+  }
 });

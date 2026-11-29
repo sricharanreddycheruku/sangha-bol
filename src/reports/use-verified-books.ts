@@ -12,5 +12,5 @@ export function useVerifiedBooks(group: Group, log: Entry[]) {
       .catch(()=>{if(active)setChecked({group,log,ok:false});});
     return ()=>{active=false;};
   },[group,log]);
-  return {current,ok:current && checked.ok};
+  return {current,ok:current && checked?.ok===true};
 }

@@ -14,7 +14,6 @@ import TrialCard from '../reports/TrialCard';
 import CashReview from '../reports/CashReview';
 import { chooseCount } from '../reports/cash-count.mjs';
 import { parseCountAmount } from '../reports/cash-count-parser';
-import { minutes, shortMinutes, waLink, openWa } from '../reports/minutes';
 
 export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
   const { meeting, lang, group } = ctx;
@@ -113,7 +112,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         </div>
         {unpaid.length > 0 && <div className="flags">⚠ {t('absent', lang)}: {unpaid.join(', ')}</div>}
         <div className="readback">🔊 {say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
-        <button className="secondary" onClick={() => openWa(waLink([minutes(group, meeting!, lang, chainOk), shortMinutes(group, meeting!, lang, chainOk)]))}>💬 {str('whatsapp', lang)}</button>
+        <p className="muted">{str('shareAfterClose',lang)}</p>
         {pick.length > 0 && (
           <div role="group" aria-label={str('whichOne', lang)}>
             <div className="readback">❓ {str('whichOne', lang)}</div>
