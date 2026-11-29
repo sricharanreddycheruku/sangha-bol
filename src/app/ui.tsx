@@ -3,7 +3,9 @@ import type { Lang, Mode } from '../ledger';
 import { t } from '../i18n';
 import { useDev, type BannerKind, type Ctx, type Screen } from './ctx';
 import { str, type StrKey } from '../screens/strings';
-import { voicePath } from '../speech';
+import { speechIn, voicePath } from '../speech';
+import { textOf } from '../screens/turnLogic';
+import VoiceNotice from '../screens/VoiceNotice';
 
 // the typed box is closed until "Type" is tapped (always open with the demo tools on)
 const TypeBox = createContext<{ open: boolean; toggle(): void }>({ open: false, toggle() {} });
@@ -122,6 +124,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
   return (
     <div className={'dock' + (two ? ' two' : '')}>
       <div className="dockin">
+        {voice && <VoiceNotice lang={lang} />}
         {ex && examples && (
           <div className="exlist" role="group" aria-label={str('examples', lang)}>
             {examples.map((x) => <button key={x} className="pill" onClick={() => { setEx(false); ctx.stopMic(); ctx.runSim(x); }}>“{x}”</button>)}
@@ -139,7 +142,8 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
         )}
         <div className="drow">
           {voice && (
-            <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={onTalk} aria-label={t('talk', lang) + (hint ? ' ' + hint : '')}>
+            <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={() => { if (!ctx.listening) onTalk?.(); else if (!speechIn.fresh && !speechIn.done()) ctx.stopMic(); }}
+              aria-label={ctx.listening ? str('micDone', lang) : t('talk', lang) + (hint ? ' ' + textOf(hint) : '')}>
               <span className="mic">🎤</span>
             </button>
           )}
