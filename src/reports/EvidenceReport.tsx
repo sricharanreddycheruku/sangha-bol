@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import type { Ctx } from '../app/ctx';
 import { csvCell, type MeetingView } from '../ledger';
 import { cashbookRows } from './cashbook.mjs';
-import { closedEvidence, evidenceRows, evidenceText, practiceRows, PRACTICE_SOURCE } from './evidence-report';
+import { closedEvidence, evidenceRows, evidenceText, practiceRows, PRACTICE_SOURCE, evidenceReadback } from './evidence-report';
 import { shareText } from './minutes';
 import { rt } from './strings';
+import EvidenceReadback from './EvidenceReadback';
 
 export default function EvidenceReport({ ctx, meetings, checked, onPrint }: { ctx: Ctx; meetings: MeetingView[]; checked: boolean; onPrint(text: string): void }) {
   const { group, log, lang } = ctx;
@@ -32,6 +33,7 @@ export default function EvidenceReport({ ctx, meetings, checked, onPrint }: { ct
     {group.sample && <p className="note warn">{rt('evidenceSample', lang)}</p>}
     <p>{rt('evidenceDisclaimer', lang)}</p>
     <p className="muted">{rt('cashbookPrivacy', lang)}</p>
+    <EvidenceReadback key={report.head + ':' + lang + ':' + Number(group.sample)} text={evidenceReadback(group, report, lang)} lang={lang} />
     <dl>{evidenceRows(report.summary, lang).map(([key, value]) => <div key={key}><dt>{rt(key, lang)}</dt><dd>{value}</dd></div>)}</dl>
     <section className="panchasutra">
       <h3>{rt('panchasutraTitle', lang)}</h3>

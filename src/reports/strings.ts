@@ -6,6 +6,13 @@ const IDX: Record<Lang, number> = { te: 0, hi: 1, en: 2 };
 const S = {
   title: ['నివేదికలు', 'रिपोर्ट', 'Reports'],
   back: ['వెనక్కి', 'वापस', 'Back'],
+  evidenceListen: ["ఆర్థిక సారాంశం వినండి","वित्तीय सारांश सुनें","Listen to financial summary"],
+  evidenceStopVoice: ["చదవడం ఆపండి","पढ़ना रोकें","Stop reading"],
+  evidenceLocalVoice: ["ఈ ఫోన్‌లోని స్థానిక వాయిస్ మాత్రమే వాడుతాము. ఆర్థిక వివరాలు చుట్టూ ఉన్నవారికి వినిపించవచ్చు.","केवल इस डिवाइस की स्थानीय आवाज़ इस्तेमाल होती है। आसपास के लोग वित्तीय विवरण सुन सकते हैं।","Uses only an on-device voice. People nearby may hear financial totals."],
+  evidenceVoiceUnavailable: ["ఈ భాషకు స్థానిక వాయిస్ లేదు. నివేదికను చదవవచ్చు.","इस भाषा की स्थानीय आवाज़ उपलब्ध नहीं है। रिपोर्ट पढ़ सकते हैं।","No on-device voice is available for this language. You can still read the report."],
+  evidenceVoiceFailed: ["వాయిస్ ఆగింది. మళ్లీ ప్రయత్నించండి లేదా నివేదిక చదవండి.","आवाज़ रुक गई। फिर प्रयास करें या रिपोर्ट पढ़ें।","Read-back stopped. Try again or read the report."],
+  evidenceRupees: ["రూపాయలు","रुपये","rupees"],
+  evidenceOf: ["లో","में से","of"],
   evidenceTitle: ["ముగిసిన సమావేశాల ఆర్థిక ఆధారాలు","बंद बैठकों के वित्तीय रिकॉर्ड","Financial evidence report"],
   evidenceSample: ["నమూనా డేటా మాత్రమే","केवल नमूना डेटा","Sample data only"],
   evidenceRecorded: ["నమోదైన పుస్తకాల ఆధారంగా","दर्ज बही पर आधारित","Based on recorded books"],

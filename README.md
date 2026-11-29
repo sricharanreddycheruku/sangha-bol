@@ -183,6 +183,7 @@ Around that flow:
 - **Records.** Every meeting, each member's passbook with a replay-checked member statement (opening/closing balances, running savings and loan balances, receipt codes and a private CSV export when all meetings are closed; sample exports are marked SAMPLE / NOT REAL). A corrected line is struck through, the original stays in the log. Also includes "Check my receipt", a CSV file and a JSON backup.
 - **Reports** (Home > Reports, `?screen=reports`), in Telugu, Hindi
   or English:
+  - Listen to financial summary: explicitly requested, on-device read-back of verified closed-meeting aggregates in Telugu, Hindi or English when a local voice exists. No cloud fallback or member names; the report remains readable without a voice.
   - Group health: savings pool, loans outstanding, repayment rate, attendance
     per meeting, members who missed 2 or more instalments, cash deposited or
     withdrawn.

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { localReportVoice } from '../src/reports/local-report-voice.mjs';
 import { evidenceSummary, percentage } from '../src/reports/evidence.mjs';
 const group = { members: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
 const members = { a: { savingsTotal: 100, loanOutstanding: 0 }, b: { savingsTotal: 200, loanOutstanding: 20 }, c: { savingsTotal: 300, loanOutstanding: 30 } };
@@ -82,4 +83,17 @@ test('percentage rejects unsafe and malformed inputs and rounds exact half-up bo
   }
   assert.equal(percentage(1, 16), 6.3);
   assert.equal(percentage(15, 16), 93.8);
+});
+
+test('financial read-back never selects remote, unknown or wrong-language voices', () => {
+  const remote = { lang: 'te-IN', localService: false };
+  const unknown = { lang: 'te-IN' };
+  const other = { lang: 'hi-IN', localService: true };
+  const regional = { lang: 'te-US', localService: true };
+  const preferred = { lang: 'TE_IN', localService: true };
+  assert.equal(localReportVoice([remote, unknown, other], 'te'), undefined);
+  assert.equal(localReportVoice([remote, regional, preferred], 'te'), preferred);
+  assert.equal(localReportVoice([remote, regional], 'te'), regional);
+  assert.equal(localReportVoice([other], 'hi'), other);
+  assert.equal(localReportVoice([], 'en'), undefined);
 });

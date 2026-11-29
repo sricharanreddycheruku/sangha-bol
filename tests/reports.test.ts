@@ -7,7 +7,7 @@ import { loadAll } from '../src/store';
 import { loanBook } from '../src/reports/loans';
 import { groupHealth } from '../src/reports/health';
 import { rt } from '../src/reports/strings';
-import { closedEvidence, evidenceText, practiceRows, PRACTICE_SOURCE } from '../src/reports/evidence-report';
+import { closedEvidence, evidenceText, practiceRows, PRACTICE_SOURCE, evidenceReadback } from '../src/reports/evidence-report';
 import { memberStatement } from '../src/reports/member-statement.mjs';
 import { cashbookRows } from '../src/reports/cashbook.mjs';
 import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, waLink, WA, WA_MAX } from '../src/reports/minutes';
@@ -300,5 +300,22 @@ it('one meeting reports unknown cadence rather than a zero-day interval', async 
   for (const lang of ['en', 'hi', 'te'] as const) {
     expect(evidenceText(g, report, lang)).toContain(rt('panchasutraNotEnough', lang));
     expect(evidenceText(g, report, lang)).toContain(rt('panchasutraLegacy', lang));
+  }
+});
+
+it('spoken financial summary uses only verified-prefix aggregates and preserves sample and bank disclaimers', async () => {
+  const log = await twoMeetings();
+  const report = closedEvidence(g, log)!;
+  await addMeeting(log, 'open-readback', '2026-12-14', { close: false });
+  for (const lang of ['en', 'hi', 'te'] as const) {
+    const text = evidenceReadback(g, report, lang);
+    expect(text).toContain(rt('evidenceSample', lang));
+    expect(text).toContain(rt('evidenceDisclaimer', lang));
+    expect(text).toContain(rt('pool', lang));
+    expect(text).toContain(rt('outstanding', lang));
+    expect(text).toContain(rt('evidenceCashCounted', lang));
+    expect(text).not.toContain(report.head);
+    for (const member of g.members) expect(text).not.toContain(member.name);
+    expect(evidenceReadback(g, closedEvidence(g, log)!, lang)).toEqual(text);
   }
 });

@@ -91,3 +91,19 @@ export function evidenceText(group: Group, report: NonNullable<ReturnType<typeof
     rt('evidenceDisclaimer', lang)
   ].join('\n');
 }
+
+/** Short aggregate read-back from the same verified, closed prefix; no member identities or notes. */
+export function evidenceReadback(group: Group, report: NonNullable<ReturnType<typeof closedEvidence>>, lang: Lang): string {
+  const s = report.summary;
+  const money = (v: number) => inr(v) + ' ' + rt('evidenceRupees', lang);
+  return [
+    rt(group.sample ? 'evidenceSample' : 'evidenceRecorded', lang),
+    rt('evidenceMeetings', lang) + ': ' + s.closedMeetings,
+    rt('pool', lang) + ': ' + money(s.savingsBalance),
+    rt('outstanding', lang) + ': ' + money(s.loanBalance),
+    rt('evidencePrincipal', lang) + ': ' + money(s.principalCollectedAgainstDue) + ' ' + rt('evidenceOf', lang) + ' ' + money(s.principalDue),
+    rt('evidenceCashCounted', lang) + ': ' + s.cash.counted + ' ' + rt('evidenceOf', lang) + ' ' + s.closedMeetings,
+    rt('evidenceCashDifference', lang) + ': ' + s.cash.difference,
+    rt('evidenceDisclaimer', lang),
+  ].join('. ');
+}
