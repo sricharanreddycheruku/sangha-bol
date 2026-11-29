@@ -490,3 +490,9 @@ label.check input { width: 24px; height: 24px; flex: none; }
   .bar:has(.syncchip) .syncchip div { position: static; width: auto; border: 0; background: transparent; padding: 2px 0 0; text-align: center; }
 }
 .synclink { width: 100%; font-size: 0.9rem; min-height: var(--tap); padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); }
+.cashcount { border: 2px solid var(--line); border-radius: var(--r); padding: 8px 12px; margin: 8px 0; }
+.ccstatus { font-weight: 700; font-size: 1.2em; }
+.ccstatus.match { color: var(--green); }
+.ccstatus.short, .ccstatus.extra { color: var(--red); }
+.causes { margin: 4px 0; padding-left: 18px; }
+.crash { padding: 24px 16px; max-width: 560px; margin: 0 auto; }

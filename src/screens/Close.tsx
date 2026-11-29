@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { absentUnpaid, cashView } from '../ledger';
-import { chooseAlternative, hasCmd } from '../parser';
+import { chooseAlternative, hasCmd, parseNumber } from '../parser';
 import { t, say, inr, quoted, type LabelKey } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { Dock, buzz, showAboveDock } from '../app/ui';
@@ -10,6 +10,8 @@ import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import TrialCard from '../reports/TrialCard';
+import CashCount, { statusLine } from '../reports/CashCount';
+import { reconcile } from '../reports/reconcile';
 import { minutes, shortMinutes, waLink, openWa } from '../reports/minutes';
 
 export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
@@ -20,6 +22,13 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   const lockOnce = useRef(oneShot()).current;
   const [pick, setPick] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  // the cash the secretary counted in the box; saved on the close entry when she locks
+  const [counted, setCounted] = useState<number | null>(null);
+  const count = (n: number) => {
+    setCounted(n);
+    const r = reconcile(group, meeting!, ctx.members, n);
+    ctx.speakT({ te: statusLine(r, 'te'), hi: statusLine(r, 'hi'), en: statusLine(r, 'en') });
+  };
   const pickRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (pick.length > 0) { showAboveDock(pickRef.current); pickRef.current?.focus({ preventScroll: true }); } }, [pick]);
   const copyCode = async (id: string, code: string) => {
@@ -29,7 +38,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   const lock = async () => {
     if (!lockOnce.take()) return;
     try {
-      await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!) }, alternatives: [], chosenText: '',
+      await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!), ...(counted === null ? {} : { counted }) }, alternatives: [], chosenText: '',
         mode: ctx.mode, corrects: null });
     } catch { lockOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     buzz();
@@ -40,7 +49,8 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     // "yes" and "no" among the guesses: the secretary picks, nothing is locked
     if (best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     setPick([]);
-    if (hasCmd(best.text, 'yes')) lock(); else ctx.speakT(say.totals(x));
+    const n = parseNumber(best.text);
+    if (hasCmd(best.text, 'yes')) lock(); else if (n !== null && !cv.withdraw) count(n); else ctx.speakT(say.totals(x));
   };
   const rows: [string, LabelKey, number, boolean][] = [
     ['👥', 'presentCount', x.present, false], ['💰', 'savings', x.savings, true], ['📅', 'principal', x.principal, true],
@@ -56,6 +66,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         <div className={'cashbox' + (cv.withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cv.withdraw ? 'withdraw' : 'cash', lang)}</div><div className="num xl">₹{inr(cv.amount)}</div>
           <div className="cbhint">{str('lockHint', lang)}</div></div>
         <div className="totals">{rows.map(([i, k, v, money]) => <div key={k} className="trow"><span>{i} {t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
+        {!cv.withdraw && <CashCount ctx={ctx} counted={counted} onCount={count} />}
         {unpaid.length > 0 && <div className="flags">⚠ {t('absent', lang)}: {unpaid.join(', ')}</div>}
         <div className="readback">🔊 {say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
         <div className="row wrap">
