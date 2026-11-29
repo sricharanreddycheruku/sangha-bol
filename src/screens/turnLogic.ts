@@ -57,6 +57,13 @@ export function onlyDue(exp: Partial<Record<Field, number>>): Field | undefined 
   return due.length === 1 ? due[0] : undefined;
 }
 
+/** "nenu vanda kattanu" with 100 due only as savings: the one field whose due is exactly that amount. */
+export function sameAsDue(exp: Partial<Record<Field, number>>, loose: number[]): Field | undefined {
+  if (loose.length !== 1) return undefined;
+  const hit = (Object.keys(exp) as Field[]).filter((f) => Number(exp[f]) > 0 && exp[f] === loose[0]);
+  return hit.length === 1 ? hit[0] : undefined;
+}
+
 /** "Saraswathi paid 200" when only savings is due: the lone amount goes there and is read back to confirm. */
 export function loneToDue(p: Parsed, due?: Field): Parsed {
   if (!due || p.loose.length !== 1 || Object.keys(p.fields).length || p.corrections.length || p.doubt.length) return p;

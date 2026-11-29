@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, flagsFor, outOfRange, dueValues, owedOf, loanLeftTurn } from '../ledger';
 import { chooseAlternative, correctAtConfirm, isLoanRequest, type Field } from '../parser';
-import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, bigOf, movesOn, toLast, saysUndo, saysNo, saysPrevious, saysSkip, saysRepeat, dropsAsk, dropsPick, noneOf, plainCmd, lastSaveKept, savedLineOf, saveAge, spansOf, missCount, focusLost, withAlias, loadAliases, rememberAlias, type Applied, type Fix, type LastSave } from './turnLogic';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, sameAsDue, suspectOf, bigOf, movesOn, toLast, saysUndo, saysNo, saysPrevious, saysSkip, saysRepeat, dropsAsk, dropsPick, noneOf, plainCmd, lastSaveKept, savedLineOf, saveAge, spansOf, missCount, focusLost, withAlias, loadAliases, rememberAlias, type Applied, type Fix, type LastSave } from './turnLogic';
 import StopSpeak from './StopSpeak';
 import { speechIn, type TakeLevel } from '../speech';
 import { t, say, inr, quoted, turnHint, shortfalls, type LabelKey } from '../i18n';
@@ -233,7 +233,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     const asked = kpField ? CHIPS.find((c) => c.f === kpField)!.pf : undefined;
     const t0 = performance.now();
     const best = chooseAlternative(a, {}, asked);
-    const p0 = loneToDue(correctAtConfirm(best.parsed, onlySaid), asked ? undefined : suspect?.pf ?? onlyDue(exp!));
+    const p0 = loneToDue(correctAtConfirm(best.parsed, onlySaid), asked ? undefined : suspect?.pf ?? onlyDue(exp!) ?? sameAsDue(exp!, best.parsed.loose));
     // "vayida ledu" or "emi kattaledu": those amounts are 0 and are read back like any other
     const none = best.ambiguous ? null : noneOf(best.text);
     const p = none ? { ...p0, fields: none, loose: [], corrections: [], cmds: [], doubt: [], words: [] } : p0;
