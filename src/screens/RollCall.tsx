@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { chooseAlternative, hasCmd } from '../parser';
 import { t, say, quoted } from '../i18n';
 import type { Ctx } from '../app/ctx';
-import type { TakeLevel } from '../speech';
+import { speechIn, type TakeLevel } from '../speech';
 import type { Lang } from '../ledger';
 import { Dock } from '../app/ui';
-import { MAX_MISSES, oneShot } from '../app/auto';
+import { oneShot } from '../app/auto';
 import { namedRoll, parseBulkRoll, type Bulk, type Status } from '../rollcall';
 import { examples } from '../app/samples';
 import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
 import './loan.css';
 import { AI_TEXT } from '../sarvam';
+import { saysNo, dropsAsk, dropsPick, missCount, focusLost, plainCmd } from './turnLogic';
 
 export default function RollCall({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
@@ -43,6 +44,11 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const last = useRef<{ prev: [string, Status | undefined][]; idx: number } | null>(null);
   // a missed take that the recorder measured as soft or noisy
   const [soft, setSoft] = useState<TakeLevel>('ok');
+  // the last answer was heard but not understood
+  const [retry, setRetry] = useState(false);
+  // misses in a row reached the limit: point to the Present / Absent buttons
+  const [steer, setSteer] = useState(false);
+  const nameRef = useRef<HTMLDivElement>(null);
   // marks the AI backup read from a sentence: read back first, marked only after a yes
   const aiPend = useRef<string | null>(null);
   const aiOk = useRef(false);
@@ -51,7 +57,24 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const onResRef = useRef<(a: string[]) => void>(() => {});
   const curId = useRef(m?.id);
   curId.current = m?.id;
-  useEffect(() => { setPick([]); }, [idx]);
+  useEffect(() => {
+    setPick([]); setSteer(false); setRetry(false); setSoft('ok');
+    // an AI check left open by a tapped answer belongs to the name before
+    if (aiPend.current) { aiPend.current = null; setNote(''); }
+    // a tapped answer button that went away leaves focus on the page: the screen reader starts again at the next name
+    const t = setTimeout(() => { if (focusLost(document.activeElement, document.body)) nameRef.current?.focus({ preventScroll: true }); });
+    return () => clearTimeout(t);
+  }, [idx]);
+  // the summary replaces the tapped "All present": focus the first name still to mark, or going on to turns
+  const sumRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!summary && !review) return;
+    const t = setTimeout(() => {
+      const el = sumRef.current?.querySelector<HTMLElement>('.nchip.un') ?? sumRef.current?.querySelector<HTMLElement>('.dock .primary');
+      if (focusLost(document.activeElement, document.body)) el?.focus({ preventScroll: true });
+    });
+    return () => clearTimeout(t);
+  }, [summary, review]);
   useEffect(() => {
     markOnce.reset(); misses.current = 0;
     const pre = lead.current; lead.current = null;
@@ -59,6 +82,8 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     const nm = say.rollName(m.name);
     ctx.speakT(pre ? { te: pre.te + '. ' + nm.te, hi: pre.hi + '. ' + nm.hi, en: pre.en + '. ' + nm.en } : nm);
   }, [idx]);
+  // leaving the roll call closes the mic and stops its speech, so words said on the next screen mark no one
+  useEffect(() => () => { ctx.stopMic(); window.speechSynthesis?.cancel(); }, []);
   const go = () => { ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: 0 }); ctx.go('turn'); };
   // also: members marked by the same answer, whose marks are not in this render's meeting yet
   const mark = async (status: 'present' | 'absent' | null, keep: typeof last.current = null, also: string[] = []) => {
@@ -88,7 +113,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   // marks everyone the sentence names; only members whose mark changes get a new entry
   const applyBulk = async (b: Bulk, text: string, chosen: Record<string, string>, how: 'voice' | 'keypad' = ctx.mode) => {
     if (b.ask) { setAsk({ ...b.ask, text, chosen }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
-    setAsk(null); setPick([]);
+    setAsk(null); setPick([]); setSteer(false); setRetry(false); misses.current = 0;
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
     last.current = before(marks);
     try {
@@ -158,8 +183,19 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     const id = m.id;
     return ctx.rescue(alts, { mode: 'rollcall', member: m.name }, (x) => { if (curId.current === id) onResRef.current(x); });
   };
+  // not understood: ask again, or after misses in a row point to the buttons
+  const miss = (prior: number) => {
+    const r = missCount(prior, false);
+    misses.current = r.n; setRetry(true); setSoft(ctx.take());
+    if (r.steer) { ctx.stopAuto(); setSteer(true); ctx.speakT(strT('tapSay')); } else ctx.speakT(say.retry(ctx.take()));
+  };
   const onResult = (alts: string[]) => {
-    setNote(''); setSoft('ok');
+    // the phone heard its own question or read-back: nothing changes and the mic listens again
+    const heard = chooseAlternative(alts, {});
+    if (speechIn.echoOf(heard.text, plainCmd(heard.text, heard.parsed))) { setTimeout(() => ctx.talkRef.current?.(), 0); return; }
+    setNote(''); setSoft('ok'); setRetry(false); setSteer(false);
+    // anything understood starts the miss count again
+    const prior = misses.current; misses.current = 0;
     const ok = aiOk.current; aiOk.current = false;
     aiSaid.current = ok ? alts[0] : '';
     const aiMarks = ctx.fromAi(alts) && !ok ? namedRoll(alts[0], group.members) : null;
@@ -177,16 +213,30 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       if (c.includes('yes') && !c.includes('no')) { aiOk.current = true; onResult([s]); return; }
       if (c.includes('no')) { ctx.speakT(say.rollName(m.name)); return; }
     }
+    // "kaadu" to "which one is right?" over two close names: the question goes, no mark is made or undone
+    if (ask) {
+      const b = chooseAlternative(alts, {});
+      if (dropsAsk(b.text, b.parsed) && !namedRoll(b.text, group.members)) { setAsk(null); setNote(str('askWhoNo', lang)); ctx.speakT(strT('askWhoNo')); return; }
+    }
+    // "kaadu" to "which one is right?" over guesses that disagree: the question goes, no mark is made or undone
+    if (pick.length) {
+      const b = chooseAlternative(alts, {});
+      if (dropsPick(b.text, b.parsed, pick) && !namedRoll(b.text, group.members)) {
+        setPick([]); setNote(str('pickNo', lang));
+        const q = strT('pickNo'), nm = say.rollName(m.name);
+        ctx.speakT(summary || review ? q : { te: q.te + '. ' + nm.te, hi: q.hi + '. ' + nm.hi, en: q.en + '. ' + nm.en }); return;
+      }
+    }
     if (summary || review) {
       if (onBulk(alts, true)) return;
       const best = chooseAlternative(alts, {});
-      if (best.parsed.cmds.includes('no') && last.current) { undo(); return; }
+      if (saysNo(best.text) && last.current) { undo(); return; }
       if (best.parsed.cmds.includes('next') || best.parsed.cmds.includes('yes')) {
         if (unmarked.length) ctx.speakT(strT('rollNeed', { n: unmarked.length })); else go();
         return;
       }
       if (tryAi(alts)) return;
-      ctx.speakT(say.retry(ctx.take())); setSoft(ctx.take());
+      miss(prior);
       return;
     }
     if (onBulk(alts, false)) return;
@@ -200,11 +250,11 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     const one = () => ({ prev: [[m.id, att[m.id]]] as [string, Status | undefined][], idx });
     if (hasCmd(a, 'present')) mark('present', one());
     else if (hasCmd(a, 'absent')) { lead.current = strT('rollSaidAbsent', { names: m.name }); setNote(str('rollSaidAbsent', lang, { names: m.name })); mark('absent', one()); }
-    else if (hasCmd(a, 'no') && last.current) undo();
+    else if (saysNo(a) && last.current) undo();
     else if (hasCmd(a, 'repeat')) ctx.speakT(say.rollName(m.name));
     else if (hasCmd(a, 'next')) mark(null);
     else if (tryAi(alts)) return;
-    else { setNote(str('notUnderstood', lang, { said: a })); ctx.speakT(say.retry(ctx.take())); setSoft(ctx.take()); if (++misses.current >= MAX_MISSES) ctx.stopAuto(); }
+    else { setNote(str('notUnderstood', lang, { said: a })); miss(prior); }
   };
   onResRef.current = onResult;
   if (!m) return null;
@@ -230,18 +280,28 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       <span className="c-u">? {unmarked.length}</span>
     </div>
   );
+  // guesses that disagree, on the name screen and on the summary
+  const pickBox = pick.length > 0 && (
+    <div role="group" aria-label={str('whichOne', lang)}>
+      <div className="readback">❓ {str('whichOne', lang)}</div>
+      <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
+    </div>
+  );
   const quietNote = soft !== 'ok' && <div className="note" role="status">🔉 {str(soft === 'noisy' ? 'tooNoisy' : 'tooQuiet', lang)}</div>;
   // a listen that heard nothing still says why when the room was loud; the miss count is unchanged
-  const talk = () => ctx.listen(onResult, () => setSoft(ctx.take()));
+  const talk = () => { setRetry(false); ctx.listen(onResult, () => setSoft(ctx.take())); };
+  const hint = steer ? <span className="dwarn" role="alert">👆 {str('tapAnswer', lang)}</span> : retry ? <span className="dwarn" role="alert">⚠ {str('tryAgain', lang)}</span> : quoted('roll', lang);
   if (summary || review) {
     return (
-      <section className="screen">
+      <section className="screen" ref={sumRef}>
         <div className="readback" role="status">🔊 {unmarked.length ? str('rollReview', lang) : lineFor(att)[lang]} <StopSpeak lang={lang} /></div>
+        {pickBox}
         {ask && <AskName a={ask} lang={lang} onPick={(n) => { const c = { ...ask.chosen, [ask.heard]: n }; const b = parseBulkRoll(ask.text, group.members, { named: true, chosen: c }); if (b) applyBulk(b, ask.text, c); }} />}
+        {note && <div className="note" role="status">{note}</div>}
         {quietNote}
         <div className="sidehead"><span>{str('rollTap', lang)}</span>{counts}</div>
         {chips}
-        <Dock ctx={ctx} onTalk={talk} hint={quoted('roll', lang)} examples={examples(lang, 'rollcall', undefined, names)}>
+        <Dock ctx={ctx} onTalk={talk} hint={hint} examples={examples(lang, 'rollcall', undefined, names)}>
           <button className="primary" disabled={unmarked.length > 0} onClick={go}>{unmarked.length ? '? ' + str('rollNeed', lang, { n: unmarked.length }) : '▶ ' + str('rollToTurns', lang)}</button>
         </Dock>
       </section>
@@ -252,14 +312,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       <div className="pane">
         <div className="who">
           <div className="whotop">{t('rollcall', lang)} · {idx + 1}/{group.members.length}</div>
-          <div className="bigname">{m.name} {lang === 'te' ? 'గారు?' : lang === 'hi' ? 'जी?' : '?'}</div>
+          <div className="bigname" ref={nameRef} tabIndex={-1}>{m.name} {lang === 'te' ? 'గారు?' : lang === 'hi' ? 'जी?' : '?'}</div>
         </div>
-        {pick.length > 0 && (
-          <div role="group" aria-label={str('whichOne', lang)}>
-            <div className="readback">❓ {str('whichOne', lang)}</div>
-            <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
-          </div>
-        )}
+        {pickBox}
         {ask && <AskName a={ask} lang={lang} onPick={(n) => {
           const c = { ...ask.chosen, [ask.heard]: n };
           if (ask.one) { const b = namedRoll(ask.text, group.members, c); if (b) applyNamed(b, ask.text, c); return; }
@@ -281,7 +336,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         <div className="sidehead"><span>👥 {t('members', lang)}</span>{counts}</div>
         {chips}
       </aside>
-      <Dock ctx={ctx} two onTalk={talk} hint={quoted('roll', lang)} examples={examples(lang, 'rollcall', undefined, names)}>
+      <Dock ctx={ctx} two onTalk={talk} hint={hint} examples={examples(lang, 'rollcall', undefined, names)}>
         <button className="primary" onClick={() => applyBulk({ present: group.members.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}>✓ {str('rollAll', lang)}</button>
       </Dock>
     </section>

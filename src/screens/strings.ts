@@ -108,6 +108,10 @@ const S = {
   tooQuiet: { te: 'గొంతు తక్కువగా వినిపించింది. ఫోన్ దగ్గరగా మాట్లాడండి', hi: 'आवाज़ धीमी सुनाई दी। फ़ोन के पास बोलिए', en: 'Voice too soft. Speak closer to the phone' },
   tooNoisy: { te: 'చుట్టూ శబ్దం ఎక్కువగా ఉంది. ఫోన్ దగ్గరగా మాట్లాడండి', hi: 'आसपास शोर ज़्यादा है। फ़ोन के पास बोलिए', en: 'Too noisy here. Speak closer to the phone' },
   loansLater: { te: 'అప్పులు వంతులు అయ్యాక. ఈ వంతు మారలేదు', hi: 'कर्ज़ बारी के बाद। यह बारी नहीं बदली', en: 'Loans come after turns. This turn is unchanged' },
+  loanChanged: { te: 'మార్చాను: ₹{amt}, {months} నెలలు. ఇవ్వాలంటే "ఇవ్వండి" అనండి', hi: 'बदल दिया: ₹{amt}, {months} महीने। देना है तो "दे दो" बोलिए',
+    en: 'Changed: ₹{amt}, {months} months. Say "give" to give the loan' },
+  loanSwitch: { te: '{name} గారి అప్పుకు మారాలా?', hi: '{name} जी के कर्ज़ पर जाएँ?', en: 'Switch to {name}?' },
+  loanKeep: { te: 'సరే, {name} గారి అప్పే చూస్తున్నాం', hi: 'ठीक है, {name} जी का कर्ज़ ही देख रहे हैं', en: 'OK, staying with {name}' },
   sayGive: { te: 'అప్పు ఇవ్వాలంటే "ఇవ్వండి" అనండి', hi: 'कर्ज़ देने के लिए "दे दो" बोलें', en: 'Say "give" to give the loan' },
   sayYesToSave: { te: 'సేవ్ చేయడానికి సరే అనండి', hi: 'सेव करने के लिए हाँ बोलिए', en: 'Say yes to save' },
   absentToday: { te: '{name} గారు ఈరోజు రాలేదు', hi: '{name} जी आज नहीं आईं', en: '{name} is absent today' },
@@ -198,8 +202,31 @@ const S = {
   nowClose: { te: 'మొత్తాలు చూడండి, నగదు లెక్కపెట్టి లాక్ చేయండి', hi: 'कुल देखें, नकद गिनें और लॉक करें', en: 'Check the totals, count the cash, then lock' },
   fwd: { te: 'ముందుకు', hi: 'आगे', en: 'Next' },
   savedOk: { te: 'సేవ్ అయింది', hi: 'सेव हो गया', en: 'Saved' },
-  sending: { te: 'అర్థం చేసుకుంటున్నాను…', hi: 'समझ रहे हैं…', en: 'Sending…' },
-  missHint: { te: 'వినపడలేదు. 🎤 నొక్కి, దగ్గరగా చెప్పండి', hi: 'सुनाई नहीं दिया। 🎤 दबाकर पास से बोलें', en: "Didn't hear. Tap 🎤 and speak closer" },
+  sending: { te: 'పంపుతున్నా…', hi: 'भेज रहे हैं…', en: 'Sending…' },
+  voiceNotice: { te: 'మీ మాట అక్షరాలుగా మారడానికి, మీ గొంతు ఇంటర్నెట్‌లో మాటల సర్వీస్‌కి వెళ్తుంది',
+    hi: 'आपकी बात लिखने के लिए आपकी आवाज़ इंटरनेट पर आवाज़ सेवा को जाती है', en: 'Your voice is sent to the speech service to turn it into text' },
+  tryAgain: { te: 'అర్థం కాలేదు. మళ్ళీ చెప్పండి', hi: 'समझ नहीं आया। फिर से बोलिए', en: "Didn't understand. Try again" },
+  // after two misses in a row: point to the keypad or the buttons instead of asking again
+  useKeypad: { te: 'కీప్యాడ్‌లో నొక్కండి, లేదా 🎤 నొక్కి మళ్ళీ చెప్పండి', hi: 'कीपैड पर लिखिए, या 🎤 दबाकर फिर से बोलिए',
+    en: 'Type it on the keypad, or tap 🎤 to say it again' },
+  tapAnswer: { te: 'జవాబు స్క్రీన్ మీద నొక్కండి, లేదా 🎤 నొక్కి మళ్ళీ చెప్పండి', hi: 'जवाब स्क्रीन पर दबाइए, या 🎤 दबाकर फिर से बोलिए',
+    en: 'Tap your answer on the screen, or tap 🎤 to say it again' },
+  tapSay: { te: 'జవాబు స్క్రీన్ మీద నొక్కండి', hi: 'जवाब स्क्रीन पर दबाइए', en: 'Please tap your answer on the screen' },
+  // the mic button's label while it listens: a tap sends what was said
+  micDone: { te: 'వింటున్నాను. చెప్పడం అయ్యాక నొక్కండి', hi: 'सुन रहे हैं। बोलना पूरा हो तो दबाइए', en: 'Listening. Tap when you have finished speaking' },
+  bigAsk: { te: '₹{heard} కట్టారా? మామూలుగా ₹{due} కడతారు. అదే ఉంచాలంటే "అవును" అనండి', hi: '₹{heard}? आम तौर पर ₹{due} होता है। यही रखना है तो "हाँ" बोलिए',
+    en: '₹{heard}? Usually ₹{due}. Say yes to keep it' },
+  fixPrev: { te: '{name} గారి లెక్క సరిచేద్దాం. సరైన మొత్తం చెప్పండి', hi: '{name} जी की बारी सुधारते हैं। सही रकम बोलिए', en: "Correcting {name}'s turn. Say the right amount" },
+  fixing: { te: '{name} గారి లెక్క సరిచేస్తున్నాం', hi: '{name} जी की बारी सुधार रहे हैं', en: "Correcting {name}'s turn" },
+  sayAgainNo: { te: 'సరే, {name} గారి డబ్బులు మళ్ళీ చెప్పండి', hi: 'ठीक है, {name} जी की रकम फिर से बोलिए', en: "OK, say {name}'s amounts again" },
+  skipNone: { te: 'ఇంకెవరూ మిగల్లేదు. {name} గారి డబ్బులు చెప్పండి', hi: 'और कोई बाकी नहीं है। {name} जी की रकम बोलिए', en: "No one else is waiting. Say {name}'s amounts" },
+  // a no to "which one is ₹X?" or to two close names: the question goes and the next step is said
+  askFieldNo: { te: 'సరే. "పొదుపు వంద" లాగా చెప్పండి', hi: 'ठीक है। "बचत सौ" ऐसे बोलिए', en: 'OK. Say it like "savings 100"' },
+  nameLearnt: { te: 'ఇకపై \'{word}\' అంటే {name} గారు అని గుర్తుంచుకుంటాం', hi: 'आगे से \'{word}\' का मतलब {name} जी समझेंगे', en: 'Will remember: \'{word}\' = {name}' },
+  askWhoNo: { te: 'సరే. పూర్తి పేరుతో మళ్ళీ చెప్పండి', hi: 'ठीक है। पूरा नाम लेकर फिर से बोलिए', en: 'OK. Say it again with the full name' },
+  // a no to "Which one is right?" over guesses that disagree
+  pickNo: { te: 'సరే. ఇంకోసారి స్పష్టంగా చెప్పండి', hi: 'ठीक है। एक बार फिर साफ़ बोलिए', en: 'OK. Say it once more, clearly' },
+  missHint: { te:'వినపడలేదు. 🎤 నొక్కి, దగ్గరగా చెప్పండి', hi: 'सुनाई नहीं दिया। 🎤 दबाकर पास से बोलें', en: "Didn't hear. Tap 🎤 and speak closer" },
 } satisfies Record<string, Record<Lang, string>>;
 
 export type StrKey = keyof typeof S;

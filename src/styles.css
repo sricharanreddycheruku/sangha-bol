@@ -109,6 +109,9 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .dtop { display: flex; align-items: center; gap: 6px; min-height: 36px; }
 .dhint { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .dhint.live { color: var(--green); }
+/* one-time line on the recorder path: the voice goes to the speech service */
+.vnotice { font-size: 14px; line-height: 1.35; color: var(--muted); padding: 2px 0 4px; }
+.app:has(.vnotice) main { padding-bottom: calc(206px + var(--simh)); }
 .dwarn { color: var(--red); }
 .tbtn { flex: none; background: var(--bg); border: 2px solid var(--line); font-size: 14px; font-weight: 700; padding: 4px 10px; min-height: 40px; }
 .tbtn.on { background: var(--violet2); border-color: var(--violet); color: var(--violet); }
@@ -171,6 +174,12 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .readback { background: var(--dark); color: #fff; padding: 12px 14px; border-radius: var(--r); font-size: 19px; margin: 10px 0; line-height: 1.5; }
 .heard { display: block; width: 100%; text-align: left; background: var(--card); border: 2px dashed var(--line2); padding: 8px 10px; margin: 6px 0; font-size: 16px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; min-height: var(--tap); }
 .heard span { display: inline; margin-left: 6px; color: var(--green); font-size: 14px; }
+/* words behind each spoken amount, one soft colour per field; the chip label carries the same colour */
+.heard mark.src { color: inherit; border-radius: 4px; padding: 0 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.heard mark.f-savings { background: #c8e6c9; } .ci.f-savings { box-shadow: inset 0 -3px #66bb6a; }
+.heard mark.f-principal { background: #bbdefb; } .ci.f-principal { box-shadow: inset 0 -3px #42a5f5; }
+.heard mark.f-interest { background: #ffe0b2; } .ci.f-interest { box-shadow: inset 0 -3px #ffa726; }
+.heard mark.f-fine { background: #f8bbd0; } .ci.f-fine { box-shadow: inset 0 -3px #ec407a; }
 .heardname { font-size: 24px; font-weight: 800; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
 .flags { background: var(--amber2); color: var(--amber); padding: 10px 12px; border-radius: 12px; font-weight: 800; margin: 8px 0; }
 .note { background: var(--green2); padding: 10px 12px; border-radius: 12px; margin: 8px 0; font-weight: 700; }
@@ -213,6 +222,9 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .mrow small { font-size: 15px; color: var(--muted); font-weight: 700; }
 .mrow.done { background: var(--green2); border-color: var(--green2); }
 .mrow.cur { border-color: var(--violet); background: var(--violet2); }
+.lastloan { margin: 8px 0; }
+.lastloan .mrow { flex-wrap: wrap; }
+.lastloan .mrow small { flex-basis: 100%; padding-left: 22px; }
 .totals { background: var(--card); border: 2px solid var(--line); border-radius: var(--r); }
 .trow { display: flex; justify-content: space-between; padding: 10px 14px; font-size: 20px; border-bottom: 1px solid var(--line); }
 .trow:last-child { border-bottom: 0; }
