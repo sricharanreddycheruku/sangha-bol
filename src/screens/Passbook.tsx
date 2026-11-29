@@ -16,7 +16,6 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
   const { group, lang, members, log } = ctx;
   const m = group.members.find((x) => x.id === id)!;
   const s = members[id];
-  const read = () => ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding));
   const statement = memberStatement(group, log, id, s);
   const exportAllowed = !!statement && chainOk && statement.allMeetingsClosed && !!statement.sourceHead;
   const [shareNotice, setShareNotice] = useState('');
@@ -82,10 +81,11 @@ export default function Passbook({ ctx, meetings, id, onBack, chainOk }: { ctx: 
       </div>
       {last && <div className="card"><div className="lbl">🧾 {str('receiptLatest', lang)} ({last.date})</div><div className="num"><code>{receiptCode(last.turn)}</code></div>
         <button className="secondary" disabled={!chainOk || !last.M.locked} onClick={() => openWa(waLink([receiptLine(group, last.M, id, lang, chainOk)]))}>💬 {str('whatsapp', lang)}</button></div>}
-      {exportAllowed && statement ? <EvidenceReadback key={statement.sourceHead + ':' + id + ':' + lang} lang={lang} label={rt('memberListen', lang)} text={[
+      {chainOk && statement && <EvidenceReadback key={(statement.sourceHead ?? 'opening') + ':' + id + ':' + lang + ':' + Number(exportAllowed)} lang={lang} label={rt(exportAllowed ? 'memberListen' : 'memberListenDraft', lang)} text={[
         ...(group.sample ? [str('sampleBanner', lang)] : []),
+        ...(!exportAllowed ? [rt('memberBalanceDraft', lang)] : []),
         say.balance(m.name, statement.closingSavings, statement.closingLoan)[lang],
-      ].join('. ')} /> : <button className="talk" disabled={!chainOk} onClick={read}><span className="mic">▶</span><span>{t('play', lang)}</span></button>}
+      ].join('. ')} />}
       <h2>{str('memberStatement', lang)}</h2>
       {!statement && <div className="note warn">{str('statementMismatch', lang)}</div>}
       {statement && <>

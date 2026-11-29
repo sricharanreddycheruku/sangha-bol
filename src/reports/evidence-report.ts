@@ -101,8 +101,9 @@ export function evidenceReadback(group: Group, report: NonNullable<ReturnType<ty
     rt('evidenceMeetings', lang) + ': ' + s.closedMeetings,
     rt('pool', lang) + ': ' + money(s.savingsBalance),
     rt('outstanding', lang) + ': ' + money(s.loanBalance),
-    rt('evidencePrincipal', lang) + ': ' + money(s.principalCollectedAgainstDue) + ' ' + rt('evidenceOf', lang) + ' ' + money(s.principalDue),
-    rt('evidenceCashCounted', lang) + ': ' + s.cash.counted + ' ' + rt('evidenceOf', lang) + ' ' + s.closedMeetings,
+    rt('evidencePrincipal', lang) + ': ' + money(s.principalCollectedAgainstDue),
+    rt('evidencePrincipalDue', lang) + ': ' + money(s.principalDue),
+    rt('evidenceCashCounted', lang) + ': ' + s.cash.counted,
     rt('evidenceCashDifference', lang) + ': ' + s.cash.difference,
     rt('evidenceDisclaimer', lang),
   ].join('. ');

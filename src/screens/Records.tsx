@@ -48,8 +48,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   useEffect(() => { if (rc && rcRef.current) { rcRef.current.scrollIntoView({ block: 'center' }); showAboveDock(rcRef.current); } }, [rc]);
   const nameOf = (id: string | null) => group.members.find((m) => m.id === id)?.name ?? '';
 
-  const readPb = (id: string) => { const m = group.members.find((x) => x.id === id)!; const s = members[id]; ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding)); };
-  useEffect(() => { if (ctx.pbStart?.id && chainOk && members[ctx.pbStart.id]) readPb(ctx.pbStart.id); else if (ctx.pbStart && !ctx.pbStart.id) ctx.speakT({ te: str('whoBalance', 'te'), hi: str('whoBalance', 'hi'), en: str('whoBalance', 'en') }); }, []);
+  useEffect(() => { if (ctx.pbStart && !ctx.pbStart.id) ctx.speakT({ te: str('whoBalance', 'te'), hi: str('whoBalance', 'hi'), en: str('whoBalance', 'en') }); }, []);
   const base = (date = M?.date ?? localDate()) => `${group.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}${group.sample ? '_SAMPLE' : ''}_${date}`;
   const save = (f: File) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   // one file per tap, so the browser does not block a second download; saving to the phone needs no network
@@ -81,7 +80,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     if (route.kind === 'share') { share(); return; }
     if (route.kind === 'member') {
       const id = group.members.find(m => m.name === route.names[0])?.id;
-      if (id) { setMsg(''); setPb(id); if (chainOk) readPb(id); }
+      if (id) { setMsg(''); setPb(id); }
       return;
     }
     setMsg(route.kind === 'choose' ? str('whoBalance', lang) + (route.names.length ? ': ' + route.names.join(', ') : '') : str('voiceRouteRetry', lang));

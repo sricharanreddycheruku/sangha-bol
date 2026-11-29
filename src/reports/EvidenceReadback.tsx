@@ -20,7 +20,7 @@ export default function EvidenceReadback({ text, lang, label }: { text: string; 
     active.current = null;
     if (u) { u.onend = u.onerror = null; cancelSpeech(); }
   };
-  useEffect(() => () => stop(), []);
+  useEffect(() => { setStatus('idle'); return () => stop(); }, [text, lang]);
   const play = () => {
     if (active.current) { stop(); setStatus('idle'); return; }
     const synth = window.speechSynthesis;
