@@ -7,7 +7,7 @@ import type { Lang, Mode } from '../ledger';
 import type { Session } from '../store';
 import { Dock } from '../app/ui';
 import { MAX_MISSES, oneShot } from '../app/auto';
-import { namedRoll, parseBulkRoll, type Bulk, type Status } from '../rollcall';
+import { namedRoll, parseBulkRoll, conflictingNamedAttendance, type Bulk, type Status } from '../rollcall';
 import { examples } from '../app/samples';
 import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
@@ -209,6 +209,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       return;
     }
     if (onBulk(alts, false)) return;
+    if (conflictingNamedAttendance(alts, group.members, m.id)) {
+      setPick([...new Set(alts)].slice(0, 3)); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return;
+    }
     const best = chooseAlternative(alts, {});
     if (best.ambiguous === 'attendance' || best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     const a = best.text;

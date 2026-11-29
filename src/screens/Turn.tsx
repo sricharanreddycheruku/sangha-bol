@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, flagsFor, outOfRange, dueValues, owedOf, loanLeftTurn, openingState, paymentLocked } from '../ledger';
 import { chooseAlternative, correctAtConfirm, isLoanRequest, type Field } from '../parser';
-import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, type Applied, type Fix } from './turnLogic';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, conflictingTurnTargets, type Applied, type Fix } from './turnLogic';
 import StopSpeak from './StopSpeak';
 import { speechIn, type TakeLevel } from '../speech';
 import { t, say, inr, quoted, turnHint, shortfalls, type LabelKey } from '../i18n';
@@ -198,7 +198,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     const best = chooseAlternative(a, {}, asked);
     const p = loneToDue(correctAtConfirm(best.parsed, onlySaid), asked ? undefined : suspect?.pf ?? onlyDue(exp!));
     setLat({ listen: listenMs, understand: performance.now() - t0 });
-    setPaused(false); setPick([]); setTie(null); setNotice(''); setLooseAsk(null); setSoft('ok');
+    setPaused(false); setPick([]); setTie(null); setNotice(''); setLooseAsk(null); setWhoAsk(null); setSoft('ok');
     const approval = !ctx.fromAi(a) && isExplicitApproval(a);
     if (stage === 'confirm' && !approval) { confirmed.current = null; setStage('idle'); }
     // "aagu": stop the read-back and the mic; nothing is saved and nothing changes
@@ -208,6 +208,11 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       return;
     }
     setGuesses([]);
+    const away = group.members.filter(x => meeting!.attendance[x.id] === 'absent').map(x => x.name);
+    if (!skipName && conflictingTurnTargets(a, queue.map(x => x.name), away, m.name, asked)) {
+      confirmed.current = null; setStage('idle'); setPick([...new Set(a)].slice(0, 3));
+      ctx.stopAuto(); ctx.speakT(strT('whichOne')); return;
+    }
     if (p.cmds.includes('balance')) { const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(tx[lang]); ctx.speakT(tx); return; }
     // guesses that disagree on money or yes/no are never settled by the phone: the secretary picks
     // Explicitly conflicting recognizer readings must be picked by a person, not a model.
@@ -219,7 +224,6 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     // "Padma savings 100, instalment 500": the member named first takes the sentence; two close names are never guessed
     const said = p.words.join(' ');
     if (said && !skipName && (Object.keys(p.fields).length || p.loose.length || p.corrections.length || !p.cmds.length)) {
-      const away = group.members.filter((x) => meeting!.attendance[x.id] === 'absent').map((x) => x.name);
       const r = namedIn(said, queue.map((x) => x.name), away);
       if (r?.kind === 'ask') { setWhoAsk({ names: r.names, alts: a }); ctx.speakT(strT('whichOne')); return; }
       // a member marked absent is never given the amounts, and they do not go to the member on screen either

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBulkRoll, namedRoll } from '../src/rollcall';
+import { parseBulkRoll, namedRoll, conflictingNamedAttendance } from '../src/rollcall';
 import { DEFAULT_SYNONYMS } from '../src/parser';
 import { sampleGroup } from '../src/sample';
 import { replay, type Entry } from '../src/ledger';
@@ -127,5 +127,17 @@ describe('taking back a mark', () => {
     expect(replay(g, log).meetings[0].attendance).toEqual({});
     expect(goodValues(log[2], new Set(g.members.map((m) => m.id)))).toBe(true);
     expect(goodValues(e(4, 'attendance', 'm1', { status: 'maybe' }), new Set(['m1']))).toBe(false);
+  });
+});
+
+describe('named attendance alternative agreement', () => {
+  it('never chooses between different members with the same status', () => {
+    expect(conflictingNamedAttendance(['Lakshmi absent', 'Padma absent'], members, 'm1')).toBe(true);
+    expect(conflictingNamedAttendance(['absent', 'Padma absent'], members, 'm1')).toBe(true);
+    expect(conflictingNamedAttendance(['Lakshmi absent', 'Lakshmi present'], members, 'm1')).toBe(true);
+  });
+  it('agrees on the same explicit or implicit member', () => {
+    expect(conflictingNamedAttendance(['absent', 'Lakshmi absent'], members, 'm1')).toBe(false);
+    expect(conflictingNamedAttendance(['Padma absent'], members, 'm1')).toBe(false);
   });
 });

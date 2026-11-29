@@ -11,3 +11,8 @@ export function resolveVoiceRoutes(routes) {
   if (names.length === 1 && routes.every(r => r.names.length === 1 && !r.ambiguous)) return { kind: 'member', names };
   return { kind: 'choose', names };
 }
+
+/** Distinguish interpretations that would affect different ledger subjects or attendance marks. */
+export function conflictingTargets(targets) {
+  return new Set(targets.map(x => JSON.stringify(x))).size > 1;
+}

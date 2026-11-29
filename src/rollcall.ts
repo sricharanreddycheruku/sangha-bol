@@ -1,4 +1,5 @@
 import { hasCmd, matchName, normalise, phon, transliterate } from './parser';
+import { conflictingTargets } from './app/voice-routes.mjs';
 
 /** Sound-alike key for a word in any script, so spellings of the same word compare equal. */
 const key = (w: string) => phon(/[a-z]/.test(w) ? w : transliterate(w));
@@ -151,4 +152,17 @@ export function namedRoll(text: string, members: Member[], chosen?: Record<strin
   if (b.ask && r?.ambiguous) return { present: [], absent: [], ask: { heard: b.ask.heard, close: r.close } };
   if (!b.present.length && !b.absent.length) return null;
   return { ...b, ask: null };
+}
+
+/** A named attendance reading must agree with every other nonempty hypothesis. */
+export function conflictingNamedAttendance(alts: string[], members: Member[], current: string): boolean {
+  const readings = alts.filter(a => a.trim()).map(a => {
+    const b = namedRoll(a, members);
+    if (b?.ask) return ['ask', b.ask.heard, ...b.ask.close.slice().sort()];
+    if (b) return ['marks', ...b.present.map(id => id + ':present').concat(b.absent.map(id => id + ':absent')).sort()];
+    const present = hasCmd(a, 'present'), absent = hasCmd(a, 'absent');
+    if (present !== absent) return ['marks', current + ':' + (present ? 'present' : 'absent')];
+    return ['other'];
+  });
+  return conflictingTargets(readings);
 }

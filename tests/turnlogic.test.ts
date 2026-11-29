@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf } from '../src/screens/turnLogic';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, conflictingTurnTargets } from '../src/screens/turnLogic';
 import { chooseAlternative, hasCmd, isLoanRequest, parseUtterance } from '../src/parser';
 
 const CH = [{ f: 'savings', pf: 'savings' }, { f: 'principal', pf: 'instalment' }, { f: 'interest', pf: 'interest' }, { f: 'fine', pf: 'fine' }] as const;
@@ -109,5 +109,20 @@ describe('did you mean the amount due (suspectOf)', () => {
     expect(suspectOf('interest', 500, exp)).toBeNull();
     expect(suspectOf('instalment', 1500, { ...exp, instalment: 0 })).toBeNull();
     expect(suspectOf('savings', 50, {})).toBeNull();
+  });
+});
+
+describe('payment subject agreement', () => {
+  const present = ['Lakshmi', 'Padma', 'Saraswathi'];
+  const absent = ['Rani'];
+  it('asks before routing conflicting member alternatives even if amounts match', () => {
+    expect(conflictingTurnTargets(['Lakshmi savings 100', 'Padma savings 100'], present, absent, 'Lakshmi')).toBe(true);
+    expect(conflictingTurnTargets(['Rani savings 100', 'Lakshmi savings 100'], present, absent, 'Lakshmi')).toBe(true);
+    expect(conflictingTurnTargets(['savings 100', 'Padma savings 100'], present, absent, 'Lakshmi')).toBe(true);
+  });
+  it('keeps equivalent implicit and explicit targets fast', () => {
+    expect(conflictingTurnTargets(['savings 100', 'Lakshmi savings 100'], present, absent, 'Lakshmi')).toBe(false);
+    expect(conflictingTurnTargets(['savings 100', 'yes'], present, absent, 'Lakshmi')).toBe(true);
+    expect(conflictingTurnTargets(['savings 100'], present, absent, 'Lakshmi')).toBe(false);
   });
 });

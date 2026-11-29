@@ -1,5 +1,6 @@
 import type { TurnValues } from '../ledger';
-import { matchName, type Field, type Parsed } from '../parser';
+import { matchName, parseUtterance, type Field, type Parsed } from '../parser';
+import { conflictingTargets } from '../app/voice-routes.mjs';
 
 export interface ChipRef { f: keyof TurnValues; pf: Field }
 export interface Fix { from: number; to: number; field?: Field }
@@ -74,4 +75,17 @@ export function suspectOf(field: Field, heard: number, exp: Partial<Record<Field
   if (field === 'interest' && heard !== due && due >= 0 && (due === 0 || due >= 10) && ((heard > 0 && heard <= 5) || (heard > 100 && heard <= 105))) return due;
   if ((field !== 'savings' && field !== 'instalment') || !(due > 0) || !(heard > 0) || heard === due) return null;
   return [10, 100, 1000].some((k) => heard === due * k || heard * k === due) ? due : null;
+}
+
+/** Different names in equally plausible recognition alternatives must not be routed by amount score. */
+export function conflictingTurnTargets(alts: string[], present: string[], absent: string[], current: string, asked?: Field): boolean {
+  const targets = alts.filter(a => a.trim()).map(a => {
+    const p = parseUtterance(a, asked);
+    if (!Object.keys(p.fields).length && !p.loose.length && !p.corrections.length) return ['no-payment'];
+    const r = namedIn(p.words.join(' '), present, absent);
+    if (!r) return ['present', current];
+    if (r.kind === 'ask') return ['ask', ...r.names.slice().sort()];
+    return [r.kind, r.name];
+  });
+  return conflictingTargets(targets);
 }
