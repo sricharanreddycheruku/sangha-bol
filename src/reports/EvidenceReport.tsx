@@ -31,6 +31,7 @@ export default function EvidenceReport({ ctx, meetings, checked, onPrint }: { ct
     <div className="row wrap"><b>{report.summary.firstDate} – {report.summary.lastDate}</b></div>
     {group.sample && <p className="note warn">{rt('evidenceSample', lang)}</p>}
     <p>{rt('evidenceDisclaimer', lang)}</p>
+    <p className="muted">{rt('cashbookPrivacy', lang)}</p>
     <dl>{evidenceRows(report.summary, lang).map(([key, value]) => <div key={key}><dt>{rt(key, lang)}</dt><dd>{value}</dd></div>)}</dl>
     <p className="muted">{rt('evidenceNotes', lang)}</p>
     <p>{rt(report.setupCovered ? 'evidenceSetupCovered' : 'evidenceSetupLegacy', lang)}</p>
