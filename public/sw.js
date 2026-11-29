@@ -1,4 +1,6 @@
 // The production build stamps this marker from the shell and asset manifest.
+// Shared byte range logic is installed as a module dependency.
+import { byteRange } from './byte-range.mjs';
 const VERSION = 'build';
 const PREFIX = 'sangha-bol-v';
 const CACHE = PREFIX + VERSION;
@@ -54,15 +56,17 @@ self.addEventListener('activate', (e) => e.waitUntil(
 async function audioRange(req, key) {
   const c = await caches.open(CACHE).catch(() => null);
   const hit = await c?.match(key).catch(() => undefined);
-  const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('Range') || '');
-  if (!hit || !match || (!match[1] && !match[2])) return fetch(req);
+  if (!hit) return fetch(req);
+  // No validator is available for If-Range: return the complete cached clip.
+  if (req.headers.has('If-Range')) return hit;
   const data = await hit.arrayBuffer();
   const size = data.byteLength;
-  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
-  const end = match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || end < start) {
+  const range = byteRange(req.headers.get('Range'), size);
+  if (range.kind === 'full' || range.kind === 'ignore') return hit;
+  if (range.kind === 'unsatisfiable') {
     return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } });
   }
+  const {start,end} = range;
   return new Response(data.slice(start, end + 1), {
     status: 206,
     headers: {
@@ -101,12 +105,11 @@ async function respond(request, url) {
     }
     // Partial responses cannot be stored in CacheStorage. Await writes so the
     // worker cannot be terminated before the offline copy has been saved.
-    if (res.status === 200 && c) {
+    if (res.status === 200 && c && !res.redirected && !/\b(?:private|no-store)\b/i.test(res.headers.get('Cache-Control') || '')) {
       try {
         // Navigation may already be from a new deployment. Only install() can
         // replace a complete offline shell; never pair fresh HTML with old chunks.
-        if (request.mode === 'navigate') { if (!(await c.match('/'))) await c.put('/', res.clone()); }
-        else await c.put(key, res.clone());
+        if (request.mode !== 'navigate' && !url.search) await c.put(key, res.clone());
       } catch { /* quota or unavailable storage: keep serving online */ }
     }
     return res;
@@ -121,7 +124,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   // Financial books, speech APIs and health probes must never be served from the offline cache.
   if (url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
-  if (req.mode !== 'navigate' && !SHELL.includes(url.pathname) && !url.pathname.startsWith('/assets/') && !url.pathname.startsWith('/voice/')) return;
+  if (req.mode !== 'navigate' && !SHELL.includes(url.pathname) && !url.pathname.startsWith('/assets/') && !/^\/voice\/(?:manifest\.json|(?:te|hi|en)\/[\w-]+\.mp3)$/.test(url.pathname)) return;
   if (req.headers.has('Range')) {
     if (url.pathname.startsWith('/voice/') && url.pathname.endsWith('.mp3')) e.respondWith(audioRange(req, url.pathname));
     return;

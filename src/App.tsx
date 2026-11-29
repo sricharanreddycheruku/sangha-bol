@@ -211,7 +211,7 @@ function Main() {
       if (err === 'mic') speechIn.forcedError = 'not-allowed';
       setReady(true);
     })().catch(() => setBootFailed(true));
-    if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js', { type: 'module' }).catch(() => {});
   }, []);
 
   const { members, meetings } = useMemo(() => (group ? safeReplay(group, log) : { members: {}, meetings: [] as MeetingView[] }), [group, log]);

@@ -6,8 +6,8 @@ const port = 18931;
 let child;
 
 // raw request, so the bad path reaches the server unchanged
-const raw = (path, method = 'GET') => new Promise((resolve, reject) => {
-  const s = connect(port, '127.0.0.1', () => s.write(`${method} ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
+const raw = (path, method = 'GET', extra = '') => new Promise((resolve, reject) => {
+  const s = connect(port, '127.0.0.1', () => s.write(`${method} ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n${extra}\r\n`));
   let out = '';
   s.on('data', (d) => (out += d));
   s.on('end', () => resolve(out));
@@ -48,4 +48,19 @@ describe('static server', () => {
     expect(await raw('/healthz', 'PUT')).toMatch(/^HTTP\/1\.1 405/);
   });
 
+});
+
+describe('audio range delivery', () => {
+  it('serves byte ranges with correct bounds when production is built', async () => {
+    const full = await raw('/voice/en/1d715775ad5b.mp3', 'HEAD');
+    if (!full.startsWith('HTTP/1.1 200')) return;
+    const head = full.toLowerCase();
+    expect(head).toContain('accept-ranges: bytes');
+    const part = await raw('/voice/en/1d715775ad5b.mp3', 'GET', 'Range: bytes=0-9\r\n');
+    expect(part).toMatch(/^HTTP\/1\.1 206/);
+    expect(part.toLowerCase()).toContain('content-range: bytes 0-9/');
+    expect(part.toLowerCase()).toContain('content-length: 10');
+    const bad = await raw('/voice/en/1d715775ad5b.mp3', 'GET', 'Range: bytes=-0\r\n');
+    expect(bad).toMatch(/^HTTP\/1\.1 416/);
+  });
 });

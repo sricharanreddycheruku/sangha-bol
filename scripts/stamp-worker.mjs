@@ -11,7 +11,7 @@ export async function stampWorker(dir) {
   if (!source.includes("const VERSION = 'build';")) throw new Error('Worker version marker missing');
   const hash = createHash('sha256');
   hash.update(source);
-  for (const name of ['index.html', 'asset-manifest.json', 'voice/manifest.json']) {
+  for (const name of ['index.html', 'asset-manifest.json', 'voice/manifest.json', 'byte-range.mjs']) {
     hash.update('\0' + name + '\0');
     hash.update(await readFile(join(dir, name)));
   }

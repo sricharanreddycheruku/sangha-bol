@@ -6,6 +6,7 @@ import { isWithin, staticPath } from './static-path.mjs';
 import { fileURLToPath } from 'node:url';
 import { makeApi } from './api.mjs';
 import { makeSync } from './sync.mjs';
+import { byteRange } from './public/byte-range.mjs';
 
 const root = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
 const port = Number(process.env.PORT) || 8080;
@@ -24,6 +25,7 @@ const security = {
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.webmanifest': 'application/manifest+json',
@@ -74,10 +76,23 @@ createServer(async (req, res) => {
     return;
   }
   const hashed = isWithin(join(root, 'assets'), hit.file);
-  res.writeHead(200, {
+  const headers = {
     ...security,
     'Content-Type': types[extname(hit.file)] ?? 'application/octet-stream',
     'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
-  });
+    'Accept-Ranges': 'bytes',
+  };
+  // A range applies only to GET. Ignore If-Range unless a validator is implemented.
+  const range = req.method === 'GET' && !req.headers['if-range'] ? byteRange(req.headers.range, hit.body.length) : {kind:'full'};
+  if (range.kind === 'unsatisfiable') {
+    res.writeHead(416, {...headers, 'Content-Range': 'bytes */' + hit.body.length, 'Content-Length': '0'});
+    res.end(); return;
+  }
+  if (range.kind === 'partial') {
+    const {start,end} = range;
+    res.writeHead(206, {...headers, 'Content-Range': `bytes ${start}-${end}/${hit.body.length}`, 'Content-Length': String(end-start+1)});
+    res.end(hit.body.subarray(start,end+1)); return;
+  }
+  res.writeHead(200, {...headers,'Content-Length':String(hit.body.length)});
   res.end(req.method === 'HEAD' ? undefined : hit.body);
 }).listen(port, '0.0.0.0', () => console.log(`Sangha Bol is running on port ${port}`));

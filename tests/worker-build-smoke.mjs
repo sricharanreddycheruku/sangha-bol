@@ -13,6 +13,7 @@ test('worker version is deterministic and changes with the deployed bundle', asy
     await writeFile(join(dir, 'index.html'), 'first shell');
     await writeFile(join(dir, 'asset-manifest.json'), '{}');
     await writeFile(join(dir, 'voice/manifest.json'), '{}');
+    await writeFile(join(dir, 'byte-range.mjs'), 'export const version = 1');
     const a = await stampWorker(dir);
     assert.match(a, /^[a-f0-9]{20}$/);
     assert.equal(await stampWorker(dir), a);
@@ -21,6 +22,9 @@ test('worker version is deterministic and changes with the deployed bundle', asy
     assert.notEqual(a, b);
     assert.match(await readFile(join(dir, 'sw.js'), 'utf8'), new RegExp(b));
     await writeFile(join(dir, 'voice/manifest.json'), '{"te":{}}');
-    assert.notEqual(await stampWorker(dir), b);
+    const c = await stampWorker(dir);
+    assert.notEqual(c, b);
+    await writeFile(join(dir, 'byte-range.mjs'), 'export const version = 2');
+    assert.notEqual(await stampWorker(dir), c);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
