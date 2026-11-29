@@ -1,11 +1,12 @@
 // Small static file server for the built app. Listens on $PORT (default 8080).
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { isWithin, staticPath } from './static-path.mjs';
 import { fileURLToPath } from 'node:url';
 import { makeApi } from './api.mjs';
 import { makeSync } from './sync.mjs';
+import { buildReady } from './build-readiness.mjs';
 import { byteRange } from './public/byte-range.mjs';
 
 const root = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
@@ -59,8 +60,17 @@ createServer(async (req, res) => {
     res.end(req.method === 'HEAD' ? undefined : 'ok');
     return;
   }
+  if (path === '/readyz') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { 'Content-Type': 'text/plain', Allow: 'GET, HEAD' }); res.end('Method not allowed'); return; }
+    const ready = await buildReady(file => readFile(join(root, file), 'utf8'),
+      async file => { try { const s = await stat(join(root, file)); return s.isFile() && s.size > 0; } catch { return false; } });
+    res.writeHead(ready ? 200 : 503, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : ready ? 'ready' : 'build unavailable');
+    return;
+  }
   if (await sync(req, res, path)) return;
   if (await api(req, res, path)) return;
+  if (path === '/api' || path.startsWith('/api/')) { res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify({ error: 'Not found' })); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { 'Content-Type': 'text/plain', Allow: 'GET, HEAD' }); res.end('Method not allowed'); return; }
   let hit = await load(path);
   if (hit === 'bad') {

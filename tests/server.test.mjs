@@ -31,6 +31,19 @@ describe('static server', () => {
     expect(out).toMatch(/^HTTP\/1.1 200/);
     expect(out.split('\r\n\r\n')[1]).toContain('ok');
   });
+  it('/readyz reports unavailable rather than claiming a missing build is ready', async () => {
+    const root = await raw('/');
+    const ready = await raw('/readyz');
+    if (/^HTTP\/1.1 404/.test(root)) expect(ready).toMatch(/^HTTP\/1.1 503/);
+    else expect(ready).toMatch(/^HTTP\/1.1 (200|503)/);
+    expect(ready.toLowerCase()).toContain('cache-control: no-store');
+    expect(await raw('/readyz', 'PUT')).toMatch(/^HTTP\/1.1 405/);
+  });
+  it('never serves HTML as an unknown API response', async () => {
+    const out = await raw('/api/not-a-real-endpoint');
+    expect(out).toMatch(/^HTTP\/1.1 404/);
+    expect(out.toLowerCase()).toContain('content-type: application/json');
+  });
   it('sends nosniff and a CSP that keeps the app on its own files', async () => {
     const head = (await raw('/')).split('\r\n\r\n')[0].toLowerCase();
     if (!/^http\/1.1 200/.test(head)) return; // no build in this checkout

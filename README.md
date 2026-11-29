@@ -81,6 +81,8 @@ Open http://localhost:8080. No keys needed, no accounts, no setup (the Sarvam vo
 
     npm ci && npm run build && PORT=8080 node server.mjs
 
+For deployment, use a single server instance with persistent `/app/data` storage, HTTPS (required for microphone permissions on a remote host), and `/readyz` for health checks. `/healthz` checks process liveness; `/readyz` checks the built shell and lazy chunks. Run `npm run check` and the browser tests before sharing a public URL. No public deployment has been verified yet.
+
 Voice input needs Chrome or Edge, a microphone and a network (see "What it
 depends on"). Without them the typed box and the keypad run the same meeting,
 so a judge can finish everything below on a laptop with no microphone.

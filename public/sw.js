@@ -123,7 +123,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || req.headers.has('Authorization')) return;
   const url = new URL(req.url);
   // Financial books, speech APIs and health probes must never be served from the offline cache.
-  if (url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
+  if (url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/') || url.pathname === '/healthz' || url.pathname === '/readyz') return;
   if (req.mode !== 'navigate' && !SHELL.includes(url.pathname) && !url.pathname.startsWith('/assets/') && !/^\/voice\/(?:manifest\.json|(?:te|hi|en)\/[\w-]+\.mp3)$/.test(url.pathname)) return;
   if (req.headers.has('Range')) {
     if (url.pathname.startsWith('/voice/') && url.pathname.endsWith('.mp3')) e.respondWith(audioRange(req, url.pathname));
