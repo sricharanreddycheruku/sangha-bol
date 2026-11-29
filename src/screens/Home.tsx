@@ -37,12 +37,16 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   const tipsRef = useRef<HTMLDivElement>(null);
   const whichRef = useRef<HTMLDivElement>(null);
   const synMsgRef = useRef<HTMLDivElement>(null);
+  const missRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (which.length > 0) { showAboveDock(whichRef.current); whichRef.current?.focus({ preventScroll: true }); } }, [which]);
   const [miss, setMiss] = useState('');
+  useEffect(() => { if (miss) showAboveDock(missRef.current); }, [miss]);
   const onResult = (alts: string[]) => {
     const a = alts.join(' ');
+    const offered = !!miss;
     setMiss('');
-    if (hasCmd(a, 'start')) onStart();
+    // after "Start the meeting?" a plain yes starts it
+    if (hasCmd(a, 'start') || (offered && hasCmd(a, 'yes'))) onStart();
     else if (hasCmd(a, 'balance') || hasCmd(a, 'passbook')) {
       // "naa balance entha" alone asks who; a name opens that member
       const r = matchName(a, group.members.map((m) => m.name));
@@ -53,7 +57,8 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         ctx.speakT({ te: t('whichOne', 'te') + ' ' + q.te, hi: t('whichOne', 'hi') + ' ' + q.hi, en: t('whichOne', 'en') + ' ' + q.en });
       } else ctx.openPassbook(r.best ? group.members.find((m) => m.name === r.best)!.id : null);
     }
-    else { setMiss(str('notUnderstood', lang, { said: alts[0] ?? '' })); ctx.speakT(say.again()); }
+    // never just "not understood": say what was heard and offer the likely step as a tap
+    else { setMiss(str('homeMean', lang, { said: alts[0] ?? '' })); ctx.speakT(say.meanStart()); }
   };
   const resume = () => ctx.go(ctx.session?.step === 'turns' ? 'turn' : ctx.session?.step === 'loans' ? 'loan' : ctx.session?.step === 'close' ? 'close' : 'rollcall');
   const past = meetings.filter((m) => m.locked).reverse();
@@ -96,7 +101,14 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         {onPlay && group.sample && !meeting && (
           <button className="mini sample" aria-label={str('demoPlay', lang)} onClick={onPlay}><span aria-hidden="true">▶</span> {str('demoPlay', lang)}</button>
         )}
-        {miss && <div className="note warn" role="alert">⚠ {miss}</div>}
+        {miss && (
+          <div ref={missRef} className="note warn mean" role="alert">❓ {miss}
+            <div className="choice">
+              <button className="pill" onClick={meeting ? resume : onStart}>▶ {t(meeting ? 'resume' : 'start', lang)}</button>
+              <button className="pill" onClick={() => ctx.openPassbook(null)}>📗 {t('passbook', lang)}</button>
+            </div>
+          </div>
+        )}
         {which.length > 0 && (
           <div ref={whichRef} tabIndex={-1} className="card" role="group" aria-label={t('whichOne', lang)}>
             <div className="lbl">❓ {t('whichOne', lang)}</div>

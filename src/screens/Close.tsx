@@ -50,7 +50,8 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     if (best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     setPick([]);
     const n = parseNumber(best.text);
-    if (hasCmd(best.text, 'yes')) lock(); else if (n !== null && !cv.withdraw) count(n); else ctx.speakT(say.totals(x));
+    // on this screen "meeting mugiddam" means the same as yes: lock the books
+    if (hasCmd(best.text, 'yes') || (hasCmd(best.text, 'close') && !hasCmd(best.text, 'no'))) lock(); else if (n !== null && !cv.withdraw) count(n); else ctx.speakT(say.totals(x));
   };
   const rows: [string, LabelKey, number, boolean][] = [
     ['👥', 'presentCount', x.present, false], ['💰', 'savings', x.savings, true], ['📅', 'principal', x.principal, true],

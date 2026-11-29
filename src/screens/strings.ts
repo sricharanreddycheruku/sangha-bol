@@ -191,6 +191,7 @@ const S = {
   sayTap: { te: 'ఆకుపచ్చ మాటను నొక్కితే ఇక్కడే ప్రయత్నించవచ్చు', hi: 'हरे वाक्य को दबाकर यहीं आज़माएँ', en: 'Tap a green one to try it here' },
   noVoiceQuiet: { te: 'ఫోన్‌లో ఈ భాష గొంతు లేదు', hi: 'इस भाषा की फ़ोन आवाज़ नहीं', en: 'No phone voice for this language' },
   notUnderstood: { te: 'విన్నది: “{said}”. అర్థం కాలేదు, మళ్ళీ చెప్పండి', hi: 'सुना: “{said}”. समझ नहीं आया, फिर से बोलिए', en: 'Heard: “{said}”. Not understood, please say again' },
+  homeMean: { te: 'విన్నది: “{said}”. మీటింగ్ మొదలు పెట్టాలా?', hi: 'सुना: “{said}”. मीटिंग शुरू करें?', en: 'Heard: “{said}”. Start the meeting?' },
   entries: { te: '{n} నమోదులు', hi: '{n} एंट्री', en: '{n} entries' },
   entry1: { te: '1 నమోదు', hi: '1 एंट्री', en: '1 entry' },
   whatsapp: { te: 'వాట్సాప్‌లో పంపు', hi: 'व्हाट्सऐप पर भेजें', en: 'Send on WhatsApp' },

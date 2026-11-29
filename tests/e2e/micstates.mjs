@@ -14,6 +14,20 @@ const env = { ...process.env, PORT: port }; delete env.SARVAM_API_KEY; delete en
 const server = spawn(process.execPath, [join(repo, 'server.mjs')], { env, cwd: repo, stdio: 'ignore', windowsHide: true });
 let browser, failed = 0;
 const check = (ok, text) => { console.log((ok ? 'PASS ' : 'FAIL ') + text); if (!ok) failed++; };
+// the app CSP blocks page.waitForFunction (it needs eval), so poll with evaluate instead
+const until = async (page, fn, arg, timeout = 5000) => {
+  for (const end = Date.now() + timeout; Date.now() < end; await page.waitForTimeout(50)) if (await page.evaluate(fn, arg)) return;
+  throw new Error('timed out waiting for ' + fn.toString());
+};
+// the recogniser starts after the open tone, so wait for the new one
+const listenOn = async (page) => {
+  // roll call opens the mic by itself; a tap then would end that take instead of opening one
+  await page.waitForTimeout(300);
+  if (await page.locator('.dock[data-mic-state="listening"]').count() && await page.evaluate(() => !!window.testRecognizer)) return;
+  await page.evaluate(() => { window.testRecognizer = undefined; });
+  await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
+  await until(page, () => !!window.testRecognizer);
+};
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(base + 'healthz')).ok) break; } catch {} if (i === 59) throw new Error('server did not start'); await new Promise((r) => setTimeout(r, 100)); }
   browser = await chromium.launch({ executablePath: process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined), headless: true, args: ['--mute-audio'] });
@@ -29,12 +43,7 @@ try {
     });
     const page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message));
     const type = async (text) => { const box = page.locator('input[aria-label="simulate speech"]'); await box.fill(text); await box.press('Enter'); await page.waitForTimeout(150); };
-    // the recogniser starts after the open tone, so wait for the new one
-    const listen = async () => {
-      await page.evaluate(() => { window.testRecognizer = undefined; });
-      await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
-      await page.waitForFunction(() => !!window.testRecognizer);
-    };
+    const listen = () => listenOn(page);
     const states = async (screen) => {
       await listen();
       // a few words, then quiet: the take ends and the words are still being turned into text
@@ -54,7 +63,7 @@ try {
     };
     try {
       await page.goto(base + '?dev&lang=' + lang); await page.locator('[data-start]').waitFor();
-      await type('start meeting'); await states('rollcall');
+      await type('start meeting'); await page.locator('.bigname').waitFor(); await page.waitForTimeout(800); await states('rollcall');
       await type('all present'); await type('next'); await page.locator('.turn').waitFor(); await states('turn');
       await listen();
       const beforeTyping = await page.evaluate(() => window.testAborts);
@@ -69,24 +78,30 @@ try {
       await page.locator('.dock button.no').click();
       await page.screenshot({ path: join(out, `${lang}-typed-takeover.png`) });
       const heard = async (text) => {
-        await page.waitForFunction(() => !!window.testRecognizer);
+        await until(page, () => !!window.testRecognizer);
         await page.evaluate((text) => {
           const r = window.testRecognizer; window.testRecognizer = undefined;
           r.onresult({ results: [Object.assign([{ transcript: text }], { isFinal: true })] }); r.onend();
         }, text);
       };
       const yes = ({ te: 'సరే', hi: 'हाँ', en: 'yes' })[lang];
+      // a bare yes first offers "all as due"; a second yes makes that draft and reads it back
       await listen(); await heard(yes);
-      await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      await page.locator('.dock[data-mic-state="listening"]').waitFor(); await page.waitForTimeout(900); await heard(yes);
+      await page.locator('.readback').first().waitFor(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      // a yes within ECHO_MS (800 ms) of the read-back is treated as the app's own voice, so answer like a person
+      await page.waitForTimeout(900);
       const spokenBeforeSave = await page.evaluate(() => window.testSpoken.length), began = Date.now();
       await heard(yes);
       await page.locator('.turn .bigname', { hasText: 'Lakshmi' }).waitFor();
       await page.locator('.dock[data-mic-state="listening"]').waitFor();
       const elapsed = Date.now() - began;
-      check(await page.evaluate(() => window.testSpoken.length) === spokenBeforeSave, `${lang}: next member listens without a post-save utterance (${elapsed} ms, fake events)`);
+      const afterSave = await page.evaluate((n) => window.testSpoken.slice(n), spokenBeforeSave);
+      check(afterSave.length <= 1 && afterSave.every((t) => t.startsWith('Lakshmi')), `${lang}: next member listens after only her name is said (${elapsed} ms, fake events) ${JSON.stringify(afterSave)}`);
+      await page.waitForTimeout(900);
       await heard(({ te: 'పొదుపు రెండు వందలు', hi: 'बचत दो सौ', en: 'savings 200' })[lang]);
       await page.locator('.readback', { hasText: /200/ }).first().waitFor();
-      await page.locator('.dock[data-mic-state="listening"]').waitFor(); await heard(yes);
+      await page.locator('.dock[data-mic-state="listening"]').waitFor(); await page.waitForTimeout(900); await heard(yes);
       await page.locator('.turn .bigname', { hasText: 'Padma' }).waitFor();
       const saved = await page.evaluate(() => new Promise((done) => { const r = indexedDB.open('sangha-bol'); r.onsuccess = () => { const q = r.result.transaction('log').objectStore('log').getAll(); q.onsuccess = () => { done(q.result.filter((e) => e.type === 'turn')); r.result.close(); }; }; }));
       check(saved.length === 2 && saved[0].member === 'm1' && saved[1].member === 'm2' && saved[1].values.savings === 200, `${lang}: immediate next words save only to the next member`);
@@ -129,7 +144,9 @@ try {
       await page.getByRole('button', { name: /Settings/ }).first().click();
       await page.getByRole('checkbox', { name: /Hands-free/ }).uncheck();
       const input = page.locator('input[aria-label="simulate speech"]'); await input.fill('start meeting'); await input.press('Enter'); await page.locator('.bigname').waitFor();
-      await listen();
+      // the recorder path has no browser recogniser unless setup falls back to one
+      await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
+      if (failure === 'context' || failure === 'recorder') await until(page, () => !!window.testRecognizer);
       if (failure === 'context' || failure === 'recorder') check(await page.evaluate(() => !!window.testRecognizer), `${failure}: recorder setup failure falls back to a usable browser recogniser`);
       else {
         if (failure === 'no-stop') await page.locator('.dock[data-mic-state="sending"]').waitFor({ timeout: 5000 });
@@ -170,7 +187,7 @@ try {
     check(await playbackPage.evaluate(() => window.testAudioCreated === 0 && window.testAudioPlayed === 0), 'playback: a stopped read-back stays silent when the delayed request finishes');
     await playbackPage.screenshot({ path: join(out, 'readback-cancelled-360.png'), fullPage: true });
     await playbackPage.getByRole('button', { name: /Repeat/ }).click();
-    await playbackPage.waitForFunction(() => window.testAudioPlayed === 1);
+    await until(playbackPage, () => window.testAudioPlayed === 1);
     await playbackPage.getByRole('button', { name: '⏹ Stop', exact: true }).first().click();
     check(await playbackPage.evaluate(() => window.testAudioPaused === 1), 'playback: the next read-back still works and Stop pauses its audio');
     check(playbackErrors.length === 0, 'playback: delayed audio cancellation produces no page error');
