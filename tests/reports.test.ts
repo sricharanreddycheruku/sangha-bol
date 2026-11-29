@@ -7,6 +7,8 @@ import { loadAll } from '../src/store';
 import { loanBook } from '../src/reports/loans';
 import { groupHealth } from '../src/reports/health';
 import { closedEvidence, evidenceText } from '../src/reports/evidence-report';
+import { memberStatement } from '../src/reports/member-statement.mjs';
+import { cashbookRows } from '../src/reports/cashbook.mjs';
 import { minutes, shareText, shortMinutes, receiptLine, reconciliationLine, waLink, WA, WA_MAX } from '../src/reports/minutes';
 import { receiptCode } from '../src/reports/receipts';
 import { BackupError, parseBackup, restoreBackup } from '../src/reports/restore';
@@ -233,7 +235,26 @@ it('cash count is preserved in replay and the minutes without changing member-le
   expect(reconciliationLine(closed, 'en')).toContain('Count short');
   expect(minutes(g, closed, 'en')).toContain('₹5 below expected net settlement');
   expect(shortMinutes(g, closed, 'en')).not.toContain('Count short');
+  const cashbook = cashbookRows(g, [closed], log);
+  expect(cashbook?.rows[0]).toMatchObject({ countStatus: 'difference', countedNetCash: actual, difference: -5, note: 'Count short' });
   expect(toCSV(g, M, true)).toEqual(toCSV(g, closed, true));
+});
+
+it('member statements and the group cashbook agree with the real ledger replay', async () => {
+  const log = await twoMeetings();
+  const state = replay(g, log);
+  for (const member of g.members) {
+    const statement = memberStatement(g, log, member.id, state.members[member.id]);
+    expect(statement).not.toBeNull();
+    expect(statement!.closingSavings).toBe(state.members[member.id].savingsTotal);
+    expect(statement!.closingLoan).toBe(state.members[member.id].loanOutstanding);
+    expect(statement!.allMeetingsClosed).toBe(true);
+  }
+  const cashbook = cashbookRows(g, state.meetings, log);
+  expect(cashbook).not.toBeNull();
+  expect(cashbook!.rows).toHaveLength(2);
+  expect(cashbook!.rows.map(row => row.expectedNetCash)).toEqual(state.meetings.map(meeting => meeting.totals.cash));
+  expect(cashbook!.rows.every(row => row.countStatus === 'not_counted')).toBe(true);
 });
 
 it('financial evidence uses the closed prefix and excludes open meeting cash and balances', async () => {
