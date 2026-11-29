@@ -303,7 +303,7 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 394 tests
+    npx vitest run                         # current suite (historical baseline: 394 tests)
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain
@@ -315,3 +315,5 @@ count per set and per language.
 
 Real-user results go in [USER_TEST.md](USER_TEST.md). It is empty until someone
 runs a meeting.
+
+The improvement branch separates measured room RMS from the capped speech trigger and rejects incomplete recognition results. This is not a validated improvement in real-world recognition accuracy; re-run the real-speaker trial before making a comparative claim.

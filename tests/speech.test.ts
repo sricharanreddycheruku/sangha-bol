@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, quietTake, NOISY_FLOOR } from '../src/speech';
+import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, STOP_GRACE_MS, quietTake, NOISY_FLOOR } from '../src/speech';
 import { amountWords, spoken } from '../src/speechtest/numwords';
 import { say, shortfalls } from '../src/i18n';
 
@@ -335,5 +335,41 @@ describe('soft voice or loud room on a recording', () => {
     expect(say.retry('quiet').en).toBe('Please come closer to the phone');
     expect(say.retry('noisy').te).toBe('కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి');
     expect(say.retry('noisy').hi).toBe('थोड़ा पास आकर बोलिए');
+  });
+});
+
+describe('recognition termination safety', () => {
+  afterEach(() => { speechIn.stop(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const begin = () => {
+    vi.useFakeTimers();
+    let rec: any;
+    class Rec { stop = vi.fn(); abort = vi.fn(); start = vi.fn(); constructor() { rec = this; } }
+    vi.stubGlobal('window', { webkitSpeechRecognition: Rec, setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), speechSynthesis: undefined });
+    const onResult = vi.fn(), onError = vi.fn(), onEnd = vi.fn();
+    speechIn.start('en', { onResult, onError, onEnd });
+    return { rec, onResult, onError, onEnd };
+  };
+  it('aborts a recognizer that never ends and ignores late results', () => {
+    const s = begin();
+    vi.advanceTimersByTime(8000 + STOP_GRACE_MS + 1);
+    expect(s.rec.abort).toHaveBeenCalledTimes(1);
+    expect(s.onError).toHaveBeenCalledWith('other');
+    expect(s.onEnd).toHaveBeenCalledTimes(1);
+    s.rec.onend();
+    expect(s.onResult).not.toHaveBeenCalled();
+    expect(s.onEnd).toHaveBeenCalledTimes(1);
+  });
+  it('rejects a final prefix when the remaining speech never finalized', () => {
+    const s = begin();
+    s.rec.onresult({ results: [Object.assign([{ transcript:'savings 100' }], { isFinal:true }), Object.assign([{ transcript:'no 200' }], { isFinal:false })] });
+    s.rec.onend();
+    expect(s.onResult).not.toHaveBeenCalled();
+    expect(s.onError).toHaveBeenCalledWith('other');
+  });
+  it('accepts an entirely finalized corrected sentence', () => {
+    const s = begin();
+    s.rec.onresult({ results: [Object.assign([{ transcript:'savings 100' }], { isFinal:true }), Object.assign([{ transcript:'no 200' }], { isFinal:true })] });
+    s.rec.onend();
+    expect(s.onResult).toHaveBeenCalledWith(['savings 100 , no 200']);
   });
 });

@@ -25,52 +25,20 @@ export interface Listener {
 }
 
 export type TakeLevel = 'ok' | 'quiet' | 'noisy';
-/** Room level (rms) above which the room itself is too loud, as with a fan or many voices close by. */
-export const NOISY_FLOOR = 0.04;
-/** Voice peak (rms) below which speech that was heard is still too soft. */
-export const SOFT_PEAK = 0.03;
-/** The level that counts as speech over a room with this noise level. */
-export const speechLevel = (floor: number) => Math.max(0.015, floor * 2.5);
-
-/**
- * How one recording sounded, from the room's noise level and the loudest moment: 'noisy' when the room
- * is loud, 'quiet' when speech was heard but stayed soft against the room, else 'ok'.
- */
-export function quietTake(floor: number, peak: number): TakeLevel {
-  if (floor >= NOISY_FLOOR) return 'noisy';
-  if (peak > speechLevel(floor) && peak < Math.max(SOFT_PEAK, floor * 4)) return 'quiet';
-  return 'ok';
-}
+// Shared dependency-free signal and transcript logic for reproducible regression tests.
+export { NOISY_FLOOR, SOFT_PEAK, speechLevel, quietTake, joinFinals } from './speech-safety.mjs';
+import { roomProfile, quietTake, joinFinals } from './speech-safety.mjs';
 
 const LOCALE: Record<Lang, string> = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
-
-/** Keep the primary transcript and every single-segment alternative.
- * This exposes disagreements before the final pause without an exponential
- * Cartesian product of recognition hypotheses. */
-export function joinFinals(results: string[][]): string[] {
-  const parts = results.filter(r => r.length);
-  if (!parts.length) return [];
-  const primary = parts.map(r => r[0]);
-  const out = new Set([primary.join(' , ')]);
-  for (let i = 0; i < parts.length; i++) {
-    for (const alt of parts[i].slice(1)) {
-      const candidate = primary.slice();
-      candidate[i] = alt;
-      out.add(candidate.join(' , '));
-    }
-  }
-  return [...out];
-}
-
 const IDLE_CAP_MS = 8000;
 const HARD_MAX_MS = 30000;
 /** Quiet after the last words before the session ends; long enough for a slow speaker to pause between fields. */
 export const SILENCE_MS = 2500;
 /** Quiet after speech before a Sarvam recording is sent. */
 export const REC_SILENCE_MS = 1800;
-/** Highest room level the recorder will assume; above it a loud voice at the tap would hide all speech. */
-const ROOM_CAP = 0.02;
 const REC_MAX_MS = 25000;
+/** Some browser recognizers never emit end after stop. Never use a partial transcript. */
+export const STOP_GRACE_MS = 4000;
 
 const recSupported = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
   && typeof (window as any).AudioContext !== 'undefined';
@@ -134,6 +102,9 @@ class SpeechIn {
       if (this.rec !== token) { s.getTracks().forEach((t) => t.stop()); return; }
       clearTimeout(permissionTimer);
       stream = s;
+      for (const track of s.getAudioTracks()) track.addEventListener('ended', () => {
+        if (this.rec === token && !sending) this.fail('not-allowed');
+      }, { once: true });
       const type = REC_TYPES.find((t) => MediaRecorder.isTypeSupported?.(t));
       mr = type ? new MediaRecorder(s, { mimeType: type }) : new MediaRecorder(s);
       const chunks: Blob[] = [];
@@ -162,8 +133,10 @@ class SpeechIn {
       ctx.createMediaStreamSource(s).connect(an);
       const buf = new Float32Array(an.fftSize);
       const started = Date.now();
-      let floor = 0, n = 0, heard = false, loudAt = 0, peak = 0;
-      const finish = () => { level = quietTake(floor, peak); sending = true; this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { this.fail('other'); return; } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
+      let floor = 0, trigger = 0.015, heard = false, loudAt = 0, peak = 0;
+      const calibration: number[] = [];
+      let calibrated = false;
+      const finish = () => { if (sending || this.rec !== token) return; level = quietTake(floor, peak); sending = true; this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { this.fail('other'); return; } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
       mr.start(250);
       tick = window.setInterval(() => {
         an.getFloatTimeDomainData(buf);
@@ -171,10 +144,11 @@ class SpeechIn {
         for (const v of buf) sum += v * v;
         const rms = Math.sqrt(sum / buf.length);
         const now = Date.now();
-        // the first 300 ms give the room's noise level; capped, so a voice that starts at the tap is not taken for the room
-        if (now - started < 300) { floor = Math.min(ROOM_CAP, (floor * n + rms) / ++n); return; }
+        // Keep the measured noise floor uncapped for feedback; only cap the trigger.
+        if (now - started < 500) { calibration.push(rms); peak = Math.max(peak, rms); return; }
+        if (!calibrated) { ({ floor, trigger } = roomProfile(calibration)); calibrated = true; }
         peak = Math.max(peak, rms);
-        if (rms > speechLevel(floor)) { heard = true; loudAt = now; this.l?.onInterim?.('…'); }
+        if (rms > trigger) { heard = true; loudAt = now; this.l?.onInterim?.('…'); }
         if (heard && now - loudAt > REC_SILENCE_MS) finish();
         // some sound came in but never crossed the speech line: send it anyway, the recogniser decides
         else if (!heard && now - started > IDLE_CAP_MS && peak > 0.01) finish();
@@ -206,25 +180,27 @@ class SpeechIn {
     r.interimResults = true;
     r.continuous = true;
     let finals: string[] = [];
+    let hasUnfinalized = false;
     let stopping = false;
     const requestStop = () => {
       if (this.rec !== r || stopping) return;
       stopping = true;
       this.clear(0); this.clear(1);
-      try { r.stop(); } catch { this.fail('other'); }
+      try { r.stop(); } catch { this.fail('other'); return; }
+      if (this.rec === r) this.timers[2] = window.setTimeout(() => { if (this.rec === r) this.fail('other'); }, STOP_GRACE_MS);
     };
     const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(requestStop, SILENCE_MS); };
     let capTimer = () => {};
     r.onresult = (ev: any) => {
       if (this.rec !== r) return;
-      silence();
-      capTimer();
+      if (!stopping) { silence(); capTimer(); }
       const done: string[][] = [];
       const sofar: string[] = [];
       for (let i = 0; i < ev.results.length; i++) {
         sofar.push(ev.results[i][0]?.transcript ?? '');
         if (ev.results[i].isFinal) done.push(Array.from(ev.results[i] as ArrayLike<any>).map((a: any) => a.transcript));
       }
+      hasUnfinalized = Array.from(ev.results as ArrayLike<any>).some(x => !x.isFinal && x[0]?.transcript?.trim());
       this.l?.onInterim?.(sofar.join(' ').trim());
       finals = joinFinals(done);
     };
@@ -239,7 +215,8 @@ class SpeechIn {
       this.cleanup();
       if (!l2) return;
       // Telugu or Hindi chosen but the browser heard English words: never parse them, say so instead
-      if (finals.length && wrongScript(finals, lang)) l2.onError('unsupported');
+      if (hasUnfinalized) l2.onError('other');
+      else if (finals.length && wrongScript(finals, lang)) l2.onError('unsupported');
       else if (finals.length) l2.onResult(finals); else l2.onError('no-speech');
       l2.onEnd();
     };
