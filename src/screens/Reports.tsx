@@ -5,6 +5,7 @@ import { verifyBooks } from '../chain';
 import { inr, shortfalls, t } from '../i18n';
 import { groupHealth } from '../reports/health';
 import { loanBook } from '../reports/loans';
+import { shareOut } from '../reports/shareout';
 import { minutes, shareText } from '../reports/minutes';
 import { BackupError, MAX_BACKUP_BYTES, parseBackup, restoreBackup } from '../reports/restore';
 import { rt } from '../reports/strings';
@@ -18,6 +19,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const { group, log, lang } = ctx;
   const health = useMemo(() => groupHealth(group, log), [group, log]);
   const book = useMemo(() => loanBook(group, log), [group, log]);
+  const shares = useMemo(() => shareOut(group, log), [group, log]);
   const [chainOk, setChainOk] = useState(true);
   useEffect(() => { verifyBooks(group, log).then((r) => setChainOk(r.ok)); }, [group, log]);
 
@@ -236,6 +238,22 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         <div className="rp-prow"><span>{rt('pLending', lang)}</span><b className={book.length > 0 ? 'rp-pok' : 'rp-pwarn'}>{activeLoans.length} / {book.length} {rt('total', lang)}</b></div>
         <div className="rp-prow"><span>{rt('pRepay', lang)}</span><b className={health.repaymentPct !== null ? 'rp-pok' : 'rp-pwarn'}>{repay}</b></div>
         <div className="rp-prow"><span>{rt('pBooks', lang)}</span><b className={chainOk ? 'rp-pok' : 'rp-pbad'}>{chainOk ? '✓ ' + rt('chainOk', lang) : '⚠ ' + rt('chainBad', lang)}</b></div>
+      </div>
+
+      <h2>🎁 {rt('shareTitle', lang)}</h2>
+      <p className="muted">{rt('shareHint', lang)}</p>
+      <div className="grid2">
+        <div className="card"><div className="lbl">💰 {rt('pool', lang)}</div><div className="num sm">₹{inr(shares.savings)}</div></div>
+        <div className="card"><div className="lbl">% {rt('income', lang)}</div><div className="num sm">₹{inr(shares.income)}</div></div>
+      </div>
+      <div className="card rp-share">
+        <div className="rp-prow muted"><span>{t('savings', lang)}</span><span>{rt('colShare', lang)}</span><span>{rt('colTotal', lang)}</span></div>
+        {shares.rows.map((r) => (
+          <div key={r.memberId} className="rp-srow">
+            <b>{r.name}</b>
+            <div className="rp-prow"><span>₹{inr(r.savings)}</span><span>+ ₹{inr(r.share)}</span><b>₹{inr(r.total)}</b></div>
+          </div>
+        ))}
       </div>
 
       <h2>📝 {rt('minutes', lang)}</h2>
