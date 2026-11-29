@@ -231,7 +231,7 @@ export function makeSync(opts = {}) {
         groups.add(id + '.json');
         try { await save(id, { tokenHash: sha(body.token), backup, updated: new Date(now()).toISOString() }); }
         catch (e) { groups.delete(id + '.json'); throw e; }
-        return { count: backup.log.length, head: headOf(backup.log) };
+        return { count: backup.log.length, head: headOf(backup.log), setup: setupDigest(backup.group) };
       }
       if (!tokenOk(rec, body.token)) throw new HttpError(403, 'wrong token');
       if (setupDigest(rec.backup.group) !== setupDigest(backup.group)) throw new HttpError(409, 'group setup differs', copy(rec));
@@ -239,7 +239,7 @@ export function makeSync(opts = {}) {
       const grows = backup.log.length >= old.length && (old.length === 0 || backup.log[old.length - 1].hash === headOf(old));
       if (!grows) throw new HttpError(409, 'pull first', copy(rec));
       await save(id, { ...rec, backup, updated: new Date(now()).toISOString() });
-      return { count: backup.log.length, head: headOf(backup.log) };
+      return { count: backup.log.length, head: headOf(backup.log), setup: setupDigest(backup.group) };
     });
   };
 

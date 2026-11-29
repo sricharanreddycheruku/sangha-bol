@@ -1,6 +1,6 @@
 // Live sync of one group's books with other devices through the app's own server (sync.mjs).
 // Off until someone turns it on. The server only keeps books whose hash chain holds and that extend what it has.
-import { appendCandidate, isHash, makeDelta, prefixHead } from '../sync-delta.mjs';
+import { appendCandidate, isHash, makeDelta, prefixHead, matchesSyncSnapshot, parseJoinCode } from '../sync-delta.mjs';
 import { GENESIS, groupDigest, verifyBooks } from './chain';
 import { type Entry, type Lang } from './ledger';
 import { plan, bookVerifier, type Books } from './sync-plan';
@@ -50,7 +50,7 @@ async function pushDelta(c: SyncCfg, b: Books, baseCount: number, baseHead: stri
 async function acknowledged(r: Response, b: Books): Promise<boolean> {
   try {
     const j = await r.json();
-    return j.count === b.log.length && j.head === headOf(b.log);
+    return matchesSyncSnapshot(j, b.log.length, headOf(b.log), await groupDigest(b.group));
   } catch { return false; }
 }
 
@@ -62,8 +62,9 @@ export async function enableSync(): Promise<SyncCfg | null> {
   const c = { groupId: randomId(9), token: randomId(16) };
   try {
     if (!(await verifyBooks(d.group, d.log)).ok) return null;
-    const r = await put(c, { group: d.group, log: d.log });
-    if (!r.ok) return null;
+    const books = { group: d.group, log: d.log };
+    const r = await put(c, books);
+    if (!r.ok || !(await acknowledged(r, books))) return null;
   } catch { return null; }
   try { if (!(await attachSync(d, c))) return null; } catch { return null; }
   setStatus('synced', false);
@@ -179,14 +180,17 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
         if (!localOK) { fail('blocked'); return; }
         setStatus('syncing');
         const p = await put(c, local, lifetime.signal);
-        if (await active(c)) p.ok ? succeed() : fail(httpStatus(p.status));
+        if (!await active(c)) return;
+        if (!p.ok) { fail(httpStatus(p.status)); return; }
+        const confirmed = await acknowledged(p, local);
+        if (await active(c)) confirmed ? succeed() : fail('blocked');
         return;
       }
       if (!r.ok) { fail(httpStatus(r.status)); return; }
       let j = await r.json();
       if (!(await active(c))) return;
       const deltaSupported = j.protocol === 1;
-      if (localOK && j.count === d.log.length && j.head === headOf(d.log) && !j.backup && !j.delta && !j.probe && (j.setup === undefined || j.setup === setup)) { succeed(); return; }
+      if (localOK && matchesSyncSnapshot(j, d.log.length, headOf(d.log), setup!, deltaSupported)) { succeed(); return; }
       setStatus('syncing');
       if (localOK && deltaSupported && j.probe === true && j.setup === setup && isHash(j.head) &&
           j.count < d.log.length && prefixHead(d.log, j.count) === j.head) {
@@ -214,7 +218,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
           if (!log) throw new Error('Invalid delta prefix');
           remote = await parseBackup(JSON.stringify({ group: local.group, log }));
         } else remote = await parseBackup(JSON.stringify(j.backup));
-        if (headOf(remote.log) !== j.head || remote.log.length !== j.count) throw new Error('Inconsistent sync response');
+        if (headOf(remote.log) !== j.head || remote.log.length !== j.count || (j.setup !== undefined && j.setup !== await groupDigest(remote.group))) throw new Error('Inconsistent sync response');
       } catch { if (await active(c)) fail('blocked'); return; }
       if (!(await active(c))) return;
       if (!localOK) {
@@ -239,8 +243,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
 
 /** Reads a join code or link: "<groupId>.<token>". */
 export function readCode(text: string): SyncCfg | null {
-  const m = /([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,128})\s*$/.exec(text.trim());
-  return m ? { groupId: m[1], token: m[2] } : null;
+  return parseJoinCode(text);
 }
 
 /** Takes the books from the link and turns sync on here. Resolves false when the code or the server failed. */
@@ -253,7 +256,9 @@ export async function joinFromCode(code: string, lang?: Lang): Promise<boolean> 
     if (expected.demoActive) return false;
     const r = await fetch(url(c), { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}` }, signal: AbortSignal.timeout(12000) });
     if (!r.ok) return false;
-    books = await parseBackup(JSON.stringify((await r.json()).backup));
+    const response = await r.json();
+    books = await parseBackup(JSON.stringify(response.backup));
+    if (response.count !== books.log.length || response.head !== headOf(books.log) || (response.setup !== undefined && response.setup !== await groupDigest(books.group))) return false;
     const group = lang ? { ...books.group, lang } : books.group;
     const ok = await installBooks(group, books.log, resumeSession(group, books.log), expected, c);
     if (ok) setStatus('synced', false);

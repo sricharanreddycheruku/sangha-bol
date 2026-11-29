@@ -20,3 +20,32 @@ export function appendCandidate(log, delta) {
   }
   return log.concat(delta.entries);
 }
+
+/** Match acknowledgments to the actual verified snapshot, including empty books. */
+export function matchesSyncSnapshot(reply, count, head, setup, requireSetup = false) {
+  if (!reply || typeof reply !== 'object' || Array.isArray(reply) ||
+      !Number.isSafeInteger(count) || count < 0 || !isHash(head) || !isHash(setup)) return false;
+  return reply.count === count && reply.head === head &&
+    (reply.setup === setup || (!requireSetup && reply.setup === undefined)) &&
+    reply.backup === undefined && reply.delta === undefined && reply.probe === undefined;
+}
+
+/** Accept an exact code or an explicit join parameter; never match a suffix of arbitrary text. */
+export function parseJoinCode(input) {
+  if (typeof input !== 'string' || input.length > 4096) return null;
+  const code = /^([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,128})$/;
+  let value = input.trim();
+  if (!code.test(value)) {
+    try {
+      const u = new URL(value);
+      if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password) return null;
+      const q = u.searchParams.getAll('join');
+      const hash = new URLSearchParams(u.hash.slice(1)).getAll('join');
+      const values = q.concat(hash);
+      if (values.length !== 1) return null;
+      value = values[0];
+    } catch { return null; }
+  }
+  const m = code.exec(value);
+  return m ? { groupId:m[1], token:m[2] } : null;
+}

@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build && node scripts/stamp-worker.mjs",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:core": "node --test tests/core-smoke.mjs tests/worker-build-smoke.mjs tests/http-guard-smoke.mjs tests/confirmation-smoke.mjs tests/cloud-consent-smoke.mjs tests/backup-crypto-smoke.mjs tests/cash-review-smoke.mjs tests/evidence-smoke.mjs tests/settlement-smoke.mjs tests/cash-count-smoke.mjs src/reports/member-statement-smoke.mjs tests/static-path-smoke.mjs tests/cashbook-smoke.mjs && node --test tests/voice-routes-smoke.mjs tests/speech-safety-smoke.mjs tests/byte-range-smoke.mjs tests/build-readiness-smoke.mjs tests/export-safety-smoke.mjs",
+    "test:core": "node --test tests/core-smoke.mjs tests/worker-build-smoke.mjs tests/http-guard-smoke.mjs tests/confirmation-smoke.mjs tests/cloud-consent-smoke.mjs tests/backup-crypto-smoke.mjs tests/cash-review-smoke.mjs tests/evidence-smoke.mjs tests/settlement-smoke.mjs tests/cash-count-smoke.mjs src/reports/member-statement-smoke.mjs tests/static-path-smoke.mjs tests/cashbook-smoke.mjs && node --test tests/voice-routes-smoke.mjs tests/speech-safety-smoke.mjs tests/byte-range-smoke.mjs tests/build-readiness-smoke.mjs tests/sync-protocol-smoke.mjs tests/export-safety-smoke.mjs",
     "check": "npm run test:core && npm test && npm run build",
     "test:e2e": "node tests/e2e/firstvisit.mjs && node tests/e2e/sync2.mjs"
   },

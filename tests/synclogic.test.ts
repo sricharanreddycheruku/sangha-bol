@@ -138,3 +138,8 @@ it('keeps a recovery copy rather than moving a vote across concurrent changes to
   expect(await plan({ group: g, log: mine }, { group: g, log: theirs })).toMatchObject({ act: 'adopt', lost: true });
   expect(await plan({ group: g, log: theirs }, { group: g, log: mine })).toMatchObject({ act: 'adopt', lost: true });
 });
+
+it('does not extract a credential suffix or accept ambiguous join links', () => {
+  const code = 'abcDEF123_-x.tok_0123456789abcdefXY';
+  for (const invalid of ['text '+code, 'a'.repeat(65)+'.tok_0123456789abcdefXY', 'https://x.example/'+code, 'https://x.example/?join='+code+'#join='+code, 'https://user:pass@x.example/#join='+code]) expect(readCode(invalid)).toBeNull();
+});
