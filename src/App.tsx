@@ -8,7 +8,7 @@ import { hasCmd } from './parser';
 import { speechIn, speak, cancelSpeech, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say } from './i18n';
 import { cloudAllowed, onCloudConsent } from './cloud-consent.mjs';
-import { localOnly } from './local-speech.mjs';
+import { localOnly, onLocalOnly } from './local-speech.mjs';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT, loadCaps, capsKnown, onCaps } from './sarvam';
 
 const MEETING_WORDS: Record<Lang, string[]> = {
@@ -127,6 +127,10 @@ function Main() {
   useEffect(() => { const stop = onCloudConsent(() => { stopMic(); cancelSpeech(); if (!cloudAllowed()) byHand(auto.current); }); return () => { stop(); }; }, []);
   const stopLive = () => { if (auto.current.live) stopMic(); };
   // the mode shown is the mode used: keypad closes the mic and hands-free, voice opens hands-free again
+  useEffect(() => onLocalOnly(enabled => {
+    stopMic(); cancelSpeech(); byHand(auto.current);
+    if (enabled) setBanners(x => x.filter(b => b !== 'network' && b !== 'unsupported' && b !== 'novoice'));
+  }), []);
   const changeMode = (m: Mode) => { manualMode.current = true; automaticKeypad.current = false; setMode(m); if (m === 'keypad') { byHand(auto.current); stopMic(); } else tapped(auto.current); };
   const setEasy = (v: boolean) => { setEasyS(v); putKV('easy', v); };
   useEffect(() => { document.documentElement.classList.toggle('easy', easy); }, [easy]);
@@ -370,7 +374,7 @@ function Main() {
   const autoListen = () => {
     const a = auto.current;
     if (!hands || !canAutoStart(a) || SIM || demoRef.current || mode === 'keypad' || !AUTO_SCREENS.includes(screen) || !meeting) return;
-    if (banners.some((b) => b === 'network' || b === 'mic' || b === 'unsupported')) return;
+    if (banners.some((b) => (b === 'network' && !localOnly()) || b === 'mic' || b === 'unsupported')) return;
     if (speechIn.listening || !speechIdle() || !talkRef.current) return;
     a.next = true;
     talkRef.current();

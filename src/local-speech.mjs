@@ -1,15 +1,40 @@
 // Optional browser-native local speech; no network recognizer fallback in local mode.
 export const LOCAL_KEY = 'sangha-local-voice-v1';
 const locales = {te:'te-IN',hi:'hi-IN',en:'en-IN'};
-let preference = false;
-export function localOnly() {
-  try { const value = globalThis.localStorage?.getItem(LOCAL_KEY); if (value !== undefined && value !== null) preference = value === 'yes'; } catch { /* retain last preference */ }
-  return preference;
+export function createLocalPreference(storage, events) {
+  let preference = false, sessionOverride = false;
+  const listeners = new Set();
+  const apply = next => {
+    if (next === preference) return;
+    preference = next;
+    for (const listener of listeners) listener(next);
+  };
+  const refresh = () => {
+    if (sessionOverride) return;
+    try { apply(storage()?.getItem(LOCAL_KEY) === 'yes'); } catch { /* preserve last choice */ }
+  };
+  refresh();
+  events?.addEventListener?.('storage', e => {
+    if (e.key === LOCAL_KEY || e.key === null) refresh();
+  });
+  return {
+    get: () => preference,
+    set(next) {
+      try {
+        const store = storage();
+        if (!store) throw Error('Storage unavailable');
+        store.setItem(LOCAL_KEY, next ? 'yes' : 'no');
+        sessionOverride = false;
+      } catch { sessionOverride = true; }
+      apply(!!next);
+    },
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
+  };
 }
-export function setLocalOnly(value) {
-  preference = !!value;
-  try { globalThis.localStorage?.setItem(LOCAL_KEY, preference ? 'yes' : 'no'); } catch { /* session setting still applies */ }
-}
+const pref = createLocalPreference(() => globalThis.localStorage, globalThis);
+export const localOnly = pref.get;
+export const setLocalOnly = pref.set;
+export const onLocalOnly = pref.subscribe;
 export function localRecognizer(w) {
   return [w?.SpeechRecognition,w?.webkitSpeechRecognition].find(c => typeof c === 'function' && typeof c.available === 'function');
 }

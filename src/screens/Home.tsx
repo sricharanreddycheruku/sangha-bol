@@ -15,7 +15,7 @@ import { stepPhrases } from '../app/samples';
 import { SyncPanel } from '../app/SyncPanel';
 import CloudConsent from '../app/CloudConsent';
 import LocalSpeech from '../app/LocalSpeech';
-import { localOnly } from '../local-speech.mjs';
+import { localOnly, onLocalOnly } from '../local-speech.mjs';
 import { cancelSpeech } from '../speech';
 
 export default function Home({ ctx, meetings, chainOk, covered, settings, onInstall, onStart, onSettings, onLang, onTamper, onReset, onPlay }: {
@@ -30,6 +30,8 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   const [which, setWhich] = useState<string[]>([]);
   const [tips, setTips] = useState(false);
   const dev = useDev();
+  const [, refreshLocal] = useState(0);
+  useEffect(() => onLocalOnly(() => refreshLocal(n => n+1)), []);
   const [voice, setVoice] = useState(getVoiceChoice(lang) ?? 'auto');
   const [, setVt] = useState(0);
   useEffect(() => onVoicesChanged(() => setVt((n) => n + 1)), []);

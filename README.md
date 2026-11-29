@@ -43,7 +43,7 @@ Open a meeting and say these (taken from `tests/corpus/`, all parse):
 
 | Part | Status |
 |---|---|
-| Voice meeting, read-back, money rules, books, receipts | Works. After the first load all of it runs offline except speech recognition, which needs internet |
+| Voice meeting, read-back, money rules, books, receipts | Works. After the first load all of it runs offline except default speech recognition, which needs internet; experimental local mode requires a compatible installed language pack |
 | Sarvam voice | Used only with device-local cloud consent and a server Sarvam key; otherwise the browser's speech recognition and voice. On real speakers: NOT VERIFIED YET |
 | AI backup | Optional, consent-gated text understanding on our server: Gemini when the server has `GEMINI_API_KEY`, else the Sarvam chat model. Only when the parser misses or a read-back correction is not understood (turns, roll call, loans). On our own 30 typed sentences the parser missed, it rescued 19 (9 before it saw what is on screen); on 51 the parser got right it changed none. Its answer is read back and waits for "yes". On real speech: NOT VERIFIED YET |
 | LokOS | Records gives a CSV, one row per member in the fields a bookkeeper types into LokOS (attendance, savings, principal, interest, fine, new loan, purpose). Nothing is sent to LokOS |
@@ -322,7 +322,7 @@ are the copies that survive.
 | What fails | What the app does |
 |---|---|
 | No signal, or the speech service is unreachable | An amber banner, the app switches to the keypad and the typed box, nothing is lost. When the signal returns the banner clears. |
-| The phone is offline | An amber "No internet. Records are safe on this phone" badge. Everything except voice input keeps working. A CSV send waits and is offered again when the signal comes back. |
+| The phone is offline | An amber "No internet. Records are safe on this phone" badge. Default voice input needs internet; compatible installed local recognition may work offline. Everything else keeps working. A CSV send waits and is offered again when the signal comes back. |
 | Microphone blocked | Banner, keypad and typed box. The same parser reads typed words. |
 | The page is on plain `http` at an address other than `localhost` | The app does not open the keypad. It shows a message in all three languages asking for an `https` address or `localhost`, because the record lock (SHA-256) is not available there. |
 | Browser has no speech recognition (for example Firefox), or it hears Telugu or Hindi as English letters (seen on Edge) | Banner, keypad and typed box. The English-letter words are never parsed as money. With the Sarvam key on the server the mic uses Sarvam instead, in the app's language. |

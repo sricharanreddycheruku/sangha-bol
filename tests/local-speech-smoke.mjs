@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {localRecognizer,localAvailability,installLocal,requireLocal,localOutput} from '../src/local-speech.mjs';
+import {localRecognizer,localAvailability,installLocal,requireLocal,localOutput,createLocalPreference,LOCAL_KEY} from '../src/local-speech.mjs';
 test('local recognition never silently selects a legacy recognizer',async()=>{
   class Old {}
   class New {static async available(o){return o.processLocally&&o.langs[0]==='te-IN'?'available':'unavailable';} processLocally=false}
@@ -24,4 +24,18 @@ test('output only chooses an explicit local voice in requested language',()=>{
   const hi={lang:'hi-IN',localService:true},cloud={lang:'te-IN',localService:false},te={lang:'te_IN',localService:true};
   assert.equal(localOutput([hi,cloud],'te'),undefined);
   assert.equal(localOutput([hi,cloud,te],'te'),te);
+});
+
+test('preference changes invalidate audio owners and failed writes preserve session choice',()=>{
+  let value='no', fail=false, handler;
+  const store={getItem:()=>value,setItem:(_,v)=>{if(fail)throw Error('quota');value=v;}};
+  const p=createLocalPreference(()=>store,{addEventListener:(_,h)=>handler=h});
+  const seen=[];const off=p.subscribe(v=>seen.push(v));
+  assert.equal(p.get(),false);
+  p.set(true);assert.equal(p.get(),true);assert.equal(value,'yes');
+  value='no';handler({key:LOCAL_KEY});assert.equal(p.get(),false);
+  fail=true;p.set(true);assert.equal(p.get(),true);
+  handler({key:LOCAL_KEY});assert.equal(p.get(),true);
+  assert.deepEqual(seen,[true,false,true]);off();
+  p.set(false);assert.deepEqual(seen,[true,false,true]);
 });

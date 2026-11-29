@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { Lang } from '../ledger';
-import { localOnly, setLocalOnly, localRecognizer, localAvailability, installLocal } from '../local-speech.mjs';
+import { localOnly, setLocalOnly, onLocalOnly, localRecognizer, localAvailability, installLocal } from '../local-speech.mjs';
 import { str } from '../screens/strings';
 
 export default function LocalSpeech({lang,onChange}:{lang:Lang;onChange():void}) {
   const [enabled,setEnabled]=useState(localOnly);
   const [state,setState]=useState<'checking'|'available'|'downloadable'|'downloading'|'unavailable'>('checking');
+  useEffect(()=>onLocalOnly(setEnabled),[]);
   const [busy,setBusy]=useState(false);
   const [revision,setRevision]=useState(0);
   useEffect(()=>{
@@ -14,7 +15,7 @@ export default function LocalSpeech({lang,onChange}:{lang:Lang;onChange():void})
     localAvailability(localRecognizer(window),lang).then(s=>{if(active)setState(s);});
     return ()=>{active=false;};
   },[lang,revision]);
-  const toggle=(next:boolean)=>{onChange();setLocalOnly(next);setEnabled(next);};
+  const toggle=(next:boolean)=>{setLocalOnly(next);onChange();setEnabled(next);};
   const download=async()=>{
     setBusy(true);
     try { await installLocal(localRecognizer(window),lang); }

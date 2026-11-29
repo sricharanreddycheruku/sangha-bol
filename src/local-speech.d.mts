@@ -7,3 +7,6 @@ export function localAvailability(C:unknown, lang:Lang): Promise<'available'|'do
 export function installLocal(C:unknown,lang:Lang): Promise<boolean>;
 export function requireLocal(rec:unknown): boolean;
 export function localOutput(voices:SpeechSynthesisVoice[],lang:Lang): SpeechSynthesisVoice | undefined;
+
+export function onLocalOnly(listener:(value:boolean)=>void): () => void;
+export function createLocalPreference(storage:()=>Storage|undefined, events?:unknown): {get():boolean;set(next:boolean):void;subscribe(listener:(value:boolean)=>void):()=>void};
