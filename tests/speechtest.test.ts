@@ -106,3 +106,9 @@ describe('csv export', () => {
     expect(row).toContain('ఉన్నాను,రాలేదు,no,yes,yes,1,,,,typed');
   });
 });
+
+it('speech benchmark rejects contradictory attendance and approval',()=>{
+ expect(PHRASES[1].ok('ఉన్నాను రాలేదు')).toBe(false);
+ expect(PHRASES[2].ok('రాలేదు ఉన్నాను')).toBe(false);
+ expect(PHRASES[3].ok('సరే కాదు')).toBe(false);
+});

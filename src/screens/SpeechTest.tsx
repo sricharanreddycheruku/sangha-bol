@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MeetingView } from '../ledger';
 import { SIM, type Ctx } from '../app/ctx';
-import { speechIn, type SpeechError } from '../speech';
+import { speechIn, micPath, type SpeechError } from '../speech';
 import { putKV } from '../store';
 import { PHRASES } from '../speechtest/phrases';
+import { speechEvidence } from '../speechtest/evidence.mjs';
+import { localOnly } from '../local-speech.mjs';
 import { evaluate, override, tally, toCsv, understood, unheard, type Meta, type Result } from '../speechtest/results';
 import { stx, type StKey } from '../speechtest/strings';
 import { str } from './strings';
@@ -27,6 +29,7 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
   // listens used for this phrase: a phrase that took more than one is not a first-try success
   const attempts = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const engineRef = useRef<Result['engine']>('unknown');
 
   useEffect(() => () => speechIn.stop(), []);
   useEffect(() => { if (listening && SIM) inputRef.current?.focus(); }, [listening]);
@@ -39,11 +42,13 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
     const no = step + 1;
     attempts.current += 1;
     const tries = attempts.current;
+    const engine: Result['engine'] = SIM ? 'typed' : localOnly() ? 'local' : micPath();
+    engineRef.current = engine;
     setProblem(null); setLive(''); setTyped(''); setListening(true);
     const t0 = performance.now();
     speechIn.start('te', {
       // typed answers have no listening or understanding time to report
-      onResult: (alts) => put(evaluate(no, alts, SIM ? null : performance.now() - t0, tries)),
+      onResult: (alts) => put({ ...evaluate(no, alts, SIM ? null : performance.now() - t0, tries), engine }),
       onError: (e) => setProblem(e),
       onInterim: setLive,
       onEnd: () => { setListening(false); setLive(''); },
@@ -59,6 +64,12 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
     a.href = url; a.download = fileName(); a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const anonymousDownload = () => {
+    const payload = { schema: 'sangha-speech-evidence-v1', language: 'te', ...speechEvidence(results, PHRASES.length, SIM) };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'}));
+    const a = document.createElement('a'); a.href = url; a.download = 'sangha-speech-evidence.json'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
   const file = () => new File([csv()], fileName(), { type: 'text/csv' });
   const canShare = typeof navigator.canShare === 'function' && navigator.canShare({ files: [file()] });
   const share = () => navigator.share({ files: [file()], title: str('speechTest', lang) }).catch(() => {});
@@ -71,6 +82,7 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
         {back}
         <h1>{str('speechTest', lang)}</h1>
         <p className="st-intro">{tx('intro')}</p>
+        <p className="muted">{tx('evidencePrivacy')}</p>
         <label className="st-field">{tx('tester')}<input value={who.tester} onChange={(e) => setWho({ ...who, tester: e.target.value })} autoComplete="off" /></label>
         <label className="st-field">{tx('phone')}<input value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} autoComplete="off" /></label>
         {SIM && <p className="st-sim">{tx('simNote')}</p>}
@@ -81,10 +93,12 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
 
   if (step >= PHRASES.length) {
     const t = tally(results);
+    const evidence = speechEvidence(results, PHRASES.length, SIM);
     return (
       <section className="st">
         {back}
         <h1>{tx('resultsTitle')}</h1>
+        <p className="st-note">{tx('evidenceMode')}: {tx(SIM ? 'evidenceTyped' : 'evidenceVoice')}</p>
         <p className="st-tally" data-testid="tally">{tx('tally', { ok: t.ok, n: t.tried })}</p>
         <p className="st-note" data-testid="tally-detail">{str('afterCheck', lang)}: {t.final}/{t.tried} · {str('triesNote', lang)}: {t.retried} · {str('overridesN', lang)}: {t.overrides}</p>
         <ul className="st-list">
@@ -97,11 +111,13 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
             </li>
           ))}
         </ul>
-        {t.tried > 0 && t.misses.length === 0 && <p className="st-note">{tx('allGood')}</p>}
+        {t.tried === PHRASES.length && t.ok === PHRASES.length && <p className="st-note">{tx('allGood')}</p>}
         <div className="st-row">
           <button className="st-main" onClick={download}>{tx('csv')}</button>
           {canShare && <button className="st-second" onClick={share}>{tx('share')}</button>}
         </div>
+        <p className="muted">{tx('evidenceLatency')}: {evidence.medianMs === null ? tx('evidenceNoLatency') : `p50 ${evidence.medianMs} ms · p90 ${evidence.p90Ms} ms (n=${evidence.latencySamples})`}</p>
+        <button className="st-second" onClick={anonymousDownload}>{tx('evidenceAggregate')}</button>
         <button className="st-link" onClick={() => { setResults([]); go(-1); }}>{tx('again')}</button>
       </section>
     );
@@ -138,7 +154,7 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
               <p>{tx(ERROR_TEXT[problem])}</p>
               <div className="st-row">
                 <button className="st-main" onClick={listen}>{tx('retry')}</button>
-                <button className="st-second" onClick={() => { put(unheard(p.no, problem, attempts.current)); setProblem(null); }}>{tx('countMiss')}</button>
+                <button className="st-second" onClick={() => { put({ ...unheard(p.no, problem, attempts.current), engine: engineRef.current }); setProblem(null); }}>{tx('countMiss')}</button>
               </div>
             </div>
           )}

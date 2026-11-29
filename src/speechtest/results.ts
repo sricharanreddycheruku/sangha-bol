@@ -16,6 +16,7 @@ export interface Result {
   listenMs: number | null;
   understandMs: number | null;
   error?: string;
+  engine?: 'local' | 'sarvam' | 'browser' | 'typed' | 'unknown';
 }
 
 export interface Meta { tester: string; phone: string; chrome: boolean; sim: boolean; at: string }

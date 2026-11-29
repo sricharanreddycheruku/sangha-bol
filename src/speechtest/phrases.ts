@@ -1,4 +1,5 @@
 import { hasCmd, parseLoanRequest, parseUtterance } from '../parser';
+import { isExplicitApproval } from '../confirmation.mjs';
 
 // The nine phrases of the speech test, in the order testers say them.
 // ok() is the check run on what the app heard: the same parser the meeting uses.
@@ -7,9 +8,9 @@ export interface Phrase { no: number; text: string; ok(heard: string): boolean }
 
 export const PHRASES: Phrase[] = [
   { no: 1, text: 'మీటింగ్ మొదలు పెట్టు', ok: (h) => hasCmd(h, 'start') },
-  { no: 2, text: 'ఉన్నాను', ok: (h) => hasCmd(h, 'present') },
-  { no: 3, text: 'రాలేదు', ok: (h) => hasCmd(h, 'absent') },
-  { no: 4, text: 'సరే', ok: (h) => hasCmd(h, 'yes') },
+  { no: 2, text: 'ఉన్నాను', ok: (h) => hasCmd(h, 'present') && !hasCmd(h, 'absent') },
+  { no: 3, text: 'రాలేదు', ok: (h) => hasCmd(h, 'absent') && !hasCmd(h, 'present') },
+  { no: 4, text: 'సరే', ok: (h) => isExplicitApproval([h]) },
   {
     no: 5, text: 'పొదుపు వంద, వాయిదా వెయ్యి, వడ్డీ డెబ్బై',
     ok: (h) => {

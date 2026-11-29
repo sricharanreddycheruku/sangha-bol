@@ -37,6 +37,10 @@ stop at any time." Consent given: yes / no.
 
 Minutes, % by voice and corrections are copied from the app's "How this meeting went" card (Close screen or Reports). The card counts each entry as voice, keypad or typed box, so no one has to tally by hand. Share sends the same numbers as one line.
 
+## Anonymous speech evidence
+
+Before the meeting exercise, Settings → Speech test offers the nine Telugu prompts. Use a tester code instead of a name. Export anonymous JSON for each run; it contains only counts, mode, engine counts and first-attempt latency percentiles. Typed runs must not be counted as microphone evidence. First-attempt success is separate from manual overrides and retries. Keep detailed CSV private unless the tester consents. Record whether the room was quiet or noisy separately; do not claim a native language pack works until tested on that device.
+
 ## Adding up the tester backups
 
 After each test, save the books from Records (JSON backup) and copy the files to
