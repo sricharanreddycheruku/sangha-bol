@@ -412,7 +412,7 @@ Historical baseline (27 Nov 2026): 394 tests in 27 files. The improvement branch
 cases above, the parser, the 726-phrase corpus, the speech-test logic, the
 read-back text, the ledger maths, the reports and the static server. Numbers and
 the exact re-run commands are in [docs/EVAL.md](docs/EVAL.md).
-Browser check of the first visit: `PLAYWRIGHT_CORE=<path to playwright-core> CHROME=<path to chrome> node tests/e2e/firstvisit.mjs`.
+Browser check of the first visit, including an offline reload and identical verified cashbook export (new offline cases require a fresh execution): `PLAYWRIGHT_CORE=<path to playwright-core> CHROME=<path to chrome> node tests/e2e/firstvisit.mjs`.
 `.github/workflows/ci.yml` runs `npm ci`, `npx tsc --noEmit`, `npx vitest run`,
 `npm run build` and `docker build` on every push to main and every pull request.
 For the improvement branch use `npm run check` locally; no GitHub Actions run is required. See [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md). `server.mjs` sends `X-Content-Type-Options: nosniff` and a Content-Security-Policy.

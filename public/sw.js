@@ -19,9 +19,12 @@ async function precache() {
   if (!manifestRes.ok) throw new Error('Offline asset manifest unavailable');
   const manifest = await manifestRes.json();
   const files = [];
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('Invalid offline manifest');
   for (const item of Object.values(manifest)) {
+    if (!item || typeof item !== 'object') throw new Error('Invalid offline manifest entry');
     for (const path of [item.file, ...(item.css || []), ...(item.assets || [])]) {
-      if (typeof path === 'string' && path.startsWith('assets/')) files.push('/' + path);
+      if (typeof path !== 'string' || !/^assets\/[\w./-]+$/.test(path) || path.split('/').some(p => p === '..' || p === '.')) throw new Error('Invalid offline asset path');
+      files.push('/' + path);
     }
   }
   // A deployment between the two requests must not install a mixed shell.
@@ -34,7 +37,8 @@ async function precache() {
     if (!res.ok) return;
     const m = await res.clone().json();
     await c.put('/voice/manifest.json', res);
-    const clips = Object.entries(m).flatMap(([lang, map]) => Object.values(map).map((f) => `/voice/${lang}/${f}`));
+    const clips = Object.entries(m).filter(([lang, map]) => ['te','hi','en'].includes(lang) && map && typeof map === 'object')
+      .flatMap(([lang, map]) => Object.values(map).filter(f => typeof f === 'string' && /^[\w-]+\.mp3$/.test(f)).map(f => `/voice/${lang}/${f}`));
     await Promise.all(clips.map((f) => c.add(f).catch(() => {})));
   } catch { /* no clips */ }
 }
@@ -125,8 +129,11 @@ self.addEventListener('fetch', (e) => {
   // Financial books, speech APIs and health probes must never be served from the offline cache.
   if (url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/') || url.pathname === '/healthz' || url.pathname === '/readyz') return;
   if (req.mode !== 'navigate' && !SHELL.includes(url.pathname) && !url.pathname.startsWith('/assets/') && !/^\/voice\/(?:manifest\.json|(?:te|hi|en)\/[\w-]+\.mp3)$/.test(url.pathname)) return;
+  // Query-bearing resources may have different semantics; never satisfy them
+  // from a pathname-only cache. Navigation query parameters remain supported.
+  if (req.mode !== 'navigate' && url.search) return;
   if (req.headers.has('Range')) {
-    if (url.pathname.startsWith('/voice/') && url.pathname.endsWith('.mp3')) e.respondWith(audioRange(req, url.pathname));
+    if (/^\/voice\/(?:te|hi|en)\/[\w-]+\.mp3$/.test(url.pathname)) e.respondWith(audioRange(req, url.pathname));
     return;
   }
   e.respondWith(respond(req, url));

@@ -36,7 +36,9 @@ const freePort = () => new Promise((res, rej) => {
 });
 const port = await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'sangha-e2e-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'meeting-rules.mjs', 'http-guard.mjs', 'sync-delta.mjs', 'static-path.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'meeting-rules.mjs', 'http-guard.mjs', 'sync-delta.mjs', 'static-path.mjs', 'build-readiness.mjs']) copyFileSync(join(repo, f), join(dir, f));
+mkdirSync(join(dir, 'public'), { recursive: true });
+copyFileSync(join(repo, 'public/byte-range.mjs'), join(dir, 'public/byte-range.mjs'));
 symlinkSync(dist, join(dir, 'dist'), 'junction');
 const env = { ...process.env, PORT: String(port) };
 delete env.SARVAM_API_KEY;
@@ -136,6 +138,23 @@ try {
   const cashbookCsv = readFileSync(await cashbookFile.path(), 'utf8');
   check(cashbookCsv.includes('SAMPLE DATA — NOT REAL') && cashbookCsv.includes('close_hash') && cashbookCsv.includes('not_counted'), 'cashbook CSV marks sample data and includes source hashes and uncounted status');
   check(cashbook.errs.length === 0, 'no page errors on the cashbook report');
+  // The installed application must work with no connection, including lazy report chunks.
+  await cashbook.waitForFunction(() => !!navigator.serviceWorker.controller, null, {timeout: 30000});
+  await cashbook.context().setOffline(true);
+  await cashbook.reload({waitUntil:'domcontentloaded'});
+  await cashbook.locator('.evidence-report').waitFor({timeout: 15000});
+  check((await cashbook.locator('body').innerText()).includes('Sample data only'), 'verified report reloads offline with sample provenance');
+  await cashbook.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent?.includes('Download meeting cashbook CSV') && !b.disabled), null, {timeout: 10000});
+  const offlineDownload = cashbook.waitForEvent('download');
+  await cashbook.locator('button', {hasText:'Download meeting cashbook CSV'}).click();
+  const offlineFile = await offlineDownload;
+  check(readFileSync(await offlineFile.path(), 'utf8') === cashbookCsv, 'offline cashbook exactly matches online cashbook');
+  const isolation = await cashbook.evaluate(async () => {
+    const results = await Promise.all((await caches.keys()).filter(k => k.startsWith('sangha-bol-v')).map(async k => (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname)));
+    return results.flat().every(p => p !== '/api' && !p.startsWith('/api/') && p !== '/healthz' && p !== '/readyz');
+  });
+  check(isolation, 'offline cache contains no API or health responses');
+  check(cashbook.errs.length === 0, 'no page errors on offline reload');
   await cashbook.context().close();
 
   // 4. a typed turn on the ordinary page ends in a read-back
