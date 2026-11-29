@@ -14,6 +14,9 @@ import { str } from './strings';
 import { stepPhrases } from '../app/samples';
 import { SyncPanel } from '../app/SyncPanel';
 import CloudConsent from '../app/CloudConsent';
+import LocalSpeech from '../app/LocalSpeech';
+import { localOnly } from '../local-speech.mjs';
+import { cancelSpeech } from '../speech';
 
 export default function Home({ ctx, meetings, chainOk, covered, settings, onInstall, onStart, onSettings, onLang, onTamper, onReset, onPlay }: {
   ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; settings: Settings; onInstall?(): void; onStart(): void; onSettings(s: Settings): void; onLang(l: Lang): void;
@@ -93,11 +96,12 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         <button className="secondary" aria-expanded={showSet} onClick={() => setShowSet(!showSet)}>⚙ {t('settings', lang)}</button>
         {showSet && (
           <div className="card settings">
-            <div className="vstat" role="status">🎤 {str(micPath() === 'sarvam' ? 'micSarvam' : 'micBrowser', lang)} · 🔊 {VOICE_PATH_TEXT[voicePath(lang)][lang]}</div>
+            <div className="vstat" role="status">🎤 {str(localOnly() ? 'localOnlyVoice' : micPath() === 'sarvam' ? 'micSarvam' : 'micBrowser', lang)} · 🔊 {VOICE_PATH_TEXT[voicePath(lang)][lang]}</div>
             <h3>👥 {str('groupSet', lang)}</h3>
             <button className="secondary" onClick={() => ctx.go('setup')}>➕ {t('newGroup', lang)}</button>
             <SyncPanel lang={lang} />
             <CloudConsent lang={lang} />
+            <LocalSpeech key={lang} lang={lang} onChange={() => { ctx.stopMic(); cancelSpeech(); }} />
             <label className="check"><input type="checkbox" checked={ctx.easy} onChange={(e) => ctx.setEasy(e.target.checked)} /> 👁 {str('easyRead', lang)}</label>
             <label className="check"><input type="checkbox" checked={ctx.hands} onChange={(e) => ctx.setHands(e.target.checked)} /> 🎤 {t('handsFree', lang)}</label>
             <label htmlFor="vpick">🔊 {str('voicePick', lang)}</label>

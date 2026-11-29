@@ -83,7 +83,7 @@ Open http://localhost:8080. No keys needed, no accounts, no setup (the Sarvam vo
 
 For deployment, use a single server instance with persistent `/app/data` storage, HTTPS (required for microphone permissions on a remote host), and `/readyz` for health checks. `/healthz` checks process liveness; `/readyz` checks the built shell and lazy chunks. Run `npm run check` and the browser tests before sharing a public URL. No public deployment has been verified yet.
 
-Voice input needs Chrome or Edge, a microphone and a network (see "What it
+Optional on-device voice: Settings → On-device voice only checks browser-native language pack availability and offers an explicit download if supported. With a compatible installed pack, recognition requests local processing and never falls back to online speech or AI. No claim of Telugu/Hindi pack availability or real-device accuracy is made. The keypad remains available. Normal voice input needs Chrome or Edge, a microphone and a network (see "What it
 depends on"). Without them the typed box and the keypad run the same meeting,
 so a judge can finish everything below on a laptop with no microphone.
 

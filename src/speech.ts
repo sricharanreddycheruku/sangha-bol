@@ -1,4 +1,5 @@
 import type { Lang } from './ledger';
+import { localOnly, localRecognizer, requireLocal, localOutput } from './local-speech.mjs';
 import { cloudAllowed } from './cloud-consent.mjs';
 import { spoken } from './speechtest/numwords';
 import { capsKnown, clipFor, fetchTts, getVoiceChoice, hasClips, loadCaps, loadClips, markDown, onCaps, sarvamUp, sarvamVoices,
@@ -46,7 +47,7 @@ const REC_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/web
 
 /** Which recogniser the next listen uses. */
 export function micPath(): 'sarvam' | 'browser' {
-  return !simulated && sarvamUp('stt') && recSupported() ? 'sarvam' : 'browser';
+  return !simulated && !localOnly() && sarvamUp('stt') && recSupported() ? 'sarvam' : 'browser';
 }
 
 /** Tap-to-talk recogniser. Simulated input goes through the same handler. */
@@ -79,13 +80,13 @@ class SpeechIn {
   private record(lang: Lang, l: Listener) {
     let stream: MediaStream | null = null, ctx: AudioContext | null = null, mr: MediaRecorder | null = null;
     const abort = new AbortController();
-    let tick = 0, permissionTimer = 0;
+    let tick = 0, permissionTimer = 0, finalTimer = 0;
     let sending = false;
     let level: TakeLevel = 'ok';
     const tell = (l2: Listener) => { if (level !== 'ok') l2.onQuiet?.(level); };
     const release = () => {
       abort.abort();
-      clearInterval(tick); clearTimeout(permissionTimer);
+      clearInterval(tick); clearTimeout(permissionTimer); clearTimeout(finalTimer);
       try { if (mr && mr.state !== 'inactive') mr.stop(); } catch { /* already stopped */ }
       stream?.getTracks().forEach((t) => t.stop());
       ctx?.close().catch(() => {});
@@ -112,6 +113,8 @@ class SpeechIn {
       mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       mr.onstop = () => {
         if (this.rec !== token || !sending) return;
+        clearTimeout(finalTimer);
+        if (!chunks.length) { this.fail('no-speech'); return; }
         const blob = new Blob(chunks, { type: mr?.mimeType || type || 'audio/webm' });
         transcribe(blob, lang, 15000, abort.signal).then((text) => {
           if (this.rec !== token) return;
@@ -136,7 +139,7 @@ class SpeechIn {
       let floor = 0, trigger = 0.015, heard = false, loudAt = 0, peak = 0;
       const calibration: number[] = [];
       let calibrated = false;
-      const finish = () => { if (sending || this.rec !== token) return; level = quietTake(floor, peak); sending = true; this.l?.onSending?.(); clearInterval(tick); try { mr?.stop(); } catch { this.fail('other'); return; } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
+      const finish = () => { if (sending || this.rec !== token) return; level = quietTake(floor, peak); sending = true; this.l?.onSending?.(); clearInterval(tick); finalTimer = window.setTimeout(() => { if (this.rec === token) this.fail('other'); }, STOP_GRACE_MS); try { mr?.stop(); } catch { this.fail('other'); return; } stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
       mr.start(250);
       tick = window.setInterval(() => {
         an.getFloatTimeDomainData(buf);
@@ -171,10 +174,12 @@ class SpeechIn {
 
   private startBrowser(lang: Lang, l: Listener) {
     this.l = l;
-    const C = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+    const local = localOnly();
+    const C = local ? localRecognizer(window) : ((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition);
     if (!C) { queueMicrotask(() => { if (this.l === l) this.fail('unsupported'); }); return; }
     let r: any;
     try { r = new C(); } catch { this.fail('other'); return; }
+    if (local && !requireLocal(r)) { this.fail('unsupported'); return; }
     r.lang = LOCALE[lang];
     r.maxAlternatives = 5;
     r.interimResults = true;
@@ -324,6 +329,7 @@ export function speechIdle(): boolean {
 /** Where the next read-back in this language comes from, given the voice chosen in Settings. */
 export function voicePath(lang: Lang, text?: string): VoicePath {
   const c = getVoiceChoice(lang);
+  if (localOnly()) return hasClips(lang) && (text === undefined || clipFor(text, lang)) ? 'clips' : 'browser';
   if (c?.startsWith('browser:')) return 'browser';
   if (c !== 'clips' && sarvamUp('tts')) return 'sarvam';
   if (hasClips(lang) && (text === undefined || clipFor(text, lang))) return 'clips';
@@ -333,10 +339,10 @@ export function voicePath(lang: Lang, text?: string): VoicePath {
 /** Voices for the Settings picker: Sarvam voices when the server has a key, recorded clips if present, then the phone's own voices. */
 export function listVoices(lang: Lang): { id: string; label: string }[] {
   const out: { id: string; label: string }[] = [{ id: 'auto', label: VOICE_LABELS.auto[lang] }];
-  if (sarvamUp('tts')) for (const v of sarvamVoices()) out.push({ id: 'sarvam:' + v, label: `${VOICE_LABELS.sarvam[lang]} ${v[0].toUpperCase()}${v.slice(1)}` });
+  if (!localOnly() && sarvamUp('tts')) for (const v of sarvamVoices()) out.push({ id: 'sarvam:' + v, label: `${VOICE_LABELS.sarvam[lang]} ${v[0].toUpperCase()}${v.slice(1)}` });
   if (hasClips(lang)) out.push({ id: 'clips', label: VOICE_LABELS.clips[lang] });
   const voices = window.speechSynthesis?.getVoices() ?? [];
-  for (const v of voices.filter((x) => langOf(x.lang) === lang)) out.push({ id: 'browser:' + v.voiceURI, label: v.name });
+  for (const v of voices.filter((x) => langOf(x.lang) === lang && (!localOnly() || x.localService === true))) out.push({ id: 'browser:' + v.voiceURI, label: v.name });
   return out;
 }
 
@@ -406,14 +412,17 @@ function browserSpeak(texts: Record<Lang, string>, lang: Lang, useLang: Lang | u
   const synth = window.speechSynthesis;
   if (!synth) { if (end) setTimeout(end, 0); return null; }
   const voices = synth.getVoices();
-  const use = useLang ?? voiceLang(lang);
+  const local = localOnly();
+  const use = local ? lang : (useLang ?? voiceLang(lang));
+  const localVoice = local ? localOutput(voices, lang) : undefined;
+  if (local && !localVoice) { if (end) setTimeout(end, 0); return null; }
   (realCancel ?? (() => synth.cancel()))();
   const text = spoken(texts[use], use);
   const u = new SpeechSynthesisUtterance(text);
   u.lang = LOCALE[use];
   const choice = getVoiceChoice(use);
   const v = (choice?.startsWith('browser:') ? voices.find((x) => 'browser:' + x.voiceURI === choice) : undefined) ?? pickVoice(voices, use);
-  if (v) u.voice = v;
+  if (localVoice || v) u.voice = localVoice ?? v!;
   u.rate = SPEECH_RATE;
   u.pitch = 1.05;
   if (onStart) u.onstart = onStart;
@@ -460,6 +469,7 @@ function watchVoices(): { waited: boolean } | null {
 /** Whether a voice for this language exists; 'unknown' while the phone is still loading its voice list. */
 export function voiceState(lang: Lang): VoiceState {
   // with the Sarvam voice every language can be spoken; wait for the server's answer before saying no
+  if (localOnly()) return localOutput(window.speechSynthesis?.getVoices() ?? [], lang) ? 'yes' : 'no';
   if (sarvamUp('tts')) return 'yes';
   if (inBrowser && !capsKnown()) return 'unknown';
   const w = watchVoices();

@@ -8,6 +8,7 @@ import { hasCmd } from './parser';
 import { speechIn, speak, cancelSpeech, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say } from './i18n';
 import { cloudAllowed, onCloudConsent } from './cloud-consent.mjs';
+import { localOnly } from './local-speech.mjs';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT, loadCaps, capsKnown, onCaps } from './sarvam';
 
 const MEETING_WORDS: Record<Lang, string[]> = {
@@ -322,7 +323,7 @@ function Main() {
     if (!typing.current) viaText.current = false;
     if (!isAuto) tapped(a);
     // browser speech needs the network: go straight to the keypad when there is none
-    if (!SIM && !navigator.onLine && !demoRef.current && !typing.current) { onSpeechError('network'); return; }
+    if (!SIM && !navigator.onLine && !localOnly() && !demoRef.current && !typing.current) { onSpeechError('network'); return; }
     setListening(true); setInterim(''); setSending(false); setMissed(false);
     takeRef.current = 'ok'; setTake('ok');
     const t0 = performance.now();
@@ -435,7 +436,7 @@ function Main() {
   // comes back through the same screen handler, so the read-back and the yes step still decide
   const rescue: Ctx['rescue'] = (alts, c, again) => {
     const heard = alts[0] ?? '';
-    if (demoRef.current || !group || !sarvamUp('parse') || !heard.trim() || heard === aiText.current || heard === aiTried.current) return false;
+    if (demoRef.current || localOnly() || !group || !sarvamUp('parse') || !heard.trim() || heard === aiText.current || heard === aiTried.current) return false;
     aiTried.current = heard;
     const gen = listenGen.current, scr = screen, head = logRef.current.at(-1)?.hash;
     setThinking(true);
