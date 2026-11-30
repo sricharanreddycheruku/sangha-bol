@@ -1,6 +1,8 @@
 import type { Lang, TurnValues } from '../ledger';
-import { PURPOSES, hasCmd, knownWord, matchName, normalise, parseLoanRequest, parseNumber, tokenize, transliterate, type Field, type Parsed } from '../parser';
+import { PURPOSES, chooseAlternative, hasCmd, knownWord, matchName, normalise, parseLoanRequest, parseNumber, phon, tokenize, transliterate, type Field, type Parsed } from '../parser';
 import { MAX_MISSES } from '../app/auto';
+import { t, inr, type LabelKey } from '../i18n';
+import { str, strT } from './strings';
 
 export interface ChipRef { f: keyof TurnValues; pf: Field }
 export interface Fix { from: number; to: number; field?: Field }
@@ -45,7 +47,13 @@ export const overpayOf = (principal: number, owed: number) => Math.max(0, princi
  */
 export function namedIn(said: string, present: string[], absent: string[]):
   { kind: 'ask'; names: string[] } | { kind: 'absent' | 'present'; name: string } | null {
-  const r = matchName(said, [...present, ...absent]);
+  const all = [...present, ...absent];
+  // a short word ("आज", today) is too little to move to another member unless it is a whole name word
+  const key = (w: string) => phon(/[a-z]/.test(w) ? w : transliterate(w));
+  const parts = new Set(all.flatMap((n) => normalise(n).split(' ').map(key)));
+  const strong = normalise(said).split(' ').filter((w) => key(w).length >= 4 || parts.has(key(w))).join(' ');
+  if (!strong) return null;
+  const r = matchName(strong, all);
   if (r.ambiguous) return { kind: 'ask', names: r.close };
   if (!r.best) return null;
   return { kind: absent.includes(r.best) ? 'absent' : 'present', name: r.best };
@@ -231,14 +239,47 @@ export function movesOn(p: Parsed, s: { stage: 'idle' | 'confirm' | 'saved'; don
 }
 
 /**
- * A savings or fine amount five times what is due or more that is not a lost or added zero (1,000 for 100 is asked
- * as a slip instead): returns true so the amount is asked about once before the read-back.
+ * An amount far above what is due, so a plain yes to the whole read-back never saves it: savings or fine five times
+ * the due or more, instalment or interest more than ten times, and, in a field with nothing due, more than ten times
+ * the group's monthly savings (at least ₹1,000). A lost or added zero (1,000 for 100) is asked as a slip instead.
  */
 export function bigOf(field: Field, heard: number, exp: Partial<Record<Field, number>>): boolean {
-  const due = Number(exp[field]);
-  if ((field !== 'savings' && field !== 'fine') || !(due > 0) || suspectOf(field, heard, exp) !== null) return false;
-  return heard >= 5 * due;
+  if (field === 'loan' || !(heard > 0) || suspectOf(field, heard, exp) !== null) return false;
+  const due = Number(exp[field]) || 0;
+  if (due > 0) return field === 'savings' || field === 'fine' ? heard >= 5 * due : heard > 10 * due;
+  return heard > 10 * Math.max(Number(exp.savings) || 0, 100);
 }
+
+/** "Savings ₹2,00,000? Usually ₹100. Say yes to keep it", and after a no "OK. How much savings?", with the field in each language. */
+export function bigText(k: 'bigAsk' | 'bigNo', field: Exclude<Field, 'loan'>, heard = 0, due = 0): Record<Lang, string> {
+  const one = (l: Lang) => { const f = t(LABEL[field], l); return str(k, l, { field: k === 'bigNo' && l === 'en' ? f.toLowerCase() : f, heard: inr(heard), due: inr(due) }); };
+  return { te: one('te'), hi: one('hi'), en: one('en') };
+}
+
+/** The answer to "who is left?": how many and their names, or that no one is left. */
+export const leftLine = (names: string[]): Record<Lang, string> =>
+  names.length ? strT('leftList', { n: names.length, names: names.join(', ') }) : strT('leftNone');
+
+/**
+ * How likely the heard turn is wrong, 0 to 1: the recognizer's guesses that read differently, words not
+ * understood, or a doubt or correction in the parse. Below SURE_RISK the short read-back is enough.
+ */
+export function turnRisk(alts: string[], p: Parsed): number {
+  if (p.doubt.length || p.corrections.length) return 1;
+  const key = (x: Parsed) => JSON.stringify([Object.entries(x.fields).sort(), x.loose, x.cmds.includes('yes')]);
+  const k = key(p);
+  const agree = alts.length ? alts.filter((a) => key(chooseAlternative([a], {}).parsed) === k).length / alts.length : 1;
+  return Math.max(1 - agree, p.words.length ? 0.3 : 0);
+}
+export const SURE_RISK = 0.2;
+
+/** Every field is exactly what is due and something is due. */
+export const allAsDue = (v: TurnValues, due: TurnValues): boolean =>
+  (Object.keys(due) as (keyof TurnValues)[]).every((f) => v[f] === due[f]) && Object.values(due).some((x) => x > 0);
+
+/** "All as due, Lakshmi, 100, 1,000, 70. Correct?" for a sure turn that matches the dues. */
+export const shortReadBack = (name: string, v: TurnValues): Record<Lang, string> =>
+  strT('readShort', { name, amounts: [v.savings, v.principal, v.interest, v.fine].filter((x) => x > 0).map(inr).join(', ') });
 
 export interface Span { from: number; to: number; field: Field }
 const JOIN = new Set(['and', 'aur']);
@@ -295,6 +336,33 @@ export function spansOf(text: string, fields: Partial<Record<Field, number>>): S
 export function missCount(prev: number, understood: boolean): { n: number; steer: boolean } {
   const n = understood ? 0 : prev + 1;
   return { n, steer: n >= MAX_MISSES };
+}
+
+const LABEL: Record<Exclude<Field, 'loan'>, LabelKey> = { savings: 'savings', instalment: 'instalment', interest: 'interest', fine: 'fine' };
+/** The heard words for a reply, cut short so the reply stays quick to say. */
+export const shortSaid = (s: string) => { const w = s.trim().split(/\s+/); return w.length > 6 ? w.slice(0, 6).join(' ') + '…' : s.trim(); };
+
+/**
+ * What to say when words were heard but not understood: the words heard, then the piece that is missing
+ * ("podupu" with no amount: how much savings?), a whole amount when the amount was a range, a sign or paise,
+ * else the usual answer as the guess (all as due? say yes, or save the read-back when one is waiting).
+ * ask: the field whose amount is missing.
+ */
+export function missReply(said: string, p: Parsed, due: Partial<Record<Field, number>>, confirming = false): { texts: Record<Lang, string>; heard: Record<Lang, string>; ask?: Exclude<Field, 'loan'> } {
+  const s = shortSaid(said);
+  const heard = strT('missHeard', { said: s });
+  const toks = tokenize(said);
+  const noNum = !toks.some((k) => k.t === 'num' || k.t === 'mult');
+  const money = toks.find((k) => k.t === 'field' && k.f !== 'loan');
+  const f = money?.t === 'field' && money.f !== 'loan' ? money.f : undefined;
+  if (f && (noNum || p.doubt.includes('unresolved'))) {
+    const one = (l: Lang) => str('missField', l, { said: s, field: t(LABEL[f], l) });
+    return { texts: { te: one('te'), hi: one('hi'), en: one('en') }, heard, ask: f };
+  }
+  // a read-back is waiting: a yes saves what is shown, so the guess is to save it
+  if (confirming) return { texts: strT('missSave', { said: s }), heard };
+  if (p.doubt.length) return { texts: strT('missWhole', { said: s, sav: inr(Number(due.savings) || 100) }), heard };
+  return { texts: strT('missGuess', { said: s }), heard };
 }
 
 /** The words inside a hint, which may be plain text or a small element, for a button's spoken label. */

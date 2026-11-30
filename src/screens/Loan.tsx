@@ -104,6 +104,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const leave = () => {
     if (saving.current) return;
     if (pend && !warned.current) { warned.current = true; setErr(str('loanPending', lang)); ctx.speakT(strT('loanPending')); return; }
+    if (ctx.loanFrom) { ctx.loanBack(); return; }
     ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close');
   };
   const reset = () => { warned.current = false; setWho(null); setAmount(null); setPurpose(''); setMonths(null); setRate(null); setHeardText(''); setKp(''); setFix(false); setErr(''); setPend(null); setPick([]); setChanged(null); setSw(null); setLearnt(''); };
@@ -176,7 +177,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     }
     if (stage === 'who' || stage === 'blocked') {
       // "tarvati" finishes the loans, "sare" or "appulu" asks who wants one
-      if (hasCmd(a, 'next')) { ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close'); return; }
+      if (hasCmd(a, 'next')) { if (ctx.loanFrom) { ctx.loanBack(); return; } ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close'); return; }
       // the member first ("సరస్వతికి", "Saraswathi ko"), then the rest of the same sentence is her request
       const r = parseLoanSentence(withAlias(a, present, loadAliases(group.name)), present.map((m) => m.name));
       unmatched.current = '';
@@ -228,6 +229,20 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     }
   };
   onResRef.current = onResult;
+  // opened from a turn or Home with the request already said: it fills this screen as if said here
+  useEffect(() => {
+    const f = ctx.loanFrom, x = f?.text;
+    // asked by the member on screen: she is the borrower, and what she said fills amount, purpose and months
+    if (f?.who && present.some((m) => m.id === f.who)) {
+      const r = parseLoanRequest(x ?? '');
+      setWho(f.who);
+      if (r.amount && r.amount > 0) { setAmount(r.amount); setPurpose(r.purpose); if (r.months && r.months >= 1) setMonths(r.months); }
+      if (!canGiveLoan(ctx.members[f.who])) return;
+      ctx.speakT(!r.amount ? strT('loanHowMuch') : !(r.months && r.months >= 1) ? say.askMonths() : strT('sayGive'));
+      return;
+    }
+    if (x) onResRef.current([x]); else if (f) ctx.speakT(say.loanWho());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const confirmText = (decision: string) => {
     const name = group.members.find((m) => m.id === who)?.name ?? '';
     const f = (l: Lang) => str('loanConfirm', l, { name, amt: inr(amount ?? 0), months: months ?? 0, rate: fmtPct(rate ?? group.rate), dec: decisionName(decision, l) });
@@ -255,6 +270,8 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
         alternatives: pend.alts, chosenText: pend.text, mode: pend.mode, corrects: null });
       reset();
       buzz();
+      // a loan asked in the middle of the turns: back to the member whose turn was open
+      if (ctx.loanFrom) ctx.loanBack();
     } catch { saveOnce.reset(); } // The save-failed banner explains; keep the request ready for a retry.
     finally { saving.current = false; setBusy(false); }
   };
@@ -355,7 +372,8 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           <button className="yes primary" disabled={busy} onClick={commit}><Icon name="check" /> {str('confirmSave', lang)}</button>
         </>}
         {!pend && who && <button className="secondary" onClick={reset}><Icon name="undo" /> {str('chooseOther', lang)}</button>}
-        {!pend && !who && <button className="primary" onClick={leave}><Icon name="lock" /> {t('close', lang)}</button>}
+        {!pend && !who && (ctx.loanFrom ? <button className="primary" onClick={leave}><Icon name="undo" /> {t(ctx.loanFrom.from === 'turn' ? 'backToTurns' : 'home', lang)}</button>
+          : <button className="primary" onClick={leave}><Icon name="lock" /> {t('close', lang)}</button>)}
       </Dock>
     </section>
   );

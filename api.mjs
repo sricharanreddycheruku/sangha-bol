@@ -334,7 +334,14 @@ export function makeApi(opts = {}) {
       await route(req, res);
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
-      if (!res.headersSent) send(res, status, { error: e instanceof HttpError ? e.message : 'server error' });
+      const error = e instanceof HttpError ? e.message : 'server error';
+      // the AI reading is only a second opinion: its failures go back as a normal reply so the page falls back quietly
+      if (name === 'parse' && req.headers['x-soft-errors'] === '1' && !res.headersSent) {
+        if (status >= 500) console.error(`parse: ${error}`);
+        send(res, 200, { error });
+        return true;
+      }
+      if (!res.headersSent) send(res, status, { error });
       else res.destroy();
     }
     return true;

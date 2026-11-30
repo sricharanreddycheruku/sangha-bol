@@ -88,6 +88,16 @@ export function giveLoan(m: MemberState, amount: number, months: number, rate?: 
   return out;
 }
 
+/** Her balance without loans given to her in this meeting: a new loan is first due next month. */
+export function withoutTodayLoans(st: MemberState, loans: Entry[], memberId: string): MemberState {
+  const today = loans.filter((l) => l.member === memberId && l.values.decision === 'given').reduce((n, l) => n + (Number(l.values.amount) || 0), 0);
+  if (!today) return st;
+  const left = Math.max(0, st.loanOutstanding - today);
+  const out: MemberState = { ...st, loanOutstanding: left };
+  if (left === 0) { out.instalment = 0; delete out.rate; }
+  return out;
+}
+
 /** The rate saved on a loan entry, or undefined for an entry from before rates were saved. */
 export const loanRate = (v: Record<string, unknown>) => (typeof v.rate === 'number' ? v.rate : undefined);
 
@@ -129,6 +139,8 @@ export interface MeetingView {
   turns: Record<string, Entry>;
   loans: Entry[];
   totals: Totals;
+  /** cash counted in the box at close, and why it differed from the book; only when the secretary counted */
+  counted?: number; cashReason?: string;
 }
 
 /** Replay the whole log from opening balances. */
@@ -171,7 +183,11 @@ export function replay(g: Group, log: Entry[]) {
       members[e.member] = giveLoan(members[e.member], Number(e.values.amount), Number(e.values.months), loanRate(e.values));
       M.loans.push(e);
     } else if (e.type === 'loan') M.loans.push(e);
-    if (e.type === 'close') M.locked = true;
+    if (e.type === 'close') {
+      M.locked = true;
+      if (typeof e.values.counted === 'number') M.counted = e.values.counted;
+      if (typeof e.values.cashReason === 'string' && e.values.cashReason) M.cashReason = e.values.cashReason;
+    }
   }
   for (const M of meetings) M.totals = totalsOf(M);
   return { members, meetings };
@@ -198,6 +214,16 @@ export function totalsOf(M: Pick<MeetingView, 'attendance' | 'turns' | 'loans'>)
 /** Absent members with no payment this meeting. */
 export function absentUnpaid(M: MeetingView): string[] {
   return Object.entries(M.attendance).filter(([id, s]) => s === 'absent' && !M.turns[id]).map(([id]) => id);
+}
+
+export interface MeetingGaps { unpaid: string[]; unmarked: string[] }
+
+/** Who is not done before close: present members with no saved turn, and members never marked in the roll call. */
+export function meetingGaps(g: Group, M: Pick<MeetingView, 'attendance' | 'turns'>): MeetingGaps {
+  return {
+    unpaid: g.members.filter((m) => M.attendance[m.id] === 'present' && !M.turns[m.id]).map((m) => m.id),
+    unmarked: g.members.filter((m) => !M.attendance[m.id]).map((m) => m.id),
+  };
 }
 
 /** A text cell starting with = + - @ would run as a formula in a spreadsheet, so it gets a leading quote. Numbers stay as they are. */

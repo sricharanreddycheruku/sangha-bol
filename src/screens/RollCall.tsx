@@ -4,7 +4,7 @@ import { t, say, quoted } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { speechIn, type TakeLevel } from '../speech';
 import type { Lang } from '../ledger';
-import { Dock } from '../app/ui';
+import { Dock, buzz } from '../app/ui';
 import { Icon } from '../app/icons';
 import { oneShot } from '../app/auto';
 import { namedRoll, parseBulkRoll, type Bulk, type Status } from '../rollcall';
@@ -13,11 +13,17 @@ import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
 import './loan.css';
 import { AI_TEXT } from '../sarvam';
-import { saysNo, dropsAsk, dropsPick, missCount, focusLost, plainCmd } from './turnLogic';
+import { saysNo, dropsAsk, dropsPick, missCount, focusLost, plainCmd, shortSaid, leftLine } from './turnLogic';
+
+const joinT = (a: Record<Lang, string>, b: Record<Lang, string>): Record<Lang, string> => ({ te: a.te + ' ' + b.te, hi: a.hi + ' ' + b.hi, en: a.en + ' ' + b.en });
 import { groupSay, overdueList } from '../groupAsk';
 
 // meetings whose overdue instalments were already said at the first name
 const overdueSaid = new Set<string>();
+
+// "nahi" alone takes back the last mark; "sau nahi do sau" is an amount said too early, not an undo
+const plainNo = (b: ReturnType<typeof chooseAlternative>) =>
+  saysNo(b.text) && !b.parsed.corrections.length && !Object.keys(b.parsed.fields).length && !b.parsed.loose.length;
 
 export default function RollCall({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
@@ -25,6 +31,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const m = group.members[idx];
   // unrecognised answers for this name; hands-free stops at the second so a noisy room does not loop
   const misses = useRef(0);
+  const noiseSaid = useRef(false);
   // one attendance entry per name, even with quick double taps
   const markOnce = useRef(oneShot()).current;
   // after the last name: members still unmarked are shown for a present / absent choice before turns begin
@@ -130,7 +137,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const lineFor = (a: Record<string, Status>) => {
     const out = group.members.filter((x) => a[x.id] === 'absent').map((x) => x.name);
     const v = { p: group.members.filter((x) => a[x.id] === 'present').length, a: out.length, names: out.join(', ') };
-    return out.length ? strT('rollLineNames', v) : strT('rollLine', v);
+    // nobody came: twelve names read out would say nothing more than the count
+    if (!out.length) return strT('rollLineAll', v);
+    return v.p ? strT(out.length === 1 ? 'rollLineOne' : 'rollLineNames', v) : strT('rollLine', v);
   };
   // marks everyone the sentence names; only members whose mark changes get a new entry
   const applyBulk = async (b: Bulk, text: string, chosen: Record<string, string>, how: 'voice' | 'keypad' = ctx.mode) => write(async () => {
@@ -145,9 +154,10 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     } catch { bulkRetry.current = { key, prior }; return; } // Keep the original marks through a retry.
     bulkRetry.current = null;
     const next: Record<string, Status> = { ...att, ...Object.fromEntries(marks) };
-    ctx.stopAuto();
     setSummary(true);
-    ctx.speakT(lineFor(next));
+    // everyone marked: hands-free stays on and a "yes" goes on to the turns
+    if (group.members.every((x) => next[x.id])) ctx.speakT(joinT(lineFor(next), strT('rollGo')));
+    else { ctx.stopAuto(); ctx.speakT(lineFor(next)); }
   });
   const bulkOf = (alts: string[], named: boolean) => {
     const found = alts.map((a) => ({ a, b: parseBulkRoll(a, group.members, { named }) })).filter((x): x is { a: string; b: Bulk } => !!x.b);
@@ -217,10 +227,20 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     return ctx.rescue(alts, { mode: 'rollcall', member: m.name }, (x) => { if (curId.current === id) onResRef.current(x); });
   };
   // not understood: ask again, or after misses in a row point to the buttons
-  const miss = (prior: number) => {
+  // said: the words heard, said back with the question they answer, so a miss is never a bare "say again"
+  const miss = (prior: number, said: string) => {
     const r = missCount(prior, false);
-    misses.current = r.n; setRetry(true); setSoft(ctx.take());
-    if (r.steer) { ctx.stopAuto(); setSteer(true); ctx.speakT(strT('tapSay')); } else ctx.speakT(say.retry(ctx.take()));
+    const lv = ctx.take();
+    misses.current = r.n; setRetry(true); setSoft(lv); buzz();
+    const s = shortSaid(said);
+    const ask = summary || review ? strT('missRollSum', { said: s }) : strT('missRoll', { said: s, name: m.name });
+    setNote(ask[lang]);
+    // the mic stops after the second miss, so only the words heard are said, with the tap line
+    let line = r.steer ? joinT(strT('missHeard', { said: s }), strT('tapSay')) : ask;
+    // the too-noisy note is said once in the roll call, not on every miss
+    if (lv !== 'ok' && !noiseSaid.current) { noiseSaid.current = true; line = joinT(line, strT(lv === 'noisy' ? 'tooNoisy' : 'tooQuiet')); }
+    if (r.steer) { ctx.stopAuto(); setSteer(true); }
+    ctx.speakT(line);
   };
   const onResult = (alts: string[]) => {
     if (writing.current) return;
@@ -261,16 +281,22 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         ctx.speakT(summary || review ? q : { te: q.te + '. ' + nm.te, hi: q.hi + '. ' + nm.hi, en: q.en + '. ' + nm.en }); return;
       }
     }
+    // "inka evaru migilaru": the names not marked yet, said and shown
+    const lb = chooseAlternative(alts, {});
+    if (hasCmd(lb.text, 'left') && !Object.keys(lb.parsed.fields).length && !lb.parsed.loose.length) { const tx = leftLine(unmarked.map((x) => x.name)); setNote(tx[lang]); ctx.speakT(tx); return; }
     if (summary || review) {
-      if (onBulk(alts, true)) return;
       const best = chooseAlternative(alts, {});
-      if (saysNo(best.text) && last.current) { undo(); return; }
-      if (best.parsed.cmds.includes('next') || best.parsed.cmds.includes('yes')) {
+      // "theek hai", "sare": a yes that names no member goes on, before "hai" is read as a came word
+      const marks = namedRoll(best.text, group.members);
+      const goOn = (best.parsed.cmds.includes('next') || best.parsed.cmds.includes('yes')) && !saysNo(best.text);
+      if (goOn && !marks?.present.length && !marks?.absent.length) {
         if (unmarked.length) ctx.speakT(strT('rollNeed', { n: unmarked.length })); else go();
         return;
       }
+      if (onBulk(alts, true)) return;
+      if (plainNo(best) && last.current) { undo(); return; }
       if (tryAi(alts)) return;
-      miss(prior);
+      miss(prior, best.text);
       return;
     }
     if (onBulk(alts, false)) return;
@@ -284,11 +310,13 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     const one = () => ({ prev: [[m.id, att[m.id]]] as [string, Status | undefined][], idx });
     if (hasCmd(a, 'present')) mark('present', one());
     else if (hasCmd(a, 'absent')) { lead.current = strT('rollSaidAbsent', { names: m.name }); setNote(str('rollSaidAbsent', lang, { names: m.name })); mark('absent', one()); }
-    else if (saysNo(a) && last.current) undo();
+    else if (plainNo(best) && last.current) undo();
     else if (hasCmd(a, 'repeat')) ctx.speakT(say.rollName(m.name));
     else if (hasCmd(a, 'next')) mark(null);
+    // "avunu" to "Lakshmi garu?" means she is here
+    else if (hasCmd(a, 'yes')) mark('present', one());
     else if (tryAi(alts)) return;
-    else { setNote(str('notUnderstood', lang, { said: a })); miss(prior); }
+    else miss(prior, a);
   };
   onResRef.current = onResult;
   if (!m) return null;
@@ -326,7 +354,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const quietNote = soft !== 'ok' && <div className="note" role="status">{str(soft === 'noisy' ? 'tooNoisy' : 'tooQuiet', lang)}</div>;
   // a listen that heard nothing still says why when the room was loud; the miss count is unchanged
   const talk = () => { if (writing.current) return; setRetry(false); ctx.listen(onResult, () => setSoft(ctx.take())); };
-  const hint = steer ? <span className="dwarn" role="alert">{str('tapAnswer', lang)}</span> : retry ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('tryAgain', lang)}</span> : quoted('roll', lang);
+  const hint = steer ? <span className="dwarn" role="alert">{str('tapAnswer', lang)}</span> : retry && !note ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('tryAgain', lang)}</span> : quoted('roll', lang);
   if (summary || review) {
     return (
       <section className="screen" ref={sumRef}>
@@ -346,9 +374,11 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   return (
     <section className="screen two">
       <div className="pane">
+        {/* most months everyone comes: one tap, then only the absentees need a mark */}
+        {Object.keys(att).length === 0 && <button className="primary" data-allpresent style={{ width: '100%', fontSize: '1.3em', padding: '0.8em' }} disabled={busy} onClick={() => applyBulk({ present: group.members.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}><Icon name="check" /> {str('rollAll', lang)} ({group.members.length})</button>}
         <div className="who">
           <div className="whotop">{t('rollcall', lang)} · {idx + 1}/{group.members.length}</div>
-          <div className="bigname" ref={nameRef} tabIndex={-1}>{m.name} {lang === 'te' ? 'గారు?' : lang === 'hi' ? 'जी?' : '?'}</div>
+          <div className="bigname" ref={nameRef} tabIndex={-1}>{m.name}{lang === 'te' ? ' గారు?' : lang === 'hi' ? ' जी?' : '?'}</div>
         </div>
         {pickBox}
         {ask && <AskName a={ask} lang={lang} onPick={(n) => {

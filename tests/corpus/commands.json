@@ -874,5 +874,95 @@
 "not": [
 "present"
 ]
+},
+{
+"l": "te",
+"say": "ఇంకా ఎవరు మిగిలారు",
+"cmd": "left"
+},
+{
+"l": "te",
+"say": "ఇంకెవరు మిగిలారు",
+"cmd": "left"
+},
+{
+"l": "te",
+"say": "ఎవరెవరు మిగిలారు",
+"cmd": "left"
+},
+{
+"l": "rom",
+"say": "inka evaru migilaru",
+"cmd": "left"
+},
+{
+"l": "rom",
+"say": "evaru migilunnaru",
+"cmd": "left"
+},
+{
+"l": "hi",
+"say": "कौन बाकी है",
+"cmd": "left"
+},
+{
+"l": "hi",
+"say": "अभी कौन बाकी है",
+"cmd": "left"
+},
+{
+"l": "rom",
+"say": "kaun baaki hai",
+"cmd": "left"
+},
+{
+"l": "en",
+"say": "who is left",
+"cmd": "left"
+},
+{
+"l": "en",
+"say": "who is still left",
+"cmd": "left"
+},
+{
+"l": "en",
+"say": "who is remaining",
+"cmd": "left"
+},
+{
+"l": "rom",
+"say": "meeting mugiddam",
+"cmd": "close"
+},
+{
+"l": "hi",
+"say": "meeting band karo",
+"cmd": "close"
+},
+{
+"l": "hi",
+"say": "मीटिंग खत्म करो",
+"cmd": "close"
+},
+{
+"l": "te",
+"say": "మీటింగ్ ముగిద్దాం",
+"cmd": "close"
+},
+{
+"l": "en",
+"say": "send the file",
+"cmd": "sendfile"
+},
+{
+"l": "hi",
+"say": "फाइल भेजो",
+"cmd": "sendfile"
+},
+{
+"l": "rom",
+"say": "file pampandi",
+"cmd": "sendfile"
 }
 ]

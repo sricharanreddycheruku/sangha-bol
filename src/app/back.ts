@@ -1,3 +1,4 @@
+import type { Group, MeetingView } from '../ledger';
 import type { Session } from '../store';
 import type { Screen } from './ctx';
 
@@ -27,4 +28,27 @@ export function fwdStep(screen: Screen, s: Session | null, meetingId: string, pr
   }
   if (screen === 'loan') return { screen: 'close', session: at('close', 0) };
   return null;
+}
+
+const STEP_SCREEN: Record<Session['step'], Screen> = { rollcall: 'rollcall', turns: 'turn', loans: 'loan', close: 'close' };
+
+/**
+ * Where an open meeting picks up after a reload or a reopen. The saved place is kept when it belongs to this
+ * meeting; without one the place comes from the books: the first unmarked name, else the first present member
+ * with no turn saved, else the loans.
+ */
+export function resumeAt(g: Group, m: MeetingView, s: Session | null | undefined): { screen: Screen; session: Session } {
+  const at = (step: Session['step'], index: number): Session => ({ meetingId: m.id, step, index });
+  const queue = g.members.filter((x) => m.attendance[x.id] === 'present');
+  const unmarked = g.members.findIndex((x) => !m.attendance[x.id]);
+  if (s && s.meetingId === m.id) {
+    const n = s.step === 'rollcall' ? g.members.length : s.step === 'turns' ? queue.length : 1;
+    const idx = Math.max(0, Math.min(s.index, n - 1));
+    if (s.step !== 'rollcall' && unmarked >= 0) return { screen: 'rollcall', session: at('rollcall', unmarked) };
+    return { screen: STEP_SCREEN[s.step], session: at(s.step, idx) };
+  }
+  if (unmarked >= 0) return { screen: 'rollcall', session: at('rollcall', unmarked) };
+  const next = queue.findIndex((x) => !m.turns[x.id]);
+  if (next >= 0) return { screen: 'turn', session: at('turns', next) };
+  return { screen: 'loan', session: at('loans', 0) };
 }

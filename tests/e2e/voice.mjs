@@ -68,7 +68,7 @@ const state = (page) => page.evaluate(() => {
   const stepAt = () => [...document.querySelectorAll('.stepper li')].findIndex((li) => li.classList.contains('on'));
   const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn'
     : stepAt() === 2 ? 'loan' : stepAt() === 3 ? 'close' : q('.namechips') ? 'rollsum' : 'other';
-  return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'),
+  return { scr, name: q('.bigname')?.textContent?.replace(/\s*(గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'),
     pend: !!q('.dock button.yes.primary'), decide: !!q('.row.decide'), loans: document.querySelectorAll('.mrow.done').length,
     fixing: !!q('.note[role="status"] svg path[d^="M4 20h4L19"]') };
 });
@@ -192,7 +192,7 @@ const look = (page) => page.evaluate(() => {
   const h1 = q('h1')?.textContent ?? '';
   const stepAt = () => [...document.querySelectorAll('.stepper li')].findIndex((li) => li.classList.contains('on'));
   const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn' : stepAt() === 2 ? 'loan' : q('.namechips') ? 'rollsum' : 'other';
-  return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'),
+  return { scr, name: q('.bigname')?.textContent?.replace(/\s*(గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'),
     note: [...document.querySelectorAll('.note, .dwarn')].map((x) => x.textContent).join(' | '), pills: document.querySelectorAll('.choice .pill').length,
     retry: !!q('.dwarn'), fixing: !!q('.note[role=status]') && !!q('.pane svg path[d^="M4 20h4L19"]'), kp: q('.kpval')?.textContent ?? '',
     chips: [...document.querySelectorAll('.nchip')].map((x) => (x.classList.contains('present') ? '✓' : x.classList.contains('absent') ? '✕' : '?') + x.textContent).join(' '),

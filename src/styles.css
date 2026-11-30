@@ -8,14 +8,14 @@
   --r: 12px; --gap: 12px; --tap: 48px; --simh: 0px;
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 96px; scroll-padding-bottom: 184px; }
+html { scroll-padding-top: 96px; scroll-padding-bottom: calc(var(--dockh, 184px) + var(--simh, 0px)); }
 h1, h2, .receipts, .card, .rp-loans, .rp-pancha { scroll-margin-top: 20px; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans', sans-serif; line-height: 1.45; }
 .app { max-width: 480px; margin: 0 auto; min-height: 100vh; }
 .app.withsim { --simh: 64px; }
 .app.typehint { --simh: 116px; }
 main { padding: 12px 16px 24px; }
-.app:has(.dock) main { padding-bottom: calc(184px + var(--simh)); }
+.app:has(.dock) main { padding-bottom: calc(var(--dockh, 184px) + 16px + var(--simh)); }
 h1 { font-size: 26px; margin: 8px 0 12px; }
 h2 { font-size: 20px; margin: 18px 0 8px; }
 h3 { font-size: 18px; margin: 16px 0 6px; }
@@ -127,9 +127,10 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .dtop { display: flex; align-items: center; gap: 6px; min-height: var(--tap); }
 .dhint { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .dhint.live { color: var(--green); }
+.tbtn.stopbtn { border-color: var(--red, #b42318); color: var(--red, #b42318); }
 /* one-time line on the recorder path: the voice goes to the speech service */
 .vnotice { font-size: 14px; line-height: 1.35; color: var(--muted); padding: 2px 0 4px; }
-.app:has(.vnotice) main { padding-bottom: calc(206px + var(--simh)); }
+.app:has(.vnotice) main { padding-bottom: calc(var(--dockh, 206px) + 16px + var(--simh)); }
 .dwarn { color: var(--red); }
 .tbtn { flex: none; background: var(--bg); border: 2px solid var(--line); font-size: 14px; font-weight: 700; padding: 6px 10px; min-height: var(--tap); min-width: var(--tap); }
 .tbtn.on { background: var(--violet2); border-color: var(--violet); color: var(--violet); }
@@ -204,6 +205,10 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .heard mark.f-fine { background: #f8bbd0; } .ci.f-fine { box-shadow: inset 0 -3px #ec407a; }
 .heardname { font-size: 24px; font-weight: 800; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
 .flags { background: var(--amber2); color: var(--amber); padding: 10px 12px; border-radius: 12px; font-weight: 800; margin: 8px 0; }
+.reasonbox { display: block; margin: 8px 0; font-weight: 700; }
+.reasonbox .field { margin-top: 4px; font-weight: 400; }
+.gaps .row { margin: 4px 0 8px; }
+.gaps .muted { font-weight: 600; }
 .note { background: var(--green2); padding: 10px 12px; border-radius: 12px; margin: 8px 0; font-weight: 700; }
 .note.warn { background: var(--amber2); color: var(--amber); }
 .note.bad { background: var(--red2); color: var(--red); }
@@ -214,6 +219,7 @@ input, textarea, select { font: inherit; color: var(--ink); }
 .choice > .lbl, .choice > p, .choice > div:not(.row) { grid-column: 1 / -1; margin: 0; }
 .choice button { min-height: 64px; font-size: 22px; font-weight: 800; margin: 0; }
 .row.answer > button { min-height: 72px; font-size: 26px; }
+.row.decide { flex-wrap: wrap; }
 .row.decide > button, .row.more > button { min-height: var(--tap); }
 .kpwrap { margin: 8px 0; }
 
@@ -369,6 +375,20 @@ label.check input { width: 24px; height: 24px; flex: none; }
   .rp-scroll { overflow: visible !important; }
   .pbtable th, .pbtable td { white-space: normal; font-size: 10pt; padding: 4px 3px; }
   .pbtable code { font-size: 9.5pt; }
+  @page { size: A4; margin: 12mm; }
+  .app { min-height: 0; }
+  table.printonly { display: table !important; margin: 8px 0 0; padding: 0; border: 0; }
+  .pbptable { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+  .pbptable th, .pbptable td { border: 1px solid #888; padding: 4px 6px; text-align: right; white-space: nowrap; }
+  .pbptable th { background: #eee; white-space: normal; }
+  .pbptable th:first-child, .pbptable td:first-child, .pbptable td[colspan] { text-align: left; }
+  .pbptable tr { break-inside: avoid; }
+  .pb h2 { margin: 10px 0 0; }
+}
+@media print and (max-width: 480px) {
+  .pbptable { font-size: 8pt; }
+  .pbptable th, .pbptable td { padding: 2px 3px; }
+  .pbptable th, .pbptable td:first-child, .pbptable td[colspan] { white-space: normal; }
 }
 .duecard { margin: 10px 0; background: var(--green2); border-color: var(--green); }
 .duegrid { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 17px; margin: 4px 0; }
@@ -448,7 +468,8 @@ label.check input { width: 24px; height: 24px; flex: none; }
 .stepper li button:disabled { cursor: default; }
 .stepper li.done button:not(:disabled) { text-decoration: underline; }
 .navrow { display: flex; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
-.navrow button { flex: 1; width: auto; min-height: var(--tap); margin: 0; padding: 8px 10px; font-size: 16px; }
+.navrow button { flex: 1; width: auto; min-height: var(--tap); margin: 0; padding: 8px 10px; font-size: 16px; white-space: nowrap; }
+.navrow .langsel { flex: none; width: auto; min-height: var(--tap); margin: 0; padding: 4px 6px; font-size: 15px; font-weight: 700; border-width: 1px; }
 .navrow button:disabled { opacity: 1; background: var(--bg); color: var(--muted); border-color: var(--line); cursor: default; }
 .innav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
 .innav .back { flex: 0 0 auto; }
@@ -585,7 +606,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .dock { background: transparent; border-top: 0; box-shadow: none; pointer-events: none; }
 .dockin { pointer-events: auto; background: var(--ink); color: var(--onink); border-radius: 22px 22px 0 0; padding: 6px 14px calc(10px + env(safe-area-inset-bottom)); }
 .app.withsim .dockin { padding-bottom: 6px; }
-.dtop { gap: 4px; min-height: var(--tap); }
+.dtop { gap: 4px; min-height: var(--tap); flex-wrap: wrap; }
+/* while listening the hint keeps its width and the links wrap below it on a narrow phone */
+.dhint.live { flex: 1 0 auto; }
+.dock .tbtn.stopbtn { color: #f4a492; }
 .dhint { color: var(--onink2); font-size: 15px; font-weight: 600; }
 .dhint.live { color: var(--onink); font-size: 17px; }
 .dwarn, .dock .dwarn { color: #f4a492; }

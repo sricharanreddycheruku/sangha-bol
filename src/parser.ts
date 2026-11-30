@@ -4,7 +4,7 @@ export type Field = 'savings' | 'instalment' | 'interest' | 'fine' | 'loan';
 export type Cmd =
   | 'yes' | 'no' | 'present' | 'absent' | 'repeat' | 'next' | 'balance'
   | 'start' | 'close' | 'given' | 'nextmonth' | 'refuse' | 'sendfile' | 'all'
-  | 'passbook' | 'months' | 'want' | 'for' | 'rupee' | 'percent' | 'year' | 'pause';
+  | 'passbook' | 'months' | 'want' | 'for' | 'rupee' | 'percent' | 'year' | 'pause' | 'left';
 
 export type Kind = 'num' | 'mult' | 'field' | 'cmd';
 export interface Syn { kind: Kind; key: string; words: string[] }
@@ -86,13 +86,15 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'cmd', key: 'next', words: ['తర్వాతి', 'tarvati', 'tarvaati', 'తర్వాత', 'తరువాత', 'tarvata', 'taruvata', 'తరువాతి', 'agla', 'अगला', 'నెక్స్ట్', 'next'] },
   { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'aagandi', 'ఆగండి', 'hold on', 'wait', 'pause', 'stop'] },
   { kind: 'cmd', key: 'balance', words: ['naa balance entha', 'నా బ్యాలెన్స్ ఎంత', 'balance', 'బ్యాలెన్స్', 'బ్యాలెన్సు', 'బాలెన్స్', 'బ్యాలన్స్', 'बैलेंस', 'बैलेन्स'] },
+  { kind: 'cmd', key: 'left', words: ['inka evaru migilaru', 'ఇంకా ఎవరు మిగిలారు', 'ఇంకెవరు మిగిలారు', 'inkevaru migilaru', 'evaru migilaru', 'ఎవరు మిగిలారు', 'ఎవరు మిగిలి ఉన్నారు',
+    'kaun baaki hai', 'kaun baki hai', 'कौन बाकी है', 'कौन बाक़ी है', 'कौन बचा है', 'kaun bacha hai', 'who is left', "who's left", 'who are left', 'who is remaining', 'who is pending'] },
   { kind: 'cmd', key: 'start', words: ['meeting modalu pettu', 'మీటింగ్ మొదలు పెట్టు', 'మీటింగ్ మొదలుపెట్టు', 'మీటింగ్ స్టార్ట్', 'మీటింగ్ మొదలెట్టు', 'మొదలెట్టు', 'మొదలు పెడదాం', 'మొదలుపెడదాం', 'స్టార్ట్', 'meeting start', 'start', 'మొదలు పెట్టు', 'మొదలు పెట్టండి', 'మొదలుపెట్టు', 'మొదలుపెట్టండి', 'modalu pettandi', 'modalupettu', 'meeting shuru karo', 'meeting start karo', 'meeting shuru', 'मीटिंग शुरू करो', 'शुरू करो', 'शुरू करें', 'start meeting', 'begin meeting'] },
-  { kind: 'cmd', key: 'close', words: ['meeting mugimpu', 'meeting close', 'మీటింగ్ క్లోజ్', 'క్లోజ్', 'మీటింగ్ అయిపోయింది', 'మీటింగ్ ముగిసింది', 'మీటింగ్ ముగింపు', 'meeting ayipoyindi', 'meeting aipoyindi', 'meeting mugisindi', 'meeting ayipoyindi',  'ముగింపు', 'ముగించు', 'ముగించండి', 'ముగిద్దాం', 'ముగిద్దామండి', 'mugiddam', 'mugiddamandi', 'mugimpu', 'meeting khatam', 'meeting khatam karo', 'मीटिंग खत्म', 'मीटिंग बंद', 'खत्म करो', 'close meeting', 'end meeting', 'meeting end', 'close the meeting', 'end the meeting'] },
+  { kind: 'cmd', key: 'close', words: ['meeting mugimpu', 'meeting close', 'మీటింగ్ క్లోజ్', 'క్లోజ్', 'మీటింగ్ అయిపోయింది', 'మీటింగ్ ముగిసింది', 'మీటింగ్ ముగింపు', 'meeting ayipoyindi', 'meeting aipoyindi', 'meeting mugisindi', 'meeting ayipoyindi',  'ముగింపు', 'ముగించు', 'ముగించండి', 'ముగిద్దాం', 'ముగిద్దామండి', 'mugiddam', 'mugiddamandi', 'mugimpu', 'meeting khatam', 'meeting khatam karo', 'मीटिंग खत्म', 'मीटिंग बंद', 'खत्म करो', 'close meeting', 'end meeting', 'meeting end', 'close the meeting', 'end the meeting', 'meeting mugiddam', 'మీటింగ్ ముగిద్దాం', 'మీటింగ్ ముగించు', 'meeting band karo', 'meeting band', 'मीटिंग बंद करो', 'मीटिंग खत्म करो', 'मीटिंग ख़त्म करो'] },
   { kind: 'cmd', key: 'given', words: ['ivvandi', 'ఇవ్వండి', 'ఇవ్వు', 'ఇద్దాం', 'ఇస్తాం', 'iddam', 'istam', 'de do', 'दे दो', 'दें', 'give', 'ivvachu', 'ఇవ్వచ్చు', 'dijiye', 'दीजिए', 'दीजिये',
     'ఇచ్చేయండి', 'ఇచ్చెయ్యండి', 'ఇచ్చేయి', 'ichheyandi', 'icheyandi', 'ichcheyandi', 'ichheyyandi', 'approve', 'approved', 'sanction', 'sanctioned'] },
   { kind: 'cmd', key: 'nextmonth', words: ['vachhe nela', 'vache nela', 'వచ్చే నెల', 'agle mahine', 'अगले महीने', 'next month'] },
   { kind: 'cmd', key: 'refuse', words: ['vaddu', 'వద్దు', 'cancel', 'refuse', 'క్యాన్సిల్', 'ivvoddu', 'ivvaddu', 'ఇవ్వొద్దు', 'nahi dena', 'nahin dena', 'mat dena', 'न दें', 'न दो', 'नहीं देना', 'ivvaddu', 'ఇవ్వద్దు', 'వద్దండి', 'mat do', 'मत दो', 'मादो', 'मद्दो', 'maado', 'maddo', 'ivvakandi', 'ఇవ్వకండి', 'ivvaku', 'ఇవ్వకు', 'ivvoddandi', 'ఇవ్వొద్దండి', 'mat dijiye', 'मत दीजिए', 'मत दीजिये', 'mat dijie', 'मत देना', 'nahi dijiye', 'नहीं दीजिए'] },
-  { kind: 'cmd', key: 'sendfile', words: ['file pampu', 'ఫైల్ పంపు', 'ఫైల్ పంపండి', 'ఫైల్ షేర్ చెయ్యి', 'file pampandi', 'file bhejo', 'फ़ाइल भेजो', 'send file'] },
+  { kind: 'cmd', key: 'sendfile', words: ['file pampu', 'ఫైల్ పంపు', 'ఫైల్ పంపండి', 'ఫైల్ షేర్ చెయ్యి', 'file pampandi', 'file bhejo', 'फ़ाइल भेजो', 'फाइल भेजो', 'फाइल भेज दो', 'फ़ाइल भेज दो', 'file bhej do', 'send file', 'send the file'] },
   { kind: 'cmd', key: 'passbook', words: ['passbook', 'pass book', 'పాస్బుక్', 'పాస్ బుక్', 'पासबुक', 'पास बुक'] },
   { kind: 'cmd', key: 'months', words: ['nelalu', 'నెలలు', 'masalu', 'మాసాలు', 'nelala', 'నెలల', 'nela', 'నెల', 'months', 'month', 'mahine', 'महीने'] },
   { kind: 'cmd', key: 'want', words: ['kavali', 'కావాలి', 'కావలి', 'kaavali', 'chahiye', 'चाहिए', 'want', 'need'] },
@@ -304,6 +306,8 @@ export function lookup(tok: string): Syn | null {
   let best: Syn | null = null, bestD = limit + 1;
   for (const [w, syn] of L.latin) {
     if (Math.abs(w.length - lat.length) > Math.min(limit, bestD)) continue;
+    // a short word heard as a number may differ by one changed letter, not an added one ("बारिश" is not "बाईस")
+    if (lat.length < 7 && w.length !== lat.length && isAmount(syn)) continue;
     const d = lev(lat, w);
     // a money word heard badly ("ఆయిదా" for "వాయిదా") must never become a number, so a tie goes to the other word
     if (d < bestD || (d === bestD && best && isAmount(best) && !isAmount(syn))) { bestD = d; best = syn; }
@@ -600,7 +604,8 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
   }
   // After an explicit rupee unit, "veyi" is the verb "put".
   const withUnit = normalized.replace(/(రూపాయి|రూపాయలు|rupaayi|rupayi|rupayalu) (వేయి|veyi)((?: ,)*)$/, '$1$3');
-  const g = guardAmounts(tokenize(withUnit));
+  const fuzzy = new WeakSet<Tok>();
+  const g = guardAmounts(tokenize(withUnit, fuzzy));
   // In a correction, "aidu veyi" can mean either "put five" or "five thousand".
   if (/(?:^| )(?:వేయి|veyi)(?: ,)*$/.test(withUnit)) {
     const amounts = g.toks.filter((k) => k.t !== 'sep');
@@ -714,6 +719,10 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
     delete res.fields.loan;
   }
 
+  // "आज बारिश हुई थी": one number guessed from a sound-alike among other words is not an amount said
+  const amountToks = g.toks.filter((k) => k.t === 'num' || k.t === 'mult');
+  if (amountToks.length === 1 && fuzzy.has(amountToks[0]) && res.words.length >= 2 && res.loose.length === 1
+    && !Object.keys(res.fields).length && !res.corrections.length) res.loose = [];
   // one loose number and a field was asked for: the number belongs to that field
   if (asked && res.loose.length === 1 && Object.keys(res.fields).length === 0 && smallThenWord) res.doubt.push('unclear');
   else if (asked && res.loose.length === 1 && Object.keys(res.fields).length === 0) {
@@ -746,7 +755,8 @@ export function correctAtConfirm(p: Parsed, field?: Field): Parsed {
 // unless it ends in $ ("sure$" must not match the name Surekha).
 // `meeting` words only count when a meeting word is said too: "band" alone is not "close the meeting".
 const MEETING_WORDS = ['meeting', 'meting', 'miting', 'mitting', 'sabha', 'samavesam', 'baithak', 'baitak'];
-const MEANS: Partial<Record<Cmd, { words?: string[]; meeting?: string[] }>> = {
+// `who` words, when given, must be said too: "kitna baaki hai" asks about money, "kaun baaki hai" about members.
+const MEANS: Partial<Record<Cmd, { words?: string[]; meeting?: string[]; who?: string[] }>> = {
   start: {
     words: ['start', 'begin', 'modal', 'prarambh', 'praramb', 'arambh', 'shuru', 'shuroo'],
     meeting: ['open', 'kholo', 'kholiye', 'chalu', 'kotta', 'kotha', 'new', 'nayi', 'nai', 'naee', 'naya', 'pettu', 'pettandi'],
@@ -760,6 +770,7 @@ const MEANS: Partial<Record<Cmd, { words?: string[]; meeting?: string[] }>> = {
   next: { words: ['tarvat', 'taruvat', 'next', 'agla', 'agli', 'aage'] },
   repeat: { words: ['repeat', 'inkosar', 'inkokasar', 'marokasar', 'marosar', 'dobar', 'dubar', 'again', 'malli$', 'phir', 'fir'] },
   balance: { words: ['balanc', 'balens', 'byalen', 'bailen'] },
+  left: { words: ['migil', 'baaki', 'baki$', 'bacha', 'bache', 'left$', 'remain', 'pending'], who: ['evar', 'evvar', 'yevar', 'inkevar', 'kaun', 'kon$', 'who', 'whos$'] },
 };
 const soundOf = (s: string) => phon(s.replace(/\$$/, '')) + (s.endsWith('$') ? '$' : '');
 const meetingPhon = MEETING_WORDS.map(phon);
@@ -774,6 +785,7 @@ function meansCmd(text: string, c: Cmd): boolean {
   // "sahi nahi", "theek nahi": a no beside a yes word is a no
   if (c === 'yes' && meansCmd(text, 'no')) return false;
   const words = n.split(' ').filter((w) => w && w !== ',').map((w) => phon(transliterate(w)));
+  if (m.who && !words.some((w) => sounds(w, m.who!.map(soundOf)))) return false;
   if (words.some((w) => sounds(w, (m.words ?? []).map(soundOf)))) return true;
   return !!m.meeting && words.some((w) => sounds(w, meetingPhon)) && words.some((w) => sounds(w, m.meeting!.map(soundOf)));
 }

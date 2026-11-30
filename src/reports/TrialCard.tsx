@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Ctx } from '../app/ctx';
-import { meetingStats, trialLine } from './trial';
+import { meetingCard, meetingCardLine, meetingStats, trialLine } from './trial';
 import { shareText } from './minutes';
 import { rt } from './strings';
 import './reports.css';
@@ -9,8 +9,9 @@ import './reports.css';
 export default function TrialCard({ ctx, meetingId }: { ctx: Pick<Ctx, 'group' | 'log' | 'lang'>; meetingId: string }) {
   const { group, log, lang } = ctx;
   const s = useMemo(() => meetingStats(group, log, meetingId), [group, log, meetingId]);
+  const card = useMemo(() => meetingCard(group, log, meetingId), [group, log, meetingId]);
   const [note, setNote] = useState('');
-  if (!s) return null;
+  if (!s || !card) return null;
   const line = trialLine(s, lang);
   const tiles: [string, string, string][] = [
     ['⏱', rt('tMinLbl', lang), String(s.minutes)],
@@ -26,6 +27,7 @@ export default function TrialCard({ ctx, meetingId }: { ctx: Pick<Ctx, 'group' |
   return (
     <div className="trial" data-testid="trial-card">
       <h2>📈 {rt('tTitle', lang)}{s.sample && <em className="rp-chip">{rt('tSample', lang)}</em>}</h2>
+      <p className={'mcard' + (card.complete ? ' ok' : '')} data-testid="meeting-card">{meetingCardLine(card, lang)}</p>
       <div className="tgrid">{tiles.map(([i, l, v]) => <div key={l} className="tt"><b>{v}</b><span>{i} {l}</span></div>)}</div>
       <button className="secondary" onClick={share}>📤 {rt('tShare', lang)}</button>
       {note && <div className="note" role="status">{note}</div>}

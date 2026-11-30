@@ -49,6 +49,8 @@ export interface Ctx {
   hands: boolean; setHands(v: boolean): void; autoListen(): void;
   /** stopAuto(true) is for typed or keypad entry: hands-free then stays off for later members until a Talk tap */
   stopAuto(byHand?: boolean): void; stopMic(): void;
+  /** Stop button: ends the take unsent and keeps hands-free off until Talk is tapped */
+  pauseMic(): void; paused: boolean;
   easy: boolean; setEasy(v: boolean): void;
   /** open the passbook screen; null asks who */
   openPassbook(id: string | null): void; pbStart: { id: string | null } | null;
@@ -64,6 +66,12 @@ export interface Ctx {
   rescue(alts: string[], c: AiContext, again: (alts: string[]) => void): boolean;
   /** True when these words are the AI backup's sentence, not what was heard. */
   fromAi(alts: string[]): boolean;
+  /** open the loan screen for a request said or tapped outside the loan step; text is what was said ('' to pick a name) */
+  openLoan(text: string, who?: string): void;
+  /** set while the loan screen was opened that way: the screen it came from and the turn to go back to */
+  loanFrom: { text: string; from: Screen; back: Session | null; who?: string } | null;
+  /** back to that screen once the loan is decided or left */
+  loanBack(): void;
   /** the English of what the phone last said, while English captions are on in Telugu or Hindi; '' otherwise */
   caption: string;
 }

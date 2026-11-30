@@ -12,6 +12,7 @@ import { Icon, type IconName } from './icons';
 const TypeBox = createContext<{ open: boolean; toggle(): void }>({ open: false, toggle() {} });
 const STEPS: [Screen, StrKey][] = [['rollcall', 'stRoll'], ['turn', 'stTurns'], ['loan', 'stLoans'], ['close', 'stClose']];
 const NOW: StrKey[] = ['nowRoll', 'nowTurn', 'nowLoan', 'nowClose'];
+const LANG_SHORT: Record<Lang, string> = { te: 'తె', hi: 'हि', en: 'EN' };
 
 export function Shell(p: {
   children: React.ReactNode; banners: BannerKind[]; lang: Lang; chainOk: boolean; mode: Mode; setMode(m: Mode): void;
@@ -30,6 +31,8 @@ export function Shell(p: {
   onFwd?(): void; onJump?(s: Screen): void; jumpMax?: number;
   /** a status chip shown in the step bar (sync) */
   chip?: React.ReactNode;
+  /** meeting steps: switch the language without leaving the step */
+  onLang?(l: Lang): void;
   /** English captions under what the phone says (Telugu and Hindi only) */
   captions?: boolean; setCaptions?(v: boolean): void;
 }) {
@@ -93,6 +96,9 @@ export function Shell(p: {
       {step >= 0 && (p.onBack || p.onFwd) && (
         <nav className="navrow" aria-label={t('meeting', p.lang)}>
           <button className="secondary" disabled={!p.onBack} aria-label={str('back', p.lang)} onClick={p.onBack}><Icon name="back" size={18} /> {str('back', p.lang)}</button>
+          {p.onLang && <select className="langsel" value={p.lang} aria-label={t('language', p.lang)} onChange={(e) => p.onLang!(e.target.value as Lang)}>
+            {(['te', 'hi', 'en'] as Lang[]).map((l) => <option key={l} value={l} lang={l}>{LANG_SHORT[l]}</option>)}
+          </select>}
           <button className="secondary" disabled={!p.onFwd} aria-label={str('fwd', p.lang)} onClick={p.onFwd}>{str('fwd', p.lang)} <Icon name="fwd" size={18} /></button>
         </nav>
       )}
@@ -138,13 +144,23 @@ export function Shell(p: {
  * two: the screen has a side pane on wide screens, so the bar lines up with the left pane.
  */
 export function Dock({ ctx, onTalk, hint, examples, two, children }: {
-  ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim' | 'sending' | 'missed'> & { caption?: string }; onTalk?: () => void; hint?: React.ReactNode; examples?: string[]; two?: boolean;
+  ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim' | 'sending' | 'missed'> & Partial<Pick<Ctx, 'pauseMic' | 'paused'>> & { caption?: string }; onTalk?: () => void; hint?: React.ReactNode; examples?: string[]; two?: boolean;
   children?: React.ReactNode;
 }) {
   const type = useContext(TypeBox);
   const [ex, setEx] = useState(false);
   const dactRef = useRef<HTMLDivElement>(null);
   const dactAt = useRef(0);
+  // the page keeps its own bottom padding equal to the dock, so nothing sits under it at any width or language
+  const dockRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement.style;
+    const ro = new ResizeObserver(() => root.setProperty('--dockh', el.offsetHeight + 'px'));
+    ro.observe(el);
+    return () => { ro.disconnect(); root.removeProperty('--dockh'); };
+  }, []);
   useEffect(() => {
     if (!dactAt.current || Date.now() - dactAt.current > 1500) { dactAt.current = 0; return; }
     const ae = document.activeElement as HTMLElement | null;
@@ -162,7 +178,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
   const voice = !!onTalk && ctx.mode === 'voice';
   const tools = !!onTalk && (!!examples?.length || !type.open);
   return (
-    <div className={'dock' + (two ? ' two' : '')} data-mic-state={ctx.sending ? 'sending' : ctx.listening ? 'listening' : ctx.missed ? 'missed' : 'ready'}>
+    <div ref={dockRef} className={'dock' + (two ? ' two' : '')} data-mic-state={ctx.sending ? 'sending' : ctx.listening ? 'listening' : ctx.missed ? 'missed' : 'ready'}>
       <div className="dockin">
         {voice && <VoiceNotice lang={lang} />}
         {ctx.caption && <div className="ccap" lang="en" role="status">{ctx.caption}</div>}
@@ -175,8 +191,9 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
           <div className="dtop">
             <div className={'dhint' + (ctx.listening || ctx.sending ? ' live' : '')} aria-live="polite">
               {voice && (ctx.listening || ctx.sending ? <>{ctx.sending ? str('sending', lang) : t('listening', lang)}<i className="wave"><b /><b /><b /><b /></i>{ctx.interim && <em className="interim">{ctx.interim}</em>}</>
-                : ctx.missed ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('missHint', lang)}</span> : hint)}
+                : ctx.missed ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('missHint', lang)}</span> : ctx.paused ? <span className="dpaused"><Icon name="pause" size={16} /> {t('micPaused', lang)}</span> : hint)}
             </div>
+            {voice && (ctx.listening || ctx.sending) && <button className="tbtn stopbtn" data-testid="mic-stop" aria-label={t('micStop', lang)} onClick={ctx.pauseMic ?? ctx.stopMic}><Icon name="stop" size={16} /> {t('micStop', lang)}</button>}
             {!!examples?.length && <button className={'tbtn' + (ex ? ' on' : '')} aria-expanded={ex} aria-label={str('examples', lang)} onClick={() => setEx(!ex)}>{str('examples', lang)}</button>}
             {!type.open && <button className="tbtn" aria-expanded={type.open} aria-label={t('typeBox', lang)} onClick={type.toggle}><Icon name="keyboard" size={16} /> {str('typeOpen', lang)}</button>}
           </div>

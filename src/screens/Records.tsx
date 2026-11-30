@@ -9,7 +9,7 @@ import Passbook from './Passbook';
 import { SyncPanel } from '../app/SyncPanel';
 import { minutes } from '../reports/minutes';
 import { checkReceipt, receiptCode, type ReceiptResult } from '../reports/receipts';
-import { rt } from '../reports/strings';
+import { rt, rtf } from '../reports/strings';
 import { str, receiptKey } from './strings';
 
 export default function Records({ ctx, meetings, chainOk, covered, verify }: { ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; verify(): Promise<boolean> }) {
@@ -150,7 +150,9 @@ function ReceiptNote({ r, lang, name, openNot }: { r: ReceiptResult; lang: Ctx['
   const v = r.entry.values as Record<string, number>;
   return (
     <div className={r.chainIntact ? 'note' : 'note warn'} role="status">
-      {str(receiptKey(r.chainIntact), lang, { name, date: r.date, s: inr(v.savings), p: inr(v.principal), i: inr(v.interest), f: inr(v.fine) })}
+      {r.entry.type === 'loan'
+        ? rtf(r.chainIntact ? 'loanReceiptOk' : 'loanReceiptMatch', lang, { name, date: r.date, a: inr(Number(v.amount)), m: Number(v.months) })
+        : str(receiptKey(r.chainIntact), lang, { name, date: r.date, s: inr(v.savings), p: inr(v.principal), i: inr(v.interest), f: inr(v.fine) })}
       {!r.chainIntact && <div className="bad">{str('receiptElsewhere', lang)}</div>}
       {r.chainIntact && openNot && <div className="muted">{str('receiptOpenNot', lang)}</div>}
     </div>

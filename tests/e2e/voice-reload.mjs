@@ -64,7 +64,7 @@ const look = (page) => page.evaluate(() => {
   const h1 = q('h1')?.textContent ?? '';
   const stepAt = () => [...document.querySelectorAll('.stepper li')].findIndex((li) => li.classList.contains('on'));
   const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn' : stepAt() === 2 ? 'loan' : stepAt() === 3 ? 'close' : q('.namechips') ? 'rollsum' : 'other';
-  return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'), pend: !!q('.dock button.yes.primary'),
+  return { scr, name: q('.bigname')?.textContent?.replace(/\s*(గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'), pend: !!q('.dock button.yes.primary'),
     decide: !!q('.row.decide'), done: !!q('.note') && [...document.querySelectorAll('.note')].some((x) => x.querySelector('svg path[d^="M4 12.5"]')),
     fixing: [...document.querySelectorAll('.note[role="status"]')].some((x) => x.querySelector('svg path[d^="M4 20h4L19"]')), pills: document.querySelectorAll('.choice .pill').length,
     live: !!q('.talk.live'), saved: q('.savedok')?.textContent ?? '', savedFix: !!q('.savedok button'), red: document.querySelectorAll('.banner.red').length, readback: q('.readback')?.textContent ?? '' };

@@ -338,9 +338,10 @@ export async function aiRescue(alts: string[], lang: Lang, members: string[], c:
   if (reading.ambiguous || (c.mode !== 'rollcall' && hasUnsafeAmount(reading.parsed))) return null;
   try {
     const j = await fetchJson('/api/parse', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Soft-Errors': '1' },
       body: JSON.stringify({ text: heard.slice(0, 400), lang, fields: AI_FIELDS, members, mode: c.mode, shown: c.shown, due: c.due, member: c.member, stage: c.stage }),
     }, Math.min(ms, 4000));
+    if (j?.error) { if (j.error !== 'unreadable') markDown('parse'); return null; }
     const r = checkAi(j, members, c.mode);
     if (!r) return null;
     const safe = guardAi(r, heard, members, c.member, c.mode);
