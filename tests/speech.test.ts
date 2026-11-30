@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSarvam } from '../src/sarvam';
-import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, quietTake, NOISY_FLOOR, roomLevel, tone, TONE_GAP_MS, setSimulated, noticeDue, voiced, isEcho, ECHO_MS, VOICED_MS } from '../src/speech';
+import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, quietTake, NOISY_FLOOR, roomLevel, tone, TONE_GAP_MS, setSimulated, noticeDue, voiced, isEcho, ECHO_MS, VOICED_MS, dropMic } from '../src/speech';
+import { afterEach as afterEachMic } from 'vitest';
+afterEachMic(() => dropMic());
 import { amountWords, spoken } from '../src/speechtest/numwords';
 import { say, shortfalls } from '../src/i18n';
 
@@ -207,11 +209,11 @@ describe('listening cap', () => {
     expect(rec.stop).toHaveBeenCalled();
   });
 
-  it('waits 2.5 seconds of quiet after the last words', () => {
-    expect(SILENCE_MS).toBe(2500);
+  it('waits 1.6 seconds of quiet after the last words', () => {
+    expect(SILENCE_MS).toBe(1600);
     setup();
     heard();
-    vi.advanceTimersByTime(2400);
+    vi.advanceTimersByTime(1500);
     expect(rec.stop).not.toHaveBeenCalled();
     vi.advanceTimersByTime(200);
     expect(rec.stop).toHaveBeenCalled();
@@ -1094,7 +1096,7 @@ describe('noise measured through the recorder', () => {
     expect(r.onQuiet).toHaveBeenCalledWith('noisy');
     expect(r.onSending).toHaveBeenCalledTimes(1);
     expect(r.onError).toHaveBeenCalledWith('no-speech');
-    expect(r.close).toHaveBeenCalled(); expect(r.stopTrack).toHaveBeenCalled();
+    expect(r.close).toHaveBeenCalled(); dropMic(); expect(r.stopTrack).toHaveBeenCalled();
   });
   it('does not call a loud opening word a noisy room after quiet frames arrive', async () => {
     const r = await record((ms) => ms < 800 ? 0.12 : 0.005);

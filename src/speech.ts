@@ -1,4 +1,5 @@
 import type { Lang } from './ledger';
+import { LANGS, LOCALE, isoOf, pickText, type Texts } from './lang';
 import { spoken } from './speechtest/numwords';
 import { capsKnown, clipFor, fetchTts, getVoiceChoice, hasClips, loadCaps, loadClips, markDown, onCaps, sarvamUp, sarvamVoices,
   setVoiceChoice, transcribe, wrongScript, VOICE_LABELS, type VoicePath } from './sarvam';
@@ -54,7 +55,6 @@ export function roomLevel(levels: number[]): number {
   return s[Math.floor(s.length / 10)];
 }
 
-const LOCALE: Record<Lang, string> = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
 
 /**
  * One final result per pause. Earlier results are joined in front of each
@@ -114,12 +114,38 @@ const IDLE_CAP_MS = 8000;
 const HARD_MAX_MS = 30000;
 const RESULT_WAIT_MS = 5000;
 /** Quiet after the last words before the session ends; long enough for a slow speaker to pause between fields. */
-export const SILENCE_MS = 2500;
+export const SILENCE_MS = 1600;
 /** Quiet after speech before a Sarvam recording is sent. */
-export const REC_SILENCE_MS = 1800;
+export const REC_SILENCE_MS = 1000;
+/** A mic kept open this long after a take, so the next answer starts recording at once. */
+const MIC_LINGER_MS = 12000;
 /** Highest room level the recorder will assume; above it a loud voice at the tap would hide all speech. */
 const ROOM_CAP = 0.02;
 const REC_MAX_MS = 25000;
+
+// the last take's mic, kept open for a short while: opening a mic can take a second on some phones
+let parked: { s: MediaStream; t: number } | null = null;
+export function dropMic() {
+  if (!parked) return;
+  clearTimeout(parked.t);
+  parked.s.getTracks().forEach((t) => t.stop());
+  parked = null;
+}
+function parkMic(s: MediaStream) {
+  dropMic();
+  parked = { s, t: setTimeout(dropMic, MIC_LINGER_MS) as unknown as number };
+}
+function takeMic(): MediaStream | null {
+  const p = parked;
+  if (!p) return null;
+  clearTimeout(p.t); parked = null;
+  if (p.s.getTracks().every((t) => t.readyState !== 'ended')) return p.s;
+  p.s.getTracks().forEach((t) => t.stop());
+  return null;
+}
+
+// browsers name Odia or-IN; Sarvam calls it od-IN
+const webLocale = (l: Lang) => (l === 'od' ? 'or-IN' : LOCALE[l]);
 
 const recSupported = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
   && typeof (window as any).AudioContext !== 'undefined';
@@ -263,7 +289,7 @@ class SpeechIn {
     try { ctx = new AudioContext(); ctx.resume().catch(recover); }
     catch (e) { recover(e); return; }
     let capture: Promise<MediaStream>;
-    try { capture = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    try { const warm = takeMic(); capture = warm ? Promise.resolve(warm) : navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e) { recover(e); return; }
     capture.then((s) => {
       if (this.rec !== token) { s.getTracks().forEach((t) => t.stop()); return; }
@@ -313,7 +339,9 @@ class SpeechIn {
         if (this.rec !== token) return;
         clearInterval(tick);
         try { mr?.stop(); } catch { this.fail('other'); return; }
+        const keep = stream; stream = null;
         release(); this.shut();
+        if (keep) parkMic(keep);
       };
       const rec = mr;
       const begin = () => {
@@ -373,7 +401,7 @@ class SpeechIn {
     if (!C) { this.failLater('unsupported'); return; }
     let r: any;
     try { r = new C(); } catch { this.fail('other'); return; }
-    r.lang = LOCALE[lang];
+    r.lang = webLocale(lang);
     r.maxAlternatives = 5;
     r.interimResults = true;
     r.continuous = true;
@@ -481,7 +509,7 @@ class SpeechIn {
     const generation = this.generation;
     queueMicrotask(() => { if (generation === this.generation) this.fail(e); });
   }
-  private fail(e: SpeechError) { const l = this.l; this.stop(); l?.onError(e); l?.onEnd(); }
+  private fail(e: SpeechError) { const l = this.l; this.stop(); dropMic(); l?.onError(e); l?.onEnd(); }
 }
 
 export let simulated = false;
@@ -494,6 +522,7 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined' && window.a
   const away = (e: Event) => {
     if (e.type !== 'pagehide' && !pageHidden()) return;
     speechIn.leave();
+    dropMic();
     window.speechSynthesis?.cancel();
   };
   document.addEventListener('visibilitychange', away);
@@ -502,13 +531,13 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined' && window.a
 
 // match on the language part, so an en-US voice counts as English
 const langOf = (tag: string) => tag.replace('_', '-').split('-')[0].toLowerCase();
-const hasLocale = (voices: SpeechSynthesisVoice[], l: Lang) => voices.some((v) => langOf(v.lang) === l);
+const hasLocale = (voices: SpeechSynthesisVoice[], l: Lang) => voices.some((v) => langOf(v.lang) === isoOf(l));
 // Natural, online and neural voices (Edge "Online (Natural)", Google) sound far less robotic than the local ones
 const NICE = /natural|online|neural|google/i;
 /** Best voice for the language: natural or online, then Google, then any voice of the exact locale, then the language in another country. */
 export function pickVoice(voices: SpeechSynthesisVoice[], l: Lang): SpeechSynthesisVoice | undefined {
-  const exact = voices.filter((v) => v.lang.replace('_', '-') === LOCALE[l]);
-  const same = voices.filter((v) => langOf(v.lang) === l);
+  const exact = voices.filter((v) => v.lang.replace('_', '-') === webLocale(l));
+  const same = voices.filter((v) => langOf(v.lang) === isoOf(l));
   const nice = (v: SpeechSynthesisVoice) => NICE.test(v.name ?? '');
   const natural = (v: SpeechSynthesisVoice) => /natural|online|neural/i.test(v.name ?? '');
   return exact.find(natural) ?? same.find(natural) ?? exact.find(nice) ?? same.find(nice) ?? exact[0] ?? same[0];
@@ -517,7 +546,7 @@ export function pickVoice(voices: SpeechSynthesisVoice[], l: Lang): SpeechSynthe
 /** Languages this phone can speak, in the order Telugu, Hindi, English. Empty list means the voices have not loaded yet. */
 export function voiceLangs(): Lang[] {
   const voices = window.speechSynthesis?.getVoices() ?? [];
-  return (['te', 'hi', 'en'] as Lang[]).filter((l) => hasLocale(voices, l));
+  return LANGS.filter((l) => hasLocale(voices, l));
 }
 
 /** The language a voice will really speak: the chosen one, else Hindi, else English. */
@@ -580,7 +609,7 @@ export function listVoices(lang: Lang): { id: string; label: string }[] {
   if (sarvamUp('tts')) for (const v of sarvamVoices()) out.push({ id: 'sarvam:' + v, label: `${VOICE_LABELS.sarvam[lang]} ${v[0].toUpperCase()}${v.slice(1)}` });
   if (hasClips(lang)) out.push({ id: 'clips', label: VOICE_LABELS.clips[lang] });
   const voices = window.speechSynthesis?.getVoices() ?? [];
-  for (const v of voices.filter((x) => langOf(x.lang) === lang)) out.push({ id: 'browser:' + v.voiceURI, label: v.name });
+  for (const v of voices.filter((x) => langOf(x.lang) === isoOf(lang))) out.push({ id: 'browser:' + v.voiceURI, label: v.name });
   return out;
 }
 
@@ -614,11 +643,11 @@ function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: numb
  * else the phone's voice, falling back to Hindi or English. Amounts are said as words. Returns the language used.
  * onEnd runs once when this utterance finishes, or right away if there is nothing to speak with; an utterance replaced by a later one never calls it.
  */
-export function speak(texts: Record<Lang, string>, lang: Lang, useLang?: Lang, onStart?: () => void, onEnd?: () => void): Lang | null {
+export function speak(texts: Texts, lang: Lang, useLang?: Lang, onStart?: () => void, onEnd?: () => void): Lang | null {
   bindSynth();
   const synth = window.speechSynthesis;
   const seq = ++utterSeq;
-  const own = spoken(texts[lang], lang);
+  const own = spoken(pickText(texts, lang), lang);
   const end = onEnd ? () => { if (seq === utterSeq) { spokeEnded([own, texts.te, texts.hi, texts.en]); onEnd(); } } : undefined;
   stopAudio();
   (realCancel ?? (() => synth?.cancel()))();
@@ -630,15 +659,15 @@ export function speak(texts: Record<Lang, string>, lang: Lang, useLang?: Lang, o
   return browserSpeak(texts, lang, useLang, onStart, end, seq);
 }
 
-function browserSpeak(texts: Record<Lang, string>, lang: Lang, useLang: Lang | undefined, onStart: (() => void) | undefined, end: (() => void) | undefined, seq: number): Lang | null {
+function browserSpeak(texts: Texts, lang: Lang, useLang: Lang | undefined, onStart: (() => void) | undefined, end: (() => void) | undefined, seq: number): Lang | null {
   const synth = window.speechSynthesis;
   if (!synth) { if (end) setTimeout(end, 0); return null; }
   const voices = synth.getVoices();
   const use = useLang ?? voiceLang(lang);
   (realCancel ?? (() => synth.cancel()))();
-  const text = spoken(texts[use], use);
+  const text = spoken(pickText(texts, use), use);
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = LOCALE[use];
+  u.lang = webLocale(use);
   const choice = getVoiceChoice(use);
   const v = (choice?.startsWith('browser:') ? voices.find((x) => 'browser:' + x.voiceURI === choice) : undefined) ?? pickVoice(voices, use);
   if (v) u.voice = v;

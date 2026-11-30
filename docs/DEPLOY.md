@@ -8,8 +8,12 @@ Sangha Bol builds to a static Vite bundle served by `server.mjs` (Node 22, zero 
 |---|---|---|---|
 | `PORT` | No (default `8080`) | HTTP listen port | `server.mjs` |
 | `SARVAM_API_KEY` | No | Optional Sarvam voice (Bulbul v3 TTS, Saaras v4 STT, and chat parse fallback). Without it, the app uses browser speech, recorded prompts, and the local parser/keypad. | `api.mjs` |
-| `GEMINI_API_KEY` | No | Optional Gemini sentence-parsing backup (`gemini-2.5-flash`) when the local rules parser misses. Without it, the app falls back to Sarvam chat (if `SARVAM_API_KEY` is set) or the local rules parser and keypad. | `api.mjs` |
+| `GEMINI_API_KEY` | No | Optional Gemini sentence-parsing backup (`gemini-3.5-flash-lite`, change with `GEMINI_MODEL`) when the local rules parser misses. Without it, the app falls back to Sarvam chat (if `SARVAM_API_KEY` is set) or the local rules parser and keypad. | `api.mjs` |
 | `SYNC_DIR` | No (default `./data`) | Directory for optional multi-device sync JSON files | `sync.mjs` |
+| `GEMINI_MODEL` | No (default `gemini-3.5-flash-lite`) | Gemini model for the parse backup | `api.mjs` |
+| `SARVAM_CHAT_MODEL` | No (default `sarvam-105b-conversations`) | Sarvam chat model for the parse helper | `api.mjs` |
+| `SARVAM_DAILY_LIMIT` | No (default no cap) | Most Sarvam calls per day (IST); past it the phone's own speech is used | `api.mjs` |
+| `RENDER` | Set by Render | When `true`, the client IP comes from `X-Forwarded-For` | `server.mjs` |
 
 Keys are read only from environment variables on the server, never sent to the browser, and never logged.
 

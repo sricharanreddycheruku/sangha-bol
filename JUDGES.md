@@ -1,6 +1,7 @@
 # Sangha Bol in two minutes
 
-A voice book for the monthly meeting of a women's self-help group (SHG). Telugu first, also Hindi and English.
+A voice book for the monthly meeting of a women's self-help group (SHG). Telugu first. The screens, read-back and spoken commands also work in Hindi, English,
+Bengali, Marathi, Tamil, Kannada, Odia, Malayalam and Gujarati (`lang=hi`, `en`, `bn`, `mr`, `ta`, `kn`, `od`, `ml`, `gu`).
 
 ## 1. Open it (20 s)
 
@@ -13,7 +14,7 @@ A voice book for the monthly meeting of a women's self-help group (SHG). Telugu 
 
 ## 2. Watch the sample meeting (about a minute, no microphone, no sound)
 
-Open http://localhost:8080/?play&lang=en (or `lang=te`, `lang=hi`).
+On Home tap **Play sample meeting**, or open http://localhost:8080/?play&lang=en (or `lang=te`, `lang=hi`).
 
 The sample group of 12 runs a whole meeting by itself: roll call, each member's payment, one spoken
 correction, a loan, close and lock. It ends on Records with **Cash to withdraw Rs 4,850**, the minutes
@@ -34,8 +35,10 @@ and press Enter. The typed box goes through the same path as speech.
 | Telugu (script) | `లక్ష్మి పొదుపు వంద, వాయిదా ఐదు వందలు` | savings 100, instalment 500 marked short (due 1,000), interest 70 filled as due |
 | Hindi (Roman) | `Lakshmi bachat do sau, kisht ek hazaar, byaaj sattar` | savings 200, instalment 1,000, interest 70 |
 | English | `Lakshmi savings 150, instalment 500, interest 70` | savings 150, instalment 500 "short", asks "Correct?" |
+| Bengali (open with `lang=bn`) | `Lakshmi সঞ্চয় একশো, কিস্তি এক হাজার, সুদ সত্তর` | Lakshmi দি, সঞ্চয় 100, কিস্তি 1,000, সুদ 70. ঠিক আছে? |
+| Tamil (open with `lang=ta`) | `Lakshmi சேமிப்பு நூறு, தவணை ஆயிரம், வட்டி எழுபது` | Lakshmi அவர்களே, சேமிப்பு 100, தவணை 1,000, வட்டி 70. சரியா? |
 
-Nothing is saved until you say or type `yes` (`sare`, `avunu`, `haan`). On a fresh turn, `sare` alone
+Nothing is saved until you say or type `yes` (`sare`, `avunu`, `haan`, `হ্যাঁ`, `சரி`). On a fresh turn, `sare` alone
 fills everything as due and reads it back; a second `sare` saves it.
 
 4. Cash box check. In a fresh private window: `start meeting`, `all present`, **Go to turns**, then
