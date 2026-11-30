@@ -3,14 +3,17 @@ import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay 
 import { groupDigest, seal, verifyBooks } from './chain';
 import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
 import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
-import { say } from './i18n';
+import { say, t } from './i18n';
+import { isExtra } from './lang';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT } from './sarvam';
 
-const MEETING_WORDS: Record<Lang, string[]> = {
+const CORE_WORDS: Record<'te' | 'hi' | 'en', string[]> = {
   te: ['పొదుపు', 'వాయిదా', 'వడ్డీ', 'జరిమానా', 'అప్పు', 'కాదు', 'అవును', 'సరే', 'వంద', 'వందలు', 'వెయ్యి', 'podupu', 'vaayida', 'vaddi'],
   hi: ['बचत', 'किस्त', 'ब्याज', 'जुर्माना', 'कर्ज', 'नहीं', 'हाँ', 'सौ', 'हज़ार', 'bachat', 'kist', 'byaaj'],
   en: ['loan', 'yes', 'no', 'hundred', 'thousand'],
 };
+/** Words the recogniser should favour: the fixed list for te / hi / en, the field words from the language pack for the others. */
+const meetingWords = (l: Lang): string[] => (isExtra(l) ? (['savings', 'instalment', 'interest', 'fine', 'loan', 'no', 'yes'] as const).map((k) => t(k, l)) : CORE_WORDS[l]);
 import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, beginSampleBooks, restoreSampleBooks, BooksChangedError, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo } from './demo';
@@ -273,7 +276,7 @@ function Main() {
     let done = false;
     const names = group?.members.map((m) => m.name) ?? [];
     // the meeting words help the recogniser as much as the names do
-    setKeyterms([...names, ...MEETING_WORDS[lang], 'savings', 'instalment', 'interest', 'fine'].slice(0, 50));
+    setKeyterms([...names, ...meetingWords(lang), 'savings', 'instalment', 'interest', 'fine'].slice(0, 50));
     aiTried.current = ''; listenGen.current++; setThinking(false);
     const finish = (alts: string[]) => {
       if (done) return;
@@ -531,6 +534,7 @@ function Main() {
         onPlay={startDemo}
         onSettings={async (s) => { setSettings(s); await putKV('settings', s); setExtraSynonyms(parseSynonymLines(s.synonyms)); }}
         onLang={async (l) => { setUiLang(null); const g = { ...group, lang: l }; setGroup(g); await putKV('group', g); }}
+        onGroup={async (g) => { setGroup(g); await putKV('group', g); }}
         onStart={async () => {
           const id = crypto.randomUUID();
           try {

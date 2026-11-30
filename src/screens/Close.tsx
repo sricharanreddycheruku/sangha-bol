@@ -14,6 +14,13 @@ import TrialCard from '../reports/TrialCard';
 import CashCount, { statusLine } from '../reports/CashCount';
 import { reconcile } from '../reports/reconcile';
 import { minutes, shortMinutes, waLink, openWa } from '../reports/minutes';
+import { monthSpoken, monthSummary, nextDue, nextDueSpoken, type MonthSummary } from '../features/summary';
+import { bankReminder } from '../features/loanGuards';
+import { ReminderList } from '../features/ReminderList';
+import { ui } from '../app/uiStrings';
+import { joinT } from '../features/join';
+import { pickText, type Texts } from '../lang';
+import type { Entry } from '../ledger';
 
 export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
   const { meeting, lang, group } = ctx;
@@ -36,13 +43,26 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     try { await navigator.clipboard?.writeText(code); } catch { /* clipboard unavailable */ }
     setCopiedId(id);
   };
+  // the month in one spoken line, and the bank instalment when one is set; said again after the lock
+  const bank = bankReminder(group.bankDue ?? null);
+  const monthLine = (log: Entry[], cnt: number | null): Texts | null => {
+    const s0 = monthSummary(group, log, meeting!.id);
+    if (!s0) return null;
+    const s1: MonthSummary = cnt === null ? s0 : { ...s0, cash: cnt === x.cash ? 'match' : 'off' };
+    const m = monthSpoken(s1);
+    return joinT(m, bank?.text);
+  };
+  const month = monthLine(ctx.log, counted);
   const lock = async () => {
     if (!lockOnce.take()) return;
+    let e: Entry;
     try {
-      await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!), ...(counted === null ? {} : { counted }) }, alternatives: [], chosenText: '',
+      e = await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!), ...(counted === null ? {} : { counted }) }, alternatives: [], chosenText: '',
         mode: ctx.mode, corrects: null });
     } catch { lockOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     buzz();
+    const said = monthLine([...ctx.log, e], counted);
+    if (said) ctx.speakT(said);
     ctx.setSession(null); ctx.go('records');
   };
   const onResult = (alts: string[]) => {
@@ -70,7 +90,15 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         <div className="totals">{rows.map(([k, v, money]) => <div key={k} className="trow"><span>{t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
         {!cv.withdraw && <CashCount ctx={ctx} counted={counted} onCount={count} />}
         {unpaid.length > 0 && <div className="flags"><Icon name="alert" size={16} /> {t('absent', lang)}: {unpaid.join(', ')}</div>}
-        <div className="readback">{say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
+        <div className="readback" aria-live="polite">{say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
+        {month && (
+          <div className="card monthsum" role="status">
+            <div className="lbl">{ui('monthTitle', lang)}</div>
+            <p>{pickText(month, lang)}</p>
+            <button type="button" className="mini" onClick={() => ctx.speakT(month)}><Icon name="speaker" size={16} /> {ui('monthTitle', lang)}</button>
+          </div>
+        )}
+        {bank?.overdue && <div className="note warn" role="alert"><Icon name="alert" size={16} /> {pickText(bank.text, lang)}</div>}
         <div className="row wrap">
           <button type="button" className="mini" aria-label={rt('hearTotals', lang)} onClick={() => ctx.speakT(say.totals(x))}>
             <Icon name="speaker" /> {rt('hearTotals', lang)}
@@ -100,9 +128,18 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
             </div>
           ))}</div>
         </div>
+        <div className="remind">
+          <div className="sidehead"><span>{ui('remindTitle', lang)}</span></div>
+          <p className="muted">{ui('remindHint', lang)}</p>
+          <ReminderList group={group} log={ctx.log} meetingId={meeting!.id} lang={lang} phones={group.phones} />
+        </div>
+        <details className="nextdue">
+          <summary>{ui('nextDueTitle', lang)}</summary>
+          <ul>{nextDue(group, ctx.log).map((d) => <li key={d.memberId}>{pickText(nextDueSpoken(d), lang)}</li>)}</ul>
+        </details>
         <TrialCard ctx={ctx} meetingId={meeting!.id} />
       </aside>
-      <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('yes', lang)}>
+      <Dock ctx={ctx} two phase="confirm" onTalk={() => ctx.listen(onResult)} hint={quoted('yes', lang)}>
         <button className="yes primary" aria-label={t('lock', lang)} onClick={lock}><Icon name="lock" /> {t('lock', lang)}</button>
       </Dock>
     </section>

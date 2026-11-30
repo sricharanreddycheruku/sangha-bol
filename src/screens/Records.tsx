@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type MeetingView, toCSV, cashView } from '../ledger';
+import { type MeetingView, toCSV, cashView, replay } from '../ledger';
 import { hasCmd, matchName } from '../parser';
 import { t, say, inr, quoted } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
@@ -11,6 +11,10 @@ import { minutes } from '../reports/minutes';
 import { checkReceipt, receiptCode, type ReceiptResult } from '../reports/receipts';
 import { rt } from '../reports/strings';
 import { str, receiptKey } from './strings';
+import { receiptSpeech } from '../features/voiceReceipt';
+import { ReceiptShareButton } from '../features/ReceiptShareButton';
+import { ReminderList } from '../features/ReminderList';
+import { ui } from '../app/uiStrings';
 
 export default function Records({ ctx, meetings, chainOk, covered, verify }: { ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; verify(): Promise<boolean> }) {
   const { group, lang, members, log } = ctx;
@@ -104,6 +108,28 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
             </div>
             <h2>{t('minutes', lang)}</h2>
             <p className="minutes">{minutes(group, M, lang, chainOk)}</p>
+            {(() => {
+              // loans left as they stood when this meeting ended, less what it gave, so the receipt counts each loan once
+              const end = log.map((e) => e.meetingId).lastIndexOf(M.id);
+              const after = replay(group, log.slice(0, end + 1)).members;
+              const rows = group.members.map((m) => {
+                const given = M.loans.filter((l) => l.member === m.id && l.values.decision === 'given').reduce((a, l) => a + Number(l.values.amount), 0);
+                return { m, text: receiptSpeech(group, M, m.id, Math.max(0, (after[m.id]?.loanOutstanding ?? 0) - given), lang) };
+              }).filter((x) => x.text);
+              return rows.length > 0 && (
+                <details className="sendrc">
+                  <summary>{ui('voiceReceipts', lang)} ({rows.length})</summary>
+                  {rows.map(({ m, text }) => (
+                    <div key={m.id} className="vrrow"><span>{m.name}</span><ReceiptShareButton text={text!} title={`${group.name} ${M.date}`} lang={lang} /></div>
+                  ))}
+                </details>
+              );
+            })()}
+            <details className="sendrc">
+              <summary>{ui('remindTitle', lang)}</summary>
+              <p className="muted">{ui('remindHint', lang)}</p>
+              <ReminderList group={group} log={log} meetingId={M.id} lang={lang} phones={group.phones} />
+            </details>
             {lang !== 'en' && (
               <>
                 <button type="button" className="mini" aria-expanded={showEn} onClick={() => setShowEn(!showEn)}>
@@ -129,8 +155,8 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
         <div className="namegrid">{group.members.map((m) => {
           const ms = members[m.id];
           return (
-            <button key={m.id} className="pill pbtile" aria-label={`${m.name}, ${t('savingsTotal', lang)} ₹${inr(ms.savingsTotal)}${ms.loanOutstanding > 0 ? ', ' + t('loanLeft', lang) + ' ₹' + inr(ms.loanOutstanding) : ''}`} onClick={() => setPb(m.id)}>
-              <span className="pbname">{m.name}</span>
+            <button key={m.id} className="pill pbtile" onClick={() => setPb(m.id)}>
+              <span className="pbname">{m.name}</span><span className="sr-only">, {t('savingsTotal', lang)}</span>
               <small className="pbmoney">₹{inr(ms.savingsTotal)}{ms.loanOutstanding > 0 ? ` · ${t('loanLeft', lang)} ₹${inr(ms.loanOutstanding)}` : ''}</small>
             </button>
           );

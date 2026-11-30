@@ -7,9 +7,10 @@ import type { AiContext } from '../sarvam';
 
 export type Screen = 'setup' | 'home' | 'rollcall' | 'turn' | 'loan' | 'close' | 'records' | 'reports' | 'speechtest' | 'about';
 export const SCREENS: Screen[] = ['setup', 'home', 'rollcall', 'turn', 'loan', 'close', 'records', 'reports', 'speechtest', 'about'];
-export const LANGS: Lang[] = ['te', 'hi', 'en'];
+export { LANGS } from '../lang';
 export type BannerKind = 'network' | 'mic' | 'unsupported' | 'storage' | 'novoice' | 'saveFail';
-export type Texts = Record<Lang, string>;
+import type { Texts } from '../lang';
+export type { Texts };
 
 export const params = new URLSearchParams(location.search);
 export const SIM = params.has('sim') || params.has('screen') || params.has('speechtest') || import.meta.env.DEV;

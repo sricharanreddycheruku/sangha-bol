@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LANGS, LANG_NAMES } from '../lang';
 import type { Group, Lang } from '../ledger';
 import { chooseAlternative, hasCmd, parseNumber } from '../parser';
 import { speak } from '../speech';
@@ -10,6 +11,7 @@ import { Dock, showAboveDock } from '../app/ui';
 import { Icon } from '../app/icons';
 import { rt } from '../reports/strings';
 import { str } from './strings';
+import { GroupExtras, cleanExtras, type Extras } from '../features/GroupExtras';
 
 export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim'>; listen: Ctx['listen']; canCancel: boolean; onCancel(): void; onDone(g: Group): void; replacing?: boolean }) {
   const [lang, setLang] = useState<Lang>(p.lang);
@@ -21,6 +23,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
   const [rate, setRate] = useState(0.01);
   const [rateInput, setRateInput] = useState(fmtPct(0.01));
   const [confirm, setConfirm] = useState(false);
+  const [extras, setExtras] = useState<Extras>({ phones: {}, bankDue: null });
   const [bad, setBad] = useState(false);
   const [target, setTarget] = useState<'name' | 'savings' | 'rate'>('name');
   const memRef = useRef<HTMLInputElement>(null);
@@ -81,12 +84,10 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
       <div className="pane">
         {p.canCancel && <button className="back" aria-label={t('cancel', lang)} onClick={p.onCancel}><Icon name="back" size={18} /> {t('cancel', lang)}</button>}
         <h1>{t('newGroup', lang)}</h1>
-        <div className="row langsw" role="group" aria-label={t('language', lang)}>
-          {(['te', 'hi', 'en'] as Lang[]).map((l) => (
-            <button key={l} className={'pill' + (l === lang ? ' on' : '')} aria-pressed={l === lang} onClick={() => setLang(l)}>
-              {{ te: 'తెలుగు', hi: 'हिंदी', en: 'English' }[l]}
-            </button>
-          ))}
+        <div className="row langsw">
+          <select className="langpick" aria-label={t('language', lang)} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+            {LANGS.map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}
+          </select>
         </div>
         <label htmlFor="gname">{t('groupName', lang)}</label>
         <input id="gname" className="field" aria-label={t('groupName', lang)} value={name} onChange={(e) => setName(e.target.value)} />
@@ -110,8 +111,8 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
                 <button key={v} type="button" className={'mini' + (savings === v ? ' on' : '')} aria-pressed={savings === v} onClick={() => setSavings(v)}>₹{v}</button>
               ))}
             </div>
-            <button type="button" className="mini" aria-label={`${t('talk', lang)}: ${t('savings', lang)}`}
-              onClick={() => talk('savings')}><Icon name="mic" size={16} /> {quoted('savingsAmt', lang)}</button>
+            <button type="button" className="mini"
+              onClick={() => talk('savings')}><Icon name="mic" size={16} /> <span className="sr-only">{t('talk', lang)}: {t('savings', lang)}, </span>{quoted('savingsAmt', lang)}</button>
           </div>
           <div className="card">
             <label className="lbl setuplbl" htmlFor="ratenum"><span>% {t('rate', lang)}</span><b className="setupcur">{fmtPct(rate)}%</b></label>
@@ -130,8 +131,8 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
                 <button key={lbl} type="button" className={'mini' + (Math.abs(rate - Number(rv)) < 0.001 ? ' on' : '')} aria-pressed={Math.abs(rate - Number(rv)) < 0.001} onClick={() => setRateVal(Number(rv))}>{lbl}</button>
               ))}
             </div>
-            <button type="button" className="mini" aria-label={`${t('talk', lang)}: ${t('rate', lang)}`}
-              onClick={() => talk('rate')}><Icon name="mic" size={16} /> {quoted('rate', lang)}</button>
+            <button type="button" className="mini"
+              onClick={() => talk('rate')}><Icon name="mic" size={16} /> <span className="sr-only">{t('talk', lang)}: {t('rate', lang)}, </span>{quoted('rate', lang)}</button>
           </div>
         </div>
         <p className="muted">{str('setupMore', lang)}</p>
@@ -166,12 +167,13 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
               </div>
             </div>
           ))}</div>
+          <GroupExtras members={members} value={extras} onChange={setExtras} lang={lang} />
       </aside>
         );
       })()}
       <Dock ctx={{ ...p.dock, lang }} two onTalk={() => talk('name')} hint={ready ? undefined : str('setupNeed', lang)}>
         <button className="primary yes" disabled={!ready} aria-label={confirm ? str('replaceYes', lang) : t('done', lang)} onClick={() => {
-          const g: Group = { name: name.trim(), lang, savingsAmount: savings, rate, absenceFine: 0, members };
+          const g: Group = { name: name.trim(), lang, savingsAmount: savings, rate, absenceFine: 0, members, ...cleanExtras(extras) };
           if (!setupOk(g)) { setBad(true); return; }
           setBad(false);
           if (p.replacing && !confirm) { setConfirm(true); return; }

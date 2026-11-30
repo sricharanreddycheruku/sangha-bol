@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { LANGS, LANG_NAMES, pickText } from '../lang';
 import { expectedFor, owedOf, type Lang, type MeetingView } from '../ledger';
 import { hasCmd, matchName, parseSynonymLines } from '../parser';
 import { t, say, cashLine, quoted, hint } from '../i18n';
@@ -14,9 +15,13 @@ import { stepPhrases } from '../app/samples';
 import { SyncPanel } from '../app/SyncPanel';
 import { Icon } from '../app/icons';
 import { booksBehind, daysSinceClose, groupAnswer, groupAsk, groupSay } from '../groupAsk';
+import { GroupExtras, cleanExtras, extrasOf } from '../features/GroupExtras';
+import { myBalance } from '../features/summary';
+import { ui } from '../app/uiStrings';
+import type { Group } from '../ledger';
 
-export default function Home({ ctx, meetings, chainOk, covered, settings, onInstall, onStart, onSettings, onLang, onTamper, onReset, onPlay }: {
-  ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; settings: Settings; onInstall?(): void; onStart(): void; onSettings(s: Settings): void; onLang(l: Lang): void;
+export default function Home({ ctx, meetings, chainOk, covered, settings, onInstall, onStart, onSettings, onLang, onGroup, onTamper, onReset, onPlay }: {
+  ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; settings: Settings; onInstall?(): void; onStart(): void; onSettings(s: Settings): void; onLang(l: Lang): void; onGroup?(g: Group): Promise<void>;
   onTamper(): Promise<boolean>; onReset(): Promise<void>; onPlay?(): void;
 }) {
   const { lang, group, meeting } = ctx;
@@ -26,6 +31,8 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   const [synMsg, setSynMsg] = useState('');
   const [which, setWhich] = useState<string[]>([]);
   const [tips, setTips] = useState(false);
+  const [extras, setExtras] = useState(() => extrasOf(group));
+  const [extrasMsg, setExtrasMsg] = useState('');
   const dev = useDev();
   const [voice, setVoice] = useState(getVoiceChoice(lang) ?? 'auto');
   const [, setVt] = useState(0);
@@ -50,7 +57,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
     setMiss(''); setAnswer('');
     // "ee nela entha vachindi" and the like: answered from the books, nothing is saved
     const q = groupAsk(alts[0] ?? '');
-    if (q) { const tx = groupAnswer(q, group, ctx.log, meeting?.id); setAnswer(tx[lang]); ctx.speakT(tx); return; }
+    if (q) { const tx = groupAnswer(q, group, ctx.log, meeting?.id); setAnswer(pickText(tx, lang)); ctx.speakT(tx); return; }
     // after "Start the meeting?" a plain yes starts it
     if (hasCmd(a, 'start') || (offered && hasCmd(a, 'yes'))) onStart();
     else if (hasCmd(a, 'balance') || hasCmd(a, 'passbook')) {
@@ -61,7 +68,11 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         setWhich(r.close);
         const q = say.closest(r.close);
         ctx.speakT({ te: t('whichOne', 'te') + ' ' + q.te, hi: t('whichOne', 'hi') + ' ' + q.hi, en: t('whichOne', 'en') + ' ' + q.en });
-      } else ctx.openPassbook(r.best ? group.members.find((m) => m.name === r.best)!.id : null);
+      } else {
+        const b = r.best ? myBalance(group, ctx.log, r.best) : null;
+        if (b?.kind === 'ok') { setAnswer(pickText(b.text, lang)); ctx.speakT(b.text); }
+        ctx.openPassbook(b?.kind === 'ok' ? b.balance.memberId : null);
+      }
     }
     // never just "not understood": say what was heard and offer the likely step as a tap
     else { setMiss(str('homeMean', lang, { said: alts[0] ?? '' })); ctx.speakT(say.meanStart()); }
@@ -81,17 +92,17 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   return (
     <section className="screen two home">
       <div className="pane">
-        <div className="row langsw" role="group" aria-label={t('language', lang)}>
-          {(['te', 'hi', 'en'] as Lang[]).map((x) => (
-            <button key={x} className={'pill' + (x === lang ? ' on' : '')} aria-pressed={x === lang}
-              onClick={() => onLang(x)}>{{ te: 'తెలుగు', hi: 'हिंदी', en: 'English' }[x]}</button>
-          ))}
+        <div className="row langsw">
+          <select className="langpick" aria-label={t('language', lang)} value={lang} onChange={(e) => onLang(e.target.value as Lang)}>
+            {LANGS.map((x) => <option key={x} value={x}>{LANG_NAMES[x]}</option>)}
+          </select>
           <button ref={helpRef} className="pill help" aria-expanded={tips} aria-label={str('help', lang)} onClick={toggleTips}>?</button>
         </div>
+        <div className="hero">
         <h1 className="gname">{group.name}</h1>
         <div className={'chain ' + (chainOk ? 'ok' : 'bad')}>{chainOk ? <Icon name="lock" size={16} /> : <Icon name="alert" size={16} />}{chainOk ? (!covered && ctx.log.some((e) => e.type === 'start') ? str('booksOpenNot', lang) : t('chainOk', lang)) : t('banTampered', lang)}
           {ctx.log.length > 0 && ' · ' + (ctx.log.length === 1 ? str('entry1', lang) : str('entries', lang, { n: ctx.log.length }))}</div>
-        <div className={'booksage' + (booksBehind(age) ? ' late' : '')} role="status"><Icon name={booksBehind(age) ? 'alert' : 'calendar'} size={16} /> {groupSay.booksAge(age)[lang]}</div>
+        <div className={'booksage' + (booksBehind(age) ? ' late' : '')} role="status"><Icon name={booksBehind(age) ? 'alert' : 'calendar'} size={16} /> {pickText(groupSay.booksAge(age), lang)}</div>
         <div className="whatfor">
           <p>{str('whatFor', lang)}</p>
           <ol className="steps4" aria-label={str('stepsTitle', lang)}>{(['stRoll', 'stTurns', 'stLoans', 'stClose'] as const).map((k, i) => <li key={k}><b>{i + 1}</b>{str(k, lang)}</li>)}</ol>
@@ -109,6 +120,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         {onPlay && group.sample && !meeting && (
           <button className="mini sample" aria-label={str('demoPlay', lang)} onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>
         )}
+        </div>
         {miss && (
           <div ref={missRef} className="note warn mean" role="alert">{miss}
             <div className="choice">
@@ -124,17 +136,28 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
             <div className="choice">{which.map((n) => <button key={n} className="secondary" onClick={() => ctx.openPassbook(group.members.find((m) => m.name === n)!.id)}>{n}</button>)}</div>
           </div>
         )}
-        <div className="row">
+        <div className="tiles">
           <button className="secondary" aria-label={t('records', lang)} onClick={() => ctx.go('records')}><Icon name="book" /> {t('records', lang)}</button>
           <button className="secondary" aria-label={rt('title', lang)} onClick={() => ctx.go('reports')}><Icon name="chart" /> {rt('title', lang)}</button>
+          <button className="secondary" aria-expanded={showSet} aria-label={t('settings', lang)} onClick={() => setShowSet(!showSet)}><Icon name="gear" /> {t('settings', lang)}</button>
         </div>
         {onInstall && <button className="secondary" aria-label={str('install', lang)} onClick={onInstall}><Icon name="download" /> {str('install', lang)}</button>}
-        <button className="secondary" aria-expanded={showSet} aria-label={t('settings', lang)} onClick={() => setShowSet(!showSet)}><Icon name="gear" /> {t('settings', lang)}</button>
         {showSet && (
           <div className="card settings">
             <div className="vstat" role="status">{str(micPath() === 'sarvam' ? 'micSarvam' : 'micBrowser', lang)} · {VOICE_PATH_TEXT[voicePath(lang)][lang]}</div>
             <h3>{str('groupSet', lang)}</h3>
             <button className="secondary" aria-label={t('newGroup', lang)} onClick={() => ctx.go('setup')}><Icon name="plus" /> {t('newGroup', lang)}</button>
+            {onGroup && (
+              <div className="card">
+                <GroupExtras members={group.members} value={extras} onChange={(v) => { setExtras(v); setExtrasMsg(''); }} lang={lang} />
+                <button className="mini" onClick={async () => {
+                  const { phones: _p, bankDue: _b, ...rest } = group;
+                  await onGroup({ ...rest, ...cleanExtras(extras) });
+                  setExtrasMsg(ui('extrasSaved', lang));
+                }}>{t('save', lang)}</button>
+                {extrasMsg && <div className="note" role="status">{extrasMsg}</div>}
+              </div>
+            )}
             <SyncPanel lang={lang} />
             <label className="check"><input type="checkbox" checked={ctx.easy} onChange={(e) => ctx.setEasy(e.target.checked)} /> {str('easyRead', lang)}</label>
             <label className="check"><input type="checkbox" checked={ctx.hands} onChange={(e) => ctx.setHands(e.target.checked)} /> {t('handsFree', lang)}</label>

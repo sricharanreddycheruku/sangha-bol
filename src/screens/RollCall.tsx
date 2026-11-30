@@ -4,6 +4,7 @@ import { t, say, quoted } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { speechIn, type TakeLevel } from '../speech';
 import type { Lang } from '../ledger';
+import { LANGS, pickText, type Texts } from '../lang';
 import { Dock } from '../app/ui';
 import { Icon } from '../app/icons';
 import { oneShot } from '../app/auto';
@@ -15,6 +16,8 @@ import './loan.css';
 import { AI_TEXT } from '../sarvam';
 import { saysNo, dropsAsk, dropsPick, missCount, focusLost, plainCmd } from './turnLogic';
 import { groupSay, overdueList } from '../groupAsk';
+import { overdueAtStart, overdueSpoken } from '../features/summary';
+import { ui } from '../app/uiStrings';
 
 // meetings whose overdue instalments were already said at the first name
 const overdueSaid = new Set<string>();
@@ -43,7 +46,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const [ask, setAsk] = useState<{ heard: string; close: string[]; text: string; chosen: Record<string, string>; one?: boolean } | null>(null);
   // what a spoken answer marked, shown and read out before the next name
   const [note, setNote] = useState('');
-  const lead = useRef<Record<Lang, string> | null>(null);
+  const lead = useRef<Texts | null>(null);
   // the last spoken marking, so "kaadu" after its read-back takes it back: each member's mark before it,
   // and the name the roll call was on
   const last = useRef<{ prev: [string, Status | undefined][]; idx: number } | null>(null);
@@ -96,10 +99,11 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     if (!overdueSaid.has(meeting!.id) && !Object.keys(meeting!.attendance).length) {
       overdueSaid.add(meeting!.id);
       const od = overdueList(group, ctx.log);
-      if (od.length) pre = groupSay.overdue(od);
+      // with the money behind each name where those words exist; other languages keep the names and months
+      if (od.length) pre = { ...groupSay.overdue(od), ...overdueSpoken(overdueAtStart(group, ctx.log)) };
     }
     const nm = say.rollName(m.name);
-    ctx.speakT(pre ? { te: pre.te + '. ' + nm.te, hi: pre.hi + '. ' + nm.hi, en: pre.en + '. ' + nm.en } : nm);
+    ctx.speakT(pre ? Object.fromEntries(LANGS.map((l) => [l, pickText(pre!, l) + '. ' + pickText(nm, l)])) as Texts : nm);
   }, [idx]);
   // leaving the roll call closes the mic and stops its speech, so words said on the next screen mark no one
   useEffect(() => () => { ctx.stopMic(); window.speechSynthesis?.cancel(); }, []);
@@ -181,15 +185,15 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     // a sentence that named most of the group: the names it missed are listed, to mark by voice or tap
     const left = group.members.filter((x) => !att[x.id] && !marks.some(([id]) => id === x.id)).map((x) => x.name);
     const full = (l: Lang) => [line(l), left.length && left.length < marks.length ? str('rollNotHeard', l, { names: left.join(', ') }) : ''].filter(Boolean).join('. ');
-    const said: Record<Lang, string> = { te: full('te'), hi: full('hi'), en: full('en') };
+    const said = Object.fromEntries(LANGS.map((l) => [l, full(l)])) as Texts;
     const cur = marks.find(([id]) => id === m.id);
     if (cur) {
       lead.current = said;
-      if (await markCurrent(cur[1], keep, marks.map(([id]) => id), true)) { bulkRetry.current = null; setNote(said[lang]); }
+      if (await markCurrent(cur[1], keep, marks.map(([id]) => id), true)) { bulkRetry.current = null; setNote(pickText(said, lang)); }
       return;
     }
     bulkRetry.current = null;
-    setNote(said[lang]);
+    setNote(pickText(said, lang));
     const nm = say.rollName(m.name);
     ctx.speakT({ te: said.te + '. ' + nm.te, hi: said.hi + '. ' + nm.hi, en: said.en + '. ' + nm.en });
   });
@@ -238,7 +242,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       const list = (ids: string[]) => group.members.filter((x) => ids.includes(x.id)).map((x) => x.name).join(', ');
       const line = (l: Lang) => [aiMarks.absent.length ? str('rollSaidAbsent', l, { names: list(aiMarks.absent) }) : '', aiMarks.present.length ? str('rollSaidPresent', l, { names: list(aiMarks.present) }) : ''].filter(Boolean).join('. ');
       const q = (l: Lang) => AI_TEXT.rollCheck[l].replace('{line}', line(l));
-      setNote(q(lang)); ctx.speakT({ te: q('te'), hi: q('hi'), en: q('en') });
+      setNote(q(lang)); ctx.speakT(Object.fromEntries(LANGS.map((l) => [l, q(l)])) as Texts);
       return;
     }
     if (aiPend.current) {
@@ -319,7 +323,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   // guesses that disagree, on the name screen and on the summary
   const pickBox = pick.length > 0 && (
     <div role="group" aria-label={str('whichOne', lang)}>
-      <div className="readback">{str('whichOne', lang)}</div>
+      <div className="readback" aria-live="polite">{str('whichOne', lang)}</div>
       <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
     </div>
   );
@@ -327,6 +331,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   // a listen that heard nothing still says why when the room was loud; the miss count is unchanged
   const talk = () => { if (writing.current) return; setRetry(false); ctx.listen(onResult, () => setSoft(ctx.take())); };
   const hint = steer ? <span className="dwarn" role="alert">{str('tapAnswer', lang)}</span> : retry ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('tryAgain', lang)}</span> : quoted('roll', lang);
+  const overdue = overdueAtStart(group, ctx.log);
   if (summary || review) {
     return (
       <section className="screen" ref={sumRef}>
@@ -350,6 +355,10 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
           <div className="whotop">{t('rollcall', lang)} · {idx + 1}/{group.members.length}</div>
           <div className="bigname" ref={nameRef} tabIndex={-1}>{m.name} {lang === 'te' ? 'గారు?' : lang === 'hi' ? 'जी?' : '?'}</div>
         </div>
+        {!Object.keys(meeting!.attendance).length && overdue.length > 0 && (
+          <div className="note warn overdue" role="status"><b>{ui('overdueTitle', lang)}</b>
+            <div>{pickText(overdueSpoken(overdue), lang)}</div></div>
+        )}
         {pickBox}
         {ask && <AskName a={ask} lang={lang} onPick={(n) => {
           const c = { ...ask.chosen, [ask.heard]: n };
@@ -382,7 +391,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
 function AskName({ a, lang, onPick }: { a: { heard: string; close: string[] }; lang: Ctx['lang']; onPick(n: string): void }) {
   return (
     <div role="group" aria-label={str('whichOne', lang)}>
-      <div className="readback">{str('whichOne', lang)} "{a.heard}"</div>
+      <div className="readback" aria-live="polite">{str('whichOne', lang)} "{a.heard}"</div>
       <div className="choice">{a.close.map((n) => <button key={n} className="pill" onClick={() => onPick(n)}>{n}</button>)}</div>
     </div>
   );

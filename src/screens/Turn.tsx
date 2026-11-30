@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { pickText } from '../lang';
 import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, flagsFor, outOfRange, dueValues, owedOf, loanLeftTurn } from '../ledger';
 import { chooseAlternative, correctAtConfirm, isLoanRequest, type Field } from '../parser';
 import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, sameAsDue, suspectOf, bigOf, movesOn, toLast, saysUndo, saysNo, saysPrevious, saysSkip, saysRepeat, dropsAsk, dropsPick, noneOf, plainCmd, lastSaveKept, savedLineOf, saveAge, spansOf, missCount, focusLost, withAlias, loadAliases, rememberAlias, type Applied, type Fix, type LastSave } from './turnLogic';
 import StopSpeak from './StopSpeak';
 import { speechIn, type TakeLevel } from '../speech';
 import { t, say, inr, quoted, turnHint, shortfalls, type LabelKey } from '../i18n';
-import { params, useDev, type Ctx } from '../app/ctx';
+import { params, useDev, type Ctx, type Texts } from '../app/ctx';
 import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
 import { str, strT, type StrKey } from './strings';
 import { examples } from '../app/samples';
@@ -13,6 +14,9 @@ import { oneShot } from '../app/auto';
 import { Icon } from '../app/icons';
 import { correctionMiss, type AiContext } from '../sarvam';
 import { groupAnswer, groupAsk } from '../groupAsk';
+import { ui } from '../app/uiStrings';
+import { needsReask } from '../features/reask';
+import { fs } from '../features/strings';
 
 const fmtMs = (v: number) => (v < 1 ? '<1 ms' : Math.round(v) + ' ms');
 
@@ -80,8 +84,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   const restored = useRef(false);
   if (!restored.current) { restored.current = true; lastSaved.current = lastSaveKept(readLast(), meeting!.id, meeting!.turns, Date.now(), performance.timeOrigin, performance.now()); }
   // the last question or read-back spoken on this turn, for "malli cheppu"
-  const lastSaid = useRef<Record<Lang, string> | null>(null);
-  const speak = (x: Record<Lang, string>, onStart?: () => void) => { lastSaid.current = x; ctx.speakT(x, onStart); };
+  const lastSaid = useRef<Texts | null>(null);
+  const speak = (x: Texts, onStart?: () => void) => { lastSaid.current = x; ctx.speakT(x, onStart); };
   // measured on this phone for the last utterance, in ms
   const [lat, setLat] = useState<{ listen?: number; understand?: number; speak?: number }>({});
   // one save per read-back, even when a stale mic result or a double tap arrives
@@ -141,6 +145,11 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   }, [m?.id]);
   // a saved turn moves straight on to the next member, so nothing said next is lost; the saved line stays up a few seconds,
   // and comes back after a reload inside that time
+  // one more try is asked for in plain words the first time a member's take is unclear
+  const reasked = useRef(0);
+  useEffect(() => { reasked.current = 0; setCorrNote(''); }, [m?.id]);
+  // "was ₹600, now ₹500" after a saved turn is corrected; both entries stay in the chain
+  const [corrNote, setCorrNote] = useState('');
   const [savedNote, setSavedNote] = useState(() => lastSaved.current && savedLineOf(lastSaved.current, lang, ageOf(lastSaved.current)));
   useEffect(() => {
     if (!savedNote) return;
@@ -245,7 +254,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (learntNew.current) learntNew.current = false; else setLearnt('');
     // "evaru ivvaledu" and the like are answered for the whole group before any amount, "no" or name is read; nothing is saved
     const q = !p0.corrections.length && !Object.keys(p0.fields).length && !p0.loose.length ? groupAsk(best.text) : null;
-    if (q) { setPaused(false); setLoanAsk(false); const tx = groupAnswer(q, group, ctx.log, meeting!.id); setReadBack(tx[lang]); speak(tx); return; }
+    if (q) { setPaused(false); setLoanAsk(false); const tx = groupAnswer(q, group, ctx.log, meeting!.id); setReadBack(pickText(tx, lang)); speak(tx); return; }
     // "malli cheppu": the question or read-back on screen is said again and stays as it is
     if (saysRepeat(best.text, p) && !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length) { setPaused(false); speak(lastSaid.current ?? say.rollName(m.name)); return; }
     // "kaadu" to "which one is ₹X?" or to two close names: the question goes, what was heard before stays
@@ -266,12 +275,14 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       return;
     }
     setGuesses([]);
-    if (p.cmds.includes('balance')) { setLoanAsk(false); const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(tx[lang]); speak(tx); return; }
+    if (p.cmds.includes('balance')) { setLoanAsk(false); const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(pickText(tx, lang)); speak(tx); return; }
     // guesses that disagree on money or yes/no are never settled by the phone: the secretary picks
     if (best.ambiguous === 'amount' && tryAi(a, listenMs)) return;
     if (best.ambiguous === 'amount' || best.ambiguous === 'consent') { setLoanAsk(false); setPick(best.choices); speak(strT('whichOne')); return; }
     // a sign, a unit or a money word without an amount: ask again, fill nothing from dues
-    if (best.ambiguous || p.doubt.length) { setLoanAsk(false); if (tryAi(a, listenMs)) return; setGuesses(a.slice(0, 3)); setNotice(str('notUnderstood', lang, { said: best.text })); setRetry(true); ctx.speakT(say.retry(ctx.take())); fail(prior); return; }
+    if (best.ambiguous || p.doubt.length) { setLoanAsk(false); if (tryAi(a, listenMs)) return; setGuesses(a.slice(0, 3));
+      const again = needsReask({ ambiguous: true, asked: reasked.current }); reasked.current++;
+      setNotice(str('notUnderstood', lang, { said: best.text }) + (again ? ' ' + pickText(fs.reask, lang) : '')); setRetry(true); ctx.speakT(say.retry(ctx.take())); fail(prior); return; }
     // a loan asked for during turns: ask to route to the loan step instead of leaving the secretary stuck
     if (isLoanRequest(best.text)) { setLoanAsk(true); setNotice(str('loansAsk', lang)); speak(strT('loansAsk')); return; }
     if (loanAsk) {
@@ -367,11 +378,16 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     let e;
     try {
       e = await ctx.append({
-        meetingId: meeting!.id, type: 'turn', member: m.id, values: { ...v, applied: Math.min(v.principal, owed), flags, expected: exp },
+        meetingId: meeting!.id, type: 'turn', member: m.id, values: { ...v, applied: Math.min(v.principal, owed), flags, expected: exp,
+          ...(correcting && done ? { disputed: { was: amountsOf(done.values), wasId: done.id } } : {}) },
         alternatives: alts, chosenText: chosen, mode: typed.size ? 'keypad' : 'voice', corrects: correcting && done ? done.id : null,
       }, { meetingId: meeting!.id, step: j < 0 ? 'loans' : 'turns', index: Math.max(0, j) });
     } catch { saveOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     setTyped(new Set());
+    if (correcting && done) {
+      const sum = (x: Partial<TurnValues>) => (x.savings ?? 0) + (x.principal ?? 0) + (x.interest ?? 0) + (x.fine ?? 0);
+      setCorrNote(ui('corrected', lang, { was: '₹' + inr(sum(amountsOf(done.values))), now: '₹' + inr(sum(v)) }));
+    }
     const ft = shortfalls(exp, v);
     setReadBack(''); setSuspect(null);
     lastSaved.current = { meetingId: meeting!.id, id: m.id, entry: e.id, at: Date.now(), page: performance.timeOrigin, t: performance.now(), saved: [v.savings, v.principal, v.interest, v.fine],
@@ -475,20 +491,21 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       <div className="pane">
         {savedNote && savedNote.id !== m.id && <div className="savedok" role="status"><Icon name="check" size={16} /> {str('savedOk', lang)}: {savedNote.text}{savedNote.flags && <small> · {savedNote.flags}</small>}
           <button className="mini" onClick={() => fixLast(savedNote.id)}><Icon name="edit" /> {t('correct', lang)}</button></div>}
+        {corrNote && <div className="readback corrected" role="status">{corrNote}</div>}
         {correcting && <div className="note" role="status"><Icon name="edit" size={16} /> {str('fixing', lang, { name: m.name })}</div>}
         <div className="who">
           <div className="whotop">
             <span>{str('turnOf', lang, { n: qi + 1, total: queue.length })}</span>
             <button className="mini phone" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}><Icon name="users" /> {str('allMembers', lang)}</button>
           </div>
-          <div className="pbar" role="progressbar" aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={doneN}><i style={{ width: (doneN / queue.length) * 100 + '%' }} /></div>
+          <div className="pbar" role="progressbar" aria-label={ui('turnsDone', lang)} aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={doneN}><i style={{ width: (doneN / queue.length) * 100 + '%' }} /></div>
           <div className="bigname" ref={nameRef} tabIndex={-1}>{m.name}</div>
           <div className="pnext">{nextUp ? <>{str('upNext', lang)}: <b>{nextUp.name}</b></> : <b>{str('lastOne', lang)}</b>}</div>
         </div>
         {showDone && stage !== 'saved' && <div className="note"><Icon name="check" size={16} /> {t('done1', lang)} <button className="mini" onClick={() => { setCorrecting(true); setStage('idle'); setHeard(amountsOf(done.values));
           }}><Icon name="edit" /> {t('correct', lang)}</button></div>}
         {chosen && stage !== 'saved' && !showDone && (
-          <button className="heard" onClick={() => { ctx.stopAuto(true); setKpField(firstEmpty()); setKpVal(''); }}><Icon name="mic" /> {str('heard', lang)}: “{heardPieces()}” <span>{str('tapFix', lang)}</span></button>
+          <button className="heard" aria-live="polite" onClick={() => { ctx.stopAuto(true); setKpField(firstEmpty()); setKpVal(''); }}><Icon name="mic" /> {str('heard', lang)}: “{heardPieces()}” <span>{str('tapFix', lang)}</span></button>
         )}
         <div className="chips">
           {CHIPS.map((c) => {
@@ -510,7 +527,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
           })}
         </div>
         {stage === 'idle' && !showDone && !keypadMode && Object.keys(heard).length === 0 && <div className="muted">{t('dueHint', lang)}</div>}
-        {readBack && <div ref={readRef} className="readback">{readBack} <StopSpeak lang={lang} /></div>}
+        {readBack && <div ref={readRef} className="readback" aria-live="polite">{readBack} <StopSpeak lang={lang} /></div>}
         {suspect && (
           <div ref={suspectRef} className="choice" role="group" aria-label={readBack}>
             {suspect.big ? <>
@@ -588,7 +605,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
           </div>
         )}
         <div className="row more">
-          <button className="secondary" onClick={() => { const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(tx[lang]); speak(tx); }}><Icon name="help" /> {t('balance', lang)}</button>
+          <button className="secondary" onClick={() => { const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(pickText(tx, lang)); speak(tx); }}><Icon name="help" /> {t('balance', lang)}</button>
           {!(stage === 'saved' || showDone) && pendingAfter() >= 0 && <button className="secondary" onClick={skip}><Icon name="skip" /> {str('skip', lang)}</button>}
         </div>
       </div>
@@ -609,7 +626,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
           <div className="trow"><span>{t('fines', lang)}</span><b>₹{inr(tot.fines)}</b></div>
         </div>
       </aside>
-      <Dock ctx={ctx} two onTalk={() => { setPaused(false); setRetry(false); ctx.listen(onResult, fail); }} hint={steer && kpField ? <span className="dwarn" role="alert"><Icon name="keyboard" size={16} /> {str('useKeypad', lang)}</span> : retry ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('tryAgain', lang)}</span>
+      <Dock ctx={ctx} two phase={stage === 'confirm' ? 'confirm' : stage === 'saved' || showDone ? 'saved' : undefined} onTalk={() => { setPaused(false); setRetry(false); ctx.listen(onResult, fail); }} hint={steer && kpField ? <span className="dwarn" role="alert"><Icon name="keyboard" size={16} /> {str('useKeypad', lang)}</span> : retry ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('tryAgain', lang)}</span>
         : stage === 'saved' || showDone ? quoted('next', lang) : over && notice ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {notice}</span> : turnHint(lang, exp)}
         examples={examples(lang, step, exp, queue.filter((x) => x !== m).map((x) => x.name))}>
         {stage === 'confirm' && <>

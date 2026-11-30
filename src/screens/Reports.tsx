@@ -13,6 +13,8 @@ import { rt } from '../reports/strings';
 import '../reports/reports.css';
 import TrialCard from '../reports/TrialCard';
 import { str } from './strings';
+import { BankReadinessCard } from '../features/BankReadinessCard';
+import { localDate } from '../app/prefs';
 
 const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिंदी'], ['en', 'English']];
 
@@ -232,14 +234,8 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         {health.atRisk.length === 0 ? <div className="muted">{rt('nobody', lang)}</div>
           : health.atRisk.map((r) => <div key={r.memberId}><b>{r.name}</b> · {r.missed} {rt('missedN', lang)}</div>)}
       </div>
-      <div className="card rp-pancha">
-        <div className="lbl">{rt('panchaTitle', lang)}</div>
-        <div className="rp-prow"><span>{rt('pMeetings', lang)}</span><b className={health.meetings.length > 0 ? 'rp-pok' : 'rp-pwarn'}>{health.meetings.length}</b></div>
-        <div className="rp-prow"><span>{rt('pSavings', lang)}</span><b className={health.savingsPool > 0 ? 'rp-pok' : 'rp-pwarn'}>₹{inr(health.savingsPool)}</b></div>
-        <div className="rp-prow"><span>{rt('pLending', lang)}</span><b className={book.length > 0 ? 'rp-pok' : 'rp-pwarn'}>{activeLoans.length} / {book.length} {rt('total', lang)}</b></div>
-        <div className="rp-prow"><span>{rt('pRepay', lang)}</span><b className={health.repaymentPct !== null ? 'rp-pok' : 'rp-pwarn'}>{repay}</b></div>
-        <div className="rp-prow"><span>{rt('pBooks', lang)}</span><b className={chainOk ? 'rp-pok' : 'rp-pbad'}>{chainOk ? <><Icon name="check" size={16} /> {rt('chainOk', lang)}</> : <><Icon name="alert" size={16} /> {rt('chainBad', lang)}</>}</b></div>
-      </div>
+      <BankReadinessCard group={group} log={log} chainOk={chainOk} lang={lang} date={localDate()}
+        onSpeak={(x) => ctx.speakT({ te: x, hi: x, en: x })} />
 
       <h2>{rt('shareTitle', lang)}</h2>
       <p className="muted">{rt('shareHint', lang)}</p>

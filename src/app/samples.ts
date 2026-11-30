@@ -11,7 +11,21 @@ const W = {
     ask: 'मुझे दस हज़ार का कर्ज़ चाहिए', months: 'दस महीने', give: 'दे दो' },
   en: { present: 'present', absent: 'absent', yes: 'yes', next: 'next', savings: 'savings', instalment: 'instalment', interest: 'interest',
     ask: 'I need ten thousand loan', months: 'ten months', give: 'give' },
-} as const;
+  bn: { present: 'উপস্থিত', absent: 'আসেনি', yes: 'হ্যাঁ', next: 'পরের', savings: 'সঞ্চয়', instalment: 'কিস্তি', interest: 'সুদ',
+    ask: 'আমার দশ হাজার টাকা ঋণ চাই, ছাগলের জন্য', months: 'দশ মাস', give: 'দিন' },
+  mr: { present: 'हजर', absent: 'आले नाही', yes: 'हो', next: 'पुढचे', savings: 'बचत', instalment: 'हप्ता', interest: 'व्याज',
+    ask: 'मला दहा हजार रुपये कर्ज हवे, शेळ्यांसाठी', months: 'दहा महिने', give: 'द्या' },
+  ta: { present: 'வந்தேன்', absent: 'வரவில்லை', yes: 'சரி', next: 'அடுத்து', savings: 'சேமிப்பு', instalment: 'தவணை', interest: 'வட்டி',
+    ask: 'எனக்குப் பத்தாயிரம் ரூபாய் கடன் வேண்டும், ஆடுகளுக்காக', months: 'பத்து மாதம்', give: 'கொடு' },
+  kn: { present: 'ಇದ್ದೇನೆ', absent: 'ಬಂದಿಲ್ಲ', yes: 'ಹೌದು', next: 'ಮುಂದಿನದು', savings: 'ಉಳಿತಾಯ', instalment: 'ಕಂತು', interest: 'ಬಡ್ಡಿ',
+    ask: 'ನನಗೆ ಹತ್ತು ಸಾವಿರ ರೂಪಾಯಿ ಸಾಲ ಬೇಕು, ಮೇಕೆಗಳಿಗೆ', months: 'ಹತ್ತು ತಿಂಗಳು', give: 'ಕೊಡಿ' },
+  od: { present: 'ଉପସ୍ଥିତ', absent: 'ଆସିନାହିଁ', yes: 'ହଁ', next: 'ପରବର୍ତ୍ତୀ', savings: 'ସଞ୍ଚୟ', instalment: 'କିସ୍ତି', interest: 'ସୁଧ',
+    ask: 'ମୋତେ ଦଶ ହଜାର ଟଙ୍କା ଋଣ ଦରକାର, ଛେଳି ପାଇଁ', months: 'ଦଶ ମାସ', give: 'ଦିଅ' },
+  ml: { present: 'ഉണ്ട്', absent: 'വന്നിട്ടില്ല', yes: 'അതെ', next: 'അടുത്തത്', savings: 'സമ്പാദ്യം', instalment: 'തവണ', interest: 'പലിശ',
+    ask: 'എനിക്ക് പതിനായിരം രൂപ വായ്പ വേണം, ആടിനു വേണ്ടി', months: 'പത്ത് മാസം', give: 'കൊടുക്കൂ' },
+  gu: { present: 'હાજર', absent: 'આવ્યા નથી', yes: 'હા', next: 'આગળ', savings: 'બચત', instalment: 'હપ્તો', interest: 'વ્યાજ',
+    ask: 'મને દસ હજાર રૂપિયાની લોન જોઈએ, બકરી માટે', months: 'દસ મહિના', give: 'આપો' },
+} as const satisfies Record<Lang, Record<string, string>>;
 
 /**
  * The phrase for this step. n counts taps so the phrases cycle; exp is what the current member owes
@@ -46,7 +60,21 @@ const X = {
     fine: 'जुर्माना', ask2: 'पाँच हज़ार बकरी के लिए छह महीने', ask3: 'दो हज़ार रुपये पढ़ाई के लिए', six: 'छह महीने', refuse: 'मत दो', later: 'अगले महीने', done: 'कर्ज़ हो गए, अगला' },
   en: { all: 'all present', except: (n: string) => `all present except ${n}`, repeat: 'repeat', no: 'no', balance: 'my balance', pause: 'pause',
     fine: 'fine', ask2: 'five thousand for goats six months', ask3: 'two thousand for education', six: 'six months', refuse: "don't give", later: 'next month', done: 'next' },
-} as const;
+  bn: { all: 'সবাই এসেছে', except: (n: string) => `${n} ছাড়া সবাই এসেছে`, repeat: 'আবার বলুন', no: 'না', balance: 'আমার ব্যালেন্স কত', pause: 'থামুন',
+    fine: 'জরিমানা', ask2: 'পাঁচ হাজার ছাগলের জন্য ছয় মাস', ask3: 'দুই হাজার শিক্ষার জন্য', six: 'ছয় মাস', refuse: 'দেবেন না', later: 'পরের মাসে', done: 'পরের' },
+  mr: { all: 'सगळे आले', except: (n: string) => `${n} सोडून सगळे आले`, repeat: 'पुन्हा सांगा', no: 'नाही', balance: 'माझी शिल्लक किती', pause: 'थांबा',
+    fine: 'दंड', ask2: 'पाच हजार शेळ्यांसाठी सहा महिने', ask3: 'दोन हजार शिक्षण साठी', six: 'सहा महिने', refuse: 'देऊ नका', later: 'पुढच्या महिन्यात', done: 'पुढचे' },
+  ta: { all: 'எல்லோரும் வந்தார்கள்', except: (n: string) => `${n} தவிர எல்லோரும் வந்தார்கள்`, repeat: 'மறுபடி சொல்லுங்கள்', no: 'இல்லை', balance: 'என் இருப்பு எவ்வளவு', pause: 'நில்லுங்கள்',
+    fine: 'அபராதம்', ask2: 'ஐந்து ஆயிரம் ஆடுகளுக்காக ஆறு மாதம்', ask3: 'இரண்டாயிரம் கல்வி காக', six: 'ஆறு மாதம்', refuse: 'கொடுக்க வேண்டாம்', later: 'அடுத்த மாதம்', done: 'அடுத்து' },
+  kn: { all: 'ಎಲ್ಲರೂ ಬಂದಿದ್ದಾರೆ', except: (n: string) => `${n} ಬಿಟ್ಟು ಎಲ್ಲರೂ ಬಂದಿದ್ದಾರೆ`, repeat: 'ಮತ್ತೆ ಹೇಳಿ', no: 'ಇಲ್ಲ', balance: 'ನನ್ನ ಬಾಕಿ ಎಷ್ಟು', pause: 'ನಿಲ್ಲಿಸಿ',
+    fine: 'ದಂಡ', ask2: 'ಐದು ಸಾವಿರ ಮೇಕೆಗಳಿಗೆ ಆರು ತಿಂಗಳು', ask3: 'ಎರಡು ಸಾವಿರ ಶಿಕ್ಷಣ ಕ್ಕೆ', six: 'ಆರು ತಿಂಗಳು', refuse: 'ಕೊಡಬೇಡಿ', later: 'ಮುಂದಿನ ತಿಂಗಳು', done: 'ಮುಂದಿನದು' },
+  od: { all: 'ସମସ୍ତେ ଆସିଛନ୍ତି', except: (n: string) => `${n} ଛଡ଼ା ସମସ୍ତେ ଆସିଛନ୍ତି`, repeat: 'ପୁଣି କୁହ', no: 'ନା', balance: 'ମୋ ବାକି କେତେ', pause: 'ଅଟକ',
+    fine: 'ଜରିମାନା', ask2: 'ପାଞ୍ଚ ହଜାର ଛେଳି ପାଇଁ ଛଅ ମାସ', ask3: 'ଦୁଇ ହଜାର ଶିକ୍ଷା ପାଇଁ', six: 'ଛଅ ମାସ', refuse: 'ଦିଅ ନାହିଁ', later: 'ଆସନ୍ତା ମାସରେ', done: 'ପରବର୍ତ୍ତୀ' },
+  ml: { all: 'എല്ലാവരും വന്നു', except: (n: string) => `${n} ഒഴികെ എല്ലാവരും വന്നു`, repeat: 'വീണ്ടും പറയൂ', no: 'അല്ല', balance: 'എന്റെ ബാക്കി എത്ര', pause: 'നിർത്തൂ',
+    fine: 'പിഴ', ask2: 'അയ്യായിരം ആടിനു വേണ്ടി ആറ് മാസം', ask3: 'രണ്ടായിരം വിദ്യാഭ്യാസം വേണ്ടി', six: 'ആറ് മാസം', refuse: 'കൊടുക്കണ്ട', later: 'അടുത്ത മാസം', done: 'അടുത്തത്' },
+  gu: { all: 'બધા આવ્યા', except: (n: string) => `${n} સિવાય બધા આવ્યા`, repeat: 'ફરી કહો', no: 'ના', balance: 'મારી બાકી કેટલી', pause: 'થોભો',
+    fine: 'દંડ', ask2: 'પાંચ હજાર બકરી માટે છ મહિના', ask3: 'બે હજાર ભણતર માટે', six: 'છ મહિના', refuse: 'ના આપો', later: 'આવતા મહિને', done: 'આગળ' },
+} as const satisfies Record<Lang, Record<string, string | ((n: string) => string)>>;
 
 /** Phrases for the "Try examples" list of one step; each one goes through the typed path like a spoken sentence. */
 export function examples(lang: Lang, step: SampleStep, exp?: Expected, names: string[] = []): string[] {
