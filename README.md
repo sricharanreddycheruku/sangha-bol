@@ -14,6 +14,10 @@ A Telugu-first voice bookkeeping PWA for women's self-help group (SHG) monthly m
 | Run it | `docker compose up`, then open http://localhost:8080 |
 | 3-minute demo script and paths | [docs/DEMO.md](docs/DEMO.md) |
 | Accuracy and checks | [docs/EVAL.md](docs/EVAL.md) |
+| Fresh clone, no keys | `tests/e2e/acceptance.mjs` copies the repo to an empty folder with no `.env`, runs `npm ci` and `npm run build`, starts the server with no keys and plays the sample meeting to Rs 4,850 (8 of 8 checks, 30 Nov 2026) |
+| Offline | `tests/e2e/offline.mjs` loads once, cuts the network, reloads from the service worker and runs roll call and two turns; the lines are still in IndexedDB after another reload (8 of 8 checks, 30 Nov 2026) |
+| Voice under noise, per language | [docs/VOICE_NOISE.md](docs/VOICE_NOISE.md): 64 phrases in te, hi, en, bn and ta through Sarvam TTS, `/api/stt` and our parser, 84% right clean and 86% with crowd noise at 10 dB SNR (synthetic voices) |
+| Bank / federation view | Home > Reports > **Bank / federation view**: read-only totals, each member's savings, loan and missed instalments, Panchasutra check, last meetings, Print and Share summary |
 | Field notes (tests with Telugu speakers, not yet run) | [docs/USER_TEST.md](docs/USER_TEST.md) |
 | Test numbers | Built into the app: the "How this meeting went" card on Close and in Reports counts minutes, % by voice, keypad, typed, and corrections |
 | Every outside number and its source | [docs/FACTS.md](docs/FACTS.md) |
@@ -113,7 +117,7 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | Part | Status |
 |---|---|
 | Voice meeting, read-back, money rules, books, receipts | Works. After the first load, everything runs offline except speech recognition, which needs internet |
-| Sarvam voice | Used only when the server has `SARVAM_API_KEY`; otherwise the browser's speech recognition and voice. Live check (30 Nov, `scripts/voice-roundtrip.mjs`): 22 of 22 Telugu and Hindi meeting phrases spoken by Bulbul came back as text through our `/api/stt`, median about 190 ms; across runs Saaras sometimes heard "సయి" for "సరే" and "मादो" for "मत दो", both of which the parser now reads correctly (tested). Synthetic voice, not a phone mic. On real speakers: NOT VERIFIED YET |
+| Sarvam voice | Used only when the server has `SARVAM_API_KEY`; otherwise the browser's speech recognition and voice. Live check (30 Nov, `scripts/voice-roundtrip.mjs`): 22 of 22 Telugu and Hindi meeting phrases spoken by Bulbul came back as text through our `/api/stt`, median about 190 ms; across runs Saaras sometimes heard "సయి" for "సరే" and "मादो" for "मत दो", both of which the parser now reads correctly (tested). Under crowd noise at 10 dB SNR, 55 of 64 phrases in five languages were right ([docs/VOICE_NOISE.md](docs/VOICE_NOISE.md)). Synthetic voice, not a phone mic. On real speakers: NOT VERIFIED YET |
 | AI backup | Text rescue on our server: Sarvam chat (`SARVAM_API_KEY`) tried first, Gemini (`GEMINI_API_KEY`) if Sarvam is slow or fails. Only runs when the rules parser misses or a read-back correction cannot be placed. On 30 typed misses it rescued 28 (Gemini alone: 20); on 51 parser hits it changed none (Run 4, 30 Nov, docs/EVAL.md). Output is read back and waits for "yes". On real speech: NOT VERIFIED YET |
 | LokOS | Records gives a CSV, one row per member with attendance, savings, principal, interest, fine, new loan, and purpose. Nothing is sent to LokOS |
 | Live sync, phone and laptop | Off by default. "Use on another device" keeps one JSON copy on the app's own server and gives a join link; devices push and pull every 2 s. Checked in a two-browser test only; on real phones: NOT VERIFIED YET |
@@ -128,7 +132,7 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | One core flow, end to end | Meeting to read-back to locked record to minutes, cash to deposit or withdraw, CSV for the bookkeeper, and a receipt code each member can check later. |
 | A real problem | SHG books are written by one person and the rest must trust them; only 15% of SHGs keep good records (MicroSave 2018, 2006 data). Sources in [docs/FACTS.md](docs/FACTS.md). |
 | Starts with one command and no keys | `docker compose up`, open http://localhost:8080. No keys, no accounts. Sarvam and Gemini keys are optional; without them the browser voice, rules parser, and keypad run the full meeting. |
-| Own code | Over 12,000 lines of TypeScript in `src/` (12,363 lines across `.ts` and `.tsx`), `server.mjs`, `api.mjs`, `sync.mjs`, and `tests/` (1,038 tests in 53 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
+| Own code | Over 12,000 lines of TypeScript in `src/` (12,363 lines across `.ts` and `.tsx`), `server.mjs`, `api.mjs`, `sync.mjs`, and `tests/` (1,058 tests in 54 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
 | A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
 
 ### How Sangha Bol compares
@@ -200,6 +204,7 @@ Around that flow:
 - **Noisy room.** When recognition keeps failing in noise, the app asks "okkare cheppandi" (one person at a time).
 - **Live sync** (Settings > Use on another device): off by default; creates a server-backed room and join link to share one meeting across devices.
 - **Bank readiness** (Reports): the five DAY-NRLM Panchasutras (regular meetings, monthly savings, lending, repayment, safe books) read from the group's own books. It describes the books and never says the group is eligible. The next bank instalment saved in Settings is shown on Close.
+- **Bank / federation view** (Reports): a read-only page for a bank officer or CRP with totals, each member's savings, loan and missed instalments, overdue amount, the Panchasutra check and the last six meetings. Prints on its own and shares as plain text.
 - **WhatsApp reminders** (Close and Records): a `wa.me` link per member who is short or absent, using the number saved in Settings. Nothing is sent until tapped.
 - **Voice receipts** (Records): each member's payment and receipt code shared through the phone's share sheet, as a spoken clip when Sarvam voice is on, otherwise as text.
 - **Loan teach-back** (Loans): after a loan is approved the member says the amount, months and instalment back; code checks each one and asks again only for what she missed.
@@ -299,7 +304,7 @@ What is not built: no direct bank or LokOS API push (export is LokOS-ready CSV).
 npm test
 ```
 
-Vitest runs **1,038 tests in 53 files** (re-run 30 Nov 2026):
+Vitest runs **1,058 tests in 54 files** (re-run 30 Nov 2026):
 - `tests/corpus.test.ts`: **760 of 760** phrases understood (**100.0%**, 95% gate).
 - `tests/heldout2.test.ts`: **124 of 125** (**99.2%**) current score on the frozen held-out set (`112/125` = `89.6%` blind first run; see [docs/EVAL.md](docs/EVAL.md)).
 - `tests/receipts.test.ts`: `9` tamper tests and `6` receipt tests (plus `1` tamper-wording test).

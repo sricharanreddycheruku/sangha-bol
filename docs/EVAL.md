@@ -17,13 +17,14 @@ below uses synthetic voices). No real SHG member has used the app yet.
 
 | Check | Result | Source |
 |---|---|---|
-| All tests | 1,038 tests in 53 files (re-run 30 Nov 2026) | `npx vitest run` |
+| All tests | 1,058 tests in 54 files (re-run 30 Nov 2026) | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 19 rescued; 51 it got right: 0 changed | `tests/ai_live/`, section "AI backup (live)" |
 | Phrase corpus (parser on typed text) | 760 of 760 understood (100.0%) | `tests/corpus.test.ts` |
 | Tamper tests | 9 (all caught) | `tests/receipts.test.ts`, block "tamper tests" |
 | Receipt tests | 6 | `tests/receipts.test.ts` |
 | Money logic tests | 8 (plus 2 meeting-replay tests) | `tests/ledger.test.ts` |
 | Audio test, synthetic voices (160 clips) | first run 123 of 160 right (76.9%), 4.4% wrong; after fixes tuned on it 155 of 160 (96.9%), 0 wrong | "Audio test (synthetic voices)" below |
+| Voice under noise, synthetic (64 phrases, te hi en bn ta) | 54 of 64 clean (84%), 55 of 64 at 10 dB SNR (86%) | [VOICE_NOISE.md](VOICE_NOISE.md) |
 | Speech on real voices | NOT VERIFIED YET | see table below |
 
 ## Phrase corpus
@@ -199,7 +200,7 @@ adds 17 tests on the loan book, group health, minutes, sharing (WhatsApp link in
 
 ## Other tests
 
-`npx vitest run` on 30 Nov 2026: 1,038 tests in 53 files. On 28 Nov 2026 it was 394 tests in 27 files; the files below, plus auto 6, back 4, books 16, ledger 15, receipts 16, reports 17, robust 4, samples 5, scale 5, setupfmt 7, rollcall 33, sweep 7, sync 6, synclogic 7, trial 10, turnlogic 16 and heldout2 1.
+`npx vitest run` on 30 Nov 2026: 1,058 tests in 54 files. On 28 Nov 2026 it was 394 tests in 27 files; the files below, plus auto 6, back 4, books 16, ledger 15, receipts 16, reports 17, robust 4, samples 5, scale 5, setupfmt 7, rollcall 33, sweep 7, sync 6, synclogic 7, trial 10, turnlogic 16 and heldout2 1.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -324,7 +325,7 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 1,038 tests
+    npx vitest run                         # all 1,058 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain
