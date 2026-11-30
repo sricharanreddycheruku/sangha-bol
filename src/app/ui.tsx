@@ -6,10 +6,11 @@ import { str, type StrKey } from '../screens/strings';
 import { speechIn, voicePath } from '../speech';
 import { textOf } from '../screens/turnLogic';
 import VoiceNotice from '../screens/VoiceNotice';
+import { Icon, type IconName } from './icons';
 
 // the typed box is closed until "Type" is tapped (always open with the demo tools on)
 const TypeBox = createContext<{ open: boolean; toggle(): void }>({ open: false, toggle() {} });
-const STEPS: [Screen, string, StrKey][] = [['rollcall', '👥', 'stRoll'], ['turn', '💰', 'stTurns'], ['loan', '🏦', 'stLoans'], ['close', '🔒', 'stClose']];
+const STEPS: [Screen, StrKey][] = [['rollcall', 'stRoll'], ['turn', 'stTurns'], ['loan', 'stLoans'], ['close', 'stClose']];
 const NOW: StrKey[] = ['nowRoll', 'nowTurn', 'nowLoan', 'nowClose'];
 
 export function Shell(p: {
@@ -29,6 +30,8 @@ export function Shell(p: {
   onFwd?(): void; onJump?(s: Screen): void; jumpMax?: number;
   /** a status chip shown in the step bar (sync) */
   chip?: React.ReactNode;
+  /** English captions under what the phone says (Telugu and Hindi only) */
+  captions?: boolean; setCaptions?(v: boolean): void;
 }) {
   const [ask, setAsk] = useState(false);
   // the no-voice note can be closed for this visit
@@ -57,8 +60,8 @@ export function Shell(p: {
   // recorded prompts or the Sarvam voice still speak, so the no-voice note is one quiet line
   const quiet = voicePath(p.lang) !== 'browser';
   const text: Record<BannerKind, string> = {
-    network: '📶 ' + t('banNetwork', p.lang), mic: '🎤 ' + t('banMic', p.lang), unsupported: '🎤 ' + t('banUnsupported', p.lang),
-    storage: '💾 ' + t('banStorage', p.lang), novoice: '🔈 ' + t('banNoVoice', p.lang), saveFail: '⚠ ' + str('saveFail', p.lang),
+    network: t('banNetwork', p.lang), mic: t('banMic', p.lang), unsupported: t('banUnsupported', p.lang),
+    storage: t('banStorage', p.lang), novoice: t('banNoVoice', p.lang), saveFail: str('saveFail', p.lang),
   };
   return (
     <TypeBox.Provider value={{ open: sim, toggle: () => setTypeOpen((x) => !x) }}>
@@ -68,17 +71,19 @@ export function Shell(p: {
           {p.top}
           {step >= 0 && (
             <header className="bar">
-              {p.onHome && <button className="hbtn" onClick={p.onHome} aria-label={t('home', p.lang)}>🏠</button>}
-              <ol className="stepper">{STEPS.map(([s, icon, k], i) => (
+              {p.onHome && <button className="hbtn" onClick={p.onHome} aria-label={t('home', p.lang)}><Icon name="home" size={22} /></button>}
+              <ol className="stepper">{STEPS.map(([s, k], i) => (
                 <li key={s} className={i === step ? 'on' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>
                   <button disabled={!p.onJump || i === step || i > (p.jumpMax ?? 0)} onClick={() => p.onJump?.(s)} aria-label={str(k, p.lang)}>
-                    <span className="si" aria-hidden="true">{i < step ? '✓' : icon}</span><span className="sw">{str(k, p.lang)}</span>
+                    <span className="si" aria-hidden="true">{i < step ? <Icon name="check" size={14} /> : i + 1}</span><span className="sw">{str(k, p.lang)}</span>
                   </button>
                 </li>
               ))}</ol>
               {p.chip}
+              {p.setCaptions && p.lang !== 'en' && <button className={'hbtn cc' + (p.captions ? ' on' : '')} aria-pressed={!!p.captions} aria-label={t('captions', p.lang)} title={t('captions', p.lang)}
+                onClick={() => p.setCaptions!(!p.captions)}>EN</button>}
               {!p.bare && <button className={'hbtn mode' + (p.mode === 'keypad' ? ' on' : '')} aria-label={t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)} onClick={() => p.setMode(p.mode === 'voice' ? 'keypad' : 'voice')}>
-                <span aria-hidden="true">{p.mode === 'voice' ? '⌨' : '🎤'}</span><span className="mlbl">{t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)}</span>
+                <Icon name={p.mode === 'voice' ? 'keyboard' : 'mic'} size={22} /><span className="mlbl">{t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)}</span>
               </button>}
             </header>
           )}
@@ -87,8 +92,8 @@ export function Shell(p: {
       {step >= 0 && <div className="now"><b>{str('stepOf', p.lang, { n: step + 1 })}</b> {str(NOW[step], p.lang)}</div>}
       {step >= 0 && (p.onBack || p.onFwd) && (
         <nav className="navrow" aria-label={t('meeting', p.lang)}>
-          <button className="secondary" disabled={!p.onBack} aria-label={str('back', p.lang)} onClick={p.onBack}>← {str('back', p.lang)}</button>
-          <button className="secondary" disabled={!p.onFwd} aria-label={str('fwd', p.lang)} onClick={p.onFwd}>{str('fwd', p.lang)} →</button>
+          <button className="secondary" disabled={!p.onBack} aria-label={str('back', p.lang)} onClick={p.onBack}><Icon name="back" size={18} /> {str('back', p.lang)}</button>
+          <button className="secondary" disabled={!p.onFwd} aria-label={str('fwd', p.lang)} onClick={p.onFwd}>{str('fwd', p.lang)} <Icon name="fwd" size={18} /></button>
         </nav>
       )}
       {p.onOwn && (
@@ -98,29 +103,29 @@ export function Shell(p: {
           {ask && (
             <div className="sbask">
               <span>{str('ownAsk', p.lang)}</span>
-              <button className="mini" onClick={() => { setAsk(false); p.onOwn!(); }}>✓ {t('yes', p.lang)}</button>
+              <button className="mini" onClick={() => { setAsk(false); p.onOwn!(); }}><Icon name="check" size={16} /> {t('yes', p.lang)}</button>
               <button className="mini" onClick={() => setAsk(false)}>{t('cancel', p.lang)}</button>
             </div>
           )}
         </div>
       )}
-      {!p.chainOk && <div className="banner red" role="alert">⚠ {t('banTampered', p.lang)}{p.lang !== 'en' && <small>Records changed outside a meeting</small>}</div>}
-      {p.offline && <div className="banner amber" role="status">📴 {t('offlineVoice', p.lang)}</div>}
+      {!p.chainOk && <div className="banner red" role="alert"><Icon name="alert" /> {t('banTampered', p.lang)}{p.lang !== 'en' && <small>Records changed outside a meeting</small>}</div>}
+      {p.offline && <div className="banner amber" role="status"><Icon name="offline" /> {t('offlineVoice', p.lang)}</div>}
       {p.banners.filter((b) => b !== 'novoice' || (!hideVoice && (!p.screen || p.screen === 'home' || p.screen === 'setup'))).map((b) => (
         <div key={b} role={b === 'novoice' ? 'status' : 'alert'} className={'banner ' + (b === 'storage' || b === 'saveFail' ? 'red' : b === 'novoice' && quiet ? 'quiet' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
-          {b === 'novoice' ? <span>{quiet ? '🔈 ' + str('noVoiceQuiet', p.lang) : text[b]}</span> : text[b]}
+          {b === 'novoice' ? <span>{quiet ? str('noVoiceQuiet', p.lang) : text[b]}</span> : <><Icon name="alert" /> <span>{text[b]}</span></>}
           {b === 'novoice' && p.onVoice && (
             <div className="row">{(['hi', 'en'] as Lang[]).filter((l) => l !== p.lang).map((l) => <button key={l} className="mini" onClick={() => p.onVoice!(l)}>{t(l === 'hi'
               ? 'voiceHi' : 'voiceEn', p.lang)}</button>)}</div>
           )}
-          {b === 'novoice' && <button className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setHideVoice(true)}>✕</button>}
+          {b === 'novoice' && <button className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setHideVoice(true)}><Icon name="x" size={18} /></button>}
         </div>
       ))}
       <main ref={mainRef} tabIndex={-1}>{p.children}</main>
       {sim && <form className="sim" onSubmit={(e) => { e.preventDefault(); p.runSim(p.simText); p.setSimText(''); }}>
-        {!dev && <div className="simhint">{str('typeHint', p.lang)}<button type="button" className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setTypeOpen(false)}>✕</button></div>}
-        <input aria-label="simulate speech" placeholder={'⌨ ' + t('typeBox', p.lang)} value={p.simText} onChange={(e) => p.setSimText(e.target.value)} autoFocus={!dev} />
-        <button aria-label={t('typeBox', p.lang)}>▶</button>
+        {!dev && <div className="simhint">{str('typeHint', p.lang)}<button type="button" className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setTypeOpen(false)}><Icon name="x" size={18} /></button></div>}
+        <input aria-label="simulate speech" placeholder={t('typeBox', p.lang)} value={p.simText} onChange={(e) => p.setSimText(e.target.value)} autoFocus={!dev} />
+        <button aria-label={t('typeBox', p.lang)}><Icon name="fwd" size={22} /></button>
       </form>}
     </div>
     </TypeBox.Provider>
@@ -133,7 +138,7 @@ export function Shell(p: {
  * two: the screen has a side pane on wide screens, so the bar lines up with the left pane.
  */
 export function Dock({ ctx, onTalk, hint, examples, two, children }: {
-  ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim' | 'sending' | 'missed'>; onTalk?: () => void; hint?: React.ReactNode; examples?: string[]; two?: boolean;
+  ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim' | 'sending' | 'missed'> & { caption?: string }; onTalk?: () => void; hint?: React.ReactNode; examples?: string[]; two?: boolean;
   children?: React.ReactNode;
 }) {
   const type = useContext(TypeBox);
@@ -160,6 +165,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
     <div className={'dock' + (two ? ' two' : '')} data-mic-state={ctx.sending ? 'sending' : ctx.listening ? 'listening' : ctx.missed ? 'missed' : 'ready'}>
       <div className="dockin">
         {voice && <VoiceNotice lang={lang} />}
+        {ctx.caption && <div className="ccap" lang="en" role="status">{ctx.caption}</div>}
         {ex && examples && (
           <div className="exlist" role="group" aria-label={str('examples', lang)}>
             {examples.map((x) => <button key={x} className="pill" onClick={() => { setEx(false); ctx.stopMic(); ctx.runSim(x); }}>“{x}”</button>)}
@@ -169,17 +175,17 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
           <div className="dtop">
             <div className={'dhint' + (ctx.listening || ctx.sending ? ' live' : '')} aria-live="polite">
               {voice && (ctx.listening || ctx.sending ? <>{ctx.sending ? str('sending', lang) : t('listening', lang)}<i className="wave"><b /><b /><b /><b /></i>{ctx.interim && <em className="interim">{ctx.interim}</em>}</>
-                : ctx.missed ? <span className="dwarn" role="alert">⚠ {str('missHint', lang)}</span> : hint)}
+                : ctx.missed ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('missHint', lang)}</span> : hint)}
             </div>
-            {!!examples?.length && <button className={'tbtn' + (ex ? ' on' : '')} aria-expanded={ex} aria-label={str('examples', lang)} onClick={() => setEx(!ex)}>✨ {str('examples', lang)}</button>}
-            {!type.open && <button className="tbtn" aria-expanded={type.open} aria-label={t('typeBox', lang)} onClick={type.toggle}>⌨ {str('typeOpen', lang)}</button>}
+            {!!examples?.length && <button className={'tbtn' + (ex ? ' on' : '')} aria-expanded={ex} aria-label={str('examples', lang)} onClick={() => setEx(!ex)}>{str('examples', lang)}</button>}
+            {!type.open && <button className="tbtn" aria-expanded={type.open} aria-label={t('typeBox', lang)} onClick={type.toggle}><Icon name="keyboard" size={16} /> {str('typeOpen', lang)}</button>}
           </div>
         )}
         <div className="drow">
           {voice && (
             <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={() => { if (!ctx.listening) onTalk?.(); else if (!speechIn.fresh && !speechIn.done()) ctx.stopMic(); }}
               aria-label={ctx.listening ? str('micDone', lang) : ctx.missed ? str('missHint', lang) : t('talk', lang) + (hint ? ' ' + textOf(hint) : '')}>
-              <span className="mic" aria-hidden="true">🎤</span>
+              <span className="mic" aria-hidden="true"><Icon name="mic" size={30} /></span>
             </button>
           )}
           {children && <div className="dact" ref={dactRef} onClickCapture={() => { dactAt.current = Date.now(); }}>{children}</div>}
@@ -194,10 +200,10 @@ export function Dock({ ctx, onTalk, hint, examples, two, children }: {
 export const buzz = () => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(60); } catch { /* not allowed */ } };
 
 /** Same look for every empty list and error note. */
-export function Empty({ icon, text, action, onAction }: { icon: string; text: string; action?: string; onAction?(): void }) {
+export function Empty({ icon, text, action, onAction }: { icon: IconName; text: string; action?: string; onAction?(): void }) {
   return (
     <div className="empty" role="status">
-      <span className="eic">{icon}</span><span>{text}</span>
+      <span className="eic"><Icon name={icon} size={28} /></span><span>{text}</span>
       {action && <button className="mini" onClick={onAction}>{action}</button>}
     </div>
   );
@@ -219,7 +225,7 @@ export function showAboveDock(el: Element | null) {
 export function Keypad({ value, onChange, onOk, lang, empty }: { value: string; empty?: string; onChange(v: string): void; onOk(): void; lang?: Lang }) {
   // the screens do not pass the language; the page language follows the app language
   const lg = lang ?? ((['te', 'hi', 'en'] as string[]).includes(document.documentElement.lang) ? document.documentElement.lang as Lang : 'en');
-  // the ✓ row must not open under the fixed dock on a phone
+  // the OK row must not open under the fixed dock on a phone
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => showAboveDock(ref.current), []);
   // a laptop keyboard works too: digits, Backspace and Enter, unless a text box has the focus
@@ -240,8 +246,8 @@ export function Keypad({ value, onChange, onOk, lang, empty }: { value: string; 
   return (
     <div className="keypad" ref={ref} role="group" aria-label={t('keypad', lg)}>
       <div className="kpval">{value ? '₹ ' + value : empty ?? '₹ 0'}</div>
-      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].map((k) => (
-        <button key={k} className={k === '✓' ? 'ok' : ''} aria-label={k === '⌫' ? str('backspace', lg) : k === '✓' ? t('done', lg) : undefined} onClick={() => (k === '⌫' ? onChange(value.slice(0, -1)) : k === '✓' ? onOk() : onChange((value + k).replace(/^0+/, '')))}>{k}</button>
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].map((k) => (
+        <button key={k} className={k === 'ok' ? 'ok' : ''} aria-label={k === 'del' ? str('backspace', lg) : k === 'ok' ? t('done', lg) : undefined} onClick={() => (k === 'del' ? onChange(value.slice(0, -1)) : k === 'ok' ? onOk() : onChange((value + k).replace(/^0+/, '')))}>{k === 'del' ? <Icon name="backspace" size={26} /> : k === 'ok' ? <Icon name="check" size={26} /> : k}</button>
       ))}
     </div>
   );

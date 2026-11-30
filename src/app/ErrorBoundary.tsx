@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import type { Lang } from '../ledger';
+import { Icon } from './icons';
 
 const S: Record<Lang, { title: string; safe: string; reload: string }> = {
   te: { title: 'ఏదో తప్పు జరిగింది', safe: 'మీ లెక్కలు ఈ ఫోన్‌లో భద్రంగా ఉన్నాయి. ఒకసారి మళ్ళీ తెరవండి.', reload: 'మళ్ళీ తెరవండి' },
@@ -24,7 +25,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; lang
     const s = S[this.props.lang ?? crashLang()];
     return (
       <section className="screen crash" role="alert">
-        <h1><span aria-hidden="true">⚠</span> {s.title}</h1>
+        <h1><Icon name="alert" size={26} /> {s.title}</h1>
         <p>{s.safe}</p>
         <button type="button" className="primary" onClick={() => location.reload()}>{s.reload}</button>
       </section>

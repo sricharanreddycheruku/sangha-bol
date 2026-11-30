@@ -4,6 +4,7 @@ import { chooseAlternative, hasCmd, parseNumber } from '../parser';
 import { t, say, inr, quoted, type LabelKey } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { Dock, buzz, showAboveDock } from '../app/ui';
+import { Icon } from '../app/icons';
 import { receiptsFor } from '../reports/receipts';
 import { rt } from '../reports/strings';
 import { str, strT } from './strings';
@@ -53,9 +54,9 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     // on this screen "meeting mugiddam" means the same as yes: lock the books
     if (hasCmd(best.text, 'yes') || (hasCmd(best.text, 'close') && !hasCmd(best.text, 'no'))) lock(); else if (n !== null && !cv.withdraw) count(n); else ctx.speakT(say.totals(x));
   };
-  const rows: [string, LabelKey, number, boolean][] = [
-    ['👥', 'presentCount', x.present, false], ['💰', 'savings', x.savings, true], ['📅', 'principal', x.principal, true],
-    ['%', 'interest', x.interest, true], ['⚠', 'fines', x.fines, true], ['🏦', 'loansGiven', x.loansGiven, true],
+  const rows: [LabelKey, number, boolean][] = [
+    ['presentCount', x.present, false], ['savings', x.savings, true], ['principal', x.principal, true],
+    ['interest', x.interest, true], ['fines', x.fines, true], ['loansGiven', x.loansGiven, true],
   ];
   const codes = receiptsFor(meeting!);
   const unpaid = absentUnpaid(meeting!).map((id) => group.members.find((m) => m.id === id)?.name);
@@ -63,31 +64,31 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   return (
     <section className="screen two">
       <div className="pane">
-        <h1><span aria-hidden="true">🔒</span> {t('close', lang)}</h1>
-        <div className={'cashbox' + (cv.withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cv.withdraw ? 'withdraw' : 'cash', lang)}</div><div className="num xl">₹{inr(cv.amount)}</div>
+        <h1>{t('close', lang)}</h1>
+        <div className={'cashbox' + (cv.withdraw ? ' out' : '')}><div className="lbl">{t(cv.withdraw ? 'withdraw' : 'cash', lang)}</div><div className="num xl">₹{inr(cv.amount)}</div>
           <div className="cbhint">{str('lockHint', lang)}</div></div>
-        <div className="totals">{rows.map(([i, k, v, money]) => <div key={k} className="trow"><span>{i} {t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
+        <div className="totals">{rows.map(([k, v, money]) => <div key={k} className="trow"><span>{t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
         {!cv.withdraw && <CashCount ctx={ctx} counted={counted} onCount={count} />}
-        {unpaid.length > 0 && <div className="flags">⚠ {t('absent', lang)}: {unpaid.join(', ')}</div>}
-        <div className="readback">🔊 {say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
+        {unpaid.length > 0 && <div className="flags"><Icon name="alert" size={16} /> {t('absent', lang)}: {unpaid.join(', ')}</div>}
+        <div className="readback">{say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
         <div className="row wrap">
           <button type="button" className="mini" aria-label={rt('hearTotals', lang)} onClick={() => ctx.speakT(say.totals(x))}>
-            <span aria-hidden="true">🔊</span> {rt('hearTotals', lang)}
+            <Icon name="speaker" /> {rt('hearTotals', lang)}
           </button>
           <button className="secondary" aria-label={str('whatsapp', lang)} onClick={() => openWa(waLink([minutes(group, meeting!, lang, chainOk), shortMinutes(group, meeting!, lang, chainOk)]))}>
-            <span aria-hidden="true">💬</span> {str('whatsapp', lang)}
+            <Icon name="chat" /> {str('whatsapp', lang)}
           </button>
         </div>
         {pick.length > 0 && (
           <div ref={pickRef} tabIndex={-1} role="group" aria-label={str('whichOne', lang)}>
-            <div className="readback">❓ {str('whichOne', lang)}</div>
+            <div className="readback">{str('whichOne', lang)}</div>
             <div className="choice">{pick.map((y) => <button key={y} className="pill" onClick={() => onResult([y])}>{y}</button>)}</div>
           </div>
         )}
       </div>
       <aside className="side always">
         <div className="receipts">
-          <div className="sidehead"><span>🧾 {str('receiptsTitle', lang)}</span></div>
+          <div className="sidehead"><span>{str('receiptsTitle', lang)}</span></div>
           <p className="muted">{str('receiptsHint', lang)}</p>
           <div className="rcgrid">{group.members.filter((m) => codes[m.id]).map((m) => (
             <div key={m.id} className="rcrow">
@@ -95,14 +96,14 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
               <code>{codes[m.id]}</code>
               <button type="button" className={'mini rccopy' + (copiedId === m.id ? ' on' : '')}
                 aria-label={`${rt(copiedId === m.id ? 'copied' : 'copyCode', lang)} ${m.name} ${codes[m.id]}`}
-                onClick={() => copyCode(m.id, codes[m.id])}>{copiedId === m.id ? '✓ ' + rt('copied', lang) : '📋 ' + rt('copyWord', lang)}</button>
+                onClick={() => copyCode(m.id, codes[m.id])}>{copiedId === m.id ? <><Icon name="check" size={16} /> {rt('copied', lang)}</> : <><Icon name="copy" size={16} /> {rt('copyWord', lang)}</>}</button>
             </div>
           ))}</div>
         </div>
         <TrialCard ctx={ctx} meetingId={meeting!.id} />
       </aside>
       <Dock ctx={ctx} two onTalk={() => ctx.listen(onResult)} hint={quoted('yes', lang)}>
-        <button className="yes primary" aria-label={t('lock', lang)} onClick={lock}><span aria-hidden="true">🔒</span> {t('lock', lang)}</button>
+        <button className="yes primary" aria-label={t('lock', lang)} onClick={lock}><Icon name="lock" /> {t('lock', lang)}</button>
       </Dock>
     </section>
   );

@@ -7,6 +7,7 @@ import { sampleGroup } from '../sample';
 import type { Ctx } from '../app/ctx';
 import { fmtPct, setupOk, moneyText, splitNames, setupFields, rateAnswer } from '../app/setup';
 import { Dock, showAboveDock } from '../app/ui';
+import { Icon } from '../app/icons';
 import { rt } from '../reports/strings';
 import { str } from './strings';
 
@@ -78,8 +79,8 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
   return (
     <section className="screen two">
       <div className="pane">
-        {p.canCancel && <button className="back" aria-label={t('cancel', lang)} onClick={p.onCancel}>← {t('cancel', lang)}</button>}
-        <h1><span aria-hidden="true">⚙</span> {t('newGroup', lang)}</h1>
+        {p.canCancel && <button className="back" aria-label={t('cancel', lang)} onClick={p.onCancel}><Icon name="back" size={18} /> {t('cancel', lang)}</button>}
+        <h1>{t('newGroup', lang)}</h1>
         <div className="row langsw" role="group" aria-label={t('language', lang)}>
           {(['te', 'hi', 'en'] as Lang[]).map((l) => (
             <button key={l} className={'pill' + (l === lang ? ' on' : '')} aria-pressed={l === lang} onClick={() => setLang(l)}>
@@ -89,16 +90,16 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
         </div>
         <label htmlFor="gname">{t('groupName', lang)}</label>
         <input id="gname" className="field" aria-label={t('groupName', lang)} value={name} onChange={(e) => setName(e.target.value)} />
-        <label htmlFor="madd">👥 {t('members', lang)} ({members.length})</label>
-        <p className="muted big">🎤 {str('setupSay', lang)}</p>
+        <label htmlFor="madd">{t('members', lang)} ({members.length})</label>
+        <p className="muted big">{str('setupSay', lang)}</p>
         <form className="setupadd" onSubmit={(e) => { e.preventDefault(); addTypedMembers(); }}>
           <input ref={memRef} id="madd" className="field" aria-label={t('addName', lang)} placeholder={rt('addMemberPh', lang)} value={memInput} onChange={(e) => setMemInput(e.target.value)} />
           <button type="submit" className="mini" aria-label={rt('addMemberBtn', lang)}>+ {rt('addMemberBtn', lang)}</button>
         </form>
-        {heard.length > 0 && <div className="heardname">"{heard.join(', ')}" <button className="pill on" onClick={() => addMembers(heard)}>✓ {heard.length > 1 ? str('addAll', lang, { n: heard.length }) : t('yes', lang)}</button></div>}
+        {heard.length > 0 && <div className="heardname">"{heard.join(', ')}" <button className="pill on" onClick={() => addMembers(heard)}><Icon name="check" size={16} /> {heard.length > 1 ? str('addAll', lang, { n: heard.length }) : t('yes', lang)}</button></div>}
         <div className="grid2">
           <div className="card">
-            <label className="lbl setuplbl" htmlFor="savnum"><span>💰 {t('savings', lang)}</span><b className="setupcur">₹{inr(savings)}</b></label>
+            <label className="lbl setuplbl" htmlFor="savnum"><span>{t('savings', lang)}</span><b className="setupcur">₹{inr(savings)}</b></label>
             <div className="setupval">
               <span className="num">₹</span>
               <input id="savnum" type="number" min={0} step={10} inputMode="numeric" className="setupnum" aria-label={t('savings', lang)}
@@ -110,7 +111,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
               ))}
             </div>
             <button type="button" className="mini" aria-label={`${t('talk', lang)}: ${t('savings', lang)}`}
-              onClick={() => talk('savings')}>🎤 {quoted('savingsAmt', lang)}</button>
+              onClick={() => talk('savings')}><Icon name="mic" size={16} /> {quoted('savingsAmt', lang)}</button>
           </div>
           <div className="card">
             <label className="lbl setuplbl" htmlFor="ratenum"><span>% {t('rate', lang)}</span><b className="setupcur">{fmtPct(rate)}%</b></label>
@@ -130,7 +131,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
               ))}
             </div>
             <button type="button" className="mini" aria-label={`${t('talk', lang)}: ${t('rate', lang)}`}
-              onClick={() => talk('rate')}>🎤 {quoted('rate', lang)}</button>
+              onClick={() => talk('rate')}><Icon name="mic" size={16} /> {quoted('rate', lang)}</button>
           </div>
         </div>
         <p className="muted">{str('setupMore', lang)}</p>
@@ -144,7 +145,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
         return (
       <aside className="side always">
           <div className="muted">{rt('openBalHint', lang)}</div>
-          <div className="vstat" role="status">👥 {members.length} · 💰 ₹{inr(totSav)} · 🏦 ₹{inr(totLoan)}</div>
+          <div className="vstat" role="status">{members.length} · {t('savings', lang)} ₹{inr(totSav)} · {t('loanLeft', lang)} ₹{inr(totLoan)}</div>
           <div ref={listRef} className="setupmems">{members.map((m, i) => (
             <div key={m.id} className="setupmem">
               <div className="smhead">
@@ -156,7 +157,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
                     const btns = listRef.current?.querySelectorAll<HTMLButtonElement>('.smhead .mini');
                     (btns && btns.length > 0 ? btns[Math.min(i, btns.length - 1)] : memRef.current)?.focus();
                   });
-                }}>✕</button>
+                }}><Icon name="x" size={18} /></button>
               </div>
               <div className="smcols">
                 <label><span>{t('savings', lang)}</span><input inputMode="numeric" aria-label={`${m.name} ${t('savings', lang)}`} value={m.openingSavings || ''} onChange={(e) => upd(i, 'openingSavings', e.target.value)} /></label>
@@ -175,7 +176,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
           setBad(false);
           if (p.replacing && !confirm) { setConfirm(true); return; }
           p.onDone(g);
-        }}>{confirm ? str('replaceYes', lang) : '✓ ' + t('done', lang)}</button>
+        }}>{confirm ? str('replaceYes', lang) : <><Icon name="check" /> {t('done', lang)}</>}</button>
       </Dock>
     </section>
   );

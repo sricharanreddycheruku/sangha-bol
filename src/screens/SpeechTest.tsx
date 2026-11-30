@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MeetingView } from '../ledger';
 import { SIM, type Ctx } from '../app/ctx';
+import { Icon } from '../app/icons';
 import { speechIn, type SpeechError } from '../speech';
 import { putKV } from '../store';
 import { PHRASES } from '../speechtest/phrases';
@@ -63,7 +64,7 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
   const canShare = typeof navigator.canShare === 'function' && navigator.canShare({ files: [file()] });
   const share = () => navigator.share({ files: [file()], title: str('speechTest', lang) }).catch(() => {});
 
-  const back = <button className="back" onClick={onBack}>← {str('back', lang)}</button>;
+  const back = <button className="back" onClick={onBack}><Icon name="back" /> {str('back', lang)}</button>;
 
   if (step < 0) {
     return (
@@ -90,7 +91,7 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
         <ul className="st-list">
           {results.map((r) => r && (
             <li key={r.no} className={understood(r) ? 'st-ok' : 'st-miss'}>
-              <span className="st-mark">{understood(r) ? '✓' : '✗'}</span>
+              <span className="st-mark"><Icon name={understood(r) ? 'check' : 'x'} size={16} /></span>
               <span className="st-phrase">{r.no}. {PHRASES[r.no - 1].text}</span>
               <span className="st-heard">{r.heard || tx('nothing')}</span>
               {r.viaAlt && !understood(r) && <span className="st-alt">{tx('workedOther')}</span>}
@@ -151,12 +152,12 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
           <p className="st-heardbig" lang="te">{r.heard || tx('nothing')}</p>
           {r.alts.length > 0 && <p className="st-others">{tx('otherGuesses')}: {r.alts.join(' | ')}</p>}
           <p className={understood(r) ? 'st-verdict st-ok' : 'st-verdict st-miss'} data-testid="verdict">
-            <span className="st-mark">{understood(r) ? '✓' : '✗'}</span> {understood(r) ? tx('passed') : tx('failed')}
+            <span className="st-mark"><Icon name={understood(r) ? 'check' : 'x'} size={16} /></span> {understood(r) ? tx('passed') : tx('failed')}
           </p>
           <p className="st-lbl">{tx('changeIt')}</p>
           <div className="st-row" role="group">
-            <button className={understood(r) ? 'st-pick on' : 'st-pick'} aria-pressed={understood(r)} onClick={() => put(override(r, true))}>✓ {tx('passed')}</button>
-            <button className={!understood(r) ? 'st-pick on' : 'st-pick'} aria-pressed={!understood(r)} onClick={() => put(override(r, false))}>✗ {tx('failed')}</button>
+            <button className={understood(r) ? 'st-pick on' : 'st-pick'} aria-pressed={understood(r)} onClick={() => put(override(r, true))}><Icon name="check" /> {tx('passed')}</button>
+            <button className={!understood(r) ? 'st-pick on' : 'st-pick'} aria-pressed={!understood(r)} onClick={() => put(override(r, false))}><Icon name="x" /> {tx('failed')}</button>
           </div>
           <button className="st-main" onClick={() => go(step + 1)}>{last ? tx('finish') : tx('next')}</button>
         </div>

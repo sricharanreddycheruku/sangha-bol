@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Lang } from '../ledger';
+import { Icon, type IconName } from './icons';
 import { onOtherTab } from '../store';
 import { disableSync, dismissSyncNote, enableSync, getSync, joinLink, onSyncStatus, syncIssue, syncNote, syncStatus, type SyncCfg } from '../sync';
 
@@ -68,7 +69,7 @@ export function SyncPanel({ lang }: { lang: Lang }) {
   };
   return (
     <div className="card sync">
-      <h3>🔗 {s('title')}</h3>
+      <h3><Icon name="link" size={18} /> {s('title')}</h3>
       {!cfg ? (
         <>
           <div className="muted">{s('privacy')}</div>
@@ -81,7 +82,7 @@ export function SyncPanel({ lang }: { lang: Lang }) {
           <input className="synclink" readOnly aria-label={s('copy')} value={joinLink(cfg)} onFocus={(e) => e.target.select()} />
           <label>{s('codeLabel')} <input className="groupcode" readOnly inputMode="numeric" value={cfg.code ?? ''} onFocus={(e) => e.target.select()} /></label>
           <div className="row wrap">
-            <button className="mini" onClick={copy}>📋 {s('copy')}</button>
+            <button className="mini" onClick={copy}><Icon name="copy" /> {s('copy')}</button>
             <button className="mini" disabled={busy} onClick={turnOff}>{s('off')}</button>
           </div>
         </>
@@ -97,10 +98,10 @@ export function SyncChip({ lang }: { lang: Lang }) {
   const note = useSyncExternalStore(onSyncStatus, syncNote);
   if (st === 'off') return null;
   const problem = !['synced', 'syncing', 'offline', 'busy', 'paused'].includes(st);
-  const icon = note ? '⚠' : st === 'synced' ? '✓' : st === 'syncing' ? '↻' : st === 'paused' ? '⏸' : '⚠';
+  const icon: IconName = note ? 'alert' : st === 'synced' ? 'check' : st === 'syncing' ? 'sync' : st === 'paused' ? 'pause' : 'alert';
   return (
     <div className={'syncchip ' + st + (note || (st !== 'synced' && st !== 'syncing') ? ' offline' : '')} role="status" aria-label={(note ? SYNC_TEXT.attention[lang] + '. ' : '') + SYNC_TEXT[st][lang]} title={SYNC_TEXT[st][lang]}>
-      {icon} <span className="sct">{SYNC_TEXT[problem ? 'attention' : st][lang]}</span>
+      <Icon name={icon} size={14} /> <span className="sct">{SYNC_TEXT[problem ? 'attention' : st][lang]}</span>
       {problem && <div>{SYNC_TEXT[st][lang]}</div>}
     </div>
   );
@@ -110,6 +111,6 @@ export function SyncReview({ lang }: { lang: Lang }) {
   const note = useSyncExternalStore(onSyncStatus, syncNote);
   const st = useSyncExternalStore(onSyncStatus, syncStatus);
   if (!note || st === 'off') return null;
-  return <div className="note warn" role="status">⚠ {SYNC_TEXT.note[lang]}
+  return <div className="note warn" role="status"><Icon name="alert" size={16} /> {SYNC_TEXT.note[lang]}
     <button className="mini" onClick={dismissSyncNote}>{SYNC_TEXT.checked[lang]}</button></div>;
 }

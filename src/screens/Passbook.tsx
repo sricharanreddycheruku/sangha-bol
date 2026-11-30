@@ -3,6 +3,7 @@ import { expectedFor, csvCell, type Entry, type MeetingView, type TurnValues } f
 import { t, say, inr } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { Empty } from '../app/ui';
+import { Icon } from '../app/icons';
 import { receiptCode } from '../reports/receipts';
 import { loanBook } from '../reports/loans';
 import { memberStatement } from '../reports/member-statement.mjs';
@@ -81,33 +82,33 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
     const mine = log.filter((e) => e.type === 'turn' && e.member === m.id && e.meetingId === x.id);
     const replaced = new Set(mine.map((e) => e.corrects));
     const loans = x.loans.filter((e) => e.member === m.id && e.values.decision === 'given').map((e) => (
-      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>🏦 {str('loanGiven', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
+      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>{str('loanGiven', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
     const refused = x.loans.filter((e) => e.member === m.id && e.values.decision === 'refused').map((e) => (
-      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>🏦 {str('loanRefusedRow', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
+      <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>{str('loanRefusedRow', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
     return [...mine.filter((e) => replaced.has(e.id)).map((e) => row(e, true)), ...(x.turns[m.id] ? [row(x.turns[m.id], false)] : []), ...loans, ...refused];
   });
 
   return (
     <section className="pb">
       <div className="innav">
-        <button className="back" aria-label={t('records', lang)} onClick={onBack}>← {t('records', lang)}</button>
+        <button className="back" aria-label={t('records', lang)} onClick={onBack}><Icon name="back" size={18} /> {t('records', lang)}</button>
         {onSelect && prevM && nextM && (
           <div className="pbnav">
-            <button className="mini" aria-label={`${rt('back', lang)}: ${prevM.name}`} onClick={() => { setCopied(false); onSelect(prevM.id); }}>← {prevM.name}</button>
+            <button className="mini" aria-label={`${rt('back', lang)}: ${prevM.name}`} onClick={() => { setCopied(false); onSelect(prevM.id); }}><Icon name="back" size={16} /> {prevM.name}</button>
             <select className="pbsel" aria-label={rt('pickMember', lang)} value={m.id} onChange={(e) => { setCopied(false); onSelect(e.target.value); }}>
               {group.members.map((gm, gi) => <option key={gm.id} value={gm.id}>{gm.name} ({gi + 1}/{group.members.length})</option>)}
             </select>
-            <button className="mini" aria-label={`${str('fwd', lang)}: ${nextM.name}`} onClick={() => { setCopied(false); onSelect(nextM.id); }}>{nextM.name} →</button>
+            <button className="mini" aria-label={`${str('fwd', lang)}: ${nextM.name}`} onClick={() => { setCopied(false); onSelect(nextM.id); }}>{nextM.name} <Icon name="fwd" size={16} /></button>
           </div>
         )}
       </div>
-      <h1><span aria-hidden="true">📗</span> {t('passbook', lang)}</h1>
+      <h1>{t('passbook', lang)}</h1>
       <div className="muted pbgroup">{group.name}</div>
       <div className="bigname">{m.name}</div>
       <div className="grid2">
-        <div className="card"><div className="lbl">💰 {t('savingsTotal', lang)}</div><div className="num xl">₹{inr(s.savingsTotal)}</div></div>
+        <div className="card"><div className="lbl">{t('savingsTotal', lang)}</div><div className="num xl">₹{inr(s.savingsTotal)}</div></div>
         <div className="card">
-          <div className="lbl">🏦 {t('loanLeft', lang)}</div>
+          <div className="lbl">{t('loanLeft', lang)}</div>
           <div className="num xl">₹{inr(s.loanOutstanding)}</div>
           {activeLoan && (
             <>
@@ -118,7 +119,7 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
         </div>
       </div>
       <div className="card duecard">
-        <div className="lbl">📅 {rt('dueNext', lang)}</div>
+        <div className="lbl">{rt('dueNext', lang)}</div>
         <div className="duegrid">
           <span>{t('savings', lang)}: <b>₹{inr(exp.savings)}</b></span>
           {s.loanOutstanding > 0 ? (
@@ -134,41 +135,41 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
       </div>
       <div className="row wrap noprint">
         <button className="secondary" aria-label={rt('listenBalance', lang)} onClick={read}>
-          <span aria-hidden="true">🔊 ▶</span> {rt('listenBalance', lang)}
+          <Icon name="speaker" /> {rt('listenBalance', lang)}
         </button>
         <button type="button" className="mini" aria-label={rt('printPassbook', lang)} onClick={() => window.print()}>
-          <span aria-hidden="true">🖨</span> {rt('printPassbook', lang)}
+          <Icon name="print" /> {rt('printPassbook', lang)}
         </button>
         {statement && (
           <button type="button" className="mini" aria-label={rt('statementCsv', lang)} onClick={saveStatement}>
-            <span aria-hidden="true">⬇</span> {rt('statementCsv', lang)}
+            <Icon name="download" /> {rt('statementCsv', lang)}
           </button>
         )}
       </div>
       {last && (
         <div className="card">
-          <div className="lbl">🧾 {str('receiptLatest', lang)} <span className="nowrap">({last.date})</span></div>
+          <div className="lbl">{str('receiptLatest', lang)} <span className="nowrap">({last.date})</span></div>
           <div className="rcbig"><code>{receiptCode(last.turn)}</code></div>
           <p className="muted rchint">{rt('receiptUseHint', lang)}</p>
           <div className="row wrap noprint">
             <button className={'mini' + (copied ? ' on' : '')}
               aria-label={`${rt(copied ? 'copied' : 'copyCode', lang)} ${receiptCode(last.turn)}`}
               onClick={() => copyCode(receiptCode(last.turn))}>
-              {copied ? '✓ ' + rt('copied', lang) : '📋 ' + rt('copyCode', lang)}
+              {copied ? <><Icon name="check" size={16} /> {rt('copied', lang)}</> : <><Icon name="copy" size={16} /> {rt('copyCode', lang)}</>}
             </button>
             {onCheckReceipt && (
               <button className="primary rccheckbtn" aria-label={rt('checkThisReceipt', lang)} onClick={() => onCheckReceipt(receiptCode(last.turn))}>
-                🧾 {rt('checkThisReceipt', lang)}
+                <Icon name="receipt" /> {rt('checkThisReceipt', lang)}
               </button>
             )}
           </div>
           <button className="secondary noprint" aria-label={str('whatsapp', lang)} onClick={() => openWa(waLink([receiptLine(group, last.M, m.id, lang)]))}>
-            <span aria-hidden="true">💬</span> {str('whatsapp', lang)}
+            <Icon name="chat" /> {str('whatsapp', lang)}
           </button>
         </div>
       )}
       <h2>{str('history', lang)}</h2>
-      {rows.length === 0 ? <Empty icon="📒" text={rt('noEntriesYet', lang)} /> : (
+      {rows.length === 0 ? <Empty icon="book" text={rt('noEntriesYet', lang)} /> : (
         <div className="rp-scroll">
           <table className="mtable pbtable">
             <thead>
@@ -185,7 +186,7 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
           </table>
         </div>
       )}
-      {log.some((e) => e.member === m.id && e.type === 'turn' && e.corrects) && <div className="muted">✎ {t('corrected', lang)}</div>}
+      {log.some((e) => e.member === m.id && e.type === 'turn' && e.corrects) && <div className="muted"><Icon name="edit" size={14} /> {t('corrected', lang)}</div>}
       <div className="printonly pbfoot">
         {group.name} · {m.name} · {rt(chainOk ? 'chainOk' : 'chainBad', lang)}
       </div>
