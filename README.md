@@ -18,6 +18,7 @@ Real SHG use and real-phone accuracy: NOT VERIFIED YET.
 | Code | https://github.com/sricharanreddycheruku/sangha-bol |
 | Run it | `docker compose up`, then open http://localhost:8080 |
 | 3-minute demo script and paths | [docs/DEMO.md](docs/DEMO.md) |
+| Say it any way | With keys set, a sentence the rules cannot read goes to `/api/intent`, which picks one action from a fixed list (amounts, next/back/skip, a name, a loan, a question, a page). It is still read back before saving, answers come from the books, and off-topic talk gets a short hint in the meeting language. Eval: [docs/INTENT_EVAL.md](docs/INTENT_EVAL.md) |
 | Accuracy and checks | [docs/EVAL.md](docs/EVAL.md) |
 | Round 1 spec against what ships | [docs/SPEC_VS_BUILD.md](docs/SPEC_VS_BUILD.md) |
 | Every screen and error state, Telugu and English | [docs/SHOTS.md](docs/SHOTS.md) |
@@ -222,7 +223,7 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | One core flow, end to end | Meeting to read-back to locked record to minutes, cash to deposit or withdraw, CSV for the bookkeeper, and a receipt code each member can check later. |
 | A real problem | SHG books are written by one person and the rest must trust them; only 15% of SHGs keep good records (MicroSave 2018, 2006 data). Sources in [docs/FACTS.md](docs/FACTS.md). |
 | Starts with one command and no keys | `docker compose up`, open http://localhost:8080. No keys, no accounts. Sarvam and Gemini keys are optional; without them the browser voice, rules parser, and keypad run the full meeting. |
-| Own code | Over 13,000 lines of TypeScript in `src/` (13,164 lines across 88 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, and `tests/` (1,115 tests in 62 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
+| Own code | Over 13,000 lines of TypeScript in `src/` (13,164 lines across 88 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, and `tests/` (1,159 tests in 66 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
 | A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
 
 ### How Sangha Bol compares
@@ -400,7 +401,7 @@ What is not built: no direct bank or LokOS API push (export is LokOS-ready CSV).
 npm test
 ```
 
-Vitest runs **1,115 tests in 62 files** (re-run 30 Nov 2026):
+Vitest runs **1,159 tests in 66 files** (re-run 30 Nov 2026):
 - `tests/corpus.test.ts`: **785 of 785** phrases understood (**100.0%**, 95% gate).
 - `tests/heldout2.test.ts`: **124 of 125** (**99.2%**) current score on the frozen held-out set (`112/125` = `89.6%` blind first run; see [docs/EVAL.md](docs/EVAL.md)).
 - `tests/receipts.test.ts`: `9` tamper tests and `6` receipt tests (plus `1` tamper-wording test and `2` loan receipt tests).

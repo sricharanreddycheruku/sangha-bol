@@ -20,7 +20,7 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 
 | Check | Result | Label | Source |
 |---|---|---|---|
-| All tests | 1,115 tests in 62 files (re-run 30 Nov 2026) | Measured | `npx vitest run` |
+| All tests | 1,159 tests in 66 files (re-run 30 Nov 2026) | Measured | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 28 rescued (Run 4, 30 Nov); 51 it got right: 0 changed | Measured (typed text) | `tests/ai_live/`, section "AI backup (live)" |
 | Phrase corpus (parser on typed text) | 785 of 785 understood (100.0%) | Measured (typed text) | `tests/corpus.test.ts` |
 | Voice under noise, synthetic (64 phrases, te hi en bn ta) | 54 of 64 clean (84%), 55 of 64 at 10 dB SNR (86%) | Measured (synthetic voices) | [VOICE_NOISE.md](VOICE_NOISE.md) |
@@ -240,7 +240,7 @@ adds 17 tests on the loan book, group health, minutes, sharing (WhatsApp link in
 
 Label: Measured.
 
-`npx vitest run` on 30 Nov 2026: 1,115 tests in 62 files. The files below, plus apicap 3, auto 6, back 7, bankView 3, books 16, cardcmds 3, closegaps 6, deploy-server 3, errorboundary 2, featureLangs 2, features 30, featuresUi.test.tsx 1, featuresWired.test.tsx 10, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, i18nPacks 39, intent 7, languages 154, ledger 15, loanRules 3, loanintent 4, meetingcard 4, member-statement 2, r1_acceptance 11, readme_facts 6, receipts 18, reconcile 7, reports 17, robust 4, rollcall 52, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 4, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, trial 10 and turnlogic 93.
+`npx vitest run` on 30 Nov 2026: 1,159 tests in 66 files. The files below, plus apicap 3, auto 6, back 7, bankView 3, books 19, cardcmds 3, closegaps 6, deploy-server 3, errorboundary 2, featureLangs 2, features 30, featuresUi.test.tsx 1, featuresWired.test.tsx 10, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, i18nPacks 39, intent 7, languages 154, ledger 15, loanRules 3, loanintent 4, meetingcard 4, member-statement 2, r1_acceptance 11, readme_facts 6, receipts 20, reconcile 7, reports 17, robust 4, rollcall 52, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 4, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, trial 10 and turnlogic 93.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -249,7 +249,7 @@ Label: Measured.
 | `tests/speech.test.ts` | 112 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
 | `tests/speechtest.test.ts` | 14 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
 | `tests/about.test.ts` | 6 | the numbers on the About screen match the corpus, the held-out 2 file, the tamper block and the 95% floor |
-| `tests/server.test.mjs` | 8 | bad URL gets 400, `/healthz` answers ok |
+| `tests/server.test.mjs` | 10 | bad URL gets 400, `/healthz` answers ok, cross-site `/api` calls refused, byte ranges |
 | `tests/api.test.mjs` | 42 | Sarvam proxy with a fake Sarvam: `/api/caps` on and off, the key only in the upstream header and never in a response, te/hi/en to te-IN/hi-IN/en-IN, size limit 413, per-address limit 429, timeout 504, AI answer checks (unknown field, bad number, unknown member), screen context in the prompt, intent, roll-call and loan answers, Sarvam chat first and Gemini as the backup, each key only in its own upstream header |
 | `tests/sarvam.test.ts` | 36 | browser fallback when Sarvam fails or is off, voice choice, recorded clips, English letters for Telugu or Hindi flagged, AI backup kept only for numbers and names really said, read-back corrections the parser misses, roll-call and loan sentences |
 | `tests/corpus.test.ts` | 2 | the corpus above |
@@ -428,7 +428,7 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 1,115 tests
+    npx vitest run                         # all 1,159 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain
