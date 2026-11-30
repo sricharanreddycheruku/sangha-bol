@@ -20,7 +20,7 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 
 | Check | Result | Label | Source |
 |---|---|---|---|
-| All tests | 1,159 tests in 66 files (re-run 30 Nov 2026) | Measured | `npx vitest run` |
+| All tests | 1,165 tests in 67 files (re-run 30 Nov 2026) | Measured | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 28 rescued (Run 4, 30 Nov); 51 it got right: 0 changed | Measured (typed text) | `tests/ai_live/`, section "AI backup (live)" |
 | Phrase corpus (parser on typed text) | 785 of 785 understood (100.0%) | Measured (typed text) | `tests/corpus.test.ts` |
 | Voice under noise, synthetic (64 phrases, te hi en bn ta) | 54 of 64 clean (84%), 55 of 64 at 10 dB SNR (86%) | Measured (synthetic voices) | [VOICE_NOISE.md](VOICE_NOISE.md) |
@@ -28,6 +28,7 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 | Receipt tests | 6 (plus 2 loan receipt tests) | Measured | `tests/receipts.test.ts` |
 | Money logic tests | 8 (plus 2 meeting-replay tests) | Measured | `tests/ledger.test.ts` |
 | Audio test, synthetic voices (160 clips) | first run 123 of 160 right (76.9%), 4.4% wrong; after fixes tuned on it 155 of 160 (96.9%), 0 wrong | Measured (synthetic voices) | "Audio test (synthetic voices)" below |
+| Full meeting by voice, synthetic (3 runs: Telugu clean, Telugu noisy, Hindi) | 43 of 43 spoken lines handled right, totals correct | Measured (synthetic voices) | "Full meeting by voice (synthetic)" below |
 | Silent errors, seeded damage (simulation) | one guess: no read-back saves 132 of 648 damaged payment lines wrong unheard; gated read-back 0, with 197 read-backs against 351 for read-all | Measured (simulation); listener catching a read-back: Design (not measured) | "Silent errors" below, `tests/silent.test.ts` |
 | Round 1 voice steps (parser and ledger, Telugu phrasing) | all 9 steps pass | Measured | `tests/r1_acceptance.test.ts` |
 | Speech on real voices | NOT VERIFIED YET | Pilot target (not yet run) | see table below |
@@ -240,7 +241,7 @@ adds 17 tests on the loan book, group health, minutes, sharing (WhatsApp link in
 
 Label: Measured.
 
-`npx vitest run` on 30 Nov 2026: 1,159 tests in 66 files. The files below, plus apicap 3, auto 6, back 7, bankView 3, books 19, cardcmds 3, closegaps 6, deploy-server 3, errorboundary 2, featureLangs 2, features 30, featuresUi.test.tsx 1, featuresWired.test.tsx 10, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, i18nPacks 39, intent 7, languages 154, ledger 15, loanRules 3, loanintent 4, meetingcard 4, member-statement 2, r1_acceptance 11, readme_facts 6, receipts 20, reconcile 7, reports 17, robust 4, rollcall 52, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 4, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, trial 10 and turnlogic 93.
+`npx vitest run` on 30 Nov 2026: 1,165 tests in 67 files. The files below, plus apicap 3, auto 6, back 7, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, deploy-server 3, errorboundary 2, featureLangs 2, features 30, featuresUi.test.tsx 1, featuresWired.test.tsx 10, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, i18nPacks 39, intent 7, languages 154, ledger 15, loanRules 3, loanintent 4, meetingcard 4, member-statement 2, r1_acceptance 11, readme_facts 6, receipts 20, reconcile 7, reports 17, robust 4, rollcall 52, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 4, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, trial 10 and turnlogic 93.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -385,6 +386,30 @@ The 5 still asked are recognition errors that are now caught instead of read bac
 Caveat: scripted text read by synthetic voices, synthetic noise, no phone mic, 40 phrases,
 one run. Real SHG use and real-phone accuracy are NOT VERIFIED YET.
 
+### Full meeting by voice (synthetic)
+
+Label: Measured (synthetic voices, not real speakers).
+
+**Method.** The built app ran in headless Chromium with the mic replaced by a synthetic
+voice (Sarvam Bulbul v3, one female voice). Nothing was tapped except the mic button when
+hands-free had timed out. Each line went through the live `/api/stt`, the parser, the AI
+intent backup when the rules could not decide, and the spoken read-back, exactly as on a
+phone. Script: start, roll call with one absent, two members' payments, a spoken
+correction ("no, savings two hundred"), "pays next week", a code-mixed Telugu-English
+line, a balance question in the middle of the payments, a loan request with purpose and
+months, close, and confirm.
+
+| Run | Lines | Handled right | Notes |
+|---|---|---|---|
+| Telugu, clean | 15 | 15 | totals read back: savings 400, principal 1,300, interest 100, bank 1,800 |
+| Telugu, babble noise (about 10 dB SNR) | 15 | 15 | two words misheard ("కట్టింది", "కడుతుంది"); both lines still handled right |
+| Hindi, clean | 13 | 13 | totals read back: savings 300, principal 1,000, interest 70 |
+
+Two gaps found in earlier runs and fixed: a balance question ("Lakshmi appu inka entha
+undi?") opened the loan screen as a new request (now `tests/balanceAsk.test.ts`), and
+"close meeting" said on a loan screen opened from the payments went back to the
+payments. Same caveat as above: synthetic voice, synthetic noise, no phone mic.
+
 ## NOT VERIFIED YET
 
 Label: Pilot target (not yet run).
@@ -428,7 +453,7 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 1,159 tests
+    npx vitest run                         # all 1,165 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain
