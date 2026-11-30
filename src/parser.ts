@@ -87,7 +87,10 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ ఒకసారి చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'dobara boliye', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'inkosari cheppandi', 'ఇంకోసారి చెప్పండి', 'फिर से', 'phir se bolo', 'say that again', 'once again', 'once more', 'say again', 'repeat'] },
   { kind: 'cmd', key: 'next', words: ['తర్వాతి', 'tarvati', 'tarvaati', 'తర్వాత', 'తరువాత', 'tarvata', 'taruvata', 'తరువాతి', 'agla', 'अगला', 'నెక్స్ట్', 'next'] },
   { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'aagandi', 'ఆగండి', 'hold on', 'wait', 'pause', 'stop'] },
-  { kind: 'cmd', key: 'balance', words: ['naa balance entha', 'నా బ్యాలెన్స్ ఎంత', 'balance', 'బ్యాలెన్స్', 'బ్యాలెన్సు', 'బాలెన్స్', 'బ్యాలన్స్', 'बैलेंस', 'बैलेन्स'] },
+  { kind: 'cmd', key: 'balance', words: ['naa balance entha', 'నా బ్యాలెన్స్ ఎంత',
+    // "Lakshmi appu inka entha undi": a question about what she owes, never a new loan
+    'అప్పు ఇంకా ఎంత', 'అప్పు ఎంత ఉంది', 'అప్పు ఎంత బాకీ', 'ఇంకా ఎంత బాకీ', 'బాకీ ఎంత', 'బాకీ ఇంకా ఎంత', 'appu inka entha', 'appu entha undi', 'baki entha', 'baaki entha',
+    'कितना बाकी', 'कितना बाक़ी', 'बाकी कितना', 'कर्ज कितना बाकी', 'कितना कर्ज बाकी', 'kitna baki', 'kitna baaki', 'how much loan is left', 'loan left', 'balance', 'బ్యాలెన్స్', 'బ్యాలెన్సు', 'బాలెన్స్', 'బ్యాలన్స్', 'बैलेंस', 'बैलेन्स'] },
   { kind: 'cmd', key: 'left', words: ['inka evaru migilaru', 'ఇంకా ఎవరు మిగిలారు', 'ఇంకెవరు మిగిలారు', 'inkevaru migilaru', 'evaru migilaru', 'ఎవరు మిగిలారు', 'ఎవరు మిగిలి ఉన్నారు',
     'kaun baaki hai', 'kaun baki hai', 'कौन बाकी है', 'कौन बाक़ी है', 'कौन बचा है', 'kaun bacha hai', 'who is left', "who's left", 'who are left', 'who is remaining', 'who is pending'] },
   { kind: 'cmd', key: 'start', words: ['meeting modalu pettu', 'మీటింగ్ మొదలు పెట్టు', 'మీటింగ్ మొదలుపెట్టు', 'మీటింగ్ స్టార్ట్', 'మీటింగ్ మొదలెట్టు', 'మొదలెట్టు', 'మొదలు పెడదాం', 'మొదలుపెడదాం', 'స్టార్ట్', 'meeting start', 'start', 'మొదలు పెట్టు', 'మొదలు పెట్టండి', 'మొదలుపెట్టు', 'మొదలుపెట్టండి', 'modalu pettandi', 'modalupettu', 'meeting shuru karo', 'meeting start karo', 'meeting shuru', 'मीटिंग शुरू करो', 'शुरू करो', 'शुरू करें', 'start meeting', 'begin meeting'] },
