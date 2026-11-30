@@ -35,7 +35,7 @@ const dir = mkdtempSync(join(tmpdir(), 'sangha-names-'));
 for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
-delete env.SARVAM_API_KEY;
+delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
 delete env.GEMINI_API_KEY;
 // a server left on a fixed port would answer for this build and test the wrong one
 if (await fetch(`http://127.0.0.1:${port}/healthz`).then(() => true, () => false)) throw new Error(`port ${port} is already in use`);
@@ -58,12 +58,13 @@ const words = {
 const state = (page) => page.evaluate(() => {
   const q = (s) => document.querySelector(s);
   const h1 = q('h1')?.textContent ?? '';
+  const stepAt = () => [...document.querySelectorAll('.stepper li')].findIndex((li) => li.classList.contains('on'));
   const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn'
-    : /🏦/.test(h1) ? 'loan' : q('.namechips') ? 'rollsum' : 'other';
+    : stepAt() === 2 ? 'loan' : q('.namechips') ? 'rollsum' : 'other';
   const asks = [...document.querySelectorAll('[role="group"] .choice .pill')].map((b) => b.textContent);
   return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'), asks,
     grid: document.querySelectorAll('.namegrid .pill').length,
-    learnt: [...document.querySelectorAll('.note[role="status"]')].map((x) => x.textContent).find((x) => /💡/.test(x)) ?? '' };
+    learnt: [...document.querySelectorAll('.note.learnt')].map((x) => x.textContent).find(Boolean) ?? '' };
 });
 
 // every stored entry, straight from the browser's database
@@ -130,7 +131,7 @@ const run = async (browser, lang) => {
   const g = await state(page);
   check(g.name === 'Lakshmi' && g.learnt.includes(W.loanWord), `${lang}: Lakshmi tapped, it will remember ("${g.learnt}")`);
   if (lang === 'te') await page.screenshot({ path: join(out, `voice-names-${lang}-loan.png`) });
-  await page.click('.dock button.secondary:has-text("↩")');
+  await page.click('.dock button.secondary:has(svg path[d^="M9 14 4 9"])');
   await page.waitForTimeout(500);
   await say(W.loanOff);
   const h = await state(page);

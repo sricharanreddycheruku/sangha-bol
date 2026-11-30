@@ -10,7 +10,7 @@ const repo = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const out = resolve(process.env.OUT || mkdtempSync(join(tmpdir(), 'mic-shots-'))); mkdirSync(out, { recursive: true });
 const port = process.env.PORT || '8090', base = `http://127.0.0.1:${port}/`;
-const env = { ...process.env, PORT: port }; delete env.SARVAM_API_KEY; delete env.GEMINI_API_KEY;
+const env = { ...process.env, PORT: port }; delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1"; delete env.GEMINI_API_KEY;
 const server = spawn(process.execPath, [join(repo, 'server.mjs')], { env, cwd: repo, stdio: 'ignore', windowsHide: true });
 let browser, failed = 0;
 const check = (ok, text) => { console.log((ok ? 'PASS ' : 'FAIL ') + text); if (!ok) failed++; };
@@ -179,7 +179,7 @@ try {
     const caps = playbackPage.waitForResponse((r) => r.url().endsWith('/api/caps'));
     await playbackPage.goto(base + '?dev&lang=en'); await playbackPage.locator('[data-start]').waitFor(); await caps;
     const input = playbackPage.locator('input[aria-label="simulate speech"]'); await input.fill('start meeting'); await input.press('Enter');
-    await playbackPage.getByRole('button', { name: '⏹ Stop', exact: true }).first().click();
+    await playbackPage.getByRole('button', { name: 'Stop', exact: true }).first().click();
     check(heldAudio.length > 0, 'playback: the read-back request was still pending when Stop was pressed');
     holdAudio = false;
     for (const route of heldAudio) await route.fulfill({ contentType: 'audio/wav', body: Buffer.from('test audio') });
@@ -188,7 +188,7 @@ try {
     await playbackPage.screenshot({ path: join(out, 'readback-cancelled-360.png'), fullPage: true });
     await playbackPage.getByRole('button', { name: /Repeat/ }).click();
     await until(playbackPage, () => window.testAudioPlayed === 1);
-    await playbackPage.getByRole('button', { name: '⏹ Stop', exact: true }).first().click();
+    await playbackPage.getByRole('button', { name: 'Stop', exact: true }).first().click();
     check(await playbackPage.evaluate(() => window.testAudioPaused === 1), 'playback: the next read-back still works and Stop pauses its audio');
     check(playbackErrors.length === 0, 'playback: delayed audio cancellation produces no page error');
   } catch (e) { check(false, `playback: ${e.message}`); await playbackPage.screenshot({ path: join(out, 'readback-cancel-failure.png'), fullPage: true }); }

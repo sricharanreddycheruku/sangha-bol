@@ -32,7 +32,7 @@ const dir = mkdtempSync(join(tmpdir(), 'sangha-e2e-'));
 for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port) };
-delete env.SARVAM_API_KEY;
+delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
 const server = spawn(process.execPath, [join(dir, 'server.mjs')], { env, stdio: 'ignore' });
 const base = `http://127.0.0.1:${port}/`;
 
@@ -46,7 +46,7 @@ const fresh = async () => {
 };
 const type = async (page, text) => {
   const box = page.locator('input[aria-label="simulate speech"]');
-  if (!(await box.isVisible())) await page.locator('button', { hasText: '⌨' }).first().click();
+  if (!(await box.isVisible())) await page.locator('.dock .tbtn').last().click();
   await box.fill(text);
   await box.press('Enter');
   await page.waitForTimeout(300);

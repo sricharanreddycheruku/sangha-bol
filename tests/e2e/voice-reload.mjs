@@ -36,7 +36,7 @@ const dir = mkdtempSync(join(tmpdir(), 'sangha-voice-'));
 for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
-delete env.SARVAM_API_KEY;
+delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
 delete env.GEMINI_API_KEY;
 // a server left on a fixed port would answer for this build and test the wrong one
 if (await fetch(`http://127.0.0.1:${port}/healthz`).then(() => true, () => false)) throw new Error(`port ${port} is already in use`);
@@ -62,10 +62,11 @@ const W = {
 const look = (page) => page.evaluate(() => {
   const q = (s) => document.querySelector(s);
   const h1 = q('h1')?.textContent ?? '';
-  const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn' : /🏦/.test(h1) ? 'loan' : /🔒/.test(h1) ? 'close' : q('.namechips') ? 'rollsum' : 'other';
+  const stepAt = () => [...document.querySelectorAll('.stepper li')].findIndex((li) => li.classList.contains('on'));
+  const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn' : stepAt() === 2 ? 'loan' : stepAt() === 3 ? 'close' : q('.namechips') ? 'rollsum' : 'other';
   return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'), pend: !!q('.dock button.yes.primary'),
-    decide: !!q('.row.decide'), done: !!q('.note') && /✓/.test([...document.querySelectorAll('.note')].map((x) => x.textContent).join('')),
-    fixing: [...document.querySelectorAll('.note[role="status"]')].some((x) => /✎/.test(x.textContent)), pills: document.querySelectorAll('.choice .pill').length,
+    decide: !!q('.row.decide'), done: !!q('.note') && [...document.querySelectorAll('.note')].some((x) => x.querySelector('svg path[d^="M4 12.5"]')),
+    fixing: [...document.querySelectorAll('.note[role="status"]')].some((x) => x.querySelector('svg path[d^="M4 20h4L19"]')), pills: document.querySelectorAll('.choice .pill').length,
     live: !!q('.talk.live'), saved: q('.savedok')?.textContent ?? '', savedFix: !!q('.savedok button'), red: document.querySelectorAll('.banner.red').length, readback: q('.readback')?.textContent ?? '' };
 });
 const entries = (page) => page.evaluate(() => new Promise((res, rej) => {
@@ -308,7 +309,7 @@ const nav2 = async (browser, lang) => {
   check(s.pend && loans === 0 && !l1.live, `${lang}: "yes" after leaving the loan read-back with the mic open gives no loan`);
   await say(w.loan); s = await look(page);
   await page.click('.dock .talk'); await page.waitForTimeout(200);
-  await page.click('button.secondary:has-text("↩")', { timeout: 5000 }); await page.waitForTimeout(400);
+  await page.click('button.secondary:has(svg path[d^="M9 14 4 9"])', { timeout: 5000 }); await page.waitForTimeout(400);
   const c1 = await look(page);
   await say(w.give); const c2 = await look(page); await say(w.yes);
   const loans2 = (await entries(page)).filter((e) => e.type === 'loan');

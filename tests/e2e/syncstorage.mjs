@@ -16,7 +16,7 @@ if (!resolve(dir).startsWith(resolve(tmpdir()) + sep)) throw new Error('unexpect
 for (const file of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, file), join(dir, file));
 cpSync(join(repo, 'dist'), join(dir, 'dist'), { recursive: true });
 const port = process.env.PORT || '8090', base = `http://127.0.0.1:${port}/`;
-const env = { ...process.env, PORT: port, SYNC_DIR: join(dir, 'data') }; delete env.SARVAM_API_KEY; delete env.GEMINI_API_KEY;
+const env = { ...process.env, PORT: port, SYNC_DIR: join(dir, 'data') }; delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1"; delete env.GEMINI_API_KEY;
 const server = spawn(process.execPath, [join(dir, 'server.mjs')], { env, cwd: dir, stdio: 'ignore', windowsHide: true });
 const cfg = { groupId: 'storage01', token: 'storage_token_123456789', code: '654321' };
 let browser, failed = 0;
@@ -34,7 +34,7 @@ const type = async (page, text) => { const input = page.locator('input[aria-labe
 const prepare = async (page, lang, amount) => {
   await page.goto(base + '?sim&lang=' + lang); await page.locator('[data-start]').waitFor();
   await type(page, 'start meeting'); await type(page, 'all present'); await type(page, 'next');
-  await type(page, 'savings ' + amount); await type(page, 'yes'); await page.locator('.bigname', { hasText: 'Lakshmi' }).waitFor();
+  await type(page, 'savings ' + amount); await type(page, 'yes'); await type(page, 'yes'); await page.locator('.bigname', { hasText: 'Lakshmi' }).waitFor();
 };
 const upload = async (page) => {
   const { group, log } = await state(page);

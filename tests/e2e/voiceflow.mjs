@@ -12,7 +12,7 @@ const repo = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const out = resolve(process.env.OUT || mkdtempSync(join(tmpdir(), 'meeting-shots-'))); mkdirSync(out, { recursive: true });
 const port = process.env.PORT || '8090';
-const env = { ...process.env, PORT: port, SYNC_DIR: join(out, 'data') }; delete env.SARVAM_API_KEY; delete env.GEMINI_API_KEY;
+const env = { ...process.env, PORT: port, SYNC_DIR: join(out, 'data') }; delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1"; delete env.GEMINI_API_KEY;
 const server = spawn(process.execPath, [join(repo, 'server.mjs')], { env, cwd: repo, stdio: 'ignore', windowsHide: true });
 const base = `http://127.0.0.1:${port}/`;
 let browser, failed = 0;
@@ -71,11 +71,16 @@ try {
       await shot(page, lang + '-recent-correction');
       await type(page, lang === 'te' ? 'పొదుపు రెండు వందలు' : 'savings 200'); await type(page, yes, 0);
       await page.locator('.turn .bigname', { hasText: 'Lakshmi' }).waitFor();
-      await type(page, lang === 'te' ? 'పొదుపు మూడు వందలు' : 'savings 300', 0); await type(page, yes);
-      const corrected = await data(page), recent = corrected.log.filter((e) => e.type === 'turn').slice(-3);
-      check(recent.length === 3 && recent[0].member === 'm1' && recent[0].values.savings === 100
-        && recent[1].member === 'm1' && recent[1].values.savings === 200 && recent[1].corrects === recent[0].id
-        && recent[2].member === 'm2' && recent[2].values.savings === 300, `${lang}: recent correction appends a new entry and next words reach the next member`);
+      await type(page, lang === 'te' ? 'పొదుపు మూడు వందలు' : 'savings 300', 0);
+      // a bare yes before the read-back appears is dropped as an echo, so answer it the way a member would
+      await page.locator('.readback', { hasText: /300/ }).first().waitFor(); await type(page, yes);
+      // the last save can land a moment after the yes, so wait for it instead of reading once
+      const fixedOk = (log) => { const recent = log.filter((e) => e.type === 'turn').slice(-3);
+        return recent.length === 3 && recent[0].member === 'm1' && recent[0].values.savings === 100
+          && recent[1].member === 'm1' && recent[1].values.savings === 200 && recent[1].corrects === recent[0].id
+          && recent[2].member === 'm2' && recent[2].values.savings === 300; };
+      const fixedIn = await wait(async () => fixedOk((await data(page)).log)), corrected = await data(page);
+      check(fixedIn, `${lang}: recent correction appends a new entry and next words reach the next member`);
       check(verifyBackup(corrected), `${lang}: original correction history and chain remain intact`);
       await shot(page, lang + '-next-member');
     } catch (e) { check(false, `${lang}: ${e.message}`); await shot(page, lang + '-failure'); }

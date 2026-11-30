@@ -36,7 +36,7 @@ const dir = mkdtempSync(join(tmpdir(), 'sangha-mic-'));
 for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
-delete env.SARVAM_API_KEY;
+delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
 delete env.GEMINI_API_KEY;
 // a server left on a fixed port would answer for this build and test the wrong one
 if (await fetch(`http://127.0.0.1:${port}/healthz`).then(() => true, () => false)) throw new Error(`port ${port} is already in use`);
@@ -120,9 +120,10 @@ const run = async (browser, lang) => {
   const look = () => page.evaluate(() => {
     const q = (s) => document.querySelector(s);
     const h1 = q('h1')?.textContent ?? '';
-    const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn' : /🏦/.test(h1) ? 'loan' : q('.namechips') ? 'rollsum' : 'other';
+  const stepAt = () => [...document.querySelectorAll('.stepper li')].findIndex((li) => li.classList.contains('on'));
+    const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn' : stepAt() === 2 ? 'loan' : q('.namechips') ? 'rollsum' : 'other';
     return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', live: !!q('.talk.live'), sending: !!q('.dhint.live') && !q('.talk.live'), confirm: !!q('.dock button.yes'),
-      pend: !!q('.dock button.yes.primary'), fixing: [...document.querySelectorAll('.note[role="status"]')].some((x) => /✎/.test(x.textContent)),
+      pend: !!q('.dock button.yes.primary'), fixing: [...document.querySelectorAll('.note[role="status"]')].some((x) => x.querySelector('svg path[d^="M4 20h4L19"]')),
       trackLive: (window.__tracks || []).some((t) => t.readyState === 'live'), dock: q('.dock')?.textContent?.slice(0, 80) ?? '' };
   });
   const vis = (hidden) => page.evaluate((hidden) => {

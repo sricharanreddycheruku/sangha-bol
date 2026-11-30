@@ -16,7 +16,7 @@ if (!resolve(dir).startsWith(resolve(tmpdir()) + sep)) throw new Error('unexpect
 for (const file of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, file), join(dir, file));
 cpSync(join(repo, 'dist'), join(dir, 'dist'), { recursive: true });
 const port = process.env.PORT || '8090', base = `http://127.0.0.1:${port}/`;
-const env = { ...process.env, PORT: port, SYNC_DIR: join(dir, 'data') }; delete env.SARVAM_API_KEY; delete env.GEMINI_API_KEY;
+const env = { ...process.env, PORT: port, SYNC_DIR: join(dir, 'data') }; delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1"; delete env.GEMINI_API_KEY;
 let server, browser, failed = 0;
 const check = (ok, text) => { console.log((ok ? 'PASS ' : 'FAIL ') + text); if (!ok) failed++; };
 const start = async () => {

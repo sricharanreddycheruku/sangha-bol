@@ -27,7 +27,7 @@ cpSync(dist, join(dir, 'dist'), { recursive: true });
 const port = Number(process.env.PORT || 8090);
 const base = `http://127.0.0.1:${port}/`;
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
-delete env.SARVAM_API_KEY; delete env.GEMINI_API_KEY;
+delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1"; delete env.GEMINI_API_KEY;
 let server, browser, staticServer, failed = 0;
 const pages = [];
 const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (!ok) failed++; };

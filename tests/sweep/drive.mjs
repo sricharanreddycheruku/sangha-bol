@@ -36,7 +36,7 @@ async function run(page, step) {
     await page.locator('button', { hasText: new RegExp(step.click) }).first().click({ timeout: 3000 });
   } else {
     const box = page.locator('input[aria-label="simulate speech"]');
-    if (!(await box.isVisible())) await page.locator('button', { hasText: '⌨' }).first().click({ timeout: 3000 });
+    if (!(await box.isVisible())) await page.locator('.dock .tbtn').last().click({ timeout: 3000 });
     await box.fill(step.say);
     await box.press('Enter');
   }

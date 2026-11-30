@@ -38,7 +38,7 @@ const dir = mkdtempSync(join(tmpdir(), 'sangha-voice-'));
 for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
-delete env.SARVAM_API_KEY;
+delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
 delete env.GEMINI_API_KEY;
 // a server left on a fixed port would answer for this build and test the wrong one
 if (await fetch(`http://127.0.0.1:${port}/healthz`).then(() => true, () => false)) throw new Error(`port ${port} is already in use`);
@@ -65,11 +65,12 @@ const words = {
 const state = (page) => page.evaluate(() => {
   const q = (s) => document.querySelector(s);
   const h1 = q('h1')?.textContent ?? '';
+  const stepAt = () => [...document.querySelectorAll('.stepper li')].findIndex((li) => li.classList.contains('on'));
   const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn'
-    : /🏦/.test(h1) ? 'loan' : /🔒/.test(h1) ? 'close' : q('.namechips') ? 'rollsum' : 'other';
+    : stepAt() === 2 ? 'loan' : stepAt() === 3 ? 'close' : q('.namechips') ? 'rollsum' : 'other';
   return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'),
     pend: !!q('.dock button.yes.primary'), decide: !!q('.row.decide'), loans: document.querySelectorAll('.mrow.done').length,
-    fixing: !!q('.note[role="status"]') && /✎/.test(q('.note[role="status"]').textContent) };
+    fixing: !!q('.note[role="status"] svg path[d^="M4 20h4L19"]') };
 });
 
 // every stored entry, straight from the browser's database
@@ -189,12 +190,13 @@ const pickWords = {
 const look = (page) => page.evaluate(() => {
   const q = (s) => document.querySelector(s);
   const h1 = q('h1')?.textContent ?? '';
-  const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn' : /🏦/.test(h1) ? 'loan' : q('.namechips') ? 'rollsum' : 'other';
+  const stepAt = () => [...document.querySelectorAll('.stepper li')].findIndex((li) => li.classList.contains('on'));
+  const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn' : stepAt() === 2 ? 'loan' : q('.namechips') ? 'rollsum' : 'other';
   return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'),
     note: [...document.querySelectorAll('.note, .dwarn')].map((x) => x.textContent).join(' | '), pills: document.querySelectorAll('.choice .pill').length,
-    retry: !!q('.dwarn'), fixing: !!q('.note[role=status]') && /✎/.test(q('.pane')?.textContent ?? ''), kp: q('.kpval')?.textContent ?? '',
-    chips: [...document.querySelectorAll('.nchip')].map((x) => x.textContent).join(' '),
-    tags: [...document.querySelectorAll('.chip')].map((x) => (x.querySelector('.ci')?.textContent ?? '') + '=' + (x.querySelector('.tag')?.textContent ?? '')).join(','),
+    retry: !!q('.dwarn'), fixing: !!q('.note[role=status]') && !!q('.pane svg path[d^="M4 20h4L19"]'), kp: q('.kpval')?.textContent ?? '',
+    chips: [...document.querySelectorAll('.nchip')].map((x) => (x.classList.contains('present') ? '✓' : x.classList.contains('absent') ? '✕' : '?') + x.textContent).join(' '),
+    tags: [...document.querySelectorAll('.chip')].map((x) => (x.querySelector('.ci')?.textContent ?? '') + '=' + (x.querySelector('.tag svg') ? 'typed' : x.querySelector('.tag')?.textContent ?? '')).join(','),
     cards: [...document.querySelectorAll('.card .num')].map((x) => x.textContent).join(' ') };
 });
 
@@ -206,7 +208,7 @@ const picks = async (browser, lang) => {
   page.on('pageerror', (e) => errs.push(e.message));
   const box = 'input[aria-label="simulate speech"]';
   const say = async (t) => { await page.fill(box, t); await page.press(box, 'Enter'); await page.waitForTimeout(700);
-    await page.waitForFunction(() => !document.body.textContent.includes('⏳'), null, { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(150); };
+    await page.waitForFunction(() => !document.querySelector('.note[style*="position: fixed"]'), null, { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(150); };
   const tap = async (sel, ms = 300) => { await page.click(sel); await page.waitForTimeout(ms); };
   await page.goto(base + '?sim&lang=' + lang);
   await page.waitForSelector(box);
@@ -242,12 +244,12 @@ const picks = async (browser, lang) => {
 
   // first member: savings typed, yes for the rest, a no, then savings by voice: tagged as heard, not typed
   await tap('.chip >> nth=0', 200);
-  for (const k of ['5', '0', '✓']) await page.click(`.kpwrap button:has-text("${k}")`);
+  for (const k of ['5', '0', '✓']) await page.click(k === '✓' ? '.kpwrap button.ok' : `.kpwrap button:has-text("${k}")`);
   await page.waitForTimeout(300);
   await say(W.yes); const t1 = await look(page);
   await tap('.dock button.no');
   await say(W.sav); const t2 = await look(page);
-  check(t1.confirm && t2.confirm && !/⌨/.test(t2.tags.split(',')[0]), `${lang}: savings said after a no is tagged heard (tags "${t2.tags}")`);
+  check(t1.confirm && t2.confirm && !/=typed/.test(t2.tags.split(',')[0]), `${lang}: savings said after a no is tagged heard (tags "${t2.tags}")`);
   const first = t2.name;
   await say(W.yes); const second = (await look(page)).name;
   // a none sentence right after a save is for the member on screen, not a correction of the one before
@@ -260,7 +262,7 @@ const picks = async (browser, lang) => {
   // a half-typed amount does not follow to the next member
   await tap('.hbtn.mode');
   await tap('.kpwrap button:has-text("7")', 200); const k1 = await look(page);
-  await tap('.row.more button:has-text("⏭")', 500); const k2 = await look(page);
+  await tap('.row.more button:nth-child(2)', 500); const k2 = await look(page);
   check(k1.kp === '₹ 7' && k2.name !== second && k2.kp !== '₹ 7', `${lang}: half-typed 7 does not follow to ${k2.name}`);
   await tap('.hbtn.mode');
 
@@ -274,7 +276,7 @@ const picks = async (browser, lang) => {
   await tap('button.heard', 200);
   await page.click('.kpwrap button:has-text("5")');
   for (let k = 0; k < 3; k++) await page.click('.kpwrap button:has-text("0") >> nth=0');
-  await tap('.kpwrap button:has-text("✓")', 400); const l4 = await look(page);
+  await tap('.kpwrap button.ok', 400); const l4 = await look(page);
   check(l3.retry && /5,000/.test(l4.cards) && !l4.retry, `${lang}: typed loan amount after a miss clears "try again"`);
   await page.screenshot({ path: join(out, `voice-${lang}-picks.png`) });
   check(errs.length === 0, `${lang}: no page errors in the pick checks ${errs.slice(0, 2).join(' | ')}`);
