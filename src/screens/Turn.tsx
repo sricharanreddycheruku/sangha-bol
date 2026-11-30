@@ -14,6 +14,7 @@ import { oneShot } from '../app/auto';
 import { Icon } from '../app/icons';
 import { correctionMiss, type AiContext } from '../sarvam';
 import { groupAnswer, groupAsk } from '../groupAsk';
+import { answerAsk, intentHint } from '../intent';
 import { ui } from '../app/uiStrings';
 import { needsReask } from '../features/reask';
 import { fs } from '../features/strings';
@@ -392,7 +393,27 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (stage === 'confirm' && p.cmds.includes('next')) { setNotice(str('sayYesToSave', lang)); speak(strT('sayYesToSave')); return; }
     if (stage === 'confirm' && saysNo(best.text)) { refuse(); return; }
     if (tryAi(a, listenMs)) return;
+    if (tryIntent(best.text, a, prior)) return;
     missed(best.text, p, a, prior);
+  };
+  // nothing above read the words: the server names one action and this screen's own steps carry it out
+  const tryIntent = (text: string, a: string[], prior: number) => {
+    const id = m.id;
+    return ctx.understand(text, { screen: 'turn', member: m.name, due: amts(dueValues(exp)) }, (x, s) => {
+      if (curId.current !== id) return;
+      if (x.action === 'loan_request') { ctx.openLoan(s!, (group.members.find((g) => g.name === x.member) ?? m).id); return; }
+      if (s) { onResultRef.current([s]); return; }
+      if (x.action === 'ask') { const tx = answerAsk(x.kind, group, ctx.log, meeting!.id, x.member ?? m.name); setReadBack(tx); speak(tx); return; }
+      if (x.action === 'open') {
+        if (x.screen === 'close') { ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close'); }
+        else if (x.screen === 'loan') ctx.openLoan('', m.id);
+        else ctx.go(x.screen === 'settings' ? 'home' : x.screen);
+        return;
+      }
+      const hint = intentHint(x.action === 'none' ? x.reason : 'unclear');
+      setGuesses(a.slice(0, 3)); setNotice(hint[lang]); setRetry(true);
+      fail(prior, hint);
+    });
   };
 
   onResultRef.current = onResult;

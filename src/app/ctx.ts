@@ -4,6 +4,7 @@ import type { Session } from '../store';
 import { useSyncExternalStore } from 'react';
 import { setSimulated, type TakeLevel } from '../speech';
 import type { AiContext } from '../sarvam';
+import type { Intent, Money } from '../intent';
 
 export type Screen = 'setup' | 'home' | 'rollcall' | 'turn' | 'loan' | 'close' | 'records' | 'reports' | 'speechtest' | 'about';
 export const SCREENS: Screen[] = ['setup', 'home', 'rollcall', 'turn', 'loan', 'close', 'records', 'reports', 'speechtest', 'about'];
@@ -65,6 +66,12 @@ export interface Ctx {
    * words when the AI could not help, so the screen's usual answer follows.
    */
   rescue(alts: string[], c: AiContext, again: (alts: string[]) => void): boolean;
+  /**
+   * Nothing on the screen understood the words: ask the server for one action from a fixed list. Returns false when
+   * it cannot (no key, sample run, words that came from the AI); otherwise `done` later gets the checked action and,
+   * for amounts, commands, names and loans, a plain sentence to run through the screen's own handler.
+   */
+  understand(heard: string, c: { screen: string; member?: string | null; due?: Partial<Record<Money, number>> }, done: (a: Intent, sentence: string | null) => void): boolean;
   /** True when these words are the AI backup's sentence, not what was heard. */
   fromAi(alts: string[]): boolean;
   /** open the loan screen for a request said or tapped outside the loan step; text is what was said ('' to pick a name) */

@@ -2,6 +2,8 @@
 // The keys are read from SARVAM_API_KEY and GEMINI_API_KEY only (Gemini is used for /api/parse).
 // They never go to the browser and are never logged.
 
+import { makeIntent } from './intent.mjs';
+
 const SARVAM = 'https://api.sarvam.ai';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const LOCALE = {
@@ -258,6 +260,7 @@ export function makeApi(opts = {}) {
     return (j?.candidates?.[0]?.content?.parts ?? []).map((x) => (typeof x?.text === 'string' ? x.text : '')).join('');
   };
 
+  const intent = makeIntent({ key, geminiKey: gemKey, fetch: doFetch, chatModel, gemModel, thinking: thinkingFor(gemModel), spend: () => !capped() && ++used > 0 });
   const lang = (l) => { if (!LOCALE[l]) throw new HttpError(400, 'bad lang'); return LOCALE[l]; };
 
   const routes = {
@@ -342,6 +345,7 @@ export function makeApi(opts = {}) {
         send(res, 200, { sarvam: !!key && !capped(), voices: key && !capped() ? VOICES : [], parse: parserNow() });
         return true;
       }
+      if (name === 'intent') { if (req.method !== 'POST') throw new HttpError(405, 'method'); if (limited(clientIp(req))) throw new HttpError(429, 'too many requests'); await intent.handle(req, res); return true; }
       const route = Object.hasOwn(routes, name) ? routes[name] : null;
       if (!route) throw new HttpError(404, 'not found');
       if (req.method !== 'POST') throw new HttpError(405, 'method');

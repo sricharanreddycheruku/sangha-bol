@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { LANGS, LANG_NAMES, pickText } from '../lang';
+import { LANGS, LANG_NAMES, pickText, type Texts } from '../lang';
+import { answerAsk, intentHint, type Intent } from '../intent';
 import { expectedFor, owedOf, type Lang, type MeetingView } from '../ledger';
 import { hasCmd, matchName, parseSynonymLines } from '../parser';
 import { t, say, cashLine, quoted, hint } from '../i18n';
@@ -79,7 +80,17 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
       }
     }
     // never just "not understood": say what was heard and offer the likely step as a tap
-    else { setMiss(str('homeMean', lang, { said: alts[0] ?? '' })); ctx.speakT(say.meanStart()); }
+    else if (!ctx.understand(alts[0] ?? '', { screen: 'home' }, onIntent)) { setMiss(str('homeMean', lang, { said: alts[0] ?? '' })); ctx.speakT(say.meanStart()); }
+  };
+  // what the server made of words the rules could not read; answers come from the books, never from the model
+  const onIntent = (x: Intent, s: string | null) => {
+    const reply = (tx: Texts) => { setAnswer(pickText(tx, lang)); ctx.speakT(tx); };
+    if (x.action === 'ask') reply(answerAsk(x.kind, group, ctx.log, meeting?.id, x.member));
+    else if (x.action === 'loan_request' && meeting) ctx.openLoan(s!, group.members.find((m) => m.name === x.member)?.id);
+    else if (x.action === 'open' && (x.screen === 'records' || x.screen === 'reports')) ctx.go(x.screen);
+    else if (x.action === 'open' && (x.screen === 'loan' || x.screen === 'close') && meeting) { if (x.screen === 'loan') ctx.openLoan(''); else resume(); }
+    else if (x.action === 'pick_member') reply(myBalance(group, ctx.log, x.name).text);
+    else reply(intentHint(x.action === 'none' ? x.reason : 'unclear'));
   };
   const resume = () => ctx.go(ctx.session?.step === 'turns' ? 'turn' : ctx.session?.step === 'loans' ? 'loan' : ctx.session?.step === 'close' ? 'close' : 'rollcall');
   const past = meetings.filter((m) => m.locked).reverse();

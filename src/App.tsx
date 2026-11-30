@@ -7,6 +7,7 @@ import { say, t } from './i18n';
 import { isExtra } from './lang';
 import { loanFor } from './loanIntent';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT } from './sarvam';
+import { askIntent, intentSentence } from './intent';
 
 const CORE_WORDS: Record<'te' | 'hi' | 'en', string[]> = {
   te: ['పొదుపు', 'వాయిదా', 'వడ్డీ', 'జరిమానా', 'అప్పు', 'కాదు', 'అవును', 'సరే', 'వంద', 'వందలు', 'వెయ్యి', 'podupu', 'vaayida', 'vaddi'],
@@ -101,6 +102,7 @@ function Main() {
   const [thinking, setThinking] = useState(false);
   const typing = useRef(false);
   const queue = useRef(Promise.resolve<unknown>(null));
+  const starting = useRef(false); // a double tap or a spoken "start" during a tap must not open two meetings
   const wake = useRef<any>(null);
   // set while the sample meeting is on screen: speech output stays silent
   const demoRef = useRef<{ stopped: boolean; owner: string } | null>(null);
@@ -147,11 +149,14 @@ function Main() {
 
   useEffect(() => {
     (async () => {
-      // ?join=<code> opens the books another device shares; the code leaves the address bar at once
-      const jc = params.get('join');
+      // #join=<code> opens the books another device shares. A fragment never reaches the server;
+      // old ?join= links still work. Both leave the address bar before any network call.
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const jc = fragment.get('join') ?? params.get('join');
       if (jc) {
         params.delete('join');
-        history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : ''));
+        fragment.delete('join');
+        history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params.toString() : '') + (fragment.toString() ? '#' + fragment.toString() : ''));
         const cur = await loadAll();
         const jl = (['te', 'hi', 'en'].includes(params.get('lang') ?? '') ? params.get('lang') : cur.group?.lang ?? 'te') as Lang;
         if (!cur.group || cur.group.sample || !cur.log.length || confirm(SYNC_TEXT.joinAsk[jl])) {
@@ -450,6 +455,21 @@ function Main() {
     });
     return true;
   };
+  // a sentence nothing else could read: the server names one action; the screen still reads it back for a yes
+  const understand: Ctx['understand'] = (heard, c, done) => {
+    if (demoRef.current || !group || !sarvamUp('parse') || !heard.trim() || heard === aiText.current) return false;
+    const gen = listenGen.current, scr = screen;
+    setThinking(true);
+    askIntent(heard, { ...c, members: group.members.map((m) => m.name), lang }).then((a) => {
+      if (gen !== listenGen.current || demoRef.current) return;
+      setThinking(false);
+      if (screenRef.current !== scr) return;
+      const s = intentSentence(a);
+      if (s) { aiText.current = s; aiHeard.current = heard; }
+      done(a, s);
+    });
+    return true;
+  };
   const fromAi = (alts: string[]) => !!aiText.current && alts[0] === aiText.current;
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -560,7 +580,7 @@ function Main() {
     queue.current = p.catch(() => null);
     await p.catch(() => addBanner('saveFail'));
   };
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, fromAi, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
+  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, understand, fromAi, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>
@@ -621,12 +641,18 @@ function Main() {
         onLang={changeLang}
         onGroup={async (g) => { setGroup(g); await putKV('group', g); }}
         onStart={async () => {
-          const id = crypto.randomUUID();
+          if (starting.current) return;
+          starting.current = true;
           try {
-            await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null },
-              { meetingId: id, step: 'rollcall', index: 0 });
-          } catch { return; } // the failure note is already on screen
-          go('rollcall');
+            await queue.current.catch(() => {});
+            if (safeReplay(group, logRef.current).meetings.some((m) => !m.locked)) return;
+            const id = crypto.randomUUID();
+            try {
+              await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null },
+                { meetingId: id, step: 'rollcall', index: 0 });
+            } catch { return; } // the failure note is already on screen
+            go('rollcall');
+          } finally { starting.current = false; }
         }} />}
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       {screen === 'turn' && meeting && <Turn ctx={ctx} />}
