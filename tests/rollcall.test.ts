@@ -147,3 +147,27 @@ describe('negated came words in a roll call', () => {
     expect(nameOf(namedRoll('Lakshmi hai', members)!.present)).toEqual(['Lakshmi']);
   });
 });
+
+describe('nobody came and a plain yes on the roll call', () => {
+  for (const s of ['evaru raaledu', 'ఎవరూ రాలేదు', 'कोई नहीं आया', 'koi nahi aaya', 'nobody came', 'no one came']) {
+    it(`marks every member absent: ${s}`, () => {
+      const b = run(s)!;
+      expect(b.absent).toHaveLength(members.length);
+      expect(b.present).toEqual([]);
+      expect(b.ask).toBeNull();
+    });
+  }
+  it('keeps the named member present: Lakshmi tappa evaru raaledu', () => {
+    const b = run('Lakshmi tappa evaru raaledu')!;
+    expect(nameOf(b.present)).toEqual(['Lakshmi']);
+    expect(b.absent).toHaveLength(members.length - 1);
+  });
+  // the summary goes on to turns only when a yes marks no member
+  for (const s of ['ठीक है', 'theek hai', 'haan', 'हाँ', 'sare', 'avunu', 'ok', 'yes', 'okay']) {
+    it(`a yes names no member: ${s}`, () => {
+      const b = namedRoll(s, members);
+      expect(b?.present ?? []).toEqual([]);
+      expect(b?.absent ?? []).toEqual([]);
+    });
+  }
+});

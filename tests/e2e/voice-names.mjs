@@ -62,7 +62,7 @@ const state = (page) => page.evaluate(() => {
   const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn'
     : stepAt() === 2 ? 'loan' : q('.namechips') ? 'rollsum' : 'other';
   const asks = [...document.querySelectorAll('[role="group"] .choice .pill')].map((b) => b.textContent);
-  return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'), asks,
+  return { scr, name: q('.bigname')?.textContent?.replace(/\s*(గారు|जी)?\?$/, '').trim() ?? '', confirm: !!q('.dock button.yes'), asks,
     grid: document.querySelectorAll('.namegrid .pill').length,
     learnt: [...document.querySelectorAll('.note.learnt')].map((x) => x.textContent).find(Boolean) ?? '' };
 });

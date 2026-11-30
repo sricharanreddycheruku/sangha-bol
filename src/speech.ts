@@ -1,6 +1,7 @@
 import type { Lang } from './ledger';
 import { LANGS, LOCALE, isoOf, pickText, type Texts } from './lang';
 import { spoken } from './speechtest/numwords';
+import { hasCmd, tokenize } from './parser';
 import { capsKnown, clipFor, fetchTts, getVoiceChoice, hasClips, loadCaps, loadClips, markDown, onCaps, sarvamUp, sarvamVoices,
   setVoiceChoice, transcribe, wrongScript, VOICE_LABELS, type VoicePath } from './sarvam';
 
@@ -115,6 +116,25 @@ const HARD_MAX_MS = 30000;
 const RESULT_WAIT_MS = 5000;
 /** Quiet after the last words before the session ends; long enough for a slow speaker to pause between fields. */
 export const SILENCE_MS = 1600;
+/** Quiet after a final "yes" or "no" alone: nothing more follows such a reply, so it is sent sooner. */
+export const QUICK_SILENCE_MS = 1000;
+const quickReply = (t: string) => t.split(/\s+/).length <= 3 && (hasCmd(t, 'yes') || hasCmd(t, 'no'));
+
+/** Latin results in a row with no number, field or command word before Telugu or Hindi is judged not heard. */
+export const LATIN_MISS_LIMIT = 3;
+let latinMisses = 0;
+/**
+ * Telugu speech often comes back in Latin letters ("OK", "meeting modalu pettu") and the parser reads it,
+ * so such a result is always passed on. Only several Latin results in a row that carry nothing the app
+ * knows mean the browser cannot hear this language.
+ */
+export function latinUnheard(finals: string[], lang: Lang): boolean {
+  if (!finals.length || !wrongScript(finals, lang)) { latinMisses = 0; return false; }
+  if (finals.some((x) => tokenize(x).some((k) => k.t !== 'word' && k.t !== 'sep'))) { latinMisses = 0; return false; }
+  if (++latinMisses < LATIN_MISS_LIMIT) return false;
+  latinMisses = 0;
+  return true;
+}
 /** Quiet after speech before a Sarvam recording is sent. */
 export const REC_SILENCE_MS = 1000;
 /** A mic kept open this long after a take, so the next answer starts recording at once. */
@@ -422,12 +442,11 @@ class SpeechIn {
       this.timers[2] = window.setTimeout(() => { if (this.rec !== r) return; try { r.abort(); } catch { /* ended */ } deliver(); }, RESULT_WAIT_MS);
       try { r.stop(); } catch { this.fail('other'); }
     };
-    const silence = () => { this.clear(1); this.timers[1] = window.setTimeout(end, SILENCE_MS); };
+    const silence = (ms = SILENCE_MS) => { this.clear(1); this.timers[1] = window.setTimeout(end, ms); };
     let capTimer = () => {};
     this.now = () => { if (!words) return false; this.clear(0); this.clear(1); end(); return true; };
     r.onresult = (ev: any) => {
       if (this.rec !== r) return;
-      silence();
       capTimer();
       const done: string[][] = [];
       const sofar: string[] = [];
@@ -441,6 +460,7 @@ class SpeechIn {
       this.l?.onInterim?.(now);
       doneNow = done; partial = done.length < ev.results.length; lastAt = mono();
       finals = joinFinals([...before, ...done]);
+      silence(!partial && finals.length && quickReply(finals[0]) ? QUICK_SILENCE_MS : SILENCE_MS);
     };
     r.onerror = (ev: any) => {
       if (this.rec !== r) return;
@@ -456,8 +476,7 @@ class SpeechIn {
       if (words) noticeDone();
       if (!l2) return;
       this.echo = after && finals.length ? { words: after.words, gap, at: mono() } : null;
-      // Telugu or Hindi chosen but the browser heard English words: never parse them, say so instead
-      if (finals.length && wrongScript(finals, lang)) l2.onError('unsupported');
+      if (latinUnheard(finals, lang)) l2.onError('unsupported');
       else if (finals.length) l2.onResult(finals); else l2.onError('no-speech');
       l2.onEnd();
     };

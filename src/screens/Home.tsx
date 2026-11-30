@@ -12,6 +12,7 @@ import { VOICE_PATH_TEXT, onCaps } from '../sarvam';
 import { rt } from '../reports/strings';
 import { str } from './strings';
 import { stepPhrases } from '../app/samples';
+import { loanFor } from '../loanIntent';
 import { SyncPanel } from '../app/SyncPanel';
 import { Icon } from '../app/icons';
 import { booksBehind, daysSinceClose, groupAnswer, groupAsk, groupSay } from '../groupAsk';
@@ -51,6 +52,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   const [miss, setMiss] = useState('');
   const [answer, setAnswer] = useState('');
   useEffect(() => { if (miss) showAboveDock(missRef.current); }, [miss]);
+  const present = meeting ? group.members.filter((m) => meeting.attendance[m.id] === 'present') : [];
   const onResult = (alts: string[]) => {
     const a = alts.join(' ');
     const offered = !!miss;
@@ -58,8 +60,10 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
     // "ee nela entha vachindi" and the like: answered from the books, nothing is saved
     const q = groupAsk(alts[0] ?? '');
     if (q) { const tx = groupAnswer(q, group, ctx.log, meeting?.id); setAnswer(pickText(tx, lang)); ctx.speakT(tx); return; }
+    const asked = meeting && alts.find((x) => loanFor(x, present.map((m) => m.name)));
+    if (asked) ctx.openLoan(asked);
     // after "Start the meeting?" a plain yes starts it
-    if (hasCmd(a, 'start') || (offered && hasCmd(a, 'yes'))) onStart();
+    else if (hasCmd(a, 'start') || (offered && hasCmd(a, 'yes'))) onStart();
     else if (hasCmd(a, 'balance') || hasCmd(a, 'passbook')) {
       // "naa balance entha" alone asks who; a name opens that member
       const r = matchName(a, group.members.map((m) => m.name));
@@ -117,6 +121,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         <button className="primary huge" data-start aria-label={t(meeting ? 'resume' : 'start', lang)} onClick={meeting ? resume : onStart}>
           <Icon name="mic" size={24} /> {t(meeting ? 'resume' : 'start', lang)}
         </button>
+        {present.length > 0 && <button className="secondary" data-loanfor onClick={() => ctx.openLoan('')}><Icon name="plus" /> {t('loanFor', lang)}</button>}
         {onPlay && group.sample && !meeting && (
           <button className="mini sample" aria-label={str('demoPlay', lang)} onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>
         )}

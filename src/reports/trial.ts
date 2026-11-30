@@ -73,6 +73,34 @@ export function meetingStats(group: Group, log: Entry[], meetingId: string): Mee
   };
 }
 
+export interface MeetingCard {
+  minutes: number;
+  /** entries made on the keypad or typed box instead of by voice */
+  taps: number;
+  /** present members whose turn is saved */
+  done: number;
+  present: number;
+  /** every member marked and every present member's turn saved, so the books can be locked */
+  complete: boolean;
+}
+
+/** The short summary shown when a meeting closes and in Reports. null when the meeting is not in the log. */
+export function meetingCard(group: Group, log: Entry[], meetingId: string): MeetingCard | null {
+  const s = meetingStats(group, log, meetingId);
+  const M = replay(group, log).meetings.find((x) => x.id === meetingId);
+  if (!s || !M) return null;
+  const present = group.members.filter((m) => M.attendance[m.id] === 'present');
+  const done = present.filter((m) => M.turns[m.id]).length;
+  const marked = group.members.every((m) => M.attendance[m.id]);
+  return { minutes: s.minutes, taps: s.keypad + s.typed, done, present: present.length, complete: marked && done === present.length };
+}
+
+export function meetingCardLine(c: MeetingCard, lang: Lang): string {
+  const done = rt('mcDone', lang).replace('{z}', String(c.done)).replace('{n}', String(c.present));
+  const mins = c.minutes < 1 ? rt('mcUnder1', lang) : `${c.minutes} ${rt('tMin', lang)}`;
+  return `${rt('mcThis', lang)}: ${mins}, ${c.taps} ${rt('mcTaps', lang)}, ${done}, ${rt(c.complete ? 'mcComplete' : 'mcOpen', lang)}`;
+}
+
 /** One plain line a tester can paste into a chat. */
 export function trialLine(s: MeetingStats, lang: Lang): string {
   const n = (k: Parameters<typeof rt>[0], v: number) => `${v} ${rt(k, lang)}`;

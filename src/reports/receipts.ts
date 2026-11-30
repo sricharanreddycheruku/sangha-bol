@@ -22,6 +22,14 @@ export function receiptsFor(M: Pick<MeetingView, 'turns'>): Record<string, strin
   return Object.fromEntries(Object.entries(M.turns).map(([id, e]) => [id, receiptCode(e)]));
 }
 
+/** One code per member given a loan in this meeting, so the borrower can check her loan the same way. */
+export function loanReceiptsFor(M: Pick<MeetingView, 'loans'>): Record<string, string> {
+  return Object.fromEntries(M.loans.filter((e) => e.member && e.values.decision === 'given').map((e) => [e.member!, receiptCode(e)]));
+}
+
+/** Entries that carry a receipt code: payments and loans given. */
+const hasReceipt = (e: Entry) => e.type === 'turn' || (e.type === 'loan' && e.values.decision === 'given');
+
 export type ReceiptResult =
   | { status: 'unknown' }
   | { status: 'ok'; entry: Entry; date: string; chainIntact: boolean }
@@ -29,14 +37,14 @@ export type ReceiptResult =
   | { status: 'changed'; entry: Entry; date: string };
 
 /**
- * Find the turn entry a code was printed for and say what became of it.
+ * Find the turn or loan entry a code was printed for and say what became of it.
  * A code that is not in the log, an entry that was corrected later, and an
  * entry that no longer matches its hash each give a different answer.
  */
 export async function checkReceipt(log: Entry[], code: string): Promise<ReceiptResult> {
   const want = cleanCode(code);
   if (want.length !== 6) return { status: 'unknown' };
-  const entry = log.find((e) => e.type === 'turn' && cleanCode(receiptCode(e)) === want);
+  const entry = log.find((e) => hasReceipt(e) && cleanCode(receiptCode(e)) === want);
   if (!entry) return { status: 'unknown' };
   const date = String(log.find((e) => e.type === 'start' && e.meetingId === entry.meetingId)?.values.date ?? '');
   const by = log.find((e) => e.corrects === entry.id);

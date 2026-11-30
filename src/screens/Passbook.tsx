@@ -169,8 +169,29 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
         </div>
       )}
       <h2>{str('history', lang)}</h2>
+      {statement && (
+        // the printed page: words in every heading, Indian digit groups, one row per meeting entry with both balances
+        <table className="printonly pbptable">
+          <thead>
+            <tr>
+              <th>{str('hist', lang)}</th><th>{t('savings', lang)}</th><th>{t('instalment', lang)}</th><th>{t('interest', lang)}</th>
+              <th>{t('fine', lang)}</th><th>{t('loanLeft', lang)}</th><th>{t('pbBalance', lang)}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>{t('pbOpening', lang)}</td><td /><td /><td /><td /><td>{inr(statement.openingLoan)}</td><td>{inr(statement.openingSavings)}</td></tr>
+            {statement.rows.filter((r) => r.kind === 'payment' || r.loanGiven > 0).map((r) => r.kind === 'loan' ? (
+              <tr key={r.entry.id}><td>{r.date}</td><td colSpan={4}>{t('pbLoanGiven', lang)} {inr(r.loanGiven)} · {r.months} {t('months', lang)}</td>
+                <td>{inr(r.loanBalance)}</td><td>{inr(r.savingsBalance)}</td></tr>
+            ) : (
+              <tr key={r.entry.id}><td>{r.date}</td><td>{inr(r.savings)}</td><td>{inr(r.principalRecorded)}</td><td>{inr(r.interest)}</td>
+                <td>{inr(r.fine)}</td><td>{inr(r.loanBalance)}</td><td>{inr(r.savingsBalance)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {rows.length === 0 ? <Empty icon="book" text={rt('noEntriesYet', lang)} /> : (
-        <div className="rp-scroll">
+        <div className={'rp-scroll' + (statement ? ' noprint' : '')}>
           <table className="mtable pbtable">
             <thead>
               <tr>
@@ -188,7 +209,7 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
       )}
       {log.some((e) => e.member === m.id && e.type === 'turn' && e.corrects) && <div className="muted"><Icon name="edit" size={14} /> {t('corrected', lang)}</div>}
       <div className="printonly pbfoot">
-        {group.name} · {m.name} · {rt(chainOk ? 'chainOk' : 'chainBad', lang)}
+        {group.name} · {m.name} · {rt(chainOk ? 'chainOk' : 'chainBad', lang)} · {t('printedOn', lang)} {new Date().toLocaleDateString('en-IN')}
       </div>
     </section>
   );

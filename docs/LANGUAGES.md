@@ -34,5 +34,5 @@ the features screens that use their own strings. The About text is shorter than 
 ## Parser design
 
 The new words live in `src/lang/lexicon.ts` and `src/lang/rollwords.ts` and are matched as written only, never by sound.
-This keeps the Telugu, Hindi and English fuzzy matching unchanged: the corpus (760/760), the held-out sets and the
+This keeps the Telugu, Hindi and English fuzzy matching unchanged: the corpus (785/785), the held-out sets and the
 headline eval (0 of 352 wrong values) gave the same numbers before and after.

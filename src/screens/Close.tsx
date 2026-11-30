@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { absentUnpaid, cashView } from '../ledger';
+import { absentUnpaid, cashView, meetingGaps, type Lang } from '../ledger';
 import { chooseAlternative, hasCmd, parseNumber } from '../parser';
 import { t, say, inr, quoted, type LabelKey } from '../i18n';
+import type { Texts } from '../app/ctx';
 import type { Ctx } from '../app/ctx';
 import { Dock, buzz, showAboveDock } from '../app/ui';
 import { Icon } from '../app/icons';
-import { receiptsFor } from '../reports/receipts';
-import { rt } from '../reports/strings';
+import { loanReceiptsFor, receiptsFor } from '../reports/receipts';
+import { rt, rtf } from '../reports/strings';
 import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
@@ -19,23 +20,46 @@ import { bankReminder } from '../features/loanGuards';
 import { ReminderList } from '../features/ReminderList';
 import { ui } from '../app/uiStrings';
 import { joinT } from '../features/join';
-import { pickText, type Texts } from '../lang';
+import { pickText } from '../lang';
 import type { Entry } from '../ledger';
 
 export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
   const { meeting, lang, group } = ctx;
   const x = meeting!.totals;
-  useEffect(() => { ctx.speakT(say.totals(x)); }, []);
+  const tri = (f: (l: Lang) => string): Texts => ({ te: f('te'), hi: f('hi'), en: f('en') });
+  const nameOf = (id: string) => group.members.find((m) => m.id === id)?.name ?? id;
+  // present members with no saved turn and members never marked: the close summary names them first
+  const gaps = meetingGaps(group, meeting!);
+  const gapIds = [...gaps.unpaid, ...gaps.unmarked];
+  const gapLine = (l: Lang) => rtf('gapsSay', l, { n: gapIds.length, names: gapIds.map(nameOf).join(', ') });
+  useEffect(() => { ctx.speakT(gapIds.length ? tri((l) => gapLine(l) + ' ' + say.totals(x)[l]) : say.totals(x)); }, []);
   // one lock per tap or word, even when a stale result or a double tap arrives
   const lockOnce = useRef(oneShot()).current;
   const [pick, setPick] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   // the cash the secretary counted in the box; saved on the close entry when she locks
   const [counted, setCounted] = useState<number | null>(null);
+  // why the box differs from the book, said or typed; refs because a voice result can arrive in an older render
+  const [reason, setReasonS] = useState('');
+  const countedRef = useRef<number | null>(null), reasonRef = useRef(''), askingReason = useRef(false);
+  const setReason = (r: string) => { reasonRef.current = r; setReasonS(r); };
+  // a lock with gaps or an unexplained cash difference needs a second yes; warnedAt keeps a double tap from counting as both
+  const [warn, setWarn] = useState<'' | 'gaps' | 'reason'>('');
+  const warned = useRef({ gaps: false, reason: false, at: 0 });
+  const warnRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (warn) showAboveDock(warnRef.current); }, [warn]);
   const count = (n: number) => {
-    setCounted(n);
+    setCounted(n); countedRef.current = n;
     const r = reconcile(group, meeting!, ctx.members, n);
-    ctx.speakT({ te: statusLine(r, 'te'), hi: statusLine(r, 'hi'), en: statusLine(r, 'en') });
+    askingReason.current = r.status !== 'match' && !reasonRef.current;
+    ctx.speakT(tri((l) => statusLine(r, l) + (askingReason.current ? '. ' + rt('reasonAsk', l) : '')));
+  };
+  const goTurn = (id: string) => {
+    const queue = group.members.filter((m) => meeting!.attendance[m.id] === 'present');
+    ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: Math.max(0, queue.findIndex((m) => m.id === id)) }); ctx.go('turn');
+  };
+  const goRoll = (id: string) => {
+    ctx.setSession({ meetingId: meeting!.id, step: 'rollcall', index: Math.max(0, group.members.findIndex((m) => m.id === id)) }); ctx.go('rollcall');
   };
   const pickRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (pick.length > 0) { showAboveDock(pickRef.current); pickRef.current?.focus({ preventScroll: true }); } }, [pick]);
@@ -54,14 +78,26 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   };
   const month = monthLine(ctx.log, counted);
   const lock = async () => {
+    const w = warned.current;
+    if (w.at && Date.now() - w.at < 800) return;
+    if (gapIds.length && !w.gaps) {
+      w.gaps = true; w.at = Date.now(); setWarn('gaps');
+      ctx.speakT(tri((l) => gapLine(l) + ' ' + rt('gapsAgain', l))); return;
+    }
+    const c = countedRef.current, why = reasonRef.current.trim().slice(0, 240);
+    if (c !== null && c !== x.cash && !why && !w.reason) {
+      w.reason = true; w.at = Date.now(); askingReason.current = true; setWarn('reason');
+      ctx.speakT(tri((l) => rt('reasonAsk', l) + ' ' + rt('gapsAgain', l))); return;
+    }
     if (!lockOnce.take()) return;
     let e: Entry;
+    const cash = c === null ? {} : c !== x.cash && why ? { counted: c, cashReason: why } : { counted: c };
     try {
-      e = await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!), ...(counted === null ? {} : { counted }) }, alternatives: [], chosenText: '',
+      e = await ctx.append({ meetingId: meeting!.id, type: 'close', member: null, values: { totals: x, absentUnpaid: absentUnpaid(meeting!), ...cash }, alternatives: [], chosenText: '',
         mode: ctx.mode, corrects: null });
     } catch { lockOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     buzz();
-    const said = monthLine([...ctx.log, e], counted);
+    const said = monthLine([...ctx.log, e], c);
     if (said) ctx.speakT(said);
     ctx.setSession(null); ctx.go('records');
   };
@@ -71,6 +107,13 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     if (best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     setPick([]);
     const n = parseNumber(best.text);
+    // while the reason is asked, what she says is the reason, unless it is a plain yes or a new count
+    const said = best.text.trim(), words = said.split(/\s+/).length;
+    const plainYes = words <= 2 && (hasCmd(said, 'yes') || hasCmd(said, 'close'));
+    if (askingReason.current && said && !plainYes && !(n !== null && words <= 3)) {
+      setReason(said); askingReason.current = false;
+      ctx.speakT(tri((l) => rt('reasonSaved', l) + ': ' + said)); return;
+    }
     // on this screen "meeting mugiddam" means the same as yes: lock the books
     if (hasCmd(best.text, 'yes') || (hasCmd(best.text, 'close') && !hasCmd(best.text, 'no'))) lock(); else if (n !== null && !cv.withdraw) count(n); else ctx.speakT(say.totals(x));
   };
@@ -78,7 +121,12 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     ['presentCount', x.present, false], ['savings', x.savings, true], ['principal', x.principal, true],
     ['interest', x.interest, true], ['fines', x.fines, true], ['loansGiven', x.loansGiven, true],
   ];
-  const codes = receiptsFor(meeting!);
+  const codes = receiptsFor(meeting!), loanCodes = loanReceiptsFor(meeting!);
+  // payment codes, then a code for each loan given today
+  const rcRows = [
+    ...group.members.filter((m) => codes[m.id]).map((m) => ({ key: m.id, label: m.name, code: codes[m.id] })),
+    ...group.members.filter((m) => loanCodes[m.id]).map((m) => ({ key: m.id + '-loan', label: `${m.name} (${rt('loanWord', lang)})`, code: loanCodes[m.id] })),
+  ];
   const unpaid = absentUnpaid(meeting!).map((id) => group.members.find((m) => m.id === id)?.name);
   const cv = cashView(x.cash);
   return (
@@ -89,7 +137,30 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
           <div className="cbhint">{str('lockHint', lang)}</div></div>
         <div className="totals">{rows.map(([k, v, money]) => <div key={k} className="trow"><span>{t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
         {!cv.withdraw && <CashCount ctx={ctx} counted={counted} onCount={count} />}
+        {!cv.withdraw && counted !== null && counted !== x.cash && (
+          <label className="reasonbox">{rt('reasonLabel', lang)}
+            <input className="field" value={reason} maxLength={240} placeholder={rt('reasonAsk', lang)}
+              onChange={(e) => { setReason(e.target.value); askingReason.current = false; }} />
+          </label>
+        )}
         {unpaid.length > 0 && <div className="flags"><Icon name="alert" size={16} /> {t('absent', lang)}: {unpaid.join(', ')}</div>}
+        {gapIds.length > 0 && (
+          <div className="flags gaps" role="group" aria-label={rt('gapsTitle', lang)}>
+            <div><Icon name="alert" size={16} /> {rt('gapsTitle', lang)}</div>
+            {([['gapsUnpaid', gaps.unpaid, goTurn], ['gapsUnmarked', gaps.unmarked, goRoll]] as const).map(([k, ids, go]) => ids.length > 0 && (
+              <div key={k}><div className="muted">{rt(k, lang)}</div>
+                <div className="row wrap">{ids.map((id) => (
+                  <button key={id} type="button" className="mini" aria-label={rtf('goTo', lang, { name: nameOf(id) })} onClick={() => go(id)}>{nameOf(id)} <Icon name="fwd" size={16} /></button>
+                ))}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {warn && (
+          <div ref={warnRef} className="readback" role="alert">
+            {warn === 'gaps' ? gapLine(lang) : rt('reasonAsk', lang)} {rt('gapsAgain', lang)}
+          </div>
+        )}
         <div className="readback" aria-live="polite">{say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
         {month && (
           <div className="card monthsum" role="status">
@@ -118,13 +189,13 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         <div className="receipts">
           <div className="sidehead"><span>{str('receiptsTitle', lang)}</span></div>
           <p className="muted">{str('receiptsHint', lang)}</p>
-          <div className="rcgrid">{group.members.filter((m) => codes[m.id]).map((m) => (
-            <div key={m.id} className="rcrow">
-              <span>{m.name}</span>
-              <code>{codes[m.id]}</code>
-              <button type="button" className={'mini rccopy' + (copiedId === m.id ? ' on' : '')}
-                aria-label={`${rt(copiedId === m.id ? 'copied' : 'copyCode', lang)} ${m.name} ${codes[m.id]}`}
-                onClick={() => copyCode(m.id, codes[m.id])}>{copiedId === m.id ? <><Icon name="check" size={16} /> {rt('copied', lang)}</> : <><Icon name="copy" size={16} /> {rt('copyWord', lang)}</>}</button>
+          <div className="rcgrid">{rcRows.map((r) => (
+            <div key={r.key} className="rcrow">
+              <span>{r.label}</span>
+              <code>{r.code}</code>
+              <button type="button" className={'mini rccopy' + (copiedId === r.key ? ' on' : '')}
+                aria-label={`${rt(copiedId === r.key ? 'copied' : 'copyCode', lang)} ${r.label} ${r.code}`}
+                onClick={() => copyCode(r.key, r.code)}>{copiedId === r.key ? <><Icon name="check" size={16} /> {rt('copied', lang)}</> : <><Icon name="copy" size={16} /> {rt('copyWord', lang)}</>}</button>
             </div>
           ))}</div>
         </div>
@@ -140,7 +211,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         <TrialCard ctx={ctx} meetingId={meeting!.id} />
       </aside>
       <Dock ctx={ctx} two phase="confirm" onTalk={() => ctx.listen(onResult)} hint={quoted('yes', lang)}>
-        <button className="yes primary" aria-label={t('lock', lang)} onClick={lock}><Icon name="lock" /> {t('lock', lang)}</button>
+        <button className="yes primary" aria-label={t('lock', lang)} onClick={lock}><Icon name="lock" /> {warn ? rt('lockAnyway', lang) : t('lock', lang)}</button>
       </Dock>
     </section>
   );

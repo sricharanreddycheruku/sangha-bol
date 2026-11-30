@@ -27,6 +27,9 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
   };
   const loans = given.length ? given.map(loan).join('; ') : dash;
   const chain = rt(chainOk ? 'chainOk' : 'chainBad', lang);
+  // the box count at close differed from the book: the gap and the reason the secretary gave
+  const diff = M.counted === undefined ? 0 : M.counted - x.cash;
+  const cashDiff = diff === 0 ? [] : [`${rt('cashDiff', lang)} ${n(Math.abs(diff))} ${rt(diff < 0 ? 'cashShort' : 'cashExtra', lang)}${M.cashReason ? ': ' + M.cashReason : ''}`];
 
   if (lang === 'te') return [
     `${g.name}: నెలవారీ మీటింగ్, ${M.date}`,
@@ -35,6 +38,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `పొదుపు ${n(x.savings)}, అసలు ${n(x.principal)}, వడ్డీ ${n(x.interest)}, జరిమానాలు ${n(x.fines)}`,
     `ఇచ్చిన అప్పులు: ${loans}`,
     `${cash.withdraw ? 'బ్యాంకు నుంచి తీసింది' : 'బ్యాంకులో వేసింది'}: ${n(cash.amount)}`,
+    ...cashDiff,
     chain,
   ].join('\n');
   if (lang === 'hi') return [
@@ -44,6 +48,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `बचत ${n(x.savings)}, मूलधन ${n(x.principal)}, ब्याज ${n(x.interest)}, जुर्माना ${n(x.fines)}`,
     `दिए गए कर्ज़: ${loans}`,
     `${cash.withdraw ? 'बैंक से निकाला' : 'बैंक में जमा'}: ${n(cash.amount)}`,
+    ...cashDiff,
     chain,
   ].join('\n');
   if (isExtra(lang)) return [
@@ -62,6 +67,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `Savings ${n(x.savings)}, principal ${n(x.principal)}, interest ${n(x.interest)}, fines ${n(x.fines)}`,
     `Loans given: ${loans}`,
     `${cash.withdraw ? 'Cash withdrawn from bank' : 'Cash deposited in bank'}: ${n(cash.amount)}`,
+    ...cashDiff,
     chain,
   ].join('\n');
 }

@@ -50,6 +50,12 @@ const S = {
   chainOk: ['రికార్డులు సురక్షితం', 'रिकॉर्ड सुरक्षित', 'Records intact'],
   chainBad: ['రికార్డులు మారాయి', 'रिकॉर्ड बदले गए', 'Records were changed'],
   tTitle: ['ఈ మీటింగ్ ఎలా జరిగింది', 'यह बैठक कैसी रही', 'How this meeting went'],
+  mcThis: ['ఈ మీటింగ్', 'यह बैठक', 'This meeting'],
+  mcUnder1: ['1 నిమిషం లోపు', '1 मिनट से कम', 'under 1 min'],
+  mcTaps: ['ట్యాప్‌లు', 'टैप', 'taps'],
+  mcDone: ['{n} లో {z} మంది పూర్తి', '{n} में से {z} सदस्य पूरे', '{z} of {n} members done'],
+  mcComplete: ['పుస్తకాలు పూర్తి', 'हिसाब पूरा', 'books complete'],
+  mcOpen: ['పుస్తకాలు ఇంకా పూర్తి కాలేదు', 'हिसाब अभी पूरा नहीं', 'books not complete yet'],
   tSample: ['నమూనా', 'नमूना', 'sample'],
   tMeeting: ['మీటింగ్', 'बैठक', 'Meeting'],
   tMin: ['నిమిషాలు', 'मिनट', 'min'],
@@ -128,7 +134,25 @@ const S = {
   income: ['వడ్డీ + జరిమానాల ఆదాయం', 'ब्याज + जुर्माने की कमाई', 'Interest and fines earned'],
   colShare: ['ఆదాయంలో వాటా', 'कमाई में हिस्सा', 'Her share'],
   colTotal: ['మొత్తం వచ్చేది', 'कुल मिलेगा', 'Gets back'],
+  gapsTitle: ['ఇంకా పూర్తి కానివారు', 'अभी बाकी', 'Not done yet'],
+  gapsUnpaid: ['వచ్చారు, కట్టింది నమోదు కాలేదు', 'आईं, जमा दर्ज नहीं हुआ', 'Present, no payment saved'],
+  gapsUnmarked: ['హాజరు వేయలేదు', 'हाज़िरी नहीं लगी', 'Not marked in roll call'],
+  gapsSay: ['ఇంకా పూర్తి కానివారు ({n}): {names}.', 'अभी बाकी ({n}): {names}।', 'Not done yet ({n}): {names}.'],
+  gapsAgain: ['అయినా ముగించాలంటే మళ్ళీ అవును అనండి.', 'फिर भी बंद करना हो तो फिर से हाँ बोलिए।', 'Say yes again to close anyway.'],
+  lockAnyway: ['అయినా ముగించండి', 'फिर भी बंद करें', 'Close anyway'],
+  goTo: ['{name} దగ్గరికి వెళ్ళండి', '{name} पर जाएँ', 'Go to {name}'],
+  reasonAsk: ['డబ్బు ఎందుకు తేడా వచ్చిందో చెప్పండి లేదా టైప్ చేయండి.', 'पैसे में फ़र्क क्यों है, बोलिए या लिखिए।', 'Why is the cash different? Say it or type it.'],
+  reasonLabel: ['తేడాకు కారణం', 'फ़र्क का कारण', 'Reason for the difference'],
+  reasonSaved: ['కారణం రాసుకున్నాం', 'कारण लिख लिया', 'Reason noted'],
+  reasonAgain: ['కారణం చెప్పలేదు. అయినా ముగించాలంటే మళ్ళీ అవును అనండి.', 'कारण नहीं बताया। फिर भी बंद करना हो तो फिर से हाँ बोलिए।', 'No reason given. Say yes again to close anyway.'],
+  loanReceiptOk: ['✔ సరిపోయింది. {name}, {date}. అప్పు ₹{a}, {m} నెలలు. రికార్డులు మారలేదు.', '✔ मेल खाया। {name}, {date}। कर्ज़ ₹{a}, {m} महीने। रिकॉर्ड बदले नहीं हैं।',
+    'Match. {name}, {date}. Loan ₹{a} for {m} months. Records are intact.'],
+  loanReceiptMatch: ['✔ సరిపోయింది. {name}, {date}. అప్పు ₹{a}, {m} నెలలు.', '✔ मेल खाया। {name}, {date}। कर्ज़ ₹{a}, {m} महीने।', 'Match. {name}, {date}. Loan ₹{a} for {m} months.'],
+  loanWord: ['అప్పు', 'कर्ज़', 'loan'],
+  cashDiff: ['డబ్బు తేడా', 'पैसे में फ़र्क', 'Cash difference'],
 } satisfies Record<string, Row>;
 
 export type RKey = keyof typeof S;
 export const rt = (k: RKey, lang: Lang) => (isExtra(lang) ? PACKS[lang].reports[k] : S[k][IDX[lang]]);
+/** rt with {name} style slots filled in. */
+export const rtf = (k: RKey, lang: Lang, v: Record<string, string | number>) => rt(k, lang).replace(/\{(\w+)\}/g, (_, n: string) => String(v[n] ?? ''));

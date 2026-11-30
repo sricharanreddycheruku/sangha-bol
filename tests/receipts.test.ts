@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { replay, type Entry } from '../src/ledger';
 import { hashEntry, seal, verifyChain } from '../src/chain';
 import { sampleGroup } from '../src/sample';
-import { checkReceipt, cleanCode, receiptCode, receiptsFor } from '../src/reports/receipts';
+import { checkReceipt, cleanCode, loanReceiptsFor, receiptCode, receiptsFor } from '../src/reports/receipts';
 
 const g = sampleGroup();
 const lakshmi = g.members.find((m) => m.name === 'Lakshmi')!;
@@ -153,5 +153,29 @@ describe('receipt wording after tamper', () => {
     expect(str('receiptMatch', 'en', {})).not.toMatch(/intact/i);
     expect(str('receiptMatch', 'te', {})).not.toContain('మారలేదు');
     expect(str('receiptMatch', 'hi', {})).not.toContain('बदले नहीं');
+  });
+});
+
+describe('loan receipt check', () => {
+  it('a loan given has a code the borrower can check like a payment', async () => {
+    const { log, add } = await closed();
+    log.pop(); // reopen: drop the close so the loan sits inside the meeting
+    const loan = await add({ meetingId: 'M1', type: 'loan', member: padma.id, values: { decision: 'given', amount: 5000, months: 10, purpose: 'dairy' } });
+    await add({ meetingId: 'M1', type: 'loan', member: lakshmi.id, values: { decision: 'refused' } });
+    const M = replay(g, log).meetings[0];
+    expect(loanReceiptsFor(M)).toEqual({ [padma.id]: receiptCode(loan) });
+    const r = await checkReceipt(log, receiptCode(loan));
+    expect(r).toMatchObject({ status: 'ok', date: '2026-11-14', chainIntact: true });
+    expect(r.status === 'ok' && r.entry.type).toBe('loan');
+  });
+
+  it('a refused loan has no code, and an edited loan amount is caught', async () => {
+    const { log, add } = await closed();
+    const no = await add({ meetingId: 'M1', type: 'loan', member: lakshmi.id, values: { decision: 'refused' } });
+    expect((await checkReceipt(log, receiptCode(no))).status).toBe('unknown');
+    const loan = await add({ meetingId: 'M1', type: 'loan', member: padma.id, values: { decision: 'given', amount: 5000, months: 10 } });
+    const bad = copy(log);
+    bad[bad.length - 1].values.amount = 50000;
+    expect((await checkReceipt(bad, receiptCode(loan))).status).toBe('changed');
   });
 });

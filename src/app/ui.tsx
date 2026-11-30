@@ -8,11 +8,13 @@ import { textOf } from '../screens/turnLogic';
 import VoiceNotice from '../screens/VoiceNotice';
 import { Icon, type IconName } from './icons';
 import { ui, type UiKey } from './uiStrings';
+import { LANGS } from '../lang';
 
 // the typed box is closed until "Type" is tapped (always open with the demo tools on)
 const TypeBox = createContext<{ open: boolean; toggle(): void }>({ open: false, toggle() {} });
 const STEPS: [Screen, StrKey][] = [['rollcall', 'stRoll'], ['turn', 'stTurns'], ['loan', 'stLoans'], ['close', 'stClose']];
 const NOW: StrKey[] = ['nowRoll', 'nowTurn', 'nowLoan', 'nowClose'];
+const LANG_SHORT: Record<Lang, string> = { te: 'తె', hi: 'हि', en: 'EN', bn: 'বা', mr: 'म', ta: 'த', kn: 'ಕ', od: 'ଓ', ml: 'മ', gu: 'ગુ' };
 
 export function Shell(p: {
   children: React.ReactNode; banners: BannerKind[]; lang: Lang; chainOk: boolean; mode: Mode; setMode(m: Mode): void;
@@ -31,6 +33,8 @@ export function Shell(p: {
   onFwd?(): void; onJump?(s: Screen): void; jumpMax?: number;
   /** a status chip shown in the step bar (sync) */
   chip?: React.ReactNode;
+  /** meeting steps: switch the language without leaving the step */
+  onLang?(l: Lang): void;
   /** English captions under what the phone says (Telugu and Hindi only) */
   captions?: boolean; setCaptions?(v: boolean): void;
 }) {
@@ -94,6 +98,9 @@ export function Shell(p: {
         <nav className="navrow" aria-label={t('meeting', p.lang)}>
           {(p.onBack || p.onFwd) && <button className="secondary" disabled={!p.onBack} aria-label={str('back', p.lang)} onClick={p.onBack}><Icon name="back" size={18} /> {str('back', p.lang)}</button>}
           <b className="navstep">{str('stepOf', p.lang, { n: step + 1 })}</b>
+          {p.onLang && <select className="langsel" value={p.lang} aria-label={t('language', p.lang)} onChange={(e) => p.onLang!(e.target.value as Lang)}>
+            {LANGS.map((l) => <option key={l} value={l} lang={l}>{LANG_SHORT[l]}</option>)}
+          </select>}
           {(p.onBack || p.onFwd) && <button className="secondary" disabled={!p.onFwd} aria-label={str('fwd', p.lang)} onClick={p.onFwd}>{str('fwd', p.lang)} <Icon name="fwd" size={18} /></button>}
         </nav>
       )}
@@ -140,7 +147,7 @@ export function Shell(p: {
  * two: the screen has a side pane on wide screens, so the bar lines up with the left pane.
  */
 export function Dock({ ctx, onTalk, hint, examples, two, phase, children }: {
-  ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim' | 'sending' | 'missed'> & { caption?: string }; onTalk?: () => void; hint?: React.ReactNode; examples?: string[]; two?: boolean;
+  ctx: Pick<Ctx, 'listening' | 'lang' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim' | 'sending' | 'missed'> & Partial<Pick<Ctx, 'pauseMic' | 'paused'>> & { caption?: string }; onTalk?: () => void; hint?: React.ReactNode; examples?: string[]; two?: boolean;
   /** what the screen waits for, shown on the voice state strip: a yes to save, or the line just saved */
   phase?: 'confirm' | 'saved';
   children?: React.ReactNode;
@@ -202,8 +209,9 @@ export function Dock({ ctx, onTalk, hint, examples, two, phase, children }: {
               {voice && <span className="vstate"><i className="vsdot" aria-hidden="true">{vs === 'saved' && <Icon name="check" size={14} />}</i>{ui(vsKey[vs], lang)}
                 {(ctx.listening || ctx.sending) && <i className="wave" aria-hidden="true"><b /><b /><b /><b /></i>}</span>}
               {voice && (ctx.listening || ctx.sending ? ctx.interim && <em className="interim">{ctx.interim}</em>
-                : ctx.missed ? <span className="dwarn" role="alert">{str('missHint', lang)}</span> : hint && <span className="dsay">{hint}</span>)}
+                : ctx.missed ? <span className="dwarn" role="alert">{str('missHint', lang)}</span> : ctx.paused ? <span className="dpaused"><Icon name="pause" size={16} /> {t('micPaused', lang)}</span> : hint && <span className="dsay">{hint}</span>)}
             </div>
+            {voice && (ctx.listening || ctx.sending) && <button className="tbtn stopbtn" data-testid="mic-stop" aria-label={t('micStop', lang)} onClick={ctx.pauseMic ?? ctx.stopMic}><Icon name="stop" size={16} /> {t('micStop', lang)}</button>}
             {!!examples?.length && <button className={'tbtn' + (ex ? ' on' : '')} aria-expanded={ex} aria-label={str('examples', lang)} onClick={() => setEx(!ex)}>{str('examples', lang)}</button>}
             {!type.open && <button className="tbtn" aria-expanded={type.open} aria-label={t('typeBox', lang)} onClick={type.toggle}><Icon name="keyboard" size={16} /> {str('typeOpen', lang)}</button>}
           </div>

@@ -122,7 +122,7 @@ const run = async (browser, lang) => {
     const h1 = q('h1')?.textContent ?? '';
   const stepAt = () => [...document.querySelectorAll('.stepper li')].findIndex((li) => li.classList.contains('on'));
     const scr = q('[data-start]') ? 'home' : q('.row.answer') ? 'roll' : q('section.turn') ? 'turn' : stepAt() === 2 ? 'loan' : q('.namechips') ? 'rollsum' : 'other';
-    return { scr, name: q('.bigname')?.textContent?.replace(/ (గారు|जी)?\?$/, '').trim() ?? '', live: !!q('.talk.live'), sending: !!q('.dhint.live') && !q('.talk.live'), confirm: !!q('.dock button.yes'),
+    return { scr, name: q('.bigname')?.textContent?.replace(/\s*(గారు|जी)?\?$/, '').trim() ?? '', live: !!q('.talk.live'), sending: !!q('.dhint.live') && !q('.talk.live'), confirm: !!q('.dock button.yes'),
       pend: !!q('.dock button.yes.primary'), fixing: [...document.querySelectorAll('.note[role="status"]')].some((x) => x.querySelector('svg path[d^="M4 20h4L19"]')),
       trackLive: (window.__tracks || []).some((t) => t.readyState === 'live'), dock: q('.dock')?.textContent?.slice(0, 80) ?? '' };
   });

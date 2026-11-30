@@ -743,6 +743,32 @@ describe('loan purpose', () => {
 });
 
 
+describe('who is left', () => {
+  it('hears the question in te, hi and en', () => {
+    for (const s of ['inka evaru migilaru', 'ఇంకా ఎవరు మిగిలారు', 'ఎవరెవరు మిగిలారు', 'kaun baaki hai', 'कौन बाकी है', 'who is left', 'who is still left'])
+      expect(hasCmd(s, 'left'), s).toBe(true);
+  });
+  it('needs a who word, so money left over is not this question', () => {
+    for (const s of ['kitna baaki hai', 'कितना बाकी है', 'loan entha migilindi', 'Lakshmi left early', 'balance', 'sare'])
+      expect(hasCmd(s, 'left'), s).toBe(false);
+  });
+});
+
+describe('a chat line is not an amount', () => {
+  it('does not hear a number in "it rained today"', () => {
+    for (const s of ['आज बारिश हुई थी', 'aaj baarish hui thi', 'कल बारिश होगी']) {
+      const p = parseUtterance(s, 'savings');
+      expect(p.fields).toEqual({});
+      expect(p.loose).toEqual([]);
+    }
+  });
+  it('still hears a real number word', () => {
+    expect(parseUtterance('सौ रुपये बचत').fields).toEqual({ savings: 100 });
+    expect(parseUtterance('बाईस', 'savings').fields).toEqual({ savings: 22 });
+    expect(parseNumber('बारिश')).not.toBe(22);
+  });
+});
+
 describe('English "not" after an amount, relative amounts, Hindi tens of thousands', () => {
   it('"200 not 100" in English keeps the amount before the not', () => {
     expect(parseUtterance('sorry savings two hundred not one hundred').corrections).toEqual([{ from: 100, to: 200, field: 'savings' }]);

@@ -599,6 +599,20 @@ main > .syncchip { position: relative; width: fit-content; margin: 8px 0; }
   .rp-scroll { overflow: visible !important; }
   .pbtable th, .pbtable td { white-space: normal; font-size: 10pt; padding: 4px 3px; }
   .pbtable code { font-size: 9.5pt; }
+  @page { size: A4; margin: 12mm; }
+  .app { min-height: 0; }
+  table.printonly { display: table !important; margin: 8px 0 0; padding: 0; border: 0; }
+  .pbptable { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+  .pbptable th, .pbptable td { border: 1px solid #888; padding: 4px 6px; text-align: right; white-space: nowrap; }
+  .pbptable th { background: #eee; white-space: normal; }
+  .pbptable th:first-child, .pbptable td:first-child, .pbptable td[colspan] { text-align: left; }
+  .pbptable tr { break-inside: avoid; }
+  .pb h2 { margin: 10px 0 0; }
+}
+@media print and (max-width: 480px) {
+  .pbptable { font-size: 8pt; }
+  .pbptable th, .pbptable td { padding: 2px 3px; }
+  .pbptable th, .pbptable td:first-child, .pbptable td[colspan] { white-space: normal; }
 }
 
 /* group extras, guards and close-out additions */
@@ -629,3 +643,17 @@ details.nextdue ul { margin: 6px 0 0; padding-left: 18px; }
 .note.overdue { margin: 10px 0; overflow-wrap: anywhere; }
 .readback.corrected { border-left: 4px solid var(--amber3); background: var(--amber2); color: var(--amber); padding: 8px 12px; border-radius: 10px; font-weight: 650; }
 .extras .phones .field { font-size: 16px; padding: 8px 10px; }
+
+/* close review: cash reason and the list of members not done yet; mic stop; language switch on a meeting step */
+.reasonbox { display: block; margin: 8px 0; font-weight: 700; }
+.reasonbox .field { margin-top: 4px; font-weight: 400; }
+.gaps .row { margin: 4px 0 8px; }
+.gaps .muted { font-weight: 600; }
+.tbtn.stopbtn { border-color: var(--red, #b42318); color: var(--red, #b42318); }
+.dock .tbtn.stopbtn { color: #f4a492; }
+.navrow .langsel { flex: none; width: auto; min-height: var(--tap); margin: 0; padding: 4px 6px; font-size: 15px; font-weight: 700; border-width: 1px; }
+/* on a phone the step bar already shows the step, so give the row to the language picker */
+@media (max-width: 599px) {
+  .navrow:has(.langsel) .navstep { display: none; }
+  .navrow .langsel { margin: 0 auto; }
+}

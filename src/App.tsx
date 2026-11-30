@@ -5,6 +5,7 @@ import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNa
 import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say, t } from './i18n';
 import { isExtra } from './lang';
+import { loanFor } from './loanIntent';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT } from './sarvam';
 
 const CORE_WORDS: Record<'te' | 'hi' | 'en', string[]> = {
@@ -21,7 +22,7 @@ import { PLAY_SCRIPT } from './app/play';
 import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
 import { Shell, Empty, HttpsNote } from './app/ui';
 import { Icon } from './app/icons';
-import { backStep, fwdStep } from './app/back';
+import { backStep, fwdStep, resumeAt } from './app/back';
 import { getKV, localDate } from './app/prefs';
 import { startSync, joinFromCode, disableSync, syncIssue, type Engine } from './sync';
 import { SyncChip, SyncReview, SYNC_TEXT } from './app/SyncPanel';
@@ -119,6 +120,8 @@ function Main() {
   const auto = useRef<Auto>(newAuto());
   const autoRef = useRef<() => void>(() => {});
   const setHands = (v: boolean) => { setHandsS(v); putKV('handsfree', v); if (v) tapped(auto.current); else stopLive(); };
+  const [paused, setPaused] = useState(false);
+  const pauseMic = () => { byHand(auto.current); speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); setSending(false); setPaused(true); };
   const stopMic = () => { if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); } };
   const stopLive = () => { if (auto.current.live) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); } };
   // the mode shown is the mode used: keypad closes the mic and hands-free, voice opens hands-free again
@@ -178,12 +181,16 @@ function Main() {
       await checkBooks(d.group, d.log);
       const { meetings } = d.group ? safeReplay(d.group, d.log) : { meetings: [] };
       const open = meetings.find((m) => !m.locked);
+      // the place in an open meeting comes from the books, so a reload or a reopen lands on the same name
+      const at = d.group && open ? resumeAt(d.group, open, d.session) : null;
+      // a reload keeps the history entry: a records or reports screen that was open comes back too
+      const was = history.state?.sb === 'top' ? SCREENS.find((s) => s === history.state.screen && ['records', 'reports', 'about'].includes(s)) : undefined;
       if (scr && (open || !MEETING_SCREENS.includes(scr))) setScreen(scr);
       else if (!d.group) setScreen('setup');
-      else if (open && d.session?.meetingId === open.id) {
-        setScreen(d.session.step === 'turns' ? 'turn' : d.session.step === 'loans' ? 'loan' : d.session.step === 'close' ? 'close' : 'rollcall');
-      } else setScreen('home');
-      setSessionS(d.session && open?.id === d.session.meetingId ? d.session : null);
+      else if (was) setScreen(was);
+      else if (at) setScreen(at.screen);
+      else setScreen('home');
+      setSessionS(at?.session ?? null);
       if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) && !SIM) { setMode('keypad'); addBanner('unsupported'); }
       const err = params.get('error');
       if (err === 'network') speechIn.forcedError = 'network';
@@ -270,7 +277,7 @@ function Main() {
     if (!isAuto) tapped(a);
     // browser speech needs the network: go straight to the keypad when there is none
     if (!SIM && !navigator.onLine && !demoRef.current && !typing.current) { onSpeechError('network'); return; }
-    setListening(true); setInterim(''); setSending(false); setMissed(false);
+    setListening(true); setInterim(''); setSending(false); setMissed(false); setPaused(false);
     takeRef.current = 'ok'; setTake('ok');
     const t0 = performance.now();
     let done = false;
@@ -282,6 +289,16 @@ function Main() {
       if (done) return;
       done = true; a.silent = 0; setSending(false);
       if (alts.includes('all as due')) dueHeard.current = [];
+      // a loan asked for someone by name during the turns opens the loan screen for her; the turn waits
+      if (screenRef.current === 'turn' && meeting && group) {
+        const queue = group.members.filter((m) => meeting.attendance[m.id] === 'present');
+        const curM = queue[session?.step === 'turns' ? session.index : 0], cur = curM?.name;
+        const asked = alts.find((x) => loanFor(x, queue.map((m) => m.name), cur));
+        if (asked) { openLoan(asked); return; }
+        // "naaku padi vela appu kavali": no name, so the loan is for the member whose turn is open
+        const own = curM && alts.find(isLoanRequest);
+        if (own) { openLoan(own, curM.id); return; }
+      }
       const loan = screenRef.current === 'turn' && alts.find(isLoanRequest);
       onResult(loan ? [loan] : alts, performance.now() - t0);
     };
@@ -327,10 +344,54 @@ function Main() {
 
   const setSession = (s: Session | null) => { newMember(auto.current); setSessionS(s); s ? putKV('session', s) : delKV('session'); };
 
+  const [loanFrom, setLoanFrom] = useState<Ctx['loanFrom']>(null);
   const go = (s: Screen) => {
     setScreen(s); setPbStart(null); setRecSel(null); setSaid('');
+    if (s !== 'loan') setLoanFrom(null);
     if (s === 'rollcall' && 'wakeLock' in navigator) (navigator as any).wakeLock.request('screen').then((w: any) => (wake.current = w)).catch(() => {});
     if (s === 'records' || s === 'home') { wake.current?.release?.(); wake.current = null; }
+  };
+
+  // the phone's Back button moves inside the app: while away from Home one history entry sits above the page,
+  // and Back takes it off, does the in-app back step and puts it back; at Home Back leaves as on any site
+  const trail = useRef<Screen[]>([]);
+  const lastScreen = useRef<Screen | null>(null);
+  const backing = useRef(false);
+  const backRef = useRef<() => Screen>(() => 'home');
+  useEffect(() => {
+    if (!ready) return;
+    const prev = lastScreen.current;
+    if (prev && prev !== screen && !backing.current) trail.current = [...trail.current, prev].slice(-10);
+    backing.current = false;
+    lastScreen.current = screen;
+    const top = history.state?.sb === 'top';
+    if (screen === 'home' && !top) return;
+    const st = { ...(history.state ?? {}), sb: 'top', screen };
+    if (top) history.replaceState(st, ''); else history.pushState(st, '');
+  }, [ready, screen]);
+  useEffect(() => {
+    if (!ready) return;
+    const pop = () => {
+      if (history.state?.sb === 'top') return;
+      const guard = () => history.pushState({ ...(history.state ?? {}), sb: 'top', screen: screenRef.current }, '');
+      if (demoRef.current) { guard(); return; }
+      if (screenRef.current === 'home') return;
+      if (screenRef.current === 'setup') { setScreen('home'); return; }
+      if (backRef.current() !== 'home') guard();
+    };
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, [ready]);
+
+  const openLoan = (text: string, who?: string) => {
+    stopAuto(); window.speechSynthesis?.cancel();
+    const from = screenRef.current;
+    go('loan');
+    setLoanFrom({ text, from, back: from === 'turn' ? session : null, who });
+  };
+  const loanBack = () => {
+    const b = loanFrom;
+    if (b?.from === 'turn' && b.back) { setSession(b.back); go('turn'); } else go('home');
   };
 
   const openPassbook = (id: string | null) => { setPbStart({ id }); setScreen('records'); };
@@ -400,7 +461,7 @@ function Main() {
     const d = await loadAll();
     setGroup(d.group ?? null); logRef.current = d.log; setLog(d.log);
     const open = d.group ? safeReplay(d.group, d.log).meetings.find((m) => !m.locked) : undefined;
-    setSessionS(d.session && open?.id === d.session.meetingId ? d.session : null);
+    setSessionS(d.group && open ? resumeAt(d.group, open, d.session).session : null);
     if (!open) setScreen((s) => (MEETING_SCREENS.includes(s) ? 'home' : s));
     await checkBooks(d.group, d.log);
   };
@@ -487,7 +548,19 @@ function Main() {
 
   // while the sample plays or has just played, the demo bar already says it is sample data
   const onOwn = group.sample && demo === 'off' ? () => setScreen('setup') : undefined;
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart, openRecords, recSel, runSim, rescue, fromAi, caption: captions && lang !== 'en' ? said : '' };
+  // the group's language, from Home or from a meeting step: screen words, read-back voice and the recogniser all follow it,
+  // and the step and the member on screen stay; the group fingerprint leaves the language out, so the books stay sealed
+  const changeLang = async (l: Lang) => {
+    if (l === lang) return;
+    stopMic(); window.speechSynthesis?.cancel();
+    if (params.has('lang')) { params.delete('lang'); history.replaceState(history.state, '', location.pathname + (params.toString() ? '?' + params.toString() : '')); }
+    const g = { ...group, lang: l };
+    setUiLang(null); setGroup(g);
+    const p = queue.current.then(() => putKV('group', g));
+    queue.current = p.catch(() => null);
+    await p.catch(() => addBanner('saveFail'));
+  };
+  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, fromAi, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>
@@ -497,21 +570,33 @@ function Main() {
   );
 
   // back on a meeting step: the previous member or step; saved entries are not touched
-  const onBack = meeting && MEETING_SCREENS.includes(screen) ? () => {
+  const onBack = screen === 'loan' && loanFrom ? () => { loanBack(); return loanFrom.from; } : meeting && MEETING_SCREENS.includes(screen) ? () => {
     const b = backStep(screen, session, meeting.id, group.members.filter((m) => meeting.attendance[m.id] === 'present').length);
     if (b.session !== session) setSession(b.session);
     go(b.screen);
+    return b.screen;
   } : undefined;
+  // phone Back: the meeting step back, else the screen this one was opened from
+  backRef.current = () => {
+    if (onBack) return onBack();
+    const ok = (s: Screen) => s !== screen && s !== 'setup' && (!MEETING_SCREENS.includes(s) || !!meeting);
+    let to: Screen = 'home';
+    while (trail.current.length) { const s = trail.current.pop()!; if (ok(s)) { to = s; break; } }
+    backing.current = true;
+    go(to);
+    return to;
+  };
   // next on a meeting step: the next member, saved or not, or the next step once the roll call is done
   const present = meeting ? group.members.filter((m) => meeting.attendance[m.id] === 'present').length : 0;
   const rollDone = !!meeting && group.members.length > 0 && group.members.every((m) => meeting.attendance[m.id]);
-  const fwd = meeting && MEETING_SCREENS.includes(screen) ? fwdStep(screen, session, meeting.id, present, rollDone) : null;
+  const fwd = meeting && MEETING_SCREENS.includes(screen) && !loanFrom ? fwdStep(screen, session, meeting.id, present, rollDone) : null;
   const onFwd = fwd ? () => { setSession(fwd.session); go(fwd.screen); } : undefined;
   const STEP_OF: Partial<Record<Screen, Session['step']>> = { rollcall: 'rollcall', turn: 'turns', loan: 'loans', close: 'close' };
-  const onJump = meeting ? (s: Screen) => { setSession({ meetingId: meeting.id, step: STEP_OF[s]!, index: 0 }); go(s); } : undefined;
+  // the loan step tapped in the middle of the turns is a loan for someone now; the turns wait for it
+  const onJump = meeting ? (s: Screen) => { if (s === 'loan' && screen === 'turn') { openLoan(''); return; } setSession({ meetingId: meeting.id, step: STEP_OF[s]!, index: 0 }); go(s); } : undefined;
 
   return (
-    <Shell top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} captions={captions} setCaptions={setCaptions} bare={screen === 'speechtest'} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
+    <Shell top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} captions={captions} setCaptions={setCaptions} bare={screen === 'speechtest'} onLang={MEETING_SCREENS.includes(screen) && meeting && demo === 'off' ? changeLang : undefined} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
       {thinking && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>{AI_TEXT.thinking[lang]}</div>}
       {!MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
@@ -533,7 +618,7 @@ function Main() {
         }}
         onPlay={startDemo}
         onSettings={async (s) => { setSettings(s); await putKV('settings', s); setExtraSynonyms(parseSynonymLines(s.synonyms)); }}
-        onLang={async (l) => { setUiLang(null); const g = { ...group, lang: l }; setGroup(g); await putKV('group', g); }}
+        onLang={changeLang}
         onGroup={async (g) => { setGroup(g); await putKV('group', g); }}
         onStart={async () => {
           const id = crypto.randomUUID();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, toLast, movesOn, bigOf, saysUndo, saysNo, saysPrevious, FIX_MS, spansOf, missCount, textOf, focusLost, loanEdit, switchReply, saysSkip, saysRepeat, noneOf, dropsAsk, dropsPick, whileOn, lastSaveKept, savedLineOf, saveAge, plainCmd, aliasWord, learnAlias, withAlias, loadAliases, rememberAlias, ALIAS_MAX } from '../src/screens/turnLogic';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, toLast, movesOn, bigOf, bigText, turnRisk, SURE_RISK, allAsDue, shortReadBack, saysUndo, saysNo, saysPrevious, FIX_MS, spansOf, missCount, textOf, focusLost, loanEdit, switchReply, saysSkip, saysRepeat, noneOf, dropsAsk, dropsPick, whileOn, lastSaveKept, savedLineOf, saveAge, plainCmd, missReply, aliasWord, learnAlias, withAlias, loadAliases, rememberAlias, ALIAS_MAX } from '../src/screens/turnLogic';
 import { createElement } from 'react';
 import { chooseAlternative, hasCmd, isLoanRequest, parseUtterance, parseLoanSentence } from '../src/parser';
 
@@ -171,6 +171,29 @@ describe('correcting the member saved just before', () => {
   });
 });
 
+describe('spoken replies are filled in', () => {
+  const exp = { savings: 100, instalment: 500, interest: 70, fine: 0 };
+  const open = (x: Record<string, string>) => Object.values(x).filter((v) => /[{}]/.test(v));
+  it('the big-amount question and its no name the field in each language', () => {
+    for (const f of ['savings', 'instalment', 'interest', 'fine'] as const) {
+      const q = bigText('bigAsk', f, 2_00_000, 100);
+      expect(open(q)).toEqual([]);
+      expect(q.en).toContain('2,00,000');
+      expect(open(bigText('bigNo', f))).toEqual([]);
+    }
+    expect(bigText('bigAsk', 'savings', 2_00_000, 100).hi).toMatch(/^बचत ₹2,00,000/);
+    expect(bigText('bigNo', 'fine').en).toBe('OK. How much fine?');
+  });
+  it('misheard replies never show a raw placeholder', () => {
+    for (const said of ['podupu', 'vaddi', 'aaj baarish hui thi', 'podupu sava', 'sare ledu', ''])
+      for (const c of [false, true]) {
+        const r = missReply(said, chooseAlternative([said], {}).parsed, exp, c);
+        expect(open(r.texts)).toEqual([]);
+        expect(open(r.heard)).toEqual([]);
+      }
+  });
+});
+
 describe('unusual amount check', () => {
   const exp = { savings: 100, instalment: 500, interest: 70, fine: 10 };
   it('asks when savings or fine is five times what is due or more', () => {
@@ -187,10 +210,25 @@ describe('unusual amount check', () => {
     expect(bigOf('savings', 1000, exp)).toBe(false);
     expect(suspectOf('savings', 1000, exp)).toBe(100);
   });
-  it('instalment and interest are left to their own checks, and nothing due means no ask', () => {
+  it('a field with nothing due asks above ten times the monthly savings', () => {
+    const none = { ...exp, fine: 0, interest: 0 };
+    expect(bigOf('fine', 500, none)).toBe(false);
+    expect(bigOf('fine', 1000, none)).toBe(false);
+    expect(bigOf('fine', 1010, none)).toBe(true);
+    expect(bigOf('interest', 2_00_000, none)).toBe(true);
+    expect(bigOf('fine', 900, { ...none, savings: 0 })).toBe(false);
+    expect(bigOf('fine', 2_00_000, { ...none, savings: 0 })).toBe(true);
+  });
+  it('the tester slip: 2,00,000 savings on a 100 due is asked, 0 and the loan never', () => {
+    expect(bigOf('savings', 2_00_000, exp)).toBe(true);
+    expect(bigOf('savings', 0, exp)).toBe(false);
+    expect(bigOf('loan', 2_00_000, exp)).toBe(false);
+  });
+  it('instalment and interest ask only above ten times the due', () => {
     expect(bigOf('instalment', 5000, exp)).toBe(false);
     expect(bigOf('interest', 700, exp)).toBe(false);
-    expect(bigOf('fine', 500, { ...exp, fine: 0 })).toBe(false);
+    expect(bigOf('instalment', 5010, exp)).toBe(true);
+    expect(bigOf('interest', 2_00_000, exp)).toBe(true);
   });
 });
 
@@ -535,5 +573,72 @@ describe('learned name words', () => {
     expect(rememberAlias('G1', 'ranamma 100', MEM, 'm4')).toBeNull();
     delete (globalThis as { localStorage?: unknown }).localStorage;
     expect(loadAliases('G1')).toEqual({});
+  });
+});
+
+describe('missReply', () => {
+  const ex = { savings: 100, instalment: 1000, interest: 20, fine: 0 };
+  const reply = (x: string) => missReply(x, chooseAlternative([x], {}).parsed, ex);
+  it('asks for the amount when only the field word was heard', () => {
+    const r = reply('podupu');
+    expect(r.ask).toBe('savings');
+    expect(r.texts.en).toBe('Heard: "podupu". How much Savings?');
+    expect(r.texts.te).toContain('పొదుపు ఎంత');
+  });
+  it('guesses all as due for words it cannot place', () => {
+    const r = reply('ammayi ikkada ledu');
+    expect(r.ask).toBeUndefined();
+    expect(r.texts.en).toBe('Heard: "ammayi ikkada ledu". All as due? Say yes');
+  });
+  it('asks for one whole amount when the amount was in doubt', () => {
+    const x = 'savings 100 or 200';
+    const p = chooseAlternative([x], {}).parsed;
+    const r = missReply(x, { ...p, doubt: p.doubt.length ? p.doubt : ['unclear'] }, ex);
+    expect(r.texts.en).toContain('Say one whole amount, like "savings 100"');
+  });
+  it('says every language and cuts long text short', () => {
+    const r = reply('one two three four five six seven eight');
+    expect(r.texts.en).toContain('"one two three four five six…"');
+    expect(r.texts.te && r.texts.hi).toBeTruthy();
+  });
+});
+
+describe('missReply at the read-back', () => {
+  it('offers to save what is shown, not all as due', () => {
+    const r = missReply('ammayi ikkada ledu', chooseAlternative(['ammayi ikkada ledu'], {}).parsed, { savings: 100 }, true);
+    expect(r.texts.en).toBe('Heard: "ammayi ikkada ledu". Save this? Say yes, or say it again');
+    expect(r.heard.en).toBe('Heard: "ammayi ikkada ledu".');
+  });
+});
+
+describe('a short word does not move the turn', () => {
+  const names = ['Saraswathi', 'Lakshmi', 'Padma', 'Anjamma', 'Rani', 'Mary'];
+  it('does not take "aaj" for Anjamma', () => {
+    for (const s of ['आज बारिश हुई थी', 'aaj baarish hui thi']) expect(namedIn(parseUtterance(s).words.join(' '), names, [])).toBeNull();
+  });
+  it('still moves on a name said in any script', () => {
+    expect(namedIn('अंजम्मा', names, [])).toEqual({ kind: 'present', name: 'Anjamma' });
+    expect(namedIn('Rani', names, [])).toEqual({ kind: 'present', name: 'Rani' });
+    expect(namedIn('మేరీ', names, [])).toEqual({ kind: 'present', name: 'Mary' });
+  });
+});
+
+describe('short read-back for a sure turn as due', () => {
+  const due = { savings: 100, principal: 1000, interest: 70, fine: 0 };
+  it('is sure only when every guess reads the same and every word is understood', () => {
+    const one = (s: string[]) => turnRisk(s, chooseAlternative(s, {}).parsed);
+    expect(one(['savings 100 instalment 1000 interest 70'])).toBeLessThan(SURE_RISK);
+    expect(one(['savings 100', 'savings 1000'])).toBeGreaterThanOrEqual(SURE_RISK);
+    expect(one(['savings 100 abracadabra'])).toBeGreaterThanOrEqual(SURE_RISK);
+  });
+  it('needs every field to be what is due', () => {
+    expect(allAsDue(due, due)).toBe(true);
+    expect(allAsDue({ ...due, interest: 0 }, due)).toBe(false);
+    expect(allAsDue({ savings: 0, principal: 0, interest: 0, fine: 0 }, { savings: 0, principal: 0, interest: 0, fine: 0 })).toBe(false);
+  });
+  it('names the member and the amounts in each language', () => {
+    const tx = shortReadBack('Lakshmi', due);
+    expect(tx.en).toBe('All as due, Lakshmi, 100, 1,000, 70. Correct?');
+    for (const l of ['te', 'hi', 'en'] as const) { expect(tx[l]).toContain('Lakshmi'); expect(tx[l]).not.toMatch(/[{}]/); }
   });
 });

@@ -22,7 +22,7 @@ export function bankFacts(g: Group, log: Entry[], chainOk: boolean, date: string
     rows: g.members.map((m) => ({ id: m.id, name: m.name, savings: members[m.id]?.savingsTotal ?? 0, loan: Math.max(0, members[m.id]?.loanOutstanding ?? 0),
       missed: late.find((r) => r.memberId === m.id)?.missed ?? 0 })),
     overdue: { members: late.length, amount: late.reduce((s, r) => s + Math.min(r.missed * r.instalment, r.balance), 0) },
-    last: meetings.slice(-6).reverse().map((M) => ({ id: M.id, date: M.date, locked: M.locked, present: M.totals.present,
+    last: meetings.filter((M) => M.locked || Object.keys(M.turns).length).slice(-6).reverse().map((M) => ({ id: M.id, date: M.date, locked: M.locked, present: M.totals.present,
       savings: M.totals.savings, collected: M.totals.principal + M.totals.interest + M.totals.fines })),
   };
 }
@@ -100,7 +100,7 @@ export function BankView({ group, log, chainOk, lang, date, onBack }: {
         <table className="mtable bv-table">
           <thead><tr><th>{say(b.date, lang)}</th><th>{say(b.present, lang)}</th><th>{say(b.savings, lang)}</th><th>{say(b.collected, lang)}</th></tr></thead>
           <tbody>{f.last.map((m) => (
-            <tr key={m.id}><td className="nowrap">{m.date}{m.locked ? '' : ' …'}</td><td>{m.present}/{group.members.length}</td><td>₹{inr(m.savings)}</td><td>₹{inr(m.collected)}</td></tr>
+            <tr key={m.id}><td><span className="nowrap">{m.date}</span>{m.locked ? '' : ' …'}</td><td>{m.present}/{group.members.length}</td><td>₹{inr(m.savings)}</td><td>₹{inr(m.collected)}</td></tr>
           ))}</tbody>
         </table>
       )}

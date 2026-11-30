@@ -23,6 +23,8 @@ const NOT = keys(['nahi', 'nahin', 'नहीं', 'नही', 'not', 'na', '�
 // "bimaar hai" (she is sick): that "hai" is no came word
 const REASON = keys(['bimaar', 'beemar', 'bimar', 'बीमार', 'sick', 'ill', 'unwell']);
 const IS = keys(['hai', 'hain', 'है', 'हैं']);
+// "evaru raaledu", "koi nahi aaya", "nobody came": every member is absent, whatever the came word says
+const NONE = keys(['nobody', 'noone', 'none', 'evaru', 'evvaru', 'ఎవరూ', 'ఎవరు', 'koi', 'कोई']);
 const NOT_CAME = keys(['raaledu', 'రాలేదు', 'రాలేరు', 'raaleru', 'absent', 'gairhaazir', 'गैरहाज़िर'].concat(ROLL_MORE.notCame));
 
 /** A roll call word ("all", "came", "except"), never part of a member's name. */
@@ -46,7 +48,7 @@ export interface Bulk {
  */
 export function parseBulkRoll(text: string, members: Member[], opts: { named?: boolean; chosen?: Record<string, string> } = {}): Bulk | null {
   const words: string[] = [];
-  for (const w of normalise(text).split(' ').filter(Boolean)) {
+  for (const w of normalise(text).replace(/\bno one\b/g, 'noone').split(' ').filter(Boolean)) {
     const prev = words[words.length - 1];
     if (prev && REASON.has(key(prev)) && IS.has(key(w))) continue;
     // "nahi aa payi": the "aa" between the not and the came word
@@ -55,10 +57,12 @@ export function parseBulkRoll(text: string, members: Member[], opts: { named?: b
     else words.push(w);
   }
   type Part = { t: 'all' | 'status' | 'except' | 'sep' | 'name'; w: string; s?: Status };
+  const none = words.some((w) => NONE.has(key(w)));
   const parts: Part[] = words.map((w): Part => {
     if (w === ',' || AND.has(key(w))) return { t: 'sep', w };
     const k = key(w);
-    if (ALL.has(k) || REST.has(k)) return { t: 'all', w };
+    if (ALL.has(k) || REST.has(k) || NONE.has(k)) return { t: 'all', w };
+    if (none && (NOT_CAME.has(k) || CAME.has(k) || hasCmd(w, 'absent') || hasCmd(w, 'present'))) return { t: 'status', w, s: 'absent' };
     if (EXCEPT.has(k)) return { t: 'except', w };
     // a word that sounds like a member's name is a name, even when it is close to a command word
     const nm = matchName(w, members.map((m) => m.name));

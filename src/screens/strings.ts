@@ -105,6 +105,8 @@ const S = {
   rollAll: { te: 'అందరూ ఉన్నారు', hi: 'सब हाज़िर', en: 'All present' },
   rollLine: { te: '{p} మంది ఉన్నారు, {a} మంది రాలేదు', hi: '{p} हाज़िर, {a} गैरहाज़िर', en: '{p} present, {a} absent' },
   rollLineNames: { te: '{p} మంది ఉన్నారు, {a} మంది రాలేదు: {names}', hi: '{p} हाज़िर, {a} गैरहाज़िर: {names}', en: '{p} present, {a} absent: {names}' },
+  rollLineAll: { te: '{p} మంది ఉన్నారు, అందరూ వచ్చారు', hi: '{p} हाज़िर, 0 गैरहाज़िर', en: '{p} present, 0 absent' },
+  rollLineOne: { te: '{p} మంది ఉన్నారు, ఒకరు రాలేదు: {names}', hi: '{p} हाज़िर, 1 गैरहाज़िर: {names}', en: '{p} present, 1 absent: {names}' },
   rollSaidAbsent: { te: '{names} రాలేదు', hi: '{names} नहीं आईं', en: '{names} absent' },
   rollSaidPresent: { te: '{names} ఉన్నారు', hi: '{names} हाज़िर', en: '{names} present' },
   rollNotHeard: { te: 'ఇంకా వినలేదు: {names}', hi: 'अभी नहीं सुना: {names}', en: 'Not heard yet: {names}' },
@@ -119,11 +121,13 @@ const S = {
     en: 'Changed: ₹{amt}, {months} months. Say "give" to give the loan' },
   loanSwitch: { te: '{name} గారి అప్పుకు మారాలా?', hi: '{name} जी के कर्ज़ पर जाएँ?', en: 'Switch to {name}?' },
   loanKeep: { te: 'సరే, {name} గారి అప్పే చూస్తున్నాం', hi: 'ठीक है, {name} जी का कर्ज़ ही देख रहे हैं', en: 'OK, staying with {name}' },
+  loanHowMuch: { te: 'ఎంత అప్పు, దేనికోసం, ఎన్ని నెలలు?', hi: 'कितना कर्ज़, किसलिए, कितने महीने?', en: 'How much, for what, how many months?' },
   sayGive: { te: 'అప్పు ఇవ్వాలంటే "ఇవ్వండి" అనండి', hi: 'कर्ज़ देने के लिए "दे दो" बोलें', en: 'Say "give" to give the loan' },
   sayYesToSave: { te: 'సేవ్ చేయడానికి సరే అనండి', hi: 'सेव करने के लिए हाँ बोलिए', en: 'Say yes to save' },
   absentToday: { te: '{name} గారు ఈరోజు రాలేదు', hi: '{name} जी आज नहीं आईं', en: '{name} is absent today' },
   rollFix: { te: 'తప్పుంటే పేరు నొక్కి మార్చండి, లేదా "తర్వాతి" అనండి', hi: 'गलत हो तो दबाकर बदलें, या "अगला" बोलें', en: 'Tap to correct anyone, or say "next"' },
   rollToTurns: { te: 'చెల్లింపులకు వెళ్ళండి', hi: 'बारी पर चलें', en: 'Go to turns' },
+  rollGo: { te: 'చెల్లింపులకు వెళ్దామా? "సరే" అనండి', hi: 'बारी पर चलें? "हाँ" बोलिए', en: 'Go to turns? Say yes' },
   saveFail: { te: 'సేవ్ కాలేదు. రికార్డు చేర్చలేదు. మళ్లీ ప్రయత్నించండి', hi: 'सेव नहीं हुआ। रिकॉर्ड नहीं जुड़ा। फिर कोशिश करें', en: 'Not saved. The entry was not recorded. Try again' },
   httpsTitle: { te: 'ఈ పేజీని https లేదా localhost ద్వారా తెరవండి', hi: 'इस पेज को https या localhost से खोलें', en: 'Open this over https or localhost' },
   httpsBody: { te: 'రికార్డులను భద్రపరిచే తాళం (హ్యాష్) ఈ చిరునామాలో పనిచేయదు. https చిరునామా లేదా localhost వాడండి.',
@@ -222,8 +226,14 @@ const S = {
   tapSay: { te: 'జవాబు స్క్రీన్ మీద నొక్కండి', hi: 'जवाब स्क्रीन पर दबाइए', en: 'Please tap your answer on the screen' },
   // the mic button's label while it listens: a tap sends what was said
   micDone: { te: 'వింటున్నాను. చెప్పడం అయ్యాక నొక్కండి', hi: 'सुन रहे हैं। बोलना पूरा हो तो दबाइए', en: 'Listening. Tap when you have finished speaking' },
-  bigAsk: { te: '₹{heard} కట్టారా? మామూలుగా ₹{due} కడతారు. అదే ఉంచాలంటే "అవును" అనండి', hi: '₹{heard}? आम तौर पर ₹{due} होता है। यही रखना है तो "हाँ" बोलिए',
-    en: '₹{heard}? Usually ₹{due}. Say yes to keep it' },
+  bigAsk: { te: '{field} ₹{heard} కట్టారా? మామూలుగా ₹{due} కడతారు. అదే ఉంచాలంటే "అవును" అనండి', hi: '{field} ₹{heard}? आम तौर पर ₹{due} होता है। यही रखना है तो "हाँ" बोलिए',
+    en: '{field} ₹{heard}? Usually ₹{due}. Say yes to keep it' },
+  // "who is left?": members not done yet in this step
+  leftList: { te: 'ఇంకా {n} మంది మిగిలారు: {names}', hi: 'अभी {n} बाकी हैं: {names}', en: '{n} left: {names}' },
+  leftNone: { te: 'ఎవరూ మిగల్లేదు', hi: 'कोई बाकी नहीं है', en: 'No one is left' },
+  readShort: { te: 'అన్నీ రావాల్సినంత, {name} గారు, {amounts}. సరేనా?', hi: 'सब जितना बनता है, {name} जी, {amounts}। ठीक है?', en: 'All as due, {name}, {amounts}. Correct?' },
+  // a no to that question: the same field is asked again
+  bigNo: { te: 'సరే. {field} ఎంత?', hi: 'ठीक है। {field} कितना?', en: 'OK. How much {field}?' },
   fixPrev: { te: '{name} గారి లెక్క సరిచేద్దాం. సరైన మొత్తం చెప్పండి', hi: '{name} जी की बारी सुधारते हैं। सही रकम बोलिए', en: "Correcting {name}'s turn. Say the right amount" },
   fixing: { te: '{name} గారి లెక్క సరిచేస్తున్నాం', hi: '{name} जी की बारी सुधार रहे हैं', en: "Correcting {name}'s turn" },
   sayAgainNo: { te: 'సరే, {name} గారి డబ్బులు మళ్ళీ చెప్పండి', hi: 'ठीक है, {name} जी की रकम फिर से बोलिए', en: "OK, say {name}'s amounts again" },
@@ -235,6 +245,15 @@ const S = {
   // a no to "Which one is right?" over guesses that disagree
   pickNo: { te: 'సరే. ఇంకోసారి స్పష్టంగా చెప్పండి', hi: 'ठीक है। एक बार फिर साफ़ बोलिए', en: 'OK. Say it once more, clearly' },
   missHint: { te:'వినపడలేదు. 🎤 నొక్కి, దగ్గరగా చెప్పండి', hi: 'सुनाई नहीं दिया। 🎤 दबाकर पास से बोलें', en: "Didn't hear. Tap 🎤 and speak closer" },
+  // words heard but not understood: what was heard, then the best guess or the piece that is missing
+  missHeard: { te: 'విన్నది: "{said}".', hi: 'सुना: "{said}"।', en: 'Heard: "{said}".' },
+  missSave: { te: 'విన్నది: "{said}". ఇది సేవ్ చేయాలా? "సరే" అనండి, లేదా మళ్ళీ చెప్పండి', hi: 'सुना: "{said}"। इसे सेव करें? "हाँ" बोलिए, या फिर से बोलिए', en: 'Heard: "{said}". Save this? Say yes, or say it again' },
+  missGuess: { te: 'విన్నది: "{said}". అన్నీ కట్టాల్సినంతేనా? అయితే "సరే" అనండి', hi: 'सुना: "{said}"। सब देय जितना? तो "हाँ" बोलिए', en: 'Heard: "{said}". All as due? Say yes' },
+  missField: { te: 'విన్నది: "{said}". {field} ఎంత?', hi: 'सुना: "{said}"। {field} कितना?', en: 'Heard: "{said}". How much {field}?' },
+  missWhole: { te: 'విన్నది: "{said}". ఒకే మొత్తం చెప్పండి, "పొదుపు {sav}" లాగా', hi: 'सुना: "{said}"। एक पूरी रकम बोलिए, जैसे "बचत {sav}"', en: 'Heard: "{said}". Say one whole amount, like "savings {sav}"' },
+  missRoll: { te: 'విన్నది: "{said}". {name} గారు వచ్చారా? "ఉన్నారు" లేదా "రాలేదు" అనండి', hi: 'सुना: "{said}"। {name} जी आईं? "हाज़िर" या "गैरहाज़िर" बोलिए', en: 'Heard: "{said}". Is {name} here? Say present or absent' },
+  missRollSum: { te: 'విన్నది: "{said}". చెల్లింపులకు వెళ్ళాలంటే "సరే" అనండి, లేదా రానివారి పేరు చెప్పండి', hi: 'सुना: "{said}"। बारी पर चलने के लिए "हाँ" बोलिए, या जो नहीं आईं उनका नाम बोलिए',
+    en: 'Heard: "{said}". Say yes to go to turns, or say who is absent' },
 } satisfies Record<string, Record<CoreLang, string>>;
 
 export type StrKey = keyof typeof S;

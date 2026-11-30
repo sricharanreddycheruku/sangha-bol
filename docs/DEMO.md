@@ -87,9 +87,9 @@ Target setup for recording: open `http://localhost:8080` in Chrome at phone widt
 - **Click / Action:**
   1. Return to **Home** -> `⚙ సెట్టింగ్స్ (Settings)` -> `ℹ గురించి, డేటా (About, data)` (or open `http://localhost:8080/?screen=about&lang=en`).
   2. Scroll to the yellow **Not checked yet** box.
-- **On screen:** Plain-language privacy and verification summary: `760` corpus phrases, `9` tamper tests, held-out set 2 scores, and the yellow "Not checked yet" list.
+- **On screen:** Plain-language privacy and verification summary: `785` corpus phrases, `9` tamper tests, held-out set 2 scores, and the yellow "Not checked yet" list.
 - **Say:**
-  "Sangha Bol starts with one command, `docker compose up`, with zero API keys required. All automated tests and our 760-phrase typed corpus pass, and we state clearly on the About screen what is still not verified yet: real SHG members, real low-end phones, and noisy rooms. Thank you."
+  "Sangha Bol starts with one command, `docker compose up`, with zero API keys required. All automated tests and our 785-phrase typed corpus pass, and we state clearly on the About screen what is still not verified yet: real SHG members, real low-end phones, and noisy rooms. Thank you."
 
 ---
 
@@ -104,7 +104,7 @@ Target setup for recording: open `http://localhost:8080` in Chrome at phone widt
 | 5 | Under **నా రసీదు చూడండి (Check my receipt)** type Bhavani's code and tap `చూడండి (check)`. | Green box: `Match. Bhavani, <date>. Savings ₹100, instalment ₹0, interest ₹0, fine ₹0. Records are intact.` | `receipts.test.ts` (good, unknown, and corrected codes) |
 | 6 | Tap `← హోమ్ (Home)`, `⚙ సెట్టింగ్స్ (Settings)`, under `డెమో, సహాయం (Demo and help)` tick `డెమో సాధనాలు చూపించు (Show demo tools)`, and tap `సేవ్ అయిన ఒక మొత్తాన్ని చేతితో మార్చండి (Edit one saved amount by hand)`. Return to Records and check Bhavani's code again. | Red banner on every screen: `Records changed outside a meeting`. Receipt check warns: `This entry was changed after the meeting. Do not trust this record.` | `receipts.test.ts` (9 tamper tests, receipt wording after tamper); `robust.test.ts` |
 | 7 | Tap `← హోమ్ (Home)` and tap `📊 నివేదికలు (Reports)`. | **Group health**, **Loan book** (with Venkayamma's Rs 10,000 loan), **Meeting minutes** (`Print` / `Share`), **How this meeting went**, and **Restore from backup**. | `reports.test.ts`; `trial.test.ts` |
-| 8 | Return to Home, open `⚙ Settings > Demo and help > ℹ గురించి, డేటా (About, data)` (`?screen=about`), and optionally `🎙 మాట పరీక్ష (Speech test)` (`?speechtest`). Then tap the green bar at the top. | About shows 5 cards (`760` phrases, `9` tamper tests, held-out set 2, yellow `Not checked yet` card). Tapping the green bar restores your own books. | `about.test.ts`; `speechtest.test.ts` |
+| 8 | Return to Home, open `⚙ Settings > Demo and help > ℹ గురించి, డేటా (About, data)` (`?screen=about`), and optionally `🎙 మాట పరీక్ష (Speech test)` (`?speechtest`). Then tap the green bar at the top. | About shows 5 cards (`785` phrases, `9` tamper tests, held-out set 2, yellow `Not checked yet` card). Tapping the green bar restores your own books. | `about.test.ts`; `speechtest.test.ts` |
 
 ## Additional interactive checks
 

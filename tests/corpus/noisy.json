@@ -1294,5 +1294,26 @@
 "Padma"
 ],
 "best": "Venkamma"
+},
+{
+"set": "turns",
+"l": "hi",
+"say": "आज बारिश हुई थी",
+"asked": "savings",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "rom",
+"say": "aaj baarish hui thi",
+"asked": "savings",
+"fields": {}
+},
+{
+"set": "turns",
+"l": "hi",
+"say": "कल बारिश होगी",
+"asked": "savings",
+"fields": {}
 }
 ]

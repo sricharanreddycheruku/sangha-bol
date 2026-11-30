@@ -19,6 +19,7 @@ None of these is a result from real users. No real SHG member has used the app y
 | 38,500 SHGs and 3.75 lakh members in Nellore district | The Hans India, https://www.thehansindia.com/posts/index/Andhra-Pradesh/2017-04-29/SHGs-vulnerable-to-fraud-as-accounts-not-audited/296567 | 29 Apr 2017 |
 | 57.5% of rural AP women have a mobile phone they use themselves (64.1% for all AP) | NFHS-6 (2023-24) state fact sheets, IIPS, copy at https://telugu.oneindia.com/downloads/2026/5/nationalfamilyhealthsurveynfhs-62023-2024factsheets.pdf | May 2026 |
 | 64.1% of rural AP women aged 6 and over have ever attended school | Same NFHS-6 fact sheets | May 2026 |
+| Telangana has 4,36,372 SHGs and 46,84,429 members; groups have 10 to 15 women | Telangana SERP slides (MCRHRD), https://mcrhrdi.gov.in/2026/group1/week2/SERP%20PPT%20for%20Group-I%20officers%20-%20MCRHRD.pdf | 2026 |
 | 42.5% of rural AP women aged 15 to 49 have 10 or more years of schooling | Same NFHS-6 fact sheets | May 2026 |
 | 48.9% of AP women had a mobile phone they use themselves in NFHS-5, against 64.1% in NFHS-6 | Same NFHS-6 fact sheets (NFHS-5 column) | May 2026 |
 | 5.62 lakh village organisations (VOs) and 4.09 lakh CRPs on LokOS | Same PIB factsheet, https://pib.gov.in/FactsheetDetails.aspx?Id=150688 | 4 Jul 2026 |
@@ -60,14 +61,16 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 1,058 tests in 54 files | `npx vitest run`, 30 Nov 2026 |
-| AI backup on 30 typed sentences the parser missed: 19 rescued, 0 of 51 parser hits changed | `tests/ai_live/results.txt`, 27 Nov 2026 |
-| 760 corpus phrases, 760 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 28 Nov 2026 |
-| Held-out set 2 (125 typed phrases, frozen before any parser change): 112 of 125 (89.6%) first run, 117 of 125 (93.6%) after one parser round, 122 of 125 (97.6%) after the audio test parser round (not blind: the audio phrases came from this set) | `docs/EVAL.md`, "Held-out set 2" |
-| Same set, the 121 phrases in no other set: 109 of 121 (90.1%) first run, 113 of 121 (93.4%) after, 118 of 121 (97.5%) after the audio test parser round (not blind) | `docs/EVAL.md`, "Held-out set 2" |
+| 1,115 tests in 62 files | `npx vitest run`, 30 Nov 2026 |
+| 13,164 lines of TypeScript in 88 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 30 Nov 2026 |
+| Reply after a lone yes or no: about 2.55 s to about 1.25 s (headless, simulated speech) | `docs/EVAL.md`, "Speed and taps", 30 Nov 2026 |
+| AI backup on 30 typed sentences the parser missed: 28 rescued, 0 of 51 parser hits changed (Sarvam chat first, Gemini backup; parser alone 12 of 30) | `tests/ai_live/results.txt`, run of 30 Nov 2026; parser-only half re-run 30 Nov after the last parser changes, unchanged |
+| 785 corpus phrases, 785 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 30 Nov 2026 |
+| Held-out set 2 (125 typed phrases, frozen before any parser change): 112 of 125 (89.6%) first run, 117 of 125 (93.6%) after one parser round, 122 of 125 (97.6%) after the audio test parser round, 124 of 125 (99.2%) now after later parser rounds (not blind: the audio phrases came from this set) | `docs/EVAL.md`, "Held-out set 2" |
+| Same set, the 121 phrases in no other set: 109 of 121 (90.1%) first run, 113 of 121 (93.4%) after, 118 of 121 (97.5%) after the audio test parser round, 120 of 121 (99.2%) now (not blind) | `docs/EVAL.md`, "Held-out set 2" |
 | Held-out set 1: 75.3% first run (67 of 89), now dev data because 51 of 181 phrases overlap the corpus | `docs/EVAL.md`, "Held-out set 1" |
 | Dev set 3 (248 phrases): 93.5% first run, 99.6% after fixes. Dev data | `docs/EVAL.md`, "Dev set 3" |
 | Audio test, synthetic voices (Sarvam Bulbul, 2 voices per language, 160 clean and noisy clips through our STT proxy and rules parser): first run 123 of 160 right (76.9%), 18.8% asked again, 4.4% wrong; after fixes tuned on that set 155 of 160 (96.9%), 0 wrong. Not SHG members, not phone mics | `docs/EVAL.md`, "Audio test (synthetic voices)" |
-| 9 tamper tests, 6 receipt tests | `tests/receipts.test.ts` (the "tamper tests" block) |
+| 9 tamper tests, 6 receipt tests, 2 loan receipt tests | `tests/receipts.test.ts` (the "tamper tests" block) |
 
 See [EVAL.md](EVAL.md) for what these measure and what they do not.

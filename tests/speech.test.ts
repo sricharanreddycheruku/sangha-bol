@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSarvam } from '../src/sarvam';
-import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, quietTake, NOISY_FLOOR, roomLevel, tone, TONE_GAP_MS, setSimulated, noticeDue, voiced, isEcho, ECHO_MS, VOICED_MS, dropMic } from '../src/speech';
+import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, QUICK_SILENCE_MS, quietTake, NOISY_FLOOR, roomLevel, tone, TONE_GAP_MS, setSimulated, noticeDue, voiced, isEcho, ECHO_MS, VOICED_MS, dropMic, latinUnheard, LATIN_MISS_LIMIT } from '../src/speech';
 import { afterEach as afterEachMic } from 'vitest';
 afterEachMic(() => dropMic());
+import { hasCmd } from '../src/parser';
 import { amountWords, spoken } from '../src/speechtest/numwords';
 import { say, shortfalls } from '../src/i18n';
 
@@ -217,6 +218,69 @@ describe('listening cap', () => {
     expect(rec.stop).not.toHaveBeenCalled();
     vi.advanceTimersByTime(200);
     expect(rec.stop).toHaveBeenCalled();
+  });
+
+  it('sends a final "yes" or "no" alone after a short pause', () => {
+    setup();
+    rec.onresult({ results: [Object.assign([{ transcript: 'సరే' }], { isFinal: true })] });
+    vi.advanceTimersByTime(QUICK_SILENCE_MS + 100);
+    expect(rec.stop).toHaveBeenCalled();
+  });
+
+  it('keeps the long pause for an amount, which may go on to the next field', () => {
+    setup();
+    rec.onresult({ results: [Object.assign([{ transcript: 'పొదుపు వంద' }], { isFinal: true })] });
+    vi.advanceTimersByTime(QUICK_SILENCE_MS + 100);
+    expect(rec.stop).not.toHaveBeenCalled();
+  });
+
+  it('passes a passbook ask in Latin letters to the screen in Telugu', () => {
+    fakeTimers();
+    const onResult = vi.fn(), onError = vi.fn();
+    class Rec { stop = vi.fn(); abort = vi.fn(); start = vi.fn(); constructor() { rec = this; } }
+    vi.stubGlobal('window', { webkitSpeechRecognition: Rec, setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), speechSynthesis: undefined });
+    speechIn.start('te', { onResult, onError, onEnd() {} });
+    rec.onresult({ results: [Object.assign([{ transcript: 'Saraswathi passbook' }], { isFinal: true })] });
+    rec.onend();
+    expect(onError).not.toHaveBeenCalled();
+    expect(onResult).toHaveBeenCalledWith(['Saraswathi passbook']);
+  });
+
+  it('passes one Latin result in Telugu to the screen and keeps the mic', () => {
+    fakeTimers();
+    const onResult = vi.fn(), onError = vi.fn();
+    class Rec { stop = vi.fn(); abort = vi.fn(); start = vi.fn(); constructor() { rec = this; } }
+    vi.stubGlobal('window', { webkitSpeechRecognition: Rec, setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), speechSynthesis: undefined });
+    for (const said of ['OK', 'meeting modalu pettu', 'hello there']) {
+      speechIn.start('te', { onResult, onError, onEnd() {} });
+      rec.onresult({ results: [Object.assign([{ transcript: said }], { isFinal: true })] });
+      rec.onend();
+      expect(onResult).toHaveBeenLastCalledWith([said]);
+    }
+    expect(onError).not.toHaveBeenCalled();
+    expect(hasCmd('meeting modalu pettu', 'start')).toBe(true);
+    expect(hasCmd('OK', 'yes')).toBe(true);
+  });
+
+  it('says Telugu is not heard only after several Latin results the app cannot use', () => {
+    expect(latinUnheard(['pani'], 'te')).toBe(false);
+    expect(latinUnheard(['sare'], 'te')).toBe(false);
+    expect(latinUnheard(['pani'], 'te')).toBe(false);
+    expect(latinUnheard(['hello there'], 'te')).toBe(false);
+    expect(latinUnheard(['పొదుపు వంద'], 'te')).toBe(false);
+    for (let i = 1; i < LATIN_MISS_LIMIT; i++) expect(latinUnheard(['hello there'], 'hi')).toBe(false);
+    expect(latinUnheard(['hello there'], 'hi')).toBe(true);
+    expect(latinUnheard(['hello there'], 'en')).toBe(false);
+  });
+
+  it('still falls back when the recogniser says the language is not supported', () => {
+    fakeTimers();
+    const onError = vi.fn();
+    class Rec { stop = vi.fn(); abort = vi.fn(); start = vi.fn(); constructor() { rec = this; } }
+    vi.stubGlobal('window', { webkitSpeechRecognition: Rec, setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), speechSynthesis: undefined });
+    speechIn.start('te', { onResult() {}, onError, onEnd() {} });
+    rec.onerror({ error: 'language-not-supported' });
+    expect(onError).toHaveBeenCalledWith('unsupported');
   });
 
   it('says Sending when the pause ends a session that heard words', () => {
