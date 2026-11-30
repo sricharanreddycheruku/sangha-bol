@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServer } from 'node:http';
-import { makeApi, validateParse, readContext, VOICES } from '../api.mjs';
+import { makeApi, validateParse, readContext, VOICES, LOCALE } from '../api.mjs';
 
 const KEY = 'sk_test_secret_1234';
 let server;
@@ -115,6 +115,7 @@ describe('/api/stt', () => {
     const form = f.mock.calls[0][1].body;
     expect(form.get('language_code')).toBe('te-IN');
     expect(form.get('model')).toBe('saaras:v4');
+    expect(form.get('mode')).toBe('codemix');
     expect(JSON.parse(form.get('keyterms'))).toEqual(['Lakshmi', 'Padma']);
     expect(Buffer.from(await form.get('file').arrayBuffer()).toString()).toBe('webmdata');
   });
@@ -291,4 +292,20 @@ describe('/api/parse with Gemini', () => {
     const sys = JSON.parse(fetchMock.mock.calls[0][1].body).systemInstruction.parts[0].text;
     expect(sys).toContain('switches names mid-sentence');
   });
+});
+
+describe('language codes', () => {
+  const CODES = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN', bn: 'bn-IN', mr: 'mr-IN', ta: 'ta-IN', kn: 'kn-IN', od: 'od-IN', ml: 'ml-IN', gu: 'gu-IN' };
+  it('maps all ten app languages to Sarvam locales', () => expect(LOCALE).toEqual(CODES));
+  for (const [lang, code] of Object.entries(CODES)) {
+    it(`stt and tts send ${code} for ${lang}`, async () => {
+      const f = fakeJson({ transcript: 'x', audios: ['AA=='] });
+      const base = await start({ key: KEY, fetch: f });
+      await post(base, '/api/stt', { lang, mime: 'audio/webm', audio: Buffer.from('a').toString('base64') });
+      expect(f.mock.calls[0][1].body.get('language_code')).toBe(code);
+      expect(f.mock.calls[0][1].body.get('mode')).toBe('codemix');
+      await post(base, '/api/tts', { lang, text: 'hello' });
+      expect(JSON.parse(f.mock.calls[1][1].body).language_code).toBe(code);
+    });
+  }
 });

@@ -8,7 +8,7 @@
 // the member on screen. A third meeting uses the browser recogniser path (a fake recogniser and a fake phone voice,
 // no ?sim): the mic hearing the app's own question or read-back drops it and listens again, and a real answer said
 // after the read-back is still used (roll call, turn and loan). Screenshots are 360 px wide.
-// Env: PLAYWRIGHT_CORE, CHROME, DIST, OUT as in sync2.mjs; PORT to use a fixed port; LANGS=te,en,hi to pick languages.
+// Env: PLAYWRIGHT_CORE, CHROME, DIST, OUT as in sync2.mjs; PORT to use a fixed port; LANGS=te,en,hi,bn,ta to pick languages.
 import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -59,6 +59,10 @@ const words = {
     loan: 'సరస్వతికి ఐదు వేలు గేదె కోసం పది నెలలు', give: 'ఇవ్వండి', close: 'ముగింపు' },
   hi: { start: 'मीटिंग शुरू करो', present: 'हाज़िर', absent: 'नहीं आई', yes: 'हाँ', wrong: 'गलत', fix: 'बचत तीन सौ',
     loan: 'सरस्वती को पाँच हज़ार भैंस के लिए दस महीने', give: 'दे दो', close: 'मीटिंग खत्म करो' },
+  bn: { start: 'মিটিং শুরু করো', present: 'উপস্থিত', absent: 'অনুপস্থিত', yes: 'হ্যাঁ', wrong: 'ঠিক নয়', fix: 'সঞ্চয় তিনশো',
+    loan: 'সরস্বতী পাঁচ হাজার টাকা মহিষ দশ মাস', give: 'দিন', close: 'মিটিং শেষ' },
+  ta: { start: 'கூட்டத்தைத் தொடங்கு', present: 'வந்தார்', absent: 'வரவில்லை', yes: 'சரி', wrong: 'தவறு', fix: 'சேமிப்பு முன்னூறு',
+    loan: 'சரஸ்வதி ஐந்து ஆயிரம் எருமை பத்து மாதம்', give: 'கொடுங்கள்', close: 'கூட்டம் முடிந்தது' },
 };
 
 // what is on screen, read the same way a person would see it
@@ -186,6 +190,10 @@ const pickWords = {
     sav: 'పొదుపు వంద', loanAmt: 'ఐదు వేలు | యాభై వేలు' },
   hi: { pickRoll: 'हाज़िर | नहीं आई', sumPick: 'Mary नहीं आई | Rani नहीं आई', no: 'नहीं', none: 'किस्त नहीं', amtPick: 'बचत 500 | बचत 5000',
     sav: 'बचत सौ', loanAmt: 'पांच हज़ार | पचास हज़ार' },
+  bn: { pickRoll: 'উপস্থিত | অনুপস্থিত', sumPick: 'Mary অনুপস্থিত | Rani অনুপস্থিত', no: 'না', none: 'কিস্তি নেই', amtPick: 'সঞ্চয় 500 | সঞ্চয় 5000',
+    sav: 'সঞ্চয় একশো', loanAmt: 'পাঁচ হাজার | পঞ্চাশ হাজার' },
+  ta: { pickRoll: 'வந்தார் | வரவில்லை', sumPick: 'Mary வரவில்லை | Rani வரவில்லை', no: 'இல்லை', none: 'தவணை இல்லை', amtPick: 'சேமிப்பு 500 | சேமிப்பு 5000',
+    sav: 'சேமிப்பு நூறு', loanAmt: 'ஐந்து ஆயிரம் | ஐம்பது ஆயிரம்' },
 };
 const look = (page) => page.evaluate(() => {
   const q = (s) => document.querySelector(s);
@@ -301,7 +309,7 @@ const fakeSpeech = () => {
     r.live = false; r.onend?.();
     return true;
   };
-  const voices = ['te-IN', 'hi-IN', 'en-IN'].map((lang) => ({ lang, name: 'Fake ' + lang, voiceURI: 'fake-' + lang, localService: true, default: false }));
+  const voices = ['te-IN', 'hi-IN', 'en-IN', 'bn-IN', 'ta-IN'].map((lang) => ({ lang, name: 'Fake ' + lang, voiceURI: 'fake-' + lang, localService: true, default: false }));
   const synth = {
     speaking: false, pending: false, onvoiceschanged: null,
     getVoices: () => voices, addEventListener() {}, removeEventListener() {}, pause() {}, resume() {},
@@ -333,6 +341,8 @@ const echoWords = {
   en: { yes: 'yes', present: 'present', loan: 'Saraswathi 5000 for buffalo', ask: 'How many months?', months: '10 months', give: 'give' },
   te: { yes: 'సరే', present: 'ఉన్నారు', loan: 'సరస్వతికి ఐదు వేలు గేదె కోసం', ask: 'ఎన్ని నెలలు?', months: 'పది నెలలు', give: 'ఇవ్వండి' },
   hi: { yes: 'हाँ', present: 'हाज़िर', loan: 'सरस्वती को पाँच हज़ार भैंस के लिए', ask: 'कितने महीने?', months: 'दस महीने', give: 'दे दो' },
+  bn: { yes: 'হ্যাঁ', present: 'উপস্থিত', loan: 'সরস্বতী পাঁচ হাজার টাকা মহিষ', ask: 'কত মাস?', months: 'দশ মাস', give: 'দিন' },
+  ta: { yes: 'சரி', present: 'வந்தார்', loan: 'சரஸ்வதி ஐந்து ஆயிரம் எருமை', ask: 'எத்தனை மாதம்?', months: 'பத்து மாதம்', give: 'கொடுங்கள்' },
 };
 
 const echo = async (browser, lang) => {
@@ -409,7 +419,8 @@ const echo = async (browser, lang) => {
   await hear(W.ask);
   after = await open();
   const q1 = await look(page);
-  check(m.spoke.startsWith('clip:') && q1.name === 'Saraswathi' && !q1.retry && after.live && after.n === m.n + 1 && after.k === m.k && (await count('loan')) === 0,
+  // te, hi and en play a recorded clip; the other languages speak the question with the phone's voice
+  check((m.spoke.startsWith('clip:') || m.spoke === W.ask) && q1.name === 'Saraswathi' && !q1.retry && after.live && after.n === m.n + 1 && after.k === m.k && (await count('loan')) === 0,
     `${lang}: loan: the months question heard back ("${W.ask}") is dropped and the mic listens again (mic ${m.n} -> ${after.n}, replies ${after.k - m.k})`);
   await open(900); await hear(W.months);
   m = await tapAfter(m.k - 1); await page.waitForTimeout(300); await hear(W.give);
