@@ -11,8 +11,8 @@ Real SHG use and real-phone accuracy: NOT VERIFIED YET.
 
 | What | Where |
 |---|---|
-| Live app | **[fill in: live URL]** |
-| Demo video | **[fill in: YouTube URL]** |
+| Live app | **[sangha-bol.onrender.com](https://sangha-bol.onrender.com)** |
+| Demo video | **[Watch on YouTube](https://www.youtube.com/watch?v=oySIGRCbPDI)** |
 | Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
 | 60 seconds, no keys, no microphone | On Home tap the play button **Play sample meeting** (or open `/?play&lang=en`). The 12-member sample group runs a whole meeting by itself and ends on Records with **Cash to withdraw Rs 4,850** |
 | Code | https://github.com/sricharanreddycheruku/sangha-bol |
