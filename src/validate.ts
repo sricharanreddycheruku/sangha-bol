@@ -6,9 +6,14 @@ const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 export const money = (v: unknown) => num(v) && (v as number) >= 0;
 
 /** One check for a group setup, used by the setup screen and by restore: no negative money, unique member ids. */
+const LANG_CODES = ['te', 'hi', 'en', 'bn', 'mr', 'ta', 'kn', 'od', 'ml', 'gu'];
+
 export function goodGroup(g: unknown): g is Group {
-  if (!isObj(g) || !str(g.name) || !['te', 'hi', 'en'].includes(g.lang as string)) return false;
+  if (!isObj(g) || !str(g.name) || !LANG_CODES.includes(g.lang as string)) return false;
   if (!money(g.savingsAmount) || !money(g.rate) || !money(g.absenceFine) || !Array.isArray(g.members)) return false;
+  // optional contact details: phones by member id, and the next bank instalment
+  if (g.phones !== undefined && (!isObj(g.phones) || !Object.values(g.phones).every(str))) return false;
+  if (g.bankDue != null && (!isObj(g.bankDue) || !str(g.bankDue.date) || !money(g.bankDue.amount))) return false;
   const ids = new Set<string>();
   return g.members.every((m) => {
     if (!isObj(m) || !str(m.id) || !str(m.name) || !str(m.code) || ids.has(m.id)) return false;

@@ -1,5 +1,5 @@
 // Plain ledger rules. Code, not a model, decides money.
-export type Lang = 'te' | 'hi' | 'en';
+export type Lang = 'te' | 'hi' | 'en' | 'bn' | 'mr' | 'ta' | 'kn' | 'od' | 'ml' | 'gu';
 export type Mode = 'voice' | 'keypad';
 
 export interface MemberDef {
@@ -11,6 +11,10 @@ export interface Group {
   members: MemberDef[];
   /** true only for the built-in sample group */
   sample?: boolean;
+  /** optional WhatsApp numbers by member id, for reminders */
+  phones?: Record<string, string>;
+  /** optional next bank-loan instalment, read out at close */
+  bankDue?: { date: string; amount: number } | null;
 }
 export interface MemberState {
   savingsTotal: number; loanOutstanding: number; instalment: number;

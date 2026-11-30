@@ -40,11 +40,12 @@ export async function verifyChain(log: Entry[]): Promise<{ ok: boolean; brokenAt
 }
 
 /**
- * Fingerprint of the group setup (names, opening balances, rate, fines). The display language is left out
+ * Fingerprint of the group setup (names, opening balances, rate, fines). The display language, phones and bank due date are left out
  * because it can be changed any time. Each meeting-start entry carries it, so the chain covers the setup.
  */
 export function groupDigest(g: Group): Promise<string> {
-  const { lang: _lang, ...setup } = g;
+  // phone numbers and the bank due date are contact details that change; they are not part of the books
+  const { lang: _lang, phones: _phones, bankDue: _bankDue, ...setup } = g;
   return sha256(canonical(setup));
 }
 

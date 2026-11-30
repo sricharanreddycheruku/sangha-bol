@@ -2,7 +2,7 @@
 import { inr } from './i18n';
 import type { Lang } from './ledger';
 
-type Texts = Record<Lang, string>;
+import type { Texts } from './lang';
 export type LoanWarn = 'overSavings' | 'openLoan' | 'cashShort';
 
 /** Members who must be present before a loan can be approved: two thirds of the group (14 members: 10). */

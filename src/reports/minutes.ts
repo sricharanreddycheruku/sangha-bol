@@ -1,5 +1,6 @@
 import { absentUnpaid, cashView, loanRate, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
-import { inr, purposeName } from '../i18n';
+import { inr, purposeName, t } from '../i18n';
+import { isExtra } from '../lang';
 import { rt } from './strings';
 import { receiptCode } from './receipts';
 
@@ -21,6 +22,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     const rate = Number(((loanRate(e.values) ?? g.rate) * 100).toFixed(2));
     if (lang === 'te') return `${name(e.member)}: ${amount}, ${months} నెలలు, నెలకు ${rate}% వడ్డీ${p}`;
     if (lang === 'hi') return `${name(e.member)}: ${amount}, ${months} महीने, ${rate}% प्रति माह ब्याज${p}`;
+    if (isExtra(lang)) return `${name(e.member)}: ${amount}, ${months} ${t('months', lang)}, ${t('interest', lang)} ${rate}%${p}`;
     return `${name(e.member)}: ${amount}, ${months} months, ${rate}% interest a month${p}`;
   };
   const loans = given.length ? given.map(loan).join('; ') : dash;
@@ -42,6 +44,15 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `बचत ${n(x.savings)}, मूलधन ${n(x.principal)}, ब्याज ${n(x.interest)}, जुर्माना ${n(x.fines)}`,
     `दिए गए कर्ज़: ${loans}`,
     `${cash.withdraw ? 'बैंक से निकाला' : 'बैंक में जमा'}: ${n(cash.amount)}`,
+    chain,
+  ].join('\n');
+  if (isExtra(lang)) return [
+    `${g.name}: ${rt('minutes', lang)}, ${M.date}`,
+    `${t('present', lang)} ${x.present}/${g.members.length}: ${list(present)}`,
+    `${t('absent', lang)}: ${list(absent)}`,
+    `${t('savings', lang)} ${n(x.savings)}, ${t('principal', lang)} ${n(x.principal)}, ${t('interest', lang)} ${n(x.interest)}, ${t('fines', lang)} ${n(x.fines)}`,
+    `${t('loansGiven', lang)}: ${loans}`,
+    `${rt(cash.withdraw ? 'cashOut' : 'cashIn', lang)}: ${n(cash.amount)}`,
     chain,
   ].join('\n');
   return [
@@ -73,6 +84,9 @@ export function shortMinutes(g: Group, M: MeetingView, lang: Lang, chainOk = tru
   if (lang === 'hi') return [`${g.name}: मासिक बैठक, ${M.date}`, `उपस्थित ${x.present}/${g.members.length}`,
     `बचत ${n(x.savings)}, मूलधन ${n(x.principal)}, ब्याज ${n(x.interest)}, जुर्माना ${n(x.fines)}, कर्ज़ ${n(x.loansGiven)}`,
     `${cash.withdraw ? 'बैंक से निकाला' : 'बैंक में जमा'}: ${n(cash.amount)}`, `कम या बिना जमा: ${names}`, chain].join('\n');
+  if (isExtra(lang)) return [`${g.name}: ${rt('minutes', lang)}, ${M.date}`, `${t('present', lang)} ${x.present}/${g.members.length}`,
+    `${t('savings', lang)} ${n(x.savings)}, ${t('principal', lang)} ${n(x.principal)}, ${t('interest', lang)} ${n(x.interest)}, ${t('fines', lang)} ${n(x.fines)}, ${t('loansGiven', lang)} ${n(x.loansGiven)}`,
+    `${rt(cash.withdraw ? 'cashOut' : 'cashIn', lang)}: ${n(cash.amount)}`, `${rt('whoShort', lang)}: ${names}`, chain].join('\n');
   return [`${g.name}: monthly meeting, ${M.date}`, `Present ${x.present} of ${g.members.length}`,
     `Savings ${n(x.savings)}, principal ${n(x.principal)}, interest ${n(x.interest)}, fines ${n(x.fines)}, loans ${n(x.loansGiven)}`,
     `${cash.withdraw ? 'Cash withdrawn from bank' : 'Cash deposited in bank'}: ${n(cash.amount)}`, `Paid short or not paid: ${names}`, chain].join('\n');
@@ -86,6 +100,7 @@ export function receiptLine(g: Group, M: MeetingView, id: string, lang: Lang): s
   const name = g.members.find((m) => m.id === id)?.name ?? '?';
   if (lang === 'te') return `${g.name}, ${M.date}\n${name}: పొదుపు ${n(v.savings)}, అసలు ${n(v.principal)}, వడ్డీ ${n(v.interest)}, జరిమానా ${n(v.fine)}\nరసీదు కోడ్: ${code}`;
   if (lang === 'hi') return `${g.name}, ${M.date}\n${name}: बचत ${n(v.savings)}, मूलधन ${n(v.principal)}, ब्याज ${n(v.interest)}, जुर्माना ${n(v.fine)}\nरसीद कोड: ${code}`;
+  if (isExtra(lang)) return `${g.name}, ${M.date}\n${name}: ${t('savings', lang)} ${n(v.savings)}, ${t('principal', lang)} ${n(v.principal)}, ${t('interest', lang)} ${n(v.interest)}, ${t('fine', lang)} ${n(v.fine)}\n${rt('colReceipt', lang)}: ${code}`;
   return `${g.name}, ${M.date}\n${name}: savings ${n(v.savings)}, principal ${n(v.principal)}, interest ${n(v.interest)}, fine ${n(v.fine)}\nReceipt code: ${code}`;
 }
 

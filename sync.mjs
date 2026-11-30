@@ -148,7 +148,8 @@ export function verifyBackup(b) {
     prev = hash;
     ids.set(e.id, e);
   }
-  const { lang: _lang, ...setup } = b.group;
+  // phone numbers and the bank due date are contact details, left out of the setup fingerprint as in src/chain.ts
+  const { lang: _lang, phones: _phones, bankDue: _bankDue, ...setup } = b.group;
   const digest = sha(canonical(setup));
   return b.log.every((e) => e.type !== 'start' || typeof e.values.groupHash !== 'string' || e.values.groupHash === digest);
 }
@@ -258,8 +259,8 @@ export function makeSync(opts = {}) {
         catch (e) { groups.delete(id + '.json'); throw e; }
         return { count: backup.log.length, head: headOf(backup.log), review: null };
       }
-      const { lang: _a, ...oldGroup } = rec.backup.group;
-      const { lang: _b, ...newGroup } = backup.group;
+      const { lang: _a, phones: _pa, bankDue: _ba, ...oldGroup } = rec.backup.group;
+      const { lang: _b, phones: _pb, bankDue: _bb, ...newGroup } = backup.group;
       if (canonical(oldGroup) !== canonical(newGroup)) throw new HttpError(422, 'group setup changed');
       const old = rec.backup.log;
       const grows = backup.log.length >= old.length && (old.length === 0 || backup.log[old.length - 1].hash === headOf(old));

@@ -1,0 +1,43 @@
+import type { Group, Lang, MemberDef } from '../ledger';
+import { ui } from '../app/uiStrings';
+
+export interface Extras { phones: Record<string, string>; bankDue: { date: string; amount: number } | null }
+
+/** The optional contact fields of a group, with empty values for books saved before they existed. */
+export const extrasOf = (g: Pick<Group, 'phones' | 'bankDue'>): Extras => ({ phones: { ...(g.phones ?? {}) }, bankDue: g.bankDue ?? null });
+
+/** Drops empty phones and an incomplete bank due, so the saved group only holds what was filled in. */
+export function cleanExtras(x: Extras): Partial<Pick<Group, 'phones' | 'bankDue'>> {
+  const phones = Object.fromEntries(Object.entries(x.phones).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+  const out: Partial<Pick<Group, 'phones' | 'bankDue'>> = {};
+  if (Object.keys(phones).length) out.phones = phones;
+  if (x.bankDue && x.bankDue.date && x.bankDue.amount > 0) out.bankDue = x.bankDue;
+  return out;
+}
+
+/** Bank instalment date and amount, and one WhatsApp number per member. All optional. */
+export function GroupExtras({ members, value, onChange, lang }: { members: MemberDef[]; value: Extras; onChange(v: Extras): void; lang: Lang }) {
+  const due = value.bankDue ?? { date: '', amount: 0 };
+  const setDue = (d: Partial<typeof due>) => onChange({ ...value, bankDue: { ...due, ...d } });
+  return (
+    <div className="extras">
+      <div className="lbl">{ui('extrasTitle', lang)}</div>
+      <div className="grid2">
+        <label className="xfield"><span>{ui('bankDate', lang)}</span>
+          <input type="date" className="field" value={due.date} onChange={(e) => setDue({ date: e.target.value })} /></label>
+        <label className="xfield"><span>{ui('bankAmt', lang)}</span>
+          <input inputMode="numeric" className="field" value={due.amount || ''} onChange={(e) => setDue({ amount: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></label>
+      </div>
+      <details className="phonebox">
+        <summary>{ui('phoneLbl', lang)} ({Object.values(value.phones).filter((v) => v.trim()).length}/{members.length})</summary>
+        <div className="phones">
+        {members.map((m) => (
+          <label key={m.id} className="xfield"><span>{m.name}</span>
+            <input type="tel" inputMode="tel" className="field" autoComplete="off" value={value.phones[m.id] ?? ''}
+              onChange={(e) => onChange({ ...value, phones: { ...value.phones, [m.id]: e.target.value } })} /></label>
+        ))}
+        </div>
+      </details>
+    </div>
+  );
+}
