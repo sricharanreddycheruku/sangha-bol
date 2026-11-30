@@ -10,7 +10,14 @@ export const VOICES = ['priya', 'ishita', 'kavya', 'neha', 'ritu', 'kavitha'];
 export const FIELDS = ['savings', 'instalment', 'interest', 'fine'];
 const MAX_AMOUNT = 200000;
 const LIMITS = { tts: 4096, stt: 3 * 1024 * 1024, parse: 16384 };
-const TIMEOUT = { tts: 10000, stt: 20000, parse: 3600, geminiWithFallback: 2300 };
+const TIMEOUT = { tts: 10000, stt: 20000, parse: 3600, firstWithFallback: 1500 };
+
+/** Least thinking each model accepts: 2.5 takes a token budget, 3.x a level (3.8 and 4 have no "minimal"). */
+export function thinkingFor(model) {
+  if (/^gemini-2\.5/.test(model)) return { thinkingBudget: 0 };
+  if (/^gemini-(3\.8|4)/.test(model)) return { thinkingLevel: 'low' };
+  return { thinkingLevel: 'minimal' };
+}
 
 class HttpError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
@@ -188,11 +195,11 @@ export function makeApi(opts = {}) {
   const now = opts.now ?? Date.now;
   const perMinute = opts.perMinute ?? 120;
   const chatModel = process.env.SARVAM_CHAT_MODEL || 'sarvam-105b-conversations';
-  // text understanding prefers Gemini when its key is set, and falls back to the Sarvam chat model
   const gemKey = 'geminiKey' in opts ? opts.geminiKey || '' : process.env.GEMINI_API_KEY || '';
-  const gemModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  // gemini-2.5-flash shuts down on 1 Dec 2026 and 2.5 flash-lite is closed to new keys
+  const gemModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const parseTimeout = opts.parseTimeoutMs ?? TIMEOUT.parse;
-  const parser = gemKey ? 'gemini' : key ? 'sarvam' : null;
+  const parser = key ? 'sarvam' : gemKey ? 'gemini' : null;
   const hits = new Map();
 
   const limited = (ip) => {
@@ -223,7 +230,7 @@ export function makeApi(opts = {}) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: prompt }] },
           contents: [{ role: 'user', parts: [{ text }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } },
+          generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: 'application/json', thinkingConfig: thinkingFor(gemModel) },
         }),
         signal,
       });
@@ -281,18 +288,8 @@ export function makeApi(opts = {}) {
       const c = readContext(b, members);
       const prompt = parsePrompt(fields, members, c);
       const checked = (reply) => validateParse(jsonFrom(reply), fields, members, c.mode);
-      const got = await withinParseBudget(async (signal) => {
-        if (gemKey) {
-          try {
-            const reply = key
-              ? await withinParseBudget((short) => gemini(prompt, text, AbortSignal.any([signal, short])), TIMEOUT.geminiWithFallback)
-              : await gemini(prompt, text, signal);
-            const result = checked(reply);
-            if (result || !key) return result;
-          } catch (e) {
-            if (!key || signal.aborted) throw e;
-          }
-        }
+      // Sarvam chat reads Telugu and Hindi best and fastest in our live eval (docs/EVAL.md); Gemini is the backup
+      const sarvamChat = async (signal) => {
         const reply = await upstream('/v1/chat/completions', {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
           body: JSON.stringify({
@@ -301,6 +298,19 @@ export function makeApi(opts = {}) {
           }),
         }, signal);
         return checked(reply?.choices?.[0]?.message?.content);
+      };
+      const got = await withinParseBudget(async (signal) => {
+        if (key) {
+          try {
+            const result = gemKey
+              ? await withinParseBudget((short) => sarvamChat(AbortSignal.any([signal, short])), TIMEOUT.firstWithFallback)
+              : await sarvamChat(signal);
+            if (result || !gemKey) return result;
+          } catch (e) {
+            if (!gemKey || signal.aborted) throw e;
+          }
+        }
+        return checked(await gemini(prompt, text, signal));
       }, parseTimeout);
       if (!got) throw new HttpError(422, 'unreadable');
       send(res, 200, got);

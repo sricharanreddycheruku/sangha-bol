@@ -196,29 +196,31 @@ describe('/api/parse with Gemini', () => {
   const GKEY = 'gm_test_secret_5678';
   const body = { text: 'vaayida 500 kaadu 400', lang: 'te', members: ['Lakshmi'], mode: 'turn', stage: 'confirm', shown: { instalment: 500 } };
   const gem = (text) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  it('asks Gemini first, with the key only in its header, and says so in caps', async () => {
-    const fetchMock = vi.fn(async () => gem('{"instalment":400}'));
+  const chat = (content) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+  it('asks Sarvam chat first when both keys are set, and says so in caps', async () => {
+    const fetchMock = vi.fn(async () => chat('{"instalment":400}'));
     const base = await start({ key: KEY, geminiKey: GKEY, fetch: fetchMock });
     const caps = await (await fetch(base + '/api/caps')).text();
-    expect(JSON.parse(caps).parse).toBe('gemini');
+    expect(JSON.parse(caps).parse).toBe('sarvam');
     expect(caps).not.toContain(GKEY);
-    const r = await post(base, '/api/parse', body);
-    expect(await r.json()).toEqual({ member: null, values: { instalment: 400 } });
+    expect(await (await post(base, '/api/parse', body)).json()).toEqual({ member: null, values: { instalment: 400 } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain('generativelanguage.googleapis.com');
-    expect(url).not.toContain(GKEY);
-    expect(init.headers['x-goog-api-key']).toBe(GKEY);
-    const sent = JSON.parse(init.body);
-    expect(sent.generationConfig.responseMimeType).toBe('application/json');
-    expect(sent.systemInstruction.parts[0].text).toContain('{"instalment":500}');
+    expect(fetchMock.mock.calls[0][0]).toContain('api.sarvam.ai');
   });
-  it('falls back to the Sarvam chat model when Gemini fails or answers badly', async () => {
-    for (const first of [new Response('x', { status: 500 }), gem('{"loan":7}'), gem('{}')]) {
-      const fetchMock = vi.fn(async (url) => (String(url).includes('googleapis') ? first : new Response(JSON.stringify({ choices: [{ message: { content: '{"instalment":400}' } }] }), { status: 200 })));
+  it('falls back to Gemini, with its key only in its header, when Sarvam fails or answers badly', async () => {
+    for (const first of [new Response('x', { status: 500 }), chat('{"loan":7}'), chat('{}')]) {
+      const fetchMock = vi.fn(async (url) => (String(url).includes('googleapis') ? gem('{"instalment":400}') : first));
       const base = await start({ key: KEY, geminiKey: GKEY, fetch: fetchMock });
       expect(await (await post(base, '/api/parse', body)).json()).toEqual({ member: null, values: { instalment: 400 } });
       expect(fetchMock).toHaveBeenCalledTimes(2);
+      const [url, init] = fetchMock.mock.calls[1];
+      expect(url).toContain('generativelanguage.googleapis.com');
+      expect(url).not.toContain(GKEY);
+      expect(init.headers['x-goog-api-key']).toBe(GKEY);
+      const sent = JSON.parse(init.body);
+      expect(sent.generationConfig.responseMimeType).toBe('application/json');
+      expect(sent.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'minimal' });
+      expect(sent.systemInstruction.parts[0].text).toContain('{"instalment":500}');
       await new Promise((r) => server.close(r));
       server = null;
     }
@@ -237,7 +239,7 @@ describe('/api/parse with Gemini', () => {
     expect(await r.json()).toEqual({ error: 'unreadable' });
   });
 
-  it('shares a deadline across a stalled Gemini body and slow Sarvam fallback', async () => {
+  it('shares a deadline across a stalled Sarvam body and slow Gemini fallback', async () => {
     const signals = [];
     const never = new Promise(() => {});
     const upstream = vi.fn(async (url, { signal }) => {

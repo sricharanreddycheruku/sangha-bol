@@ -9,6 +9,9 @@ import { gzipSync } from 'node:zlib';
 import { makeApi } from './api.mjs';
 import { makeSync } from './sync.mjs';
 
+// keys for local runs can sit in .env next to this file; real environment variables win
+if (!process.env.NO_ENV_FILE) { try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } catch {} }
+
 const DEFAULT_ROOT = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
 const DEFAULT_MAX_BODY = 4 * 1024 * 1024;
 
