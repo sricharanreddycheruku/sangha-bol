@@ -1,5 +1,5 @@
 // Live sync of one group's books between devices. Off until a device turns it on.
-// PUT /api/sync/<groupId> {token, code, backup} stores books; GET uses the token and X-Group-Code header.
+// PUT /api/sync/<groupId> {token, code, backup} stores books; GET uses Authorization: Bearer <token> and the X-Group-Code header.
 // The link token and the separate group code are stored only as hashes.
 // A PUT is kept only when its hash chain holds and it extends the stored books; otherwise 409 with the stored copy.
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
@@ -230,7 +230,10 @@ export function makeSync(opts = {}) {
   const get = async (id, url, req) => {
     const rec = await load(id);
     if (!rec) throw new HttpError(404, 'no such group');
-    await authorize(id, rec, url.searchParams.get('token'), req.headers['x-group-code']);
+    // new clients send the token as a Bearer header; older installed clients still use ?token=
+    const auth = req.headers.authorization;
+    const token = auth === undefined ? url.searchParams.get('token') : /^Bearer ([A-Za-z0-9_-]+)$/i.exec(auth)?.[1];
+    await authorize(id, rec, token, req.headers['x-group-code']);
     const c = copy(rec);
     return url.searchParams.get('have') === c.head ? receipt(rec) : c;
   };

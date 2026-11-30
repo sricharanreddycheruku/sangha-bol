@@ -37,8 +37,8 @@ export function goodValues(e: Entry, ids: Set<string>): boolean {
 }
 
 export function goodEntry(e: unknown): e is Entry {
-  return isObj(e) && str(e.id) && num(e.seq) && str(e.meetingId) && str(e.time) && ENTRY_TYPES.includes(e.type as string)
-    && (e.member === null || str(e.member)) && isObj(e.values) && Array.isArray(e.alternatives)
-    && str(e.chosenText) && str(e.mode) && (e.corrects === null || str(e.corrects))
+  return isObj(e) && str(e.id) && Number.isSafeInteger(e.seq) && (e.seq as number) >= 0 && str(e.meetingId) && str(e.time) && ENTRY_TYPES.includes(e.type as string)
+    && (e.member === null || str(e.member)) && isObj(e.values) && Array.isArray(e.alternatives) && e.alternatives.every(str)
+    && str(e.chosenText) && (e.mode === 'voice' || e.mode === 'keypad') && (e.corrects === null || str(e.corrects))
     && str(e.prevHash) && str(e.hash);
 }

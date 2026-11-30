@@ -37,7 +37,7 @@ function randomId(bytes: number): string {
 
 export const getSync = () => getKV<SyncCfg>(KEY);
 export const joinCode = (c: SyncCfg) => `${c.groupId}.${c.token}`;
-export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}?join=${joinCode(c)}`;
+export const joinLink = (c: SyncCfg) => `${location.origin}${location.pathname}#join=${joinCode(c)}`;
 export type SyncIssue = 'fail' | 'wrongCode' | 'codeLimit' | 'needsServer' | 'localChanged' | 'storage' | 'saveFailed' | 'rejected' | 'serverBusy' | 'sampleRunning';
 let issue: SyncIssue = 'fail';
 export const syncIssue = () => issue;
@@ -236,7 +236,7 @@ export function startSync(o: { run(fn: () => Promise<void>): Promise<unknown>; r
       await review(c);
       if (!d.group) return;
       const local = { group: d.group, log: d.log };
-      const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}&have=${headOf(d.log)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code ?? '' }, signal: timeout(controller.signal) });
+      const r = await fetch(`${url(c)}?have=${headOf(d.log)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}`, 'X-Group-Code': c.code ?? '' }, signal: timeout(controller.signal) });
       if (!(await active(c))) return;
       if (r.status === 404) {
         if (!(await hasServer(controller.signal))) { if (await active(c)) setStatus('needsServer'); return; }
@@ -286,14 +286,14 @@ export function normalizeGroupCode(text: string): string | null {
   return /^\d{4,6}$/.test(code) ? code : null;
 }
 
-/** Reads an exact invite or the join parameter of a copied HTTP link. */
+/** Reads an exact invite or the join parameter (fragment or query) of a copied HTTP link. */
 export function readCode(text: string): SyncCfg | null {
   if (text.length > 2048) return null;
   let invite = text.trim();
   try {
     const link = new URL(invite);
     if (!['http:', 'https:'].includes(link.protocol)) return null;
-    invite = link.searchParams.get('join') ?? '';
+    invite = new URLSearchParams(link.hash.slice(1)).get('join') ?? link.searchParams.get('join') ?? '';
   } catch { /* a bare invite has no URL scheme */ }
   const m = /^([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,128})$/.exec(invite);
   return m ? { groupId: m[1], token: m[2] } : null;
@@ -314,7 +314,7 @@ export async function joinFromCode(code: string, lang?: Lang, groupCode = '', ex
     before = await loadSyncSnapshot();
     if (expected && JSON.stringify([before.group, before.log]) !== JSON.stringify([expected.group, expected.log])) { issue = 'localChanged'; return false; }
     if (!(await hasServer())) return false;
-    const r = await fetch(`${url(c)}?token=${encodeURIComponent(c.token)}`, { cache: 'no-store', headers: { 'X-Group-Code': c.code }, signal: AbortSignal.timeout(10000) });
+    const r = await fetch(url(c), { cache: 'no-store', headers: { Authorization: `Bearer ${c.token}`, 'X-Group-Code': c.code }, signal: AbortSignal.timeout(10000) });
     if (!r.ok) { issue = responseIssue(r); return false; }
     const j = await r.json(); marker = reviewMarker(j.review);
     books = await parseBackup(JSON.stringify(j.backup));

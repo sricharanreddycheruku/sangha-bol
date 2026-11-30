@@ -120,8 +120,8 @@ try {
   await otherTab.locator('input.synclink').waitFor();
   check(await otherTab.locator('input.synclink').inputValue() === await linkBox.inputValue(), 'turning sync back on refreshes both tabs with the same new link');
   const link = await linkBox.inputValue(), code = await phone.locator('input.groupcode').inputValue();
-  const [sharedId, sharedToken] = new URL(link).searchParams.get('join').split('.');
-  const sharedBooks = async () => (await (await fetch(`${base}api/sync/${sharedId}?token=${sharedToken}`, { headers: { 'X-Group-Code': code } })).json()).backup;
+  const [sharedId, sharedToken] = new URLSearchParams(new URL(link).hash.slice(1)).get('join').split('.');
+  const sharedBooks = async () => (await (await fetch(`${base}api/sync/${sharedId}`, { headers: { Authorization: `Bearer ${sharedToken}`, 'X-Group-Code': code } })).json()).backup;
   const beforeSample = await sharedBooks();
   await phone.getByRole('button', { name: /Play sample/ }).first().click();
   await otherTab.locator('.syncchip.paused').waitFor();
@@ -143,14 +143,15 @@ try {
 
   for (const [lang, message] of [['te', 'గ్రూపు కోడ్ సరిపోలలేదు'], ['hi', 'समूह का कोड सही नहीं है'], ['en', 'Wrong group code']]) {
     const wrong = await device(360, 800, code === '000000' ? '111111' : '000000');
-    await wrong.goto(link + '&sim&lang=' + lang); await wrong.locator('[data-start]').waitFor();
+    await wrong.goto(link.replace('#', '?sim&lang=' + lang + '#')); await wrong.locator('[data-start]').waitFor();
     check(wrong.alerts.some((a) => a.includes(message)), `wrong code clearly rejected in ${lang}`);
     check((await books(wrong)).log.length === 0, `${lang}: wrong code reveals no shared entries`);
     await wrong.context().close();
   }
   const laptop = await device(1280, 800, code);
-  await laptop.goto(link + '&sim&lang=en'); await laptop.locator('.bigname').waitFor();
+  await laptop.goto(link.replace('#', '?sim&lang=en#')); await laptop.locator('.bigname').waitFor();
   check(!laptop.url().includes('join='), 'join token removed from the address bar');
+  check(link.includes('#join=') && !link.includes('?join='), 'invite link keeps the token in the fragment, never in a server-visible query');
   check((await books(laptop)).log.length === (await books(phone)).log.length, 'correct code opens the same meeting');
   await shot(laptop, 'sync-2-joined');
   await save(laptop, 'Saraswathi savings 100', 1);
@@ -174,7 +175,7 @@ try {
   }
   const offlineJoin = await device(360, 800, code);
   await offlineJoin.route('**/api/sync/**', (route) => new URL(route.request().url()).searchParams.has('have') ? route.abort() : route.continue());
-  await offlineJoin.goto(link + '&sim&lang=en');
+  await offlineJoin.goto(link.replace('#', '?sim&lang=en#'));
   await offlineJoin.getByRole('button', { name: 'I checked the records', exact: true }).waitFor();
   await offlineJoin.locator('.syncchip.offline').waitFor();
   check((await turns(offlineJoin)).length === 4, 'joining receives the merge review before background sync, even if the next poll fails');
@@ -213,7 +214,7 @@ try {
   check(await waitFor(async () => JSON.stringify((await books(phone)).log) === JSON.stringify((await books(laptop)).log)), 'all payments reach the server before a late join');
   const teDigits = ['సున్నా', 'ఒకటి', 'రెండు', 'మూడు', 'నాలుగు', 'ఐదు', 'ఆరు', 'ఏడు', 'ఎనిమిది', 'తొమ్మిది'];
   const late = await device(360, 800, [...code].map((digit) => teDigits[Number(digit)]).join(' '));
-  await late.goto(link + '&sim&lang=en');
+  await late.goto(link.replace('#', '?sim&lang=en#'));
   await late.getByRole('heading', { name: /Loan request/ }).waitFor();
   check((await turns(late)).length === 12, 'a late join accepts Telugu digit words and opens Loans after everyone has paid');
   await shot(late, 'sync-late-join-loans-360');
@@ -236,7 +237,7 @@ try {
   check(await waitFor(async () => JSON.stringify((await books(phone)).log) === JSON.stringify((await books(laptop)).log)), 'finished meeting reaches the other device');
   await shot(phone, 'sync-7-complete-meeting-360');
   const lockedJoin = await device(360, 800, [...code].map((digit) => String.fromCharCode('०'.charCodeAt(0) + Number(digit))).join(''));
-  await lockedJoin.goto(link + '&sim&lang=en'); await lockedJoin.locator('[data-start]').waitFor();
+  await lockedJoin.goto(link.replace('#', '?sim&lang=en#')); await lockedJoin.locator('[data-start]').waitFor();
   check((await books(lockedJoin)).log.some((e) => e.type === 'close'), 'joining locked books opens Home with the finished meeting intact');
 
   // A peer must never silently replace an entry's input evidence while reusing its id.
@@ -274,7 +275,7 @@ try {
     if (!route.request().url().endsWith('/status')) { joinEntered(); await blocked; }
     await route.continue();
   });
-  await joining.goto(link + '&sim&lang=en'); await entered;
+  await joining.goto(link.replace('#', '?sim&lang=en#')); await entered;
   await save(localPage, 'savings 100', 1); const savedWhileJoining = await books(localPage);
   releaseJoin();
   check(await waitFor(async () => joining.alerts.some((message) => message.includes('local books or sync settings changed'))), 'slow join clearly refuses to replace books changed in another tab');

@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeHandler } from '../server.mjs';
+import { byteRange, makeHandler } from '../server.mjs';
 import { groupDigest, seal } from '../src/chain.ts';
 
 const port = 18931;
@@ -107,6 +107,28 @@ describe('server hardening and sync integration', () => {
     expect((await fetch(base + '/', { method: 'POST', body: 'hi' })).status).toBe(405);
   });
 
+  it('refuses cross-site browser calls to /api/* but allows same-origin and plain clients', async () => {
+    const u = (await startServer()) + '/api/caps';
+    expect((await fetch(u, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status).toBe(403);
+    expect((await fetch(u, { headers: { 'Sec-Fetch-Site': 'same-site' } })).status).toBe(403);
+    expect((await fetch(u, { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status).toBe(200);
+    expect((await fetch(u)).status).toBe(200);
+  });
+  it('serves single byte ranges for uncompressed files', async () => {
+    const base = await startServer();
+    writeFileSync(join(tmp, 'dist', 'clip.mp3'), '0123456789');
+    const part = await fetch(base + '/clip.mp3', { headers: { Range: 'bytes=2-5' } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 2-5/10');
+    expect(await part.text()).toBe('2345');
+    expect((await fetch(base + '/clip.mp3', { headers: { Range: 'bytes=50-' } })).status).toBe(416);
+    const full = await fetch(base + '/clip.mp3');
+    expect(full.status).toBe(200);
+    expect(full.headers.get('accept-ranges')).toBe('bytes');
+    expect(byteRange('bytes=-3', 10)).toEqual({ kind: 'partial', start: 7, end: 9 });
+    expect(byteRange('bytes=0-1,4-5', 10)).toEqual({ kind: 'full' });
+    expect(byteRange('bytes=-0', 10)).toEqual({ kind: 'unsatisfiable' });
+  });
   it('rate limits /api/* requests in memory with 429', async () => {
     const base = await startServer({ apiPerMinute: 3 });
     const statuses = [];

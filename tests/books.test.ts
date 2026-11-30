@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { groupDigest, seal, verifyBooks } from '../src/chain';
+import { groupDigest, hashEntry, seal, verifyBooks } from '../src/chain';
 import { commitTurn, csvCell, expectedFor, flagsFor, giveLoan, loanOk, replay, toCSV, type Entry, type Group } from '../src/ledger';
 import { sampleGroup } from '../src/sample';
 import { loanBook } from '../src/reports/loans';
@@ -133,5 +133,27 @@ describe('crafted backups', () => {
   it('replay skips an entry for an unknown member instead of throwing', async () => {
     const log = await rehash(() => ({ ...base, id: 'x', time: 't', meetingId: 'M1', type: 'turn', member: 'ghost', values: { savings: 1, principal: 0, interest: 0, fine: 0 } }));
     expect(() => replay(g, log)).not.toThrow();
+  });
+  it('rejects a correctly rehashed entry with a non-contiguous sequence', async () => {
+    const log = await books();
+    const { hash: _old, ...body } = log[log.length - 1];
+    const changed = { ...body, seq: body.seq + 1 };
+    log[log.length - 1] = { ...changed, hash: await hashEntry(changed) };
+    expect(await verifyBooks(g, log)).toMatchObject({ ok: false, brokenAt: log.length - 1 });
+    await expect(parseBackup(backup(g, log))).rejects.toMatchObject({ kind: 'tamper' });
+  });
+  it('rejects reused entry ids even when the hash chain is recomputed', async () => {
+    const log = await books();
+    const { hash: _h, prevHash: _p, seq: _s, ...body } = log[log.length - 1];
+    log.push(await seal(log, body));
+    expect(await verifyBooks(g, log)).toMatchObject({ ok: false, brokenAt: log.length - 1 });
+    await expect(parseBackup(backup(g, log))).rejects.toMatchObject({ kind: 'tamper' });
+  });
+  it('rejects fractional sequences, unknown entry modes and non-text alternatives', async () => {
+    for (const bad of [{ seq: 1.5 }, { mode: 'robot' }, { alternatives: [5] }]) {
+      const log = await books();
+      log[1] = { ...log[1], ...bad } as Entry;
+      await expect(parseBackup(backup(g, log))).rejects.toMatchObject({ kind: 'file' });
+    }
   });
 });

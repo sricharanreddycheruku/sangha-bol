@@ -44,6 +44,17 @@ function trustedForwardedIp(req) {
   return process.env.RENDER === 'true' && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : null;
 }
 
+/** One RFC 9110 byte range for a body of `size` bytes; multi-range and malformed headers get the full body. */
+export function byteRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header ?? '').trim());
+  if (!m || (!m[1] && !m[2])) return { kind: 'full' };
+  const a = m[1] ? Number(m[1]) : null, b = m[2] ? Number(m[2]) : null;
+  if ((a !== null && !Number.isSafeInteger(a)) || (b !== null && !Number.isSafeInteger(b)) || size === 0 || (a === null && b === 0)) return { kind: 'unsatisfiable' };
+  const start = a === null ? Math.max(0, size - b) : a;
+  const end = a === null || b === null ? size - 1 : Math.min(size - 1, b);
+  return start >= size || end < start ? { kind: 'unsatisfiable' } : { kind: 'partial', start, end };
+}
+
 function acceptsGzip(req) {
   return String(req.headers['accept-encoding'] ?? '').split(',')
     .some((s) => /^\s*gzip\s*(?:;\s*q=(?!0(?:\.0*)?\s*$)[\d.]+)?\s*$/i.test(s));
@@ -121,6 +132,14 @@ export function makeHandler(opts = {}) {
       return;
     }
     if (path.startsWith('/api/')) {
+      // other sites must not spend this server's speech and AI quota from a visitor's browser;
+      // tools without Fetch Metadata (curl, tests) still work, so this is not authentication
+      const site = req.headers['sec-fetch-site'];
+      if (site && site !== 'same-origin' && site !== 'none') {
+        req.resume();
+        sendJson(res, 403, { error: 'cross-origin' });
+        return;
+      }
       const forwarded = trustedForwardedIp(req);
       if (apiLimited(forwarded ?? req.socket?.remoteAddress ?? '?')) {
         req.resume();
@@ -183,6 +202,21 @@ export function makeHandler(opts = {}) {
       if (gz.buf.length < hit.body.length) {
         payload = gz.buf;
         headers['Content-Encoding'] = 'gzip';
+      }
+    }
+    // audio elements (Safari in particular) ask for byte ranges; only plain, uncompressed bodies are sliced
+    if (!headers['Content-Encoding']) {
+      headers['Accept-Ranges'] = 'bytes';
+      const range = req.method === 'GET' && req.headers.range && !req.headers['if-range'] ? byteRange(req.headers.range, payload.length) : { kind: 'full' };
+      if (range.kind === 'unsatisfiable') {
+        res.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + payload.length, 'Content-Length': '0' });
+        res.end();
+        return;
+      }
+      if (range.kind === 'partial') {
+        res.writeHead(206, { ...headers, 'Content-Range': `bytes ${range.start}-${range.end}/${payload.length}`, 'Content-Length': String(range.end - range.start + 1) });
+        res.end(payload.subarray(range.start, range.end + 1));
+        return;
       }
     }
     headers['Content-Length'] = String(payload.length);

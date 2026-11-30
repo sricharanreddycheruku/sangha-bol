@@ -29,9 +29,12 @@ export async function seal(log: Entry[], body: Omit<Entry, 'hash' | 'prevHash' |
 
 export async function verifyChain(log: Entry[]): Promise<{ ok: boolean; brokenAt: number }> {
   let prev = GENESIS;
+  // a rehashed copy can still hide a gap in the sequence or a reused entry id, so both break the chain
+  const ids = new Set<string>();
   for (let i = 0; i < log.length; i++) {
     const e = log[i];
-    if (e.prevHash !== prev) return { ok: false, brokenAt: i };
+    if (e.seq !== i || ids.has(e.id) || e.prevHash !== prev) return { ok: false, brokenAt: i };
+    ids.add(e.id);
     const { hash, ...rest } = e;
     if ((await hashEntry(rest)) !== hash) return { ok: false, brokenAt: i };
     prev = hash;

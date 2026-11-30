@@ -47,9 +47,17 @@ export async function checkReceipt(log: Entry[], code: string): Promise<ReceiptR
   const entry = log.find((e) => hasReceipt(e) && cleanCode(receiptCode(e)) === want);
   if (!entry) return { status: 'unknown' };
   const date = String(log.find((e) => e.type === 'start' && e.meetingId === entry.meetingId)?.values.date ?? '');
-  const by = log.find((e) => e.corrects === entry.id);
-  if (by) return { status: 'replaced', entry, date, by };
   const v = await verifyChain(log);
   if (!v.ok && v.brokenAt <= log.indexOf(entry)) return { status: 'changed', entry, date };
+  // follow corrections to the latest one; a correction in a damaged part of the chain, or one for
+  // another member or meeting, proves nothing, so the receipt is reported as changed
+  let latest = entry;
+  for (let i = log.indexOf(entry) + 1; i < log.length; i++) {
+    const c = log[i];
+    if (c.corrects !== latest.id) continue;
+    if ((!v.ok && v.brokenAt <= i) || c.type !== entry.type || c.member !== entry.member || c.meetingId !== entry.meetingId) return { status: 'changed', entry, date };
+    latest = c;
+  }
+  if (latest !== entry) return { status: 'replaced', entry, date, by: latest };
   return { status: 'ok', entry, date, chainIntact: v.ok };
 }

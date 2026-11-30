@@ -156,6 +156,7 @@ describe('join code', () => {
     const c = { groupId: 'abcDEF123_-x', token: 'tok_0123456789abcdefXY' };
     expect(readCode(`${c.groupId}.${c.token}`)).toEqual(c);
     expect(readCode(`https://x.example/?join=${c.groupId}.${c.token}`)).toEqual(c);
+    expect(readCode(`https://x.example/?sim#join=${c.groupId}.${c.token}`)).toEqual(c);
     expect(readCode(`https://x.example/?lang=te&join=${c.groupId}.${c.token}&sim#top`)).toEqual(c);
     expect(readCode('nonsense')).toBeNull();
     expect(readCode(`garbage:${c.groupId}.${c.token}`)).toBeNull();
@@ -178,7 +179,7 @@ describe('join code', () => {
     vi.stubGlobal('location', { origin: 'https://example.test', pathname: '/' });
     try {
       const link = joinLink({ groupId: 'group12345', token: 'token0123456789abcdef', code: '987654' });
-      expect(link).toBe('https://example.test/?join=group12345.token0123456789abcdef');
+      expect(link).toBe('https://example.test/#join=group12345.token0123456789abcdef');
       expect(link).not.toContain('987654');
     } finally { vi.unstubAllGlobals(); }
   });
