@@ -228,12 +228,14 @@ page (parser first, AI only on a miss or an unplaced correction, then the page's
 | 30 parser misses, prompt with what is on screen (first run, no tuning after) | 0 | 19 |
 | 51 parser hits (both runs) | 51 | 51, none made worse |
 | Run 3 (member also scored on turns): 30 misses / 51 hits / 16 asked | 0 / 47 / 14 | 19 / 47 / 15, none made worse |
+| Run 4, 30 Nov, after parser fixes, Sarvam chat first + Gemini backup | 12 / 51 / 14 | 28 / 51 / 16, none made worse |
+| Run 4, Gemini only (`gemini-3.5-flash-lite`) | 12 / 51 / 14 | 20 / 51 / 14, none made worse |
 
-Run 3 added 16 sentences the team asked for (group `asked`: Telugu "500 kaadu 400", "vaddi okka rupayi", mixed Telugu and English, switching to another member) and also checks which member a turn goes to. The 4 hits lost there are a parser bug, not the AI: "raayandi" and "cheyyandi" ("write it", "do it") match the member Rani. All runs above are the Sarvam chat model: the server now asks Gemini first when `GEMINI_API_KEY` is set, but the key we had was refused by Google ("API key not valid"), so Gemini is NOT MEASURED YET.
+Run 3 added 16 sentences the team asked for (group `asked`: Telugu "500 kaadu 400", "vaddi okka rupayi", mixed Telugu and English, switching to another member) and also checks which member a turn goes to. The 4 hits lost there are a parser bug, not the AI: "raayandi" and "cheyyandi" ("write it", "do it") match the member Rani. All runs above are the Sarvam chat model: the server now asks Gemini first when `GEMINI_API_KEY` is set, but the key we had was refused by Google ("API key not valid"), so Gemini was not measured in Runs 1-3. Run 4 (30 Nov) measured both with valid keys: Sarvam chat first is better (28 vs 20 misses rescued, median 198 ms vs 500 ms), so the server now asks Sarvam first and Gemini only when Sarvam is slow or fails. Run 4 also fixed the "raayandi" and "cheyyandi" member bug, "X not Y" English corrections and "one year" as 12 months. The two Run 4 misses left ("takkuva", "kam") now make the screen ask instead of guessing.
 
-AI time per call: median 348 ms, max 716 ms (from our machine). Still missed: English number words in
-"X not Y" corrections, sums the woman did not say ("hundred less"; the page drops amounts not in the words),
-"one year" as loan months, and some roll-call answers without a name. On real speech: NOT VERIFIED YET.
+AI time per call: Runs 1-3 median 348 ms, max 716 ms; Run 4 median 198 ms, max 1123 ms (from our machine).
+Still missed after Run 4: relative amounts ("hundred less", "kam"), which now ask again instead of saving a guess.
+On real speech: NOT VERIFIED YET.
 
 ## Speed and taps (UI redesign, 27 Nov)
 
@@ -291,10 +293,10 @@ one run. Real SHG use and real-phone accuracy are NOT VERIFIED YET.
 | Telugu speech recognition accuracy on real phones and noise | NOT VERIFIED YET | The speech test below, on real phones, in a quiet room and a noisy one |
 | Latency on low-end phones | NOT VERIFIED YET. The app shows Listening, Understanding and Speaking times, measured on the device. In our headless e2e runs the speech is simulated, so those numbers are not real-phone times. | Read the strip, and the `listen_ms` and `understand_ms` columns of the speech-test CSV, on a low-cost Android |
 | iPhone and Safari | NOT VERIFIED YET. Chrome or Edge is the target. | Try the same path on an iPhone |
-| Sarvam voice (Bulbul read-back, Saaras recognition, AI backup) on real speakers | NOT VERIFIED YET. Only checked with a fake Sarvam in tests and headless runs. | Run the speech test on a phone with the server key set |
+| Sarvam voice (Bulbul read-back, Saaras recognition, AI backup) on real speakers | NOT VERIFIED YET. Live keys checked 30 Nov with synthetic Bulbul voices: 22/22 phrases recognised (`scripts/voice-roundtrip.mjs`), not human speakers. | Run the speech test on a phone with the server key set |
 | Telugu voice for the read-back on common phones | NOT VERIFIED YET. Many phones have none; the app falls back to Hindi or English and prints the numbers. | List the phones tried and whether a Telugu voice was present |
 | Live two-device sync on real phones | NOT VERIFIED YET. Checked only in headless two-browser tests on localhost. | Run a meeting across a real phone and a second phone or laptop on mobile networks |
-| Gemini AI backup live run | NOT MEASURED YET. Checked with a fake upstream in `tests/api.test.mjs`; live key check was rejected by Google. | Re-run `tests/ai_live/live.ts` against a server with a valid `GEMINI_API_KEY` |
+| Gemini AI backup live run | Measured 30 Nov (Run 4): 20 of 30 misses rescued, none made worse, typed text. | Same on real speech |
 
 ## Speech test with real speakers
 

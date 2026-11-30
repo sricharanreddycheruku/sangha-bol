@@ -25,7 +25,7 @@ Without Docker (Node 20 or newer):
 npm ci && npm run build && PORT=8080 node server.mjs
 ```
 
-`docker compose up` passes an optional `SARVAM_API_KEY` from your shell; to enable `GEMINI_API_KEY` as well, pass it with Node (`GEMINI_API_KEY=... PORT=8080 node server.mjs`) or `docker compose run -e GEMINI_API_KEY=... --service-ports app`.
+Keys are optional. To use them, copy `.env.example` to `.env` and fill in `SARVAM_API_KEY` and/or `GEMINI_API_KEY`; both `docker compose up` and `node server.mjs` read that file (real environment variables win). With no `.env` the app starts the same way and uses the phone's own speech.
 
 ## What works without keys and what needs them
 
@@ -34,7 +34,7 @@ npm ci && npm run build && PORT=8080 node server.mjs
 | Full monthly meeting (roll call, payments, corrections, loans, close) | Works completely via browser voice, typed box, or number keypad | Same meeting flow |
 | Speech recognition (voice in) | Browser Web Speech API (`te-IN`, `hi-IN`, `en-IN`) in Chrome or Edge (needs internet) | `SARVAM_API_KEY`: records audio on the mic and sends it through `/api/stt` to Sarvam Saaras v4 (needs internet) |
 | Spoken read-back (voice out) | Browser `speechSynthesis` plus 18 bundled clips under `public/voice/`, with Hindi or English fallback if the phone lacks a Telugu voice | `SARVAM_API_KEY`: `/api/tts` returns Sarvam Bulbul v3 speech (default `priya`); falls back to browser voice if Sarvam fails |
-| Understanding words | Deterministic rules parser (`src/parser.ts`) in the browser, offline capable | `GEMINI_API_KEY` (tried first via `gemini-2.5-flash`) or `SARVAM_API_KEY` (Sarvam chat fallback) on `/api/parse` only when the rules parser misses; suggestions are read back and wait for "yes" |
+| Understanding words | Deterministic rules parser (`src/parser.ts`) in the browser, offline capable | `SARVAM_API_KEY` (Sarvam chat `sarvam-105b-conversations`, tried first) with `GEMINI_API_KEY` (`gemini-3.5-flash-lite`) as the backup, on `/api/parse` only when the rules parser misses; suggestions are read back and wait for "yes" |
 | Keypad and typed box | Works fully offline once loaded; completes every meeting step | Same |
 | Ledger, hash chain, receipts, CSV/JSON export, Reports | Stored locally in IndexedDB; SHA-256 chain and 6-char receipt check work offline | Same |
 | Live two-device sync | Off by default; "Use on another device" uses `/api/sync` on `server.mjs` with no external key | Same |
@@ -56,7 +56,7 @@ Open a meeting (or use the `⌨ Type` box at the bottom, which uses the exact sa
 - **Voice recognition needs a network.** Both the browser Web Speech API (Google in Chrome, Microsoft in Edge) and Sarvam Saaras send audio online. We do not claim offline Telugu speech recognition. Without internet, the keypad and typed box run the entire meeting offline once the page has loaded.
 - **Real phones and real SHG use: NOT VERIFIED YET.** No real SHG member has used the app yet. Browser recognition accuracy in noisy village rooms, Telugu read-back voice availability, and latency on low-cost Android phones are NOT VERIFIED YET.
 - **Accuracy numbers are on typed phrases and synthetic audio, not real voices.** The `760/760` (`100.0%`) corpus score is a regression guard written alongside the parser. Frozen held-out set 2 (typed text) scored `112/125` (`89.6%`) on its first blind run (`109/121` = `90.1%` non-overlapping) and `122/125` (`97.6%`) after later parser updates (not blind). The 160-clip audio test used Sarvam Bulbul synthetic voices (`76.9%` right and `4.4%` wrong first run; `96.9%` right after tuning on that set), not phone mics or SHG members.
-- **AI backup numbers.** In `tests/ai_live/`, Sarvam chat rescued `19` of `30` typed parser misses without altering `51` parser hits (Run 3: `19/30` misses, `47/51` hits, `15/16` asked). Live Gemini rescue is NOT MEASURED YET because the test key available was invalid.
+- **AI backup numbers (live, 30 Nov).** In `tests/ai_live/`, with both keys (Sarvam chat first, Gemini backup) the AI rescued `28` of `30` typed parser misses and made `0` right answers wrong (`51/51` hits, `16/16` asked; AI median 198 ms). Gemini alone (`gemini-3.5-flash-lite`): `20/30`, `51/51`, `14/16`, median 500 ms, which is why Sarvam is asked first. Typed text, not real speech.
 - **Live two-device sync.** Off by default; verified in a two-browser headless test only. Real-phone sync is NOT VERIFIED YET.
 - **Other limits.** Chrome or Edge on Android is the target (iPhone and Safari are NOT VERIFIED YET). The sample group ("Sri Lakshmi Podupu Sangham") and its 12 members are made up. Editing an individual member in an existing group is not built (create a new group via Settings > New group). There is no direct bank or LokOS API integration; Records exports a LokOS-style CSV for a bookkeeper.
 
@@ -92,8 +92,8 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | Part | Status |
 |---|---|
 | Voice meeting, read-back, money rules, books, receipts | Works. After the first load, everything runs offline except speech recognition, which needs internet |
-| Sarvam voice | Used only when the server has `SARVAM_API_KEY`; otherwise the browser's speech recognition and voice. On real speakers: NOT VERIFIED YET |
-| AI backup | Text rescue on our server: Gemini (`GEMINI_API_KEY`) tried first, else Sarvam chat model. Only runs when the rules parser misses or a read-back correction cannot be placed. On 30 typed misses it rescued 19; on 51 parser hits it changed none. Output is read back and waits for "yes". On real speech: NOT VERIFIED YET |
+| Sarvam voice | Used only when the server has `SARVAM_API_KEY`; otherwise the browser's speech recognition and voice. Live check (30 Nov, `scripts/voice-roundtrip.mjs`): 22 of 22 Telugu and Hindi meeting phrases spoken by Bulbul came back as text through our `/api/stt`, median about 190 ms; across runs Saaras sometimes heard "సయి" for "సరే" and "मादो" for "मत दो", both of which the parser now reads correctly (tested). Synthetic voice, not a phone mic. On real speakers: NOT VERIFIED YET |
+| AI backup | Text rescue on our server: Sarvam chat (`SARVAM_API_KEY`) tried first, Gemini (`GEMINI_API_KEY`) if Sarvam is slow or fails. Only runs when the rules parser misses or a read-back correction cannot be placed. On 30 typed misses it rescued 19; on 51 parser hits it changed none. Output is read back and waits for "yes". On real speech: NOT VERIFIED YET |
 | LokOS | Records gives a CSV, one row per member with attendance, savings, principal, interest, fine, new loan, and purpose. Nothing is sent to LokOS |
 | Live sync, phone and laptop | Off by default. "Use on another device" keeps one JSON copy on the app's own server and gives a join link; devices push and pull every 2 s. Checked in a two-browser test only; on real phones: NOT VERIFIED YET |
 | Sample group and members | Made up, not real people |
@@ -172,6 +172,11 @@ Around that flow:
 - **Play sample meeting** (`?play`): runs the full sample meeting silently with no microphone while setting your own books aside until you tap the green done bar.
 - **Easy-read mode** (Settings): larger text, high contrast, and field icons beside amounts.
 - **Passbook by voice.** Say "naa balance entha" on Home, or pick a member in Records.
+- **Group questions by voice.** During a meeting or on Home, anyone can ask "evaru ivvaledu?" (who has not paid), "ee roju entha vachindi?" (how much came in today) or "evari vaayida baaki?" (whose instalment is overdue). The answer is worked out from the books and read aloud; nothing is saved.
+- **Overdue members read out** when a meeting starts, and a **"Books closed N days ago"** badge on Home turns amber after 45 days.
+- **Loan rules said before the vote.** A loan above 4 times her savings, or above the cash in hand today, is read out as a warning. With fewer than two thirds of members present (10 of 14), "give" is blocked; "refuse" still works.
+- **English captions** (EN button in the meeting header): shows the English line under each Telugu or Hindi read-back for a helper or official who does not speak the language. Remembered on the phone.
+- **Noisy room.** When recognition keeps failing in noise, the app asks "okkare cheppandi" (one person at a time).
 - **Live sync** (Settings > Use on another device): off by default; creates a server-backed room and join link to share one meeting across devices.
 
 ## Try the words
@@ -186,6 +191,9 @@ Tap Talk once (or tap `⌨ Type` at the bottom to type into the same parser). Te
 | Turn: say amounts | podupu vanda, vaayida veyyi, vaddi debbai | bachat sau, kisht hazaar, byaaj sattar | savings 100 instalment 1000 interest 70 |
 | Correct one amount | vanda kaadu, rendu vandalu | galat, bachat 200 | not 100, 200 |
 | Balance | naa balance entha | mera balance kitna hai | my balance |
+| Who has not paid | evaru ivvaledu | kisne nahi diya | who has not paid |
+| Today's total | ee roju entha vachindi | aaj kitna aaya | how much today |
+| Overdue | evari vaayida baaki | kiski kist baaki | who is overdue |
 | Next member | tarvati | agla | next |
 | Loans screen | appulu / tarvati | karz / agla | loans / next |
 | Loan request | naaku padi vela appu kavali, mekala kosam | mujhe das hazaar karz chahiye, bakri ke liye | I need ten thousand loan for goats |
@@ -265,13 +273,13 @@ What is not built: no direct bank or LokOS API push (export is LokOS-ready CSV).
 npm test
 ```
 
-Vitest runs **394 tests in 27 files** (re-run 28 Nov 2026):
+Vitest runs **757 tests in 45 files** (re-run 30 Nov 2026):
 - `tests/corpus.test.ts`: **760 of 760** phrases understood (**100.0%**, 95% gate).
-- `tests/heldout2.test.ts`: **122 of 125** (**97.6%**) current score on the frozen held-out set (`112/125` = `89.6%` blind first run; see [docs/EVAL.md](docs/EVAL.md)).
+- `tests/heldout2.test.ts`: **124 of 125** (**99.2%**) current score on the frozen held-out set (`112/125` = `89.6%` blind first run; see [docs/EVAL.md](docs/EVAL.md)).
 - `tests/receipts.test.ts`: `9` tamper tests and `6` receipt tests (plus `1` tamper-wording test).
 - Plus parser, hints, speech, speech-test, about-consistency, ledger, reports, sync, API proxy, and static server tests.
 
-Full test commands, held-out splits, synthetic audio results, and headless browser checks (`tests/e2e/firstvisit.mjs`, `tests/e2e/sync2.mjs`) are documented in [docs/EVAL.md](docs/EVAL.md). CI (`.github/workflows/ci.yml`) runs `npm ci`, `npx tsc --noEmit`, `npx vitest run`, `npm run build`, and `docker build` on pushes and PRs. `npm audit --omit=dev` reports 0 vulnerabilities.
+Full test commands, held-out splits, synthetic audio results, and headless browser checks (`tests/e2e/*.mjs`, including `voiceflow`, `groupask`, `judge-check`) are documented in [docs/EVAL.md](docs/EVAL.md). CI (`.github/workflows/ci.yml`) runs `npm ci`, `npx tsc --noEmit`, `npx vitest run`, `npm run build`, and `docker build` on pushes and PRs. `npm audit --omit=dev` reports 0 vulnerabilities.
 
 ## Layout
 
