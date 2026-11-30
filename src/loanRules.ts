@@ -1,0 +1,55 @@
+// Group rules for a new loan, worked out in code and said aloud before the vote.
+import { inr } from './i18n';
+import type { Lang } from './ledger';
+
+type Texts = Record<Lang, string>;
+export type LoanWarn = 'overSavings' | 'openLoan' | 'cashShort';
+
+/** Members who must be present before a loan can be approved: two thirds of the group (14 members: 10). */
+export const quorumNeeded = (members: number) => Math.ceil((members * 2) / 3);
+export const hasQuorum = (present: number, members: number) => members > 0 && present >= quorumNeeded(members);
+
+/** Times her own savings a loan may reach before the group is warned. */
+export const SAVINGS_TIMES = 4;
+
+/**
+ * Warnings for a loan request. cash: what the group holds today from this meeting's collection
+ * minus loans already given today; above it, money has to come out of the bank.
+ */
+export function loanWarnings(o: { amount: number; savings: number; owed: number; cash: number }): LoanWarn[] {
+  const w: LoanWarn[] = [];
+  if (o.amount > SAVINGS_TIMES * Math.max(0, o.savings)) w.push('overSavings');
+  if (o.owed > 0) w.push('openLoan');
+  if (o.amount > Math.max(0, o.cash)) w.push('cashShort');
+  return w;
+}
+
+export const loanSay = {
+  warn: (w: LoanWarn[], o: { amount: number; savings: number; owed: number; cash: number }): Texts => {
+    const te: string[] = [], hi: string[] = [], en: string[] = [];
+    if (w.includes('overSavings')) {
+      te.push(`${inr(o.amount)} అప్పు, ఆమె పొదుపు ${inr(o.savings)} కి నాలుగు రెట్లు కంటే ఎక్కువ.`);
+      hi.push(`${inr(o.amount)} का कर्ज़, उनकी बचत ${inr(o.savings)} के चार गुना से ज़्यादा है।`);
+      en.push(`A loan of ${inr(o.amount)} is more than 4 times her savings of ${inr(o.savings)}.`);
+    }
+    if (w.includes('openLoan')) {
+      te.push(`ఆమెకు ఇంకా ${inr(o.owed)} అప్పు ఉంది.`);
+      hi.push(`उनका ${inr(o.owed)} कर्ज़ अभी बाकी है।`);
+      en.push(`She still owes ${inr(o.owed)} on a loan.`);
+    }
+    if (w.includes('cashShort')) {
+      te.push(`ఈ రోజు చేతిలో ${inr(Math.max(0, o.cash))} మాత్రమే, మిగతాది బ్యాంకు నుంచి తీయాలి.`);
+      hi.push(`आज हाथ में सिर्फ़ ${inr(Math.max(0, o.cash))} है, बाकी बैंक से निकालना होगा।`);
+      en.push(`Only ${inr(Math.max(0, o.cash))} is in hand today; the rest must come from the bank.`);
+    }
+    return { te: te.join(' '), hi: hi.join(' '), en: en.join(' ') };
+  },
+  noQuorum: (present: number, members: number): Texts => {
+    const need = quorumNeeded(members);
+    return {
+      te: `${members} మందిలో ${present} మందే ఉన్నారు. అప్పు ఇవ్వాలంటే కనీసం ${need} మంది ఉండాలి.`,
+      hi: `${members} में से सिर्फ़ ${present} हाज़िर हैं। कर्ज़ देने के लिए कम से कम ${need} चाहिए।`,
+      en: `Only ${present} of ${members} are present. A loan needs at least ${need} present.`,
+    };
+  },
+};

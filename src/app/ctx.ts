@@ -64,4 +64,6 @@ export interface Ctx {
   rescue(alts: string[], c: AiContext, again: (alts: string[]) => void): boolean;
   /** True when these words are the AI backup's sentence, not what was heard. */
   fromAi(alts: string[]): boolean;
+  /** the English of what the phone last said, while English captions are on in Telugu or Hindi; '' otherwise */
+  caption: string;
 }

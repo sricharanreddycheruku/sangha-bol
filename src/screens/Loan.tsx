@@ -3,8 +3,10 @@ import { canGiveLoan, instalmentFor, loanLeftGive, loanOk, owedOf } from '../led
 import { chooseAlternative, hasCmd, parseLoanRequest, parseLoanSentence, parseMonths, parseRate, withoutName, PURPOSES } from '../parser';
 import { fmtPct } from '../app/setup';
 import { t, say, inr, quoted, purposeName, decisionName } from '../i18n';
-import { params, type Ctx } from '../app/ctx';
+import { params, type Ctx, type Texts } from '../app/ctx';
+import { hasQuorum, loanSay, loanWarnings } from '../loanRules';
 import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
+import { Icon } from '../app/icons';
 import { str, strT } from './strings';
 import './loan.css';
 import StopSpeak from './StopSpeak';
@@ -66,6 +68,22 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const stage = !who ? 'who' : blocked ? 'blocked' : amount == null ? 'ask' : months == null ? 'months' : 'decide';
   useEffect(() => { misses.current = 0; setSteer(false); setRetry(false); }, [stage]);
   const blockText = () => strT('loanBlocked', { name: group.members.find((m) => m.id === who)?.name ?? '', x: inr(owed) });
+  // a loan is given only with two thirds of the group present
+  const quorum = hasQuorum(present.length, group.members.length);
+  const noQuorum = () => loanSay.noQuorum(present.length, group.members.length);
+  // said before the vote; they inform and do not block. An open loan is already blocked above
+  const warnsFor = (amt: number): Texts | null => {
+    if (!who) return null;
+    const o = { amount: amt, savings: ctx.members[who].savingsTotal, owed, cash: meeting!.totals.cash };
+    const w = loanWarnings(o).filter((x) => x !== 'openLoan');
+    return w.length ? loanSay.warn(w, o) : null;
+  };
+  const warn = stage === 'decide' ? warnsFor(amount ?? 0) : null;
+  const join = (a: Texts, b: Texts | null): Texts => (b ? { te: a.te + ' ' + b.te, hi: a.hi + ' ' + b.hi, en: a.en + ' ' + b.en } : a);
+  useEffect(() => {
+    if (stage !== 'decide') return;
+    if (!quorum) ctx.speakT(noQuorum()); else if (warn) ctx.speakT(warn);
+  }, [stage, who]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (blocked && !saving.current) { setPend(null); ctx.speakT(blockText()); }
   }, [who, blocked]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -193,7 +211,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
         const amt = edit.amount ?? amount ?? 0, mo = edit.months ?? months ?? 0;
         setAmount(amt); setMonths(mo); if (edit.purpose) setPurpose(edit.purpose); setPend(null);
         const line = strT('loanChanged', { amt: inr(amt), months: mo });
-        setChanged(line); ctx.speakT(line);
+        setChanged(line); ctx.speakT(quorum ? join(line, warnsFor(amt)) : line);
         return;
       }
       const om = other && other !== wm?.name ? present.find((m) => m.name === other) : undefined;
@@ -220,12 +238,15 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     if (busy) return;
     if (!loanOk(amount ?? 0, months ?? 0)) { badLoan(); return; }
     if (decision === 'given' && !canGiveLoan(ctx.members[who!])) { setErr(blockText()[lang]); ctx.speakT(blockText()); return; }
+    // the no-quorum note is already on screen; the phone says it again
+    if (decision === 'given' && !quorum) { setPend(null); ctx.speakT(noQuorum()); return; }
     setPend({ decision, alts, text, mode }); saveOnce.reset(); warned.current = false;
-    ctx.speakT(confirmText(decision));
+    ctx.speakT(decision === 'given' ? join(confirmText(decision), warn) : confirmText(decision));
   };
   const commit = async () => {
     if (!pend || saving.current) return;
     if (pend.decision === 'given' && blocked) { setPend(null); ctx.speakT(blockText()); return; }
+    if (pend.decision === 'given' && !quorum) { setPend(null); ctx.speakT(noQuorum()); return; }
     if (!saveOnce.take()) return;
     saving.current = true; ctx.stopMic();
     setBusy(true);
@@ -238,20 +259,20 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     finally { saving.current = false; setBusy(false); }
   };
   const step: SampleStep = stage === 'who' || stage === 'blocked' ? 'loan-who' : stage === 'ask' ? 'loan-ask' : stage === 'months' ? 'loan-months' : pend ? 'loan-confirm' : 'loan-decide';
-  const steerHint = stage === 'ask' || stage === 'months' ? <span className="dwarn" role="alert">⌨ {str('useKeypad', lang)}</span>
-    : <span className="dwarn" role="alert">👆 {str('tapAnswer', lang)}</span>;
-  const hint = sw ? <span>"{t('yes', lang)}" / "{t('no', lang)}"</span> : steer && stage !== 'who' && stage !== 'blocked' ? steerHint : retry ? <span className="dwarn" role="alert">⚠ {str('tryAgain', lang)}</span> : stage === 'ask' ? quoted('loanAsk', lang) : stage === 'months' ? quoted('months', lang) : stage === 'decide' ? quoted('give', lang) : quoted('loanWho', lang);
+  const steerHint = stage === 'ask' || stage === 'months' ? <span className="dwarn" role="alert"><Icon name="keyboard" size={16} /> {str('useKeypad', lang)}</span>
+    : <span className="dwarn" role="alert">{str('tapAnswer', lang)}</span>;
+  const hint = sw ? <span>"{t('yes', lang)}" / "{t('no', lang)}"</span> : steer && stage !== 'who' && stage !== 'blocked' ? steerHint : retry ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('tryAgain', lang)}</span> : stage === 'ask' ? quoted('loanAsk', lang) : stage === 'months' ? quoted('months', lang) : stage === 'decide' ? quoted('give', lang) : quoted('loanWho', lang);
   return (
     <section className="screen two">
       <div className="pane">
-        <h1>🏦 {t('loanReq', lang)}</h1>
+        <h1>{t('loanReq', lang)}</h1>
         {stage === 'who' && (
           <>
             <div className="muted big">{t('loanPrompt', lang)}</div>
-            {present.length === 0 && <Empty icon="🪑" text={str('emptyPresent', lang)} />}
+            {present.length === 0 && <Empty icon="users" text={str('emptyPresent', lang)} />}
             {meeting!.loans.length > 0 && (() => { const l = meeting!.loans[meeting!.loans.length - 1];
               // the list of today's loans is a side panel that phones hide, so the last one decided shows here too
-              return <div className="mlist lastloan" role="status"><div className="mrow done"><b>{l.values.decision === 'given' ? '✓' : l.values.decision === 'refused' ? '✕' : '📅'}</b>
+              return <div className="mlist lastloan" role="status"><div className="mrow done"><b>{l.values.decision === 'given' ? <Icon name="check" size={16} /> : l.values.decision === 'refused' ? <Icon name="x" size={16} /> : <Icon name="calendar" size={16} />}</b>
                 <span>{group.members.find((m) => m.id === l.member)?.name}</span>
                 <small>₹{inr(Number(l.values.amount))} · {purposeName(String(l.values.purpose), lang)} · {decisionName(String(l.values.decision), lang)}</small></div></div>; })()}
             <div className="namegrid" ref={gridRef}>{(close.length ? present.filter((m) => close.includes(m.name)) : present).map((m) => <button key={m.id} className="pill"
@@ -259,26 +280,28 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           </>
         )}
         {wm && <div className="who"><div className="bigname">{wm.name}</div></div>}
-        {learnt && <div className="note" role="status">💡 {learnt}</div>}
-        {blocked && <div className="note warn" role="alert">⛔ {blockText()[lang]}</div>}
+        {learnt && <div className="note learnt" role="status">{learnt}</div>}
+        {blocked && <div className="note warn" role="alert"><Icon name="alert" size={16} /> {blockText()[lang]}</div>}
+        {stage === 'decide' && !quorum && <div className="note warn" role="alert"><Icon name="users" size={16} /> {noQuorum()[lang]}</div>}
+        {quorum && warn && <div className="note warn" role="status"><Icon name="alert" size={16} /> {warn[lang]}</div>}
         {((who && !blocked) || (!who && amount != null)) && (
           <div className="grid2">
-            <div className="card"><div className="lbl">💵 {t('amount', lang)}</div><div className="num">{amount == null ? '-' : '₹' + inr(amount)}</div></div>
-            <div className="card"><div className="lbl">🐐 {t('purpose', lang)}</div><div className="num sm">{purpose ? purposeName(purpose, lang) : '-'}</div></div>
-            <div className="card"><div className="lbl">📅 {t('months', lang)}</div><div className="num">{months ?? '-'}</div></div>
-            <div className="card"><div className="lbl">📅 {t('instalment', lang)}</div><div className="num">{amount && months ? '₹' + inr(instalmentFor(amount, months)) : '-'}</div></div>
+            <div className="card"><div className="lbl">{t('amount', lang)}</div><div className="num">{amount == null ? '-' : '₹' + inr(amount)}</div></div>
+            <div className="card"><div className="lbl">{t('purpose', lang)}</div><div className="num sm">{purpose ? purposeName(purpose, lang) : '-'}</div></div>
+            <div className="card"><div className="lbl">{t('months', lang)}</div><div className="num">{months ?? '-'}</div></div>
+            <div className="card"><div className="lbl">{t('instalment', lang)}</div><div className="num">{amount && months ? '₹' + inr(instalmentFor(amount, months)) : '-'}</div></div>
             <div className="card"><div className="lbl">% {t('rate', lang)}</div><div className="num">{fmtPct(rate ?? group.rate)}%</div></div>
           </div>
         )}
-        {stage === 'months' && <div className="readback">🔊 {say.askMonths()[lang]}</div>}
+        {stage === 'months' && <div className="readback">{say.askMonths()[lang]}</div>}
         {heardText && (stage === 'ask' || stage === 'months')
-          ? <button className="heard" onClick={() => setFix(true)}>🗣 {str('heard', lang)}: “{heardText}” <span>✎ {str('tapFix', lang)}</span></button>
-          : heardText && <div className="heard">🗣 {str('heard', lang)}: “{heardText}”</div>}
+          ? <button className="heard" onClick={() => setFix(true)}><Icon name="mic" /> {str('heard', lang)}: “{heardText}” <span>{str('tapFix', lang)}</span></button>
+          : heardText && <div className="heard"><Icon name="mic" /> {str('heard', lang)}: “{heardText}”</div>}
         {(ctx.mode === 'keypad' || fix) && (stage === 'ask' || stage === 'months') && (
           <div className="kpwrap" ref={kpRef}>
             {stage === 'ask' && <div className="row wrap">{[...new Set(Object.values(PURPOSES))].map((x) => <button key={x} className={'pill' + (purpose === x ? ' on' : '')}
               onClick={() => setPurpose(x)}>{purposeName(x, lang)}</button>)}</div>}
-            <div className="lbl">⌨ {t(stage === 'ask' ? 'amount' : 'months', lang)}</div>
+            <div className="lbl">{t(stage === 'ask' ? 'amount' : 'months', lang)}</div>
             <Keypad value={kp} onChange={setKp} onOk={() => {
               const n = Number(kp) || 0;
               if (stage === 'ask' ? n <= 0 : n < 1) { badLoan(); setKp(''); return; }
@@ -291,36 +314,36 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
         {err && <div className="note warn" role="alert">{err}</div>}
         {pick.length > 0 && (
           <div role="group" aria-label={str('whichOne', lang)}>
-            <div className="readback">❓ {str('whichOne', lang)}</div>
+            <div className="readback">{str('whichOne', lang)}</div>
             <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
           </div>
         )}
-        {changed && <div ref={changedRef} className="readback" role="status">🔊 {changed[lang]}</div>}
+        {changed && <div ref={changedRef} className="readback" role="status">{changed[lang]}</div>}
         {sw && (
           <div ref={swRef} role="group" aria-label={str('loanSwitch', lang, { name: sw.name })}>
-            <div className="readback">❓ {str('loanSwitch', lang, { name: sw.name })}</div>
+            <div className="readback">{str('loanSwitch', lang, { name: sw.name })}</div>
             <div className="choice">
-              <button className="pill" onClick={() => { setSw(null); switchTo(sw.id, sw.text); }}>✓ {t('yes', lang)}</button>
-              <button className="pill" onClick={() => { setSw(null); keep(); }}>✕ {t('no', lang)}</button>
+              <button className="pill" onClick={() => { setSw(null); switchTo(sw.id, sw.text); }}><Icon name="check" /> {t('yes', lang)}</button>
+              <button className="pill" onClick={() => { setSw(null); keep(); }}><Icon name="x" size={16} /> {t('no', lang)}</button>
             </div>
           </div>
         )}
-        {pend && <div ref={pendRef} className="readback" role="status">🔊 {confirmText(pend.decision)[lang]}</div>}
+        {pend && <div ref={pendRef} className="readback" role="status">{confirmText(pend.decision)[lang]}</div>}
         {pend?.decision === 'given' && who && (() => { const l = loanLeftGive(ctx.members[who], amount ?? 0, months ?? 0);
-          return <div className="loanleft" role="status">📈 {str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
+          return <div className="loanleft" role="status">{str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
         {stage === 'decide' && (
           <div className="row decide">
-            <button className={'yes' + (pend?.decision === 'given' ? ' on' : '')} disabled={busy} onClick={() => ask('given', 'keypad', [], '')}>✓ {t('given', lang)}</button>
-            <button className={'secondary' + (pend?.decision === 'next_month' ? ' on' : '')} disabled={busy} onClick={() => ask('next_month', 'keypad', [], '')}>📅 {t('nextMonth', lang)}</button>
-            <button className={'no' + (pend?.decision === 'refused' ? ' on' : '')} disabled={busy} onClick={() => ask('refused', 'keypad', [], '')}>✕ {t('refuse', lang)}</button>
+            <button className={'yes' + (pend?.decision === 'given' ? ' on' : '')} disabled={busy} onClick={() => ask('given', 'keypad', [], '')}><Icon name="check" /> {t('given', lang)}</button>
+            <button className={'secondary' + (pend?.decision === 'next_month' ? ' on' : '')} disabled={busy} onClick={() => ask('next_month', 'keypad', [], '')}><Icon name="calendar" /> {t('nextMonth', lang)}</button>
+            <button className={'no' + (pend?.decision === 'refused' ? ' on' : '')} disabled={busy} onClick={() => ask('refused', 'keypad', [], '')}><Icon name="x" /> {t('refuse', lang)}</button>
           </div>
         )}
         <StopSpeak lang={lang} />
       </div>
       <aside className="side">
-        <div className="sidehead"><span>🏦 {str('loansToday', lang)}</span></div>
+        <div className="sidehead"><span>{str('loansToday', lang)}</span></div>
         {meeting!.loans.length === 0 ? <div className="muted">{str('noLoans', lang)}</div> : <div className="mlist">{meeting!.loans.map((l) => (
-          <div key={l.id} className="mrow done"><b>{l.values.decision === 'given' ? '✓' : l.values.decision === 'refused' ? '✕' : '📅'}</b>
+          <div key={l.id} className="mrow done"><b>{l.values.decision === 'given' ? <Icon name="check" size={16} /> : l.values.decision === 'refused' ? <Icon name="x" size={16} /> : <Icon name="calendar" size={16} />}</b>
             <span>{group.members.find((m) => m.id === l.member)?.name}</span>
             <small>₹{inr(Number(l.values.amount))} · {purposeName(String(l.values.purpose), lang)} · {decisionName(String(l.values.decision), lang)}</small></div>
         ))}</div>}
@@ -328,11 +351,11 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       <Dock ctx={ctx} two onTalk={() => { setRetry(false); ctx.listen(onResult, () => { if (stage !== 'who' && stage !== 'blocked') miss(); }); }} hint={hint}
         examples={examples(lang, step, undefined, present.filter((m) => !meeting!.loans.some((l) => l.member === m.id)).map((m) => m.name))}>
         {pend && <>
-          <button className="secondary" disabled={busy} onClick={() => setPend(null)}>✎ {str('changeIt', lang)}</button>
-          <button className="yes primary" disabled={busy} onClick={commit}>✓ {str('confirmSave', lang)}</button>
+          <button className="secondary" disabled={busy} onClick={() => setPend(null)}><Icon name="edit" /> {str('changeIt', lang)}</button>
+          <button className="yes primary" disabled={busy} onClick={commit}><Icon name="check" /> {str('confirmSave', lang)}</button>
         </>}
-        {!pend && who && <button className="secondary" onClick={reset}>↩ {str('chooseOther', lang)}</button>}
-        {!pend && !who && <button className="primary" onClick={leave}>🔒 {t('close', lang)} ▶</button>}
+        {!pend && who && <button className="secondary" onClick={reset}><Icon name="undo" /> {str('chooseOther', lang)}</button>}
+        {!pend && !who && <button className="primary" onClick={leave}><Icon name="lock" /> {t('close', lang)}</button>}
       </Dock>
     </section>
   );

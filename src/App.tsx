@@ -17,6 +17,7 @@ import { seedDemo } from './demo';
 import { PLAY_SCRIPT } from './app/play';
 import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
 import { Shell, Empty, HttpsNote } from './app/ui';
+import { Icon } from './app/icons';
 import { backStep, fwdStep } from './app/back';
 import { getKV, localDate } from './app/prefs';
 import { startSync, joinFromCode, disableSync, syncIssue, type Engine } from './sync';
@@ -102,6 +103,12 @@ function Main() {
   const syncRef = useRef<Engine | null>(null);
   const [demo, setDemo] = useState<'off' | 'playing' | 'done'>('off');
   const [caption, setCaption] = useState('');
+  // English under what the phone says, for a helper who does not read Telugu or Hindi; kept on this phone
+  const [captions, setCaptionsS] = useState(() => { try { return localStorage.getItem('sb-captions') === '1'; } catch { return false; } });
+  const setCaptions = (v: boolean) => { setCaptionsS(v); try { localStorage.setItem('sb-captions', v ? '1' : '0'); } catch { /* private window */ } };
+  const [said, setSaid] = useState('');
+  // only keep the English line while captions show, so speaking costs no extra render otherwise
+  const capOn = useRef(false);
   // voice to use when the phone has none for the group's language (chosen on the banner, kept on the phone)
   const [voiceFb, setVoiceFb] = useState<Lang | null>(null);
 
@@ -127,6 +134,7 @@ function Main() {
   // ?lang= sets the language for this visit until a language is picked on the screen
   const [uiLang, setUiLang] = useState<Lang | null>(LANGS.find((l) => l === params.get('lang')) ?? null);
   const lang: Lang = uiLang ?? group?.lang ?? 'te';
+  capOn.current = captions && lang !== 'en';
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [recSel, setRecSel] = useState<string | null>(null);
   const addBanner = (b: BannerKind) => setBanners((x) => (x.includes(b) ? x : [...x, b]));
@@ -196,6 +204,7 @@ function Main() {
 
   const speakT = useCallback((x: Texts, onStart?: () => void) => {
     if (demoRef.current) return;
+    if (capOn.current) setSaid(x.en);
     // the mic never stays open while the phone speaks
     if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); }
     // a short pause first, so the end of the phone's own speech is not heard as an answer
@@ -316,7 +325,7 @@ function Main() {
   const setSession = (s: Session | null) => { newMember(auto.current); setSessionS(s); s ? putKV('session', s) : delKV('session'); };
 
   const go = (s: Screen) => {
-    setScreen(s); setPbStart(null); setRecSel(null);
+    setScreen(s); setPbStart(null); setRecSel(null); setSaid('');
     if (s === 'rollcall' && 'wakeLock' in navigator) (navigator as any).wakeLock.request('screen').then((w: any) => (wake.current = w)).catch(() => {});
     if (s === 'records' || s === 'home') { wake.current?.release?.(); wake.current = null; }
   };
@@ -475,12 +484,12 @@ function Main() {
 
   // while the sample plays or has just played, the demo bar already says it is sample data
   const onOwn = group.sample && demo === 'off' ? () => setScreen('setup') : undefined;
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart, openRecords, recSel, runSim, rescue, fromAi };
+  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, openPassbook, pbStart, openRecords, recSel, runSim, rescue, fromAi, caption: captions && lang !== 'en' ? said : '' };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>
-      {demo === 'playing' ? '▶ ' + str('demoBar', lang) : '✔ ' + str('demoDone', lang)}
-      {demo === 'playing' && caption && <small>🎤 {caption}</small>}
+      <Icon name={demo === 'playing' ? 'play' : 'check'} size={16} /> {demo === 'playing' ? str('demoBar', lang) : str('demoDone', lang)}
+      {demo === 'playing' && caption && <small><Icon name="mic" size={14} /> {caption}</small>}
     </button>
   );
 
@@ -499,9 +508,9 @@ function Main() {
   const onJump = meeting ? (s: Screen) => { setSession({ meetingId: meeting.id, step: STEP_OF[s]!, index: 0 }); go(s); } : undefined;
 
   return (
-    <Shell top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} bare={screen === 'speechtest'} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
+    <Shell top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} captions={captions} setCaptions={setCaptions} bare={screen === 'speechtest'} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
-      {thinking && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>⏳ {AI_TEXT.thinking[lang]}</div>}
+      {thinking && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>{AI_TEXT.thinking[lang]}</div>}
       {!MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
       <SyncReview lang={lang} />
       {screen === 'home' && <Home ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} settings={settings}
@@ -541,7 +550,7 @@ function Main() {
       {screen === 'about' && <About ctx={ctx} onBack={() => go('home')} />}
       {screen === 'speechtest' && <SpeechTest ctx={ctx} meetings={meetings} onBack={() => go('home')} />}
       </Suspense>
-      {['rollcall', 'turn', 'loan', 'close'].includes(screen) && !meeting && <Empty icon="📒" text={str('emptyMeeting', lang)} action={str('goHome', lang)} onAction={() => go('home')} />}
+      {['rollcall', 'turn', 'loan', 'close'].includes(screen) && !meeting && <Empty icon="book" text={str('emptyMeeting', lang)} action={str('goHome', lang)} onAction={() => go('home')} />}
     </Shell>
   );
 }

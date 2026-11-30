@@ -4,6 +4,7 @@ import { hasCmd, matchName } from '../parser';
 import { t, say, inr, quoted } from '../i18n';
 import { params, type Ctx } from '../app/ctx';
 import { Dock, Empty, showAboveDock } from '../app/ui';
+import { Icon } from '../app/icons';
 import Passbook from './Passbook';
 import { SyncPanel } from '../app/SyncPanel';
 import { minutes } from '../reports/minutes';
@@ -25,6 +26,9 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   const rcRef = useRef<HTMLDivElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const pbHeadRef = useRef<HTMLHeadingElement>(null);
+  const datesRef = useRef<HTMLDivElement>(null);
+  // the chosen date moves to the front of the row, so the row scrolls back to show it
+  useEffect(() => { const r = datesRef.current; if (r) r.scrollLeft = 0; }, [sel]);
   useEffect(() => {
     if (rc && rcRef.current) {
       rcRef.current.scrollIntoView({ block: 'center' });
@@ -79,26 +83,26 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     <section className="screen two">
       <div className="pane">
         <div className="innav">
-          <button className="back" aria-label={t('home', lang)} onClick={() => ctx.go('home')}>← {t('home', lang)}</button>
-          <button className="mini" aria-label={rt('title', lang)} onClick={() => ctx.go('reports')}>📊 {rt('title', lang)} →</button>
+          <button className="back" aria-label={t('home', lang)} onClick={() => ctx.go('home')}><Icon name="back" size={18} /> {t('home', lang)}</button>
+          <button className="mini" aria-label={rt('title', lang)} onClick={() => ctx.go('reports')}><Icon name="chart" size={16} /> {rt('title', lang)} <Icon name="fwd" size={16} /></button>
         </div>
-        <h1><span aria-hidden="true">📒</span> {t('records', lang)}</h1>
-        {meetings.length === 0 && <Empty icon="📒" text={str('emptyPast', lang)} />}
-        <div className="row wrap">{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} aria-pressed={x.id === sel} onClick={() => setSel(x.id)}>{x.date} {x.locked ? '🔒' : '…'}</button>)}</div>
+        <h1>{t('records', lang)}</h1>
+        {meetings.length === 0 && <Empty icon="book" text={str('emptyPast', lang)} />}
+        <div className="row wrap" ref={datesRef}>{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} aria-pressed={x.id === sel} onClick={() => setSel(x.id)}>{x.date}{x.locked ? <Icon name="lock" size={14} /> : ' …'}</button>)}</div>
         <div className="row phone">
-          <button type="button" className="mini" onClick={() => { codeRef.current?.scrollIntoView({ block: 'center' }); codeRef.current?.focus(); }}>🧾 {str('receiptTitle', lang)}</button>
-          <button type="button" className="mini" onClick={() => { pbHeadRef.current?.scrollIntoView({ block: 'start' }); pbHeadRef.current?.focus({ preventScroll: true }); }}>📗 {t('passbook', lang)}</button>
+          <button type="button" className="mini" onClick={() => { codeRef.current?.scrollIntoView({ block: 'center' }); codeRef.current?.focus(); }}><Icon name="receipt" size={16} /> {str('receiptTitle', lang)}</button>
+          <button type="button" className="mini" onClick={() => { pbHeadRef.current?.scrollIntoView({ block: 'start' }); pbHeadRef.current?.focus({ preventScroll: true }); }}><Icon name="book" size={16} /> {t('passbook', lang)}</button>
         </div>
         {M && (
           <>
-            <div className={'cashbox' + (cashView(M.totals.cash).withdraw ? ' out' : '')}><div className="lbl">🏧 {t(cashView(M.totals.cash).withdraw ? 'withdraw' : 'cash',
+            <div className={'cashbox' + (cashView(M.totals.cash).withdraw ? ' out' : '')}><div className="lbl">{t(cashView(M.totals.cash).withdraw ? 'withdraw' : 'cash',
               lang)}</div><div className="num">₹{inr(cashView(M.totals.cash).amount)}</div></div>
-            <button className="primary" aria-label={str('downloadCsv', lang)} onClick={download}><span aria-hidden="true">⬇</span> {str('downloadCsv', lang)}</button>
+            <button className="primary" aria-label={str('downloadCsv', lang)} onClick={download}><Icon name="download" /> {str('downloadCsv', lang)}</button>
             <div className="row">
-              <button className="secondary" aria-label={t('sendFile', lang)} onClick={share}><span aria-hidden="true">📤</span> {t('sendFile', lang)} (CSV)</button>
-              <button className="secondary" aria-label={t('jsonBackup', lang)} onClick={backup}><span aria-hidden="true">💾</span> {t('jsonBackup', lang)}</button>
+              <button className="secondary" aria-label={t('sendFile', lang)} onClick={share}><Icon name="share" /> {t('sendFile', lang)} (CSV)</button>
+              <button className="secondary" aria-label={t('jsonBackup', lang)} onClick={backup}><Icon name="save" /> {t('jsonBackup', lang)}</button>
             </div>
-            <h2>📝 {t('minutes', lang)}</h2>
+            <h2>{t('minutes', lang)}</h2>
             <p className="minutes">{minutes(group, M, lang, chainOk)}</p>
             {lang !== 'en' && (
               <>
@@ -113,7 +117,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
       </div>
       <aside className="side always">
         {msg && <div className="note" role="status">{msg}</div>}
-        <h2>🧾 {str('receiptTitle', lang)}</h2>
+        <h2>{str('receiptTitle', lang)}</h2>
         <p className="muted rchint">{rt('receiptCheckHelp', lang)}</p>
         <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); setRc(await checkReceipt(log, code)); }}>
           <input ref={codeRef} id="rccode" aria-label={str('receiptTitle', lang)} placeholder={str('receiptHolder', lang)} value={code} maxLength={12} autoCapitalize="characters" autoComplete="off"
@@ -121,13 +125,13 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
           <button className="mini" aria-label={str('checkIt', lang)}>{str('checkIt', lang)}</button>
         </form>
         {rc && <div ref={rcRef} tabIndex={-1}><ReceiptNote r={rc} lang={lang} openNot={!covered && log.some((e) => e.type === 'start')} name={nameOf(rc.status === 'unknown' ? null : rc.entry.member)} /></div>}
-        <h2 id="pbhead" ref={pbHeadRef} tabIndex={-1}>📗 {t('passbook', lang)}</h2>
+        <h2 id="pbhead" ref={pbHeadRef} tabIndex={-1}>{t('passbook', lang)}</h2>
         <div className="namegrid">{group.members.map((m) => {
           const ms = members[m.id];
           return (
             <button key={m.id} className="pill pbtile" aria-label={`${m.name}, ${t('savingsTotal', lang)} ₹${inr(ms.savingsTotal)}${ms.loanOutstanding > 0 ? ', ' + t('loanLeft', lang) + ' ₹' + inr(ms.loanOutstanding) : ''}`} onClick={() => setPb(m.id)}>
               <span className="pbname">{m.name}</span>
-              <small className="pbmoney">💰 ₹{inr(ms.savingsTotal)}{ms.loanOutstanding > 0 ? ` · 🏦 ₹${inr(ms.loanOutstanding)}` : ''}</small>
+              <small className="pbmoney">₹{inr(ms.savingsTotal)}{ms.loanOutstanding > 0 ? ` · ${t('loanLeft', lang)} ₹${inr(ms.loanOutstanding)}` : ''}</small>
             </button>
           );
         })}</div>
@@ -140,9 +144,9 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
 }
 
 function ReceiptNote({ r, lang, name, openNot }: { r: ReceiptResult; lang: Ctx['lang']; name: string; openNot: boolean }) {
-  if (r.status === 'unknown') return <div className="note bad" role="alert">❌ {str('receiptUnknown', lang)}</div>;
+  if (r.status === 'unknown') return <div className="note bad" role="alert">{str('receiptUnknown', lang)}</div>;
   if (r.status === 'changed') return <div className="note bad" role="alert">{str('receiptChanged', lang)}</div>;
-  if (r.status === 'replaced') return <div className="note" role="status">↻ {str('receiptReplaced', lang, { name, date: r.date, code: receiptCode(r.by) })}</div>;
+  if (r.status === 'replaced') return <div className="note" role="status">{str('receiptReplaced', lang, { name, date: r.date, code: receiptCode(r.by) })}</div>;
   const v = r.entry.values as Record<string, number>;
   return (
     <div className={r.chainIntact ? 'note' : 'note warn'} role="status">

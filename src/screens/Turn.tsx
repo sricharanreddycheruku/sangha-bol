@@ -10,15 +10,17 @@ import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
 import { str, strT, type StrKey } from './strings';
 import { examples } from '../app/samples';
 import { oneShot } from '../app/auto';
+import { Icon } from '../app/icons';
 import { correctionMiss, type AiContext } from '../sarvam';
+import { groupAnswer, groupAsk } from '../groupAsk';
 
 const fmtMs = (v: number) => (v < 1 ? '<1 ms' : Math.round(v) + ' ms');
 
-const CHIPS: { f: keyof TurnValues; pf: Field; label: LabelKey; icon: string; ex: 'savings' | 'instalment' | 'interest' | 'fine' }[] = [
-  { f: 'savings', pf: 'savings', label: 'savings', icon: '💰', ex: 'savings' },
-  { f: 'principal', pf: 'instalment', label: 'instalment', icon: '📅', ex: 'instalment' },
-  { f: 'interest', pf: 'interest', label: 'interest', icon: '%', ex: 'interest' },
-  { f: 'fine', pf: 'fine', label: 'fine', icon: '⚠', ex: 'fine' },
+const CHIPS: { f: keyof TurnValues; pf: Field; label: LabelKey; ex: 'savings' | 'instalment' | 'interest' | 'fine' }[] = [
+  { f: 'savings', pf: 'savings', label: 'savings', ex: 'savings' },
+  { f: 'principal', pf: 'instalment', label: 'instalment', ex: 'instalment' },
+  { f: 'interest', pf: 'interest', label: 'interest', ex: 'interest' },
+  { f: 'fine', pf: 'fine', label: 'fine', ex: 'fine' },
 ];
 
 // a reload a moment after a save keeps the correction window; never fails when storage is blocked
@@ -153,9 +155,9 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   }, [m]);
 
   if (!m || !exp) {
-    if (!queue.length) return <section><Empty icon="🪑" text={str('emptyQueue', lang)} /></section>;
-    return <section><div className="bigname">✓</div><button className="primary" onClick={() => { ctx.setSession({ meetingId: meeting!.id, step: 'loans', index: 0 });
-      ctx.go('loan'); }}>🏦 {t('loans', lang)}</button></section>;
+    if (!queue.length) return <section><Empty icon="users" text={str('emptyQueue', lang)} /></section>;
+    return <section><div className="bigname"><Icon name="check" size={48} /></div><button className="primary" onClick={() => { ctx.setSession({ meetingId: meeting!.id, step: 'loans', index: 0 });
+      ctx.go('loan'); }}><Icon name="book" /> {t('loans', lang)}</button></section>;
   }
 
   // anything the member did not say is the amount due
@@ -241,6 +243,9 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (speechIn.echoOf(best.text, plainCmd(best.text, p))) { nameOk.current = skipName; misses.current = prior; setTimeout(() => ctx.talkRef.current?.(), 0); return; }
     setLat({ listen: listenMs, understand: performance.now() - t0 });
     if (learntNew.current) learntNew.current = false; else setLearnt('');
+    // "evaru ivvaledu" and the like are answered for the whole group before any amount, "no" or name is read; nothing is saved
+    const q = !p0.corrections.length && !Object.keys(p0.fields).length && !p0.loose.length ? groupAsk(best.text) : null;
+    if (q) { setPaused(false); setLoanAsk(false); const tx = groupAnswer(q, group, ctx.log, meeting!.id); setReadBack(tx[lang]); speak(tx); return; }
     // "malli cheppu": the question or read-back on screen is said again and stays as it is
     if (saysRepeat(best.text, p) && !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length) { setPaused(false); speak(lastSaid.current ?? say.rollName(m.name)); return; }
     // "kaadu" to "which one is ₹X?" or to two close names: the question goes, what was heard before stays
@@ -387,7 +392,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     else goTo(j);
   };
   const skip = () => { const j = pendingAfter(); if (j >= 0) goTo(j); };
-  const mark = (x: typeof m) => (x === m ? '▶' : meeting!.turns[x.id] ? '✓' : queue.indexOf(x) < qi ? '⏭' : '•');
+  const mark = (x: typeof m) => (x === m ? <Icon name="play" size={14} /> : meeting!.turns[x.id] ? <Icon name="check" size={16} /> : queue.indexOf(x) < qi ? <Icon name="skip" size={14} /> : '•');
   const stateText = (x: typeof m) => (x === m ? '' : meeting!.turns[x.id] ? str('stateDone', lang) : queue.indexOf(x) < qi ? str('stateSkipped', lang) : str('stateWait', lang));
   const nextUp = queue[pendingAfter()];
 
@@ -468,22 +473,22 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   return (
     <section className="screen two turn">
       <div className="pane">
-        {savedNote && savedNote.id !== m.id && <div className="savedok" role="status">✓ {str('savedOk', lang)}: {savedNote.text}{savedNote.flags && <small> · ⚠ {savedNote.flags}</small>}
-          <button className="mini" onClick={() => fixLast(savedNote.id)}>✎ {t('correct', lang)}</button></div>}
-        {correcting && <div className="note" role="status">✎ {str('fixing', lang, { name: m.name })}</div>}
+        {savedNote && savedNote.id !== m.id && <div className="savedok" role="status"><Icon name="check" size={16} /> {str('savedOk', lang)}: {savedNote.text}{savedNote.flags && <small> · {savedNote.flags}</small>}
+          <button className="mini" onClick={() => fixLast(savedNote.id)}><Icon name="edit" /> {t('correct', lang)}</button></div>}
+        {correcting && <div className="note" role="status"><Icon name="edit" size={16} /> {str('fixing', lang, { name: m.name })}</div>}
         <div className="who">
           <div className="whotop">
             <span>{str('turnOf', lang, { n: qi + 1, total: queue.length })}</span>
-            <button className="mini phone" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>👥 {str('allMembers', lang)}</button>
+            <button className="mini phone" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}><Icon name="users" /> {str('allMembers', lang)}</button>
           </div>
           <div className="pbar" role="progressbar" aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={doneN}><i style={{ width: (doneN / queue.length) * 100 + '%' }} /></div>
           <div className="bigname" ref={nameRef} tabIndex={-1}>{m.name}</div>
           <div className="pnext">{nextUp ? <>{str('upNext', lang)}: <b>{nextUp.name}</b></> : <b>{str('lastOne', lang)}</b>}</div>
         </div>
-        {showDone && stage !== 'saved' && <div className="note">✓ {t('done1', lang)} <button className="mini" onClick={() => { setCorrecting(true); setStage('idle'); setHeard(amountsOf(done.values));
-          }}>✎ {t('correct', lang)}</button></div>}
+        {showDone && stage !== 'saved' && <div className="note"><Icon name="check" size={16} /> {t('done1', lang)} <button className="mini" onClick={() => { setCorrecting(true); setStage('idle'); setHeard(amountsOf(done.values));
+          }}><Icon name="edit" /> {t('correct', lang)}</button></div>}
         {chosen && stage !== 'saved' && !showDone && (
-          <button className="heard" onClick={() => { ctx.stopAuto(true); setKpField(firstEmpty()); setKpVal(''); }}>🗣 {str('heard', lang)}: “{heardPieces()}” <span>✎ {str('tapFix', lang)}</span></button>
+          <button className="heard" onClick={() => { ctx.stopAuto(true); setKpField(firstEmpty()); setKpVal(''); }}><Icon name="mic" /> {str('heard', lang)}: “{heardPieces()}” <span>{str('tapFix', lang)}</span></button>
         )}
         <div className="chips">
           {CHIPS.map((c) => {
@@ -495,40 +500,40 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
             return (
               <button key={c.f} className={'chip' + (red ? ' red' : short ? ' short' : v !== undefined ? ' ok' : '') + (kpField === c.f ? ' sel' : '')}
                 onClick={() => { ctx.stopAuto(true); setKpField(c.f); setKpVal(''); }}>
-                <span className={'ci f-' + c.f}>{c.icon} {t(c.label, lang)}</span>
-                <span className="cv">{v === undefined ? '-' : (ctx.easy ? c.icon + ' ' : '') + '₹' + inr(v)}</span>
-                {v !== undefined && <span className="cs">{over ? '⚠ ' + str('overpaid', lang) : red ? '⚠ ' + str('checkIt', lang) : short ? '▼ ' + str('lessThan', lang) : '✓'}
-                  {tracked && !showDone && <span className={'tag ' + how}>{how === 'tg-typed' ? '⌨' : str(how === 'tg-heard' ? 'tagHeard' : 'tagDue', lang)}</span>}</span>}
+                <span className={'ci f-' + c.f}>{t(c.label, lang)}</span>
+                <span className="cv">{v === undefined ? '-' : '₹' + inr(v)}</span>
+                {v !== undefined && <span className="cs">{over ? str('overpaid', lang) : red ? str('checkIt', lang) : short ? str('lessThan', lang) : <Icon name="check" size={16} />}
+                  {tracked && !showDone && <span className={'tag ' + how}>{how === 'tg-typed' ? <><Icon name="keyboard" size={14} /><span className="sr-only">{t('keypad', lang)}</span></> : str(how === 'tg-heard' ? 'tagHeard' : 'tagDue', lang)}</span>}</span>}
                 {(v === undefined || v !== exp[c.ex]) && <span className="ce">{t('expected', lang)} ₹{inr(exp[c.ex])}</span>}
               </button>
             );
           })}
         </div>
         {stage === 'idle' && !showDone && !keypadMode && Object.keys(heard).length === 0 && <div className="muted">{t('dueHint', lang)}</div>}
-        {readBack && <div ref={readRef} className="readback">🔊 {readBack} <StopSpeak lang={lang} /></div>}
+        {readBack && <div ref={readRef} className="readback">{readBack} <StopSpeak lang={lang} /></div>}
         {suspect && (
           <div ref={suspectRef} className="choice" role="group" aria-label={readBack}>
             {suspect.big ? <>
-              <button className="pill" onClick={() => { ctx.stopAuto(true); keepHeard(); }}>✓ ₹{inr(suspect.to)}</button>
-              <button className="pill" onClick={() => { ctx.stopAuto(true); dropBig(); }}>✕ {t('no', lang)}</button>
+              <button className="pill" onClick={() => { ctx.stopAuto(true); keepHeard(); }}><Icon name="check" /> ₹{inr(suspect.to)}</button>
+              <button className="pill" onClick={() => { ctx.stopAuto(true); dropBig(); }}><Icon name="x" size={16} /> {t('no', lang)}</button>
             </> : <>
-              <button className="pill" onClick={() => { ctx.stopAuto(true); takeSuspect(); }}>✓ ₹{inr(suspect.to)}</button>
+              <button className="pill" onClick={() => { ctx.stopAuto(true); takeSuspect(); }}><Icon name="check" /> ₹{inr(suspect.to)}</button>
               <button className="pill" onClick={() => { ctx.stopAuto(true); keepHeard(); }}>₹{inr(full(heard)[suspect.f])}</button>
             </>}
           </div>
         )}
         {stage === 'confirm' && owed > 0 && (() => { const l = loanLeftTurn(before, full(heard));
-          return <div ref={leftRef} className="loanleft" role="status">📉 {str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
+          return <div ref={leftRef} className="loanleft" role="status">{str('loanLeft', lang, { from: inr(l.from), to: inr(l.to) })}</div>; })()}
         {/* the over-owed warning sits in the dock beside its fix button, so it is not repeated here */}
-        {learnt && <div className="note" role="status">💡 {learnt}</div>}
-        {notice && !over && <div ref={noticeRef} className="note warn" role="alert">⚠ {notice}</div>}
+        {learnt && <div className="note learnt" role="status">{learnt}</div>}
+        {notice && !over && <div ref={noticeRef} className="note warn" role="alert">{notice}</div>}
         {loanAsk && (
           <div className="choice" role="group" aria-label={str('loansAsk', lang)}>
-            <button className="yes" onClick={() => { setLoanAsk(false); setNotice(''); ctx.setSession({ meetingId: meeting!.id, step: 'loans', index: 0 }); ctx.go('loan'); }}>🏦 {str('toLoans', lang)}</button>
+            <button className="yes" onClick={() => { setLoanAsk(false); setNotice(''); ctx.setSession({ meetingId: meeting!.id, step: 'loans', index: 0 }); ctx.go('loan'); }}><Icon name="book" /> {str('toLoans', lang)}</button>
             <button className="secondary" onClick={() => { setLoanAsk(false); setNotice(''); }}>{str('stayHere', lang)}</button>
           </div>
         )}
-        {soft !== 'ok' && <div className="note" role="status">🔉 {str(soft === 'noisy' ? 'tooNoisy' : 'tooQuiet', lang)}</div>}
+        {soft !== 'ok' && <div className="note" role="status">{str(soft === 'noisy' ? 'tooNoisy' : 'tooQuiet', lang)}</div>}
         {tie && (
           <div ref={choiceRef} className="choice" role="group" aria-label={notice}>{tie.options.map((o) => (
             <button key={o.f} className="pill" onClick={() => { const rest = [{ ...tie.rest[0], field: o.pf }, ...tie.rest.slice(1)];
@@ -537,17 +542,17 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
         )}
         {looseAsk && (
           <div ref={choiceRef} className="choice" role="group" aria-label={notice}>{(CHIPS.some((c) => looseAsk.fields[c.pf] === undefined) ? CHIPS.filter((c) => looseAsk.fields[c.pf] === undefined) : CHIPS)
-            .map((c) => <button key={c.f} className="pill" onClick={() => pickLoose(c.pf)}>{c.icon} {t(c.label, lang)} ₹{inr(looseAsk.vals[0])}</button>)}</div>
+            .map((c) => <button key={c.f} className="pill" onClick={() => pickLoose(c.pf)}>{t(c.label, lang)} ₹{inr(looseAsk.vals[0])}</button>)}</div>
         )}
         {pick.length > 0 && (
           <div role="group" aria-label={str('whichOne', lang)}>
-            <div className="readback">❓ {str('whichOne', lang)}</div>
+            <div className="readback">{str('whichOne', lang)}</div>
             <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
           </div>
         )}
         {whoAsk && (
           <div role="group" aria-label={str('whichOne', lang)}>
-            <div className="readback">❓ {str('whichOne', lang)}</div>
+            <div className="readback">{str('whichOne', lang)}</div>
             <div className="choice">{whoAsk.names.map((n) => <button key={n} className="pill" onClick={() => { const hit = queue.find((x) => x.name === n); setWhoAsk(null);
               if (!hit) { const v = { name: n }; setNotice(str('absentToday', lang, v)); speak(strT('absentToday', v)); return; }
               const w = rememberAlias(group.name, whoAsk.said, group.members, hit.id);
@@ -555,7 +560,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
               if (hit === m) { nameOk.current = true; onResult(whoAsk.alts); } else { carry.current = { id: hit.id, alts: whoAsk.alts }; goTo(queue.indexOf(hit)); } }}>{n}</button>)}</div>
           </div>
         )}
-        {paused && <div className="note paused" role="status">⏸ {str('paused', lang)}</div>}
+        {paused && <div className="note paused" role="status"><Icon name="pause" size={16} /> {str('paused', lang)}</div>}
         {dev && (lat.listen !== undefined || lat.understand !== undefined || lat.speak !== undefined || ctx.listening) && (
           <div className="strip" data-testid="strip">
             {([['stepListen', lat.listen, ctx.listening], ['stepUnderstand', lat.understand, false], ['stepSpeak', lat.speak, false]] as [StrKey, number | undefined,
@@ -566,14 +571,14 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
             ))}
           </div>
         )}
-        {spokenFlags && <div className="flags">⚠ {spokenFlags}</div>}
+        {spokenFlags && <div className="flags"><Icon name="alert" size={16} /> {spokenFlags}</div>}
         {guesses.length > 0 && <div className="choice">{guesses.map((g) => <button key={g} className="pill" onClick={() => onResult([g])}>{g}</button>)}</div>}
         {(kpField || (keypadMode && stage === 'idle')) && !showDone && stage !== 'saved' && (
           <div className="kpwrap">
-            <div className="lbl">⌨ {t((CHIPS.find((c) => c.f === (kpField ?? firstEmpty()))!.label), lang)}</div>
+            <div className="lbl">{t((CHIPS.find((c) => c.f === (kpField ?? firstEmpty()))!.label), lang)}</div>
             <Keypad value={kpVal} empty={'₹' + inr(dueValues(exp)[kpField ?? firstEmpty()])} onChange={setKpVal} onOk={() => {
               const f = kpField ?? firstEmpty();
-              // an empty ✓ keeps the amount due, the same as a field not said by voice
+              // an empty OK keeps the amount due, the same as a field not said by voice
               const h = { ...heard, [f]: kpVal === '' ? dueValues(exp)[f] : Number(kpVal) };
               setHeard(h); setTyped(new Set([...typed, f])); setKpVal('');
               const nxt = CHIPS.find((c) => h[c.f] === undefined);
@@ -583,12 +588,12 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
           </div>
         )}
         <div className="row more">
-          <button className="secondary" onClick={() => { const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(tx[lang]); speak(tx); }}>❓ {t('balance', lang)}</button>
-          {!(stage === 'saved' || showDone) && pendingAfter() >= 0 && <button className="secondary" onClick={skip}>⏭ {str('skip', lang)}</button>}
+          <button className="secondary" onClick={() => { const tx = say.balance(m.name, st.savingsTotal, st.loanOutstanding); setReadBack(tx[lang]); speak(tx); }}><Icon name="help" /> {t('balance', lang)}</button>
+          {!(stage === 'saved' || showDone) && pendingAfter() >= 0 && <button className="secondary" onClick={skip}><Icon name="skip" /> {str('skip', lang)}</button>}
         </div>
       </div>
       <aside className={'side' + (showAll ? ' open' : '')}>
-        <div className="sidehead"><span>👥 {str('allMembers', lang)}</span><span className="counts"><span className="c-p">✓ {doneN}/{queue.length}</span></span></div>
+        <div className="sidehead"><span>{str('allMembers', lang)}</span><span className="counts"><span className="c-p"><Icon name="check" size={14} /> {doneN}/{queue.length}</span></span></div>
         <div className="mlist">{queue.map((x) => (
           <button key={x.id} className={'mrow' + (x === m ? ' cur' : meeting!.turns[x.id] ? ' done' : '')} onClick={() => { goTo(queue.indexOf(x)); setShowAll(false); }}>
             <b>{mark(x)}</b><span>{x.name}</span>
@@ -598,22 +603,22 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
         ))}</div>
         <div className="sidehead"><span>{str('soFar', lang)}</span></div>
         <div className="totals sm">
-          <div className="trow"><span>💰 {t('savings', lang)}</span><b>₹{inr(tot.savings)}</b></div>
-          <div className="trow"><span>📅 {t('principal', lang)}</span><b>₹{inr(tot.principal)}</b></div>
-          <div className="trow"><span>% {t('interest', lang)}</span><b>₹{inr(tot.interest)}</b></div>
-          <div className="trow"><span>⚠ {t('fines', lang)}</span><b>₹{inr(tot.fines)}</b></div>
+          <div className="trow"><span>{t('savings', lang)}</span><b>₹{inr(tot.savings)}</b></div>
+          <div className="trow"><span>{t('principal', lang)}</span><b>₹{inr(tot.principal)}</b></div>
+          <div className="trow"><span>{t('interest', lang)}</span><b>₹{inr(tot.interest)}</b></div>
+          <div className="trow"><span>{t('fines', lang)}</span><b>₹{inr(tot.fines)}</b></div>
         </div>
       </aside>
-      <Dock ctx={ctx} two onTalk={() => { setPaused(false); setRetry(false); ctx.listen(onResult, fail); }} hint={steer && kpField ? <span className="dwarn" role="alert">⌨ {str('useKeypad', lang)}</span> : retry ? <span className="dwarn" role="alert">⚠ {str('tryAgain', lang)}</span>
-        : stage === 'saved' || showDone ? quoted('next', lang) : over && notice ? <span className="dwarn" role="alert">⚠ {notice}</span> : turnHint(lang, exp)}
+      <Dock ctx={ctx} two onTalk={() => { setPaused(false); setRetry(false); ctx.listen(onResult, fail); }} hint={steer && kpField ? <span className="dwarn" role="alert"><Icon name="keyboard" size={16} /> {str('useKeypad', lang)}</span> : retry ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('tryAgain', lang)}</span>
+        : stage === 'saved' || showDone ? quoted('next', lang) : over && notice ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {notice}</span> : turnHint(lang, exp)}
         examples={examples(lang, step, exp, queue.filter((x) => x !== m).map((x) => x.name))}>
         {stage === 'confirm' && <>
-          <button className="no" onClick={refuse} aria-label={t('no', lang)}>✕</button>
-          <button ref={yesRef} className="yes primary" onClick={() => save(heard)}>✓ {str('saveYes', lang)}</button>
+          <button className="no" onClick={refuse} aria-label={t('no', lang)}><Icon name="x" size={24} /></button>
+          <button ref={yesRef} className="yes primary" onClick={() => save(heard)}><Icon name="check" /> {str('saveYes', lang)}</button>
         </>}
-        {(stage === 'saved' || showDone) && <button className="primary" onClick={next}>{nextUp ? str('nextName', lang, { name: nextUp.name }) : str('toLoans', lang)} ▶</button>}
-        {over && <button className="primary" onClick={fixOver}>✓ {str('useOwed', lang, { owed: inr(owed) })}</button>}
-        {stage === 'idle' && !showDone && !over && !suspect && <button className="primary" onClick={allDue}>✓ {str('allDue', lang)}</button>}
+        {(stage === 'saved' || showDone) && <button className="primary" onClick={next}>{nextUp ? str('nextName', lang, { name: nextUp.name }) : str('toLoans', lang)} <Icon name="fwd" /></button>}
+        {over && <button className="primary" onClick={fixOver}><Icon name="check" /> {str('useOwed', lang, { owed: inr(owed) })}</button>}
+        {stage === 'idle' && !showDone && !over && !suspect && <button className="primary" onClick={allDue}><Icon name="check" /> {str('allDue', lang)}</button>}
       </Dock>
     </section>
   );

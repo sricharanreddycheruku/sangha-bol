@@ -5,6 +5,7 @@ import type { Ctx } from '../app/ctx';
 import { speechIn, type TakeLevel } from '../speech';
 import type { Lang } from '../ledger';
 import { Dock } from '../app/ui';
+import { Icon } from '../app/icons';
 import { oneShot } from '../app/auto';
 import { namedRoll, parseBulkRoll, type Bulk, type Status } from '../rollcall';
 import { examples } from '../app/samples';
@@ -13,6 +14,10 @@ import StopSpeak from './StopSpeak';
 import './loan.css';
 import { AI_TEXT } from '../sarvam';
 import { saysNo, dropsAsk, dropsPick, missCount, focusLost, plainCmd } from './turnLogic';
+import { groupSay, overdueList } from '../groupAsk';
+
+// meetings whose overdue instalments were already said at the first name
+const overdueSaid = new Set<string>();
 
 export default function RollCall({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
@@ -85,8 +90,14 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   };
   useEffect(() => {
     markOnce.reset(); misses.current = 0;
-    const pre = lead.current; lead.current = null;
+    let pre = lead.current; lead.current = null;
     if (!m) return;
+    // the roll call has just begun: instalments still overdue from earlier meetings are said once, before the first name
+    if (!overdueSaid.has(meeting!.id) && !Object.keys(meeting!.attendance).length) {
+      overdueSaid.add(meeting!.id);
+      const od = overdueList(group, ctx.log);
+      if (od.length) pre = groupSay.overdue(od);
+    }
     const nm = say.rollName(m.name);
     ctx.speakT(pre ? { te: pre.te + '. ' + nm.te, hi: pre.hi + '. ' + nm.hi, en: pre.en + '. ' + nm.en } : nm);
   }, [idx]);
@@ -295,31 +306,31 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     <div className="namechips">{group.members.map((x) => {
       const a = att[x.id];
       return <button key={x.id} disabled={busy} className={'nchip ' + (a ?? 'un') + (!summary && !review && x.id === m.id ? ' cur' : '')} aria-pressed={a === 'present'}
-        onClick={() => toggle(x.id)}><b>{a === 'present' ? '✓' : a === 'absent' ? '✕' : '?'}</b><span>{x.name}</span></button>;
+        onClick={() => toggle(x.id)}><b>{a === 'present' ? <Icon name="check" size={16} /> : a === 'absent' ? <Icon name="x" size={16} /> : '?'}</b><span>{x.name}</span></button>;
     })}</div>
   );
   const counts = (
     <div className="counts">
-      <span className="c-p">✓ {group.members.filter((x) => att[x.id] === 'present').length}</span>
-      <span className="c-a">✕ {group.members.filter((x) => att[x.id] === 'absent').length}</span>
+      <span className="c-p"><Icon name="check" size={14} /> {group.members.filter((x) => att[x.id] === 'present').length}</span>
+      <span className="c-a"><Icon name="x" size={14} /> {group.members.filter((x) => att[x.id] === 'absent').length}</span>
       <span className="c-u">? {unmarked.length}</span>
     </div>
   );
   // guesses that disagree, on the name screen and on the summary
   const pickBox = pick.length > 0 && (
     <div role="group" aria-label={str('whichOne', lang)}>
-      <div className="readback">❓ {str('whichOne', lang)}</div>
+      <div className="readback">{str('whichOne', lang)}</div>
       <div className="choice">{pick.map((x) => <button key={x} className="pill" onClick={() => onResult([x])}>{x}</button>)}</div>
     </div>
   );
-  const quietNote = soft !== 'ok' && <div className="note" role="status">🔉 {str(soft === 'noisy' ? 'tooNoisy' : 'tooQuiet', lang)}</div>;
+  const quietNote = soft !== 'ok' && <div className="note" role="status">{str(soft === 'noisy' ? 'tooNoisy' : 'tooQuiet', lang)}</div>;
   // a listen that heard nothing still says why when the room was loud; the miss count is unchanged
   const talk = () => { if (writing.current) return; setRetry(false); ctx.listen(onResult, () => setSoft(ctx.take())); };
-  const hint = steer ? <span className="dwarn" role="alert">👆 {str('tapAnswer', lang)}</span> : retry ? <span className="dwarn" role="alert">⚠ {str('tryAgain', lang)}</span> : quoted('roll', lang);
+  const hint = steer ? <span className="dwarn" role="alert">{str('tapAnswer', lang)}</span> : retry ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('tryAgain', lang)}</span> : quoted('roll', lang);
   if (summary || review) {
     return (
       <section className="screen" ref={sumRef}>
-        <div className="readback" role="status">🔊 {unmarked.length ? str('rollReview', lang) : lineFor(att)[lang]} <StopSpeak lang={lang} /></div>
+        <div className="readback" role="status">{unmarked.length ? str('rollReview', lang) : lineFor(att)[lang]} <StopSpeak lang={lang} /></div>
         {pickBox}
         {ask && <AskName a={ask} lang={lang} onPick={(n) => { const c = { ...ask.chosen, [ask.heard]: n }; const b = parseBulkRoll(ask.text, group.members, { named: true, chosen: c }); if (b) applyBulk(b, ask.text, c); }} />}
         {note && <div className="note" role="status">{note}</div>}
@@ -327,7 +338,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         <div className="sidehead"><span>{str('rollTap', lang)}</span>{counts}</div>
         {chips}
         <Dock ctx={ctx} onTalk={talk} hint={hint} examples={examples(lang, 'rollcall', undefined, names)}>
-          <button className="primary" disabled={busy || unmarked.length > 0} onClick={go}>{unmarked.length ? '? ' + str('rollNeed', lang, { n: unmarked.length }) : '▶ ' + str('rollToTurns', lang)}</button>
+          <button className="primary" disabled={busy || unmarked.length > 0} onClick={go}>{unmarked.length ? '? ' + str('rollNeed', lang, { n: unmarked.length }) : <>{str('rollToTurns', lang)} <Icon name="fwd" /></>}</button>
         </Dock>
       </section>
     );
@@ -345,24 +356,24 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
           if (ask.one) { const b = namedRoll(ask.text, group.members, c); if (b) applyNamed(b, ask.text, c); return; }
           const b = parseBulkRoll(ask.text, group.members, { chosen: c }); if (b) applyBulk(b, ask.text, c);
         }} />}
-        {note && <div className="readback" role="status">🔊 {note}</div>}
+        {note && <div className="readback" role="status">{note}</div>}
         {quietNote}
         <div className="row answer">
-          <button className="yes" disabled={busy} onClick={() => mark('present')}>✓ {t('present', lang)}</button>
-          <button className="no" disabled={busy} onClick={() => mark('absent')}>✕ {t('absent', lang)}</button>
+          <button className="yes" disabled={busy} onClick={() => mark('present')}><Icon name="check" /> {t('present', lang)}</button>
+          <button className="no" disabled={busy} onClick={() => mark('absent')}><Icon name="x" /> {t('absent', lang)}</button>
         </div>
         <div className="row">
-          <button className="secondary" onClick={() => ctx.speakT(say.rollName(m.name))}>🔁 {t('repeat', lang)}</button>
-          <button className="secondary" disabled={busy} onClick={() => mark(null)}>⏭ {t('next', lang)}</button>
+          <button className="secondary" onClick={() => ctx.speakT(say.rollName(m.name))}><Icon name="repeat" /> {t('repeat', lang)}</button>
+          <button className="secondary" disabled={busy} onClick={() => mark(null)}><Icon name="skip" /> {t('next', lang)}</button>
         </div>
         <StopSpeak lang={lang} />
       </div>
       <aside className="side">
-        <div className="sidehead"><span>👥 {t('members', lang)}</span>{counts}</div>
+        <div className="sidehead"><span>{t('members', lang)}</span>{counts}</div>
         {chips}
       </aside>
       <Dock ctx={ctx} two onTalk={talk} hint={hint} examples={examples(lang, 'rollcall', undefined, names)}>
-        <button className="primary" disabled={busy} onClick={() => applyBulk({ present: group.members.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}>✓ {str('rollAll', lang)}</button>
+        <button className="primary" disabled={busy} onClick={() => applyBulk({ present: group.members.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}><Icon name="check" /> {str('rollAll', lang)}</button>
       </Dock>
     </section>
   );
@@ -371,7 +382,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
 function AskName({ a, lang, onPick }: { a: { heard: string; close: string[] }; lang: Ctx['lang']; onPick(n: string): void }) {
   return (
     <div role="group" aria-label={str('whichOne', lang)}>
-      <div className="readback">❓ {str('whichOne', lang)} "{a.heard}"</div>
+      <div className="readback">{str('whichOne', lang)} "{a.heard}"</div>
       <div className="choice">{a.close.map((n) => <button key={n} className="pill" onClick={() => onPick(n)}>{n}</button>)}</div>
     </div>
   );

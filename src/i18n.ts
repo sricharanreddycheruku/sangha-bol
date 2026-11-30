@@ -94,6 +94,7 @@ const L = {
   dismiss: ['మూసివేయండి', 'बंद करें', 'Close'],
   voiceHi: ['హిందీ గొంతు వాడండి', 'हिंदी आवाज़ इस्तेमाल करें', 'Use the Hindi voice'],
   voiceEn: ['ఇంగ్లీష్ గొంతు వాడండి', 'अंग्रेज़ी आवाज़ इस्तेमाल करें', 'Use the English voice'],
+  captions: ['మాటల కింద ఇంగ్లీష్ చూపండి', 'बोली के नीचे अंग्रेज़ी दिखाएँ', 'English captions'],
 } satisfies Record<string, [string, string, string]>;
 
 /**
@@ -193,7 +194,9 @@ export const say = {
   rollName: (n: string): Texts => ({ te: `${n} గారు?`, hi: `${n} जी?`, en: `${n}?` }),
   again: (): Texts => ({ te: 'మళ్ళీ చెప్పండి', hi: 'फिर से बोलिए', en: 'Please say again' }),
   /** after a miss: ask to come closer when the recording was soft or the room loud, else to say it again */
-  retry: (level: string): Texts => (level === 'ok' ? say.again() : say.closer()),
+  retry: (level: string): Texts => (level === 'ok' ? say.again() : level === 'noisy' ? say.onePerson() : say.closer()),
+  /** a loud room usually means several people spoke at once */
+  onePerson: (): Texts => ({ te: 'ఒక్కరే చెప్పండి, ఫోన్ దగ్గరగా', hi: 'एक-एक करके बोलिए, फ़ोन के पास', en: 'One person at a time, close to the phone' }),
   meanStart: (): Texts => ({ te: 'మీటింగ్ మొదలు పెట్టాలా? సరే అనండి', hi: 'मीटिंग शुरू करें? हाँ बोलिए', en: 'Start the meeting? Say yes' }),
   closer: (): Texts => ({ te: 'కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి', hi: 'थोड़ा पास आकर बोलिए', en: 'Please come closer to the phone' }),
   keypad: (): Texts => ({ te: 'కీప్యాడ్ వాడండి', hi: 'कीपैड इस्तेमाल करें', en: 'Please use the keypad' }),
