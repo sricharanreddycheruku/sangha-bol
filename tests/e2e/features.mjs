@@ -126,6 +126,27 @@ try {
     const card = page.locator('.rp-pancha');
     check(await card.waitFor({ timeout: 4000 }).then(() => true, () => false) && /bank decides/i.test(await card.innerText()), 'reports: bank readiness card shown');
     await card.scrollIntoViewIfNeeded(); await shot(page, 'en-reports-bank');
+
+    // bank / federation view: read-only books for a bank officer, printable
+    await page.getByRole('button', { name: 'Bank / federation view' }).click();
+    const bv = page.locator('section.bv');
+    check(await bv.waitFor({ timeout: 4000 }).then(() => true, () => false), 'bank view: opens from Reports');
+    const bvText = await bv.innerText();
+    check(/Records intact/.test(bvText) && /Bank readiness/.test(bvText) && /\d\/5/.test(bvText), 'bank view: records intact and readiness score shown');
+    check(await bv.locator('.bv-table').first().locator('tbody tr').count() === b.group.members.length, 'bank view: one row per member');
+    check(/Last meetings/.test(bvText) && /Overdue instalments/.test(bvText), 'bank view: overdue and last meetings shown');
+    check(await bv.locator('input, textarea, select').count() === 0, 'bank view: nothing editable');
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    check(fits && await inView(page, bv.locator('.bv-table').first()), 'bank view: fits the phone width with no sideways scroll');
+    await page.screenshot({ path: join(out, 'en-bank-view.png'), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.screenshot({ path: join(out, 'en-bank-view-wide.png'), fullPage: true });
+    await page.emulateMedia({ media: 'print' });
+    check(!(await bv.locator('.noprint').first().isVisible()), 'bank view: print layout hides the buttons');
+    await page.screenshot({ path: join(out, 'en-bank-view-print.png'), fullPage: true });
+    await page.emulateMedia({ media: 'screen' }); await page.setViewportSize({ width: 390, height: 844 });
+    await bv.getByRole('button', { name: 'Back' }).click();
+    check(await page.locator('.rp-pancha').waitFor({ timeout: 4000 }).then(() => true, () => false), 'bank view: Back returns to Reports');
     check(errors.length === 0, `no page errors (${errors.join('; ') || 'none'})`);
   } catch (e) { check(false, e.message); await shot(page, 'en-failure'); }
   await ctx.close();

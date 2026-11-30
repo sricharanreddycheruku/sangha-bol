@@ -14,6 +14,8 @@ import '../reports/reports.css';
 import TrialCard from '../reports/TrialCard';
 import { str } from './strings';
 import { BankReadinessCard } from '../features/BankReadinessCard';
+import { BankView } from '../features/BankView';
+import { fs, say } from '../features/strings';
 import { localDate } from '../app/prefs';
 
 const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिंदी'], ['en', 'English']];
@@ -101,6 +103,8 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
     }
   }, [pending, err]);
   const repay = health.repaymentPct === null ? rt('repayNone', lang) : health.repaymentPct + '%';
+  const [bank, setBank] = useState(false);
+  if (bank) return <BankView group={group} log={log} chainOk={chainOk} lang={lang} date={localDate()} onBack={() => { setBank(false); window.scrollTo(0, 0); }} />;
 
   return (
     <section className="rp">
@@ -109,6 +113,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         <button className="mini" aria-label={t('records', lang)} onClick={() => ctx.go('records')}><Icon name="book" size={16} /> {t('records', lang)} <Icon name="fwd" size={16} /></button>
       </div>
       <h1>{rt('title', lang)}</h1>
+      <button className="secondary bv-open" onClick={() => { setBank(true); window.scrollTo(0, 0); }}><Icon name="book" /> {say(fs.bv.title, lang)}</button>
 
       {M && (
         <>
