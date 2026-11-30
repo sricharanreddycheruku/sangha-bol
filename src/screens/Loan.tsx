@@ -124,10 +124,11 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
 
   // closing with a loan waiting for confirm: the first try only warns, the second leaves
   const warned = useRef(false);
-  const leave = () => {
+  // a spoken "close meeting" means the meeting, even when the loan was asked in the middle of the payments
+  const leave = (closeMeeting = false) => {
     if (saving.current) return;
     if (pend && !warned.current) { warned.current = true; setErr(str('loanPending', lang)); ctx.speakT(strT('loanPending')); return; }
-    if (ctx.loanFrom) { ctx.loanBack(); return; }
+    if (ctx.loanFrom && !(closeMeeting && meeting)) { ctx.loanBack(); return; }
     ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close');
   };
   const reset = () => { warned.current = false; setOtherPay(null); setVotes(null); setWho(null); setAmount(null); setPurpose(''); setMonths(null); setRate(null); setHeardText(''); setKp(''); setFix(false); setErr(''); setPend(null); setPick([]); setChanged(null); setSw(null); setLearnt(''); };
@@ -192,7 +193,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     const prior = misses.current; misses.current = 0;
     // "kaadu" to "which one is right?" over guesses that disagree: the question goes, the request stays
     if (dropsPick(best.text, best.parsed, pick)) { setErr(str('pickNo', lang)); ctx.speakT(strT('pickNo')); return; }
-    if (hasCmd(a, 'close')) { leave(); return; }
+    if (hasCmd(a, 'close')) { leave(true); return; }
     // "vaddi okka rupayi" at any step sets this loan's rate; said alone it is read back and the step stays
     const said = parseRate(a);
     if (said !== null) {
@@ -444,8 +445,8 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           <button className="yes primary" disabled={busy} onClick={commit}><Icon name="check" /> {str('confirmSave', lang)}</button>
         </>}
         {!pend && who && <button className="secondary" onClick={reset}><Icon name="undo" /> {str('chooseOther', lang)}</button>}
-        {!pend && !who && (ctx.loanFrom ? <button className="primary" onClick={leave}><Icon name="undo" /> {t(ctx.loanFrom.from === 'turn' ? 'backToTurns' : 'home', lang)}</button>
-          : <button className="primary" onClick={leave}><Icon name="lock" /> {t('close', lang)}</button>)}
+        {!pend && !who && (ctx.loanFrom ? <button className="primary" onClick={() => leave()}><Icon name="undo" /> {t(ctx.loanFrom.from === 'turn' ? 'backToTurns' : 'home', lang)}</button>
+          : <button className="primary" onClick={() => leave()}><Icon name="lock" /> {t('close', lang)}</button>)}
       </Dock>
     </section>
   );
