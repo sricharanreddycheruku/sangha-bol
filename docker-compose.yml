@@ -7,6 +7,9 @@ services:
       # optional: Sarvam voice and Gemini parse backup when keys are set in the shell
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      SARVAM_CHAT_MODEL: ${SARVAM_CHAT_MODEL:-}
+      SARVAM_DAILY_LIMIT: ${SARVAM_DAILY_LIMIT:-}
     volumes:
       - sync-data:/app/data
     ports:
