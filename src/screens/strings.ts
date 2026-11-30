@@ -1,6 +1,7 @@
 import type { Lang } from '../ledger';
+import { LANGS, PACKS, isExtra, type CoreLang } from '../lang';
 
-// UI text owned by the meeting screens (te / hi / en)
+// UI text owned by the meeting screens (te / hi / en here; the other languages are in src/lang)
 const S = {
   trySample: { te: 'నమూనా చూడండి', hi: 'नमूना आज़माएँ', en: 'Try a sample' },
   reports: { te: 'నివేదికలు', hi: 'रिपोर्ट', en: 'Reports' },
@@ -188,7 +189,7 @@ const S = {
   aiTag: { te: 'AI సహాయం, ఒప్పుకున్నారు', hi: 'AI मदद, पक्का किया', en: 'AI helped, confirmed' },
   loanLeft: { te: 'మిగిలిన అప్పు: ₹{from} → ₹{to}', hi: 'बाकी कर्ज़: ₹{from} → ₹{to}', en: 'Loan left: ₹{from} → ₹{to}' },
   sayTitle: { te: 'ఏమి చెప్పాలి', hi: 'क्या बोलें', en: 'What to say' },
-  sayTap: { te: 'ఆకుపచ్చ మాటను నొక్కితే ఇక్కడే ప్రయత్నించవచ్చు', hi: 'हरे वाक्य को दबाकर यहीं आज़माएँ', en: 'Tap a green one to try it here' },
+  sayTap: { te: 'ఆకుపచ్చ వరుసను నొక్కితే ఇక్కడే ప్రయత్నించవచ్చు; మిగతావి ఏమి చెప్పాలో చూపిస్తాయి', hi: 'हरी पंक्ति दबाकर यहीं आज़माएँ; बाकी बताती हैं कि क्या बोलना है', en: 'Tap a green line to try it here; the others show what to say' },
   noVoiceQuiet: { te: 'ఫోన్‌లో ఈ భాష గొంతు లేదు', hi: 'इस भाषा की फ़ोन आवाज़ नहीं', en: 'No phone voice for this language' },
   notUnderstood: { te: 'విన్నది: “{said}”. అర్థం కాలేదు, మళ్ళీ చెప్పండి', hi: 'सुना: “{said}”. समझ नहीं आया, फिर से बोलिए', en: 'Heard: “{said}”. Not understood, please say again' },
   homeMean: { te: 'విన్నది: “{said}”. మీటింగ్ మొదలు పెట్టాలా?', hi: 'सुना: “{said}”. मीटिंग शुरू करें?', en: 'Heard: “{said}”. Start the meeting?' },
@@ -234,17 +235,18 @@ const S = {
   // a no to "Which one is right?" over guesses that disagree
   pickNo: { te: 'సరే. ఇంకోసారి స్పష్టంగా చెప్పండి', hi: 'ठीक है। एक बार फिर साफ़ बोलिए', en: 'OK. Say it once more, clearly' },
   missHint: { te:'వినపడలేదు. 🎤 నొక్కి, దగ్గరగా చెప్పండి', hi: 'सुनाई नहीं दिया। 🎤 दबाकर पास से बोलें', en: "Didn't hear. Tap 🎤 and speak closer" },
-} satisfies Record<string, Record<Lang, string>>;
+} satisfies Record<string, Record<CoreLang, string>>;
 
 export type StrKey = keyof typeof S;
 /** Match line of a receipt check: only says the records are intact when the whole chain verifies. */
 export const receiptKey = (chainIntact: boolean): StrKey => (chainIntact ? 'receiptOk' : 'receiptMatch');
 
 export const str = (k: StrKey, l: Lang, v?: Record<string, string | number>) => {
-  let x: string = S[k][l];
+  let x: string = isExtra(l) ? PACKS[l].screens[k] : S[k][l];
   if (v) for (const [a, b] of Object.entries(v)) x = x.replace('{' + a + '}', String(b));
   return x;
 };
 
 /** The same string in all three languages, for speech. */
-export const strT = (k: StrKey, v?: Record<string, string | number>): Record<Lang, string> => ({ te: str(k, 'te', v), hi: str(k, 'hi', v), en: str(k, 'en', v) });
+export const strT = (k: StrKey, v?: Record<string, string | number>): Record<Lang, string> =>
+  Object.fromEntries(LANGS.map((l) => [l, str(k, l, v)])) as Record<Lang, string>;

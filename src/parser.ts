@@ -1,4 +1,5 @@
 import { HI_BELOW_100 } from './speechtest/numwords';
+import { EXTRA_PURPOSES, EXTRA_SYNONYMS } from './lang/lexicon';
 
 export type Field = 'savings' | 'instalment' | 'interest' | 'fine' | 'loan';
 export type Cmd =
@@ -7,7 +8,8 @@ export type Cmd =
   | 'passbook' | 'months' | 'want' | 'for' | 'rupee' | 'percent' | 'year' | 'pause';
 
 export type Kind = 'num' | 'mult' | 'field' | 'cmd';
-export interface Syn { kind: Kind; key: string; words: string[] }
+/** `exact` words are matched as written only, never by sound, so a new language cannot disturb the fuzzy matching of the others. */
+export interface Syn { kind: Kind; key: string; words: string[]; exact?: boolean }
 
 // One synonym table: Telugu script, romanised Telugu, Hindi, English.
 export const DEFAULT_SYNONYMS: Syn[] = [
@@ -103,6 +105,7 @@ export const DEFAULT_SYNONYMS: Syn[] = [
 ];
 
 export const PURPOSES: Record<string, string> = {
+  ...EXTRA_PURPOSES,
   gedhe: 'buffalo', aavu: 'cow', pelliki: 'wedding', పెళ్లికి: 'wedding',
   polam: 'farming', పొలం: 'farming', vyaparam: 'business',
   ఆసుపత్రి: 'medical', చికిత్స: 'medical', mandhula: 'medical',
@@ -140,12 +143,23 @@ const DV_CONS: Record<string, string> = {
   प: 'p', फ: 'ph', ब: 'b', भ: 'bh', म: 'm', य: 'y', र: 'r', ल: 'l', व: 'v', श: 'sh',
   ष: 'sh', स: 's', ह: 'h', ळ: 'l',
 };
-const DV_VOW: Record<string, string> = { अ: 'a', आ: 'aa', इ: 'i', ई: 'ee', उ: 'u', ऊ: 'oo', ऋ: 'ru', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au' };
-const DV_SIGN: Record<string, string> = { 'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ru', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o' };
+const DV_VOW: Record<string, string> = { अ: 'a', आ: 'aa', इ: 'i', ई: 'ee', उ: 'u', ऊ: 'oo', ऋ: 'ru', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au', ऎ: 'e', ऒ: 'o' };
+const DV_SIGN: Record<string, string> = { 'ॆ': 'e', 'ॊ': 'o', 'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ru', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o' };
+
+// Bengali, Gujarati, Odia, Tamil, Kannada and Malayalam keep the Devanagari letter order, so each letter is read as its Devanagari twin
+const DEV_TWIN: [number, number][] = [[0x980, 0x9ff], [0xa80, 0xaff], [0xb00, 0xb7f], [0xb80, 0xbff], [0xc80, 0xcff], [0xd00, 0xd79]];
+const CHILLU: Record<number, string> = { 0xd7a: 'ण', 0xd7b: 'न', 0xd7c: 'र', 0xd7d: 'ल', 0xd7e: 'ळ', 0xd7f: 'क' };
+const devTwin = (c: string) => {
+  const cp = c.codePointAt(0)!;
+  if (cp < 0x980 || cp > 0xd7f) return c;
+  if (CHILLU[cp]) return CHILLU[cp];
+  const r = DEV_TWIN.find(([a, b]) => cp >= a && cp <= b);
+  return r ? String.fromCodePoint(cp - (r[0] & ~0x7f) + 0x900) : c;
+};
 
 export function transliterate(s: string): string {
   let out = '';
-  const ch = [...s];
+  const ch = [...s].map(devTwin);
   for (let i = 0; i < ch.length; i++) {
     const c = ch[i];
     const nx = ch[i + 1];
@@ -177,6 +191,8 @@ export function transliterate(s: string): string {
 export function normalise(text: string): string {
   let t = text.toLowerCase().replace(/[‌‍]/g, '');
   t = t.replace(/[౦-౯]/g, (d) => String(TE_DIGITS.indexOf(d))).replace(/[०-९]/g, (d) => String('०१२३४५६७८९'.indexOf(d)));
+  // Bengali, Gujarati, Odia, Tamil, Kannada and Malayalam digits all sit at offset 6 of their block
+  t = t.replace(/[\u09E6-\u09EF\u0AE6-\u0AEF\u0B66-\u0B6F\u0BE6-\u0BEF\u0CE6-\u0CEF\u0D66-\u0D6F]/g, (d) => String((d.codePointAt(0)! - 6) & 0xf));
   t = t.replace(/[₹]/g, ' ').replace(/\brs\b\.?/g, ' ');
   // Keep a minus even when the amount is typed next to a label or currency symbol.
   t = t.replace(/(^|[\s:(,])[-−–]\s*(?=\d)/g, '$1 minus ');
@@ -259,14 +275,14 @@ function lex(): Lex {
   const latin: [string, Syn][] = [];
   // every Hindi number word 1-99, so none of them has to be listed by hand above
   const hindi: Syn[] = HI_BELOW_100.slice(1).map((w, i) => ({ kind: 'num', key: String(i + 1), words: [w] }));
-  for (const syn of [...extra, ...DEFAULT_SYNONYMS, ...hindi]) {
+  for (const syn of [...extra, ...DEFAULT_SYNONYMS, ...hindi, ...EXTRA_SYNONYMS]) {
     for (const w of syn.words) {
       const nw = normalise(w);
       const toks = nw.split(' ');
       if (toks.length > 1) phrases.push({ toks, syn });
       else if (!single.has(nw)) single.set(nw, syn);
       const lat = /[a-z]/.test(nw) ? nw : transliterate(nw);
-      if (toks.length === 1) latin.push([phon(lat), syn]);
+      if (toks.length === 1 && !syn.exact) latin.push([phon(lat), syn]);
     }
   }
   phrases.sort((a, b) => b.toks.length - a.toks.length);

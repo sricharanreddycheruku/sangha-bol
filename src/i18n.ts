@@ -1,4 +1,6 @@
 import { cashView, type Expected, type Lang, type Totals, type TurnValues } from './ledger';
+import { LANGS, PACKS, isExtra, type CoreLang, type ExtraLang } from './lang';
+import type { LangPack } from './lang/types';
 
 const L = {
   setup: ['ఏర్పాటు', 'सेटअप', 'Setup'],
@@ -119,16 +121,17 @@ const H = {
   rate: ['రూపాయి వడ్డీ', 'रुपये ब्याज', 'one rupee interest'],
 } satisfies Record<string, [string, string, string]>;
 export type LabelKey = keyof typeof L;
-const IDX: Record<Lang, number> = { te: 0, hi: 1, en: 2 };
-export const t = (k: LabelKey, lang: Lang) => L[k][IDX[lang]];
+const IDX: Record<CoreLang, number> = { te: 0, hi: 1, en: 2 };
+export const t = (k: LabelKey, lang: Lang) => (isExtra(lang) ? PACKS[lang].ui[k] : L[k][IDX[lang]]);
 
 export type HintKey = keyof typeof H;
-export const hint = (k: HintKey, lang: Lang) => H[k][IDX[lang]];
+export const hint = (k: HintKey, lang: Lang) => (isExtra(lang) ? PACKS[lang].hints[k] : H[k][IDX[lang]]);
 export const HINT_KEYS = Object.keys(H) as HintKey[];
 /** A hint as a button label, in quotes. */
 /** The example under Talk on a turn, built from this member's own dues so it matches what she really owes. */
 export const turnHint = (lang: Lang, e: { savings: number; instalment: number; interest: number }) => {
-  const w = { te: ['పొదుపు', 'వాయిదా', 'వడ్డీ'], hi: ['बचत', 'किस्त', 'ब्याज'], en: ['savings', 'instalment', 'interest'] }[lang];
+  const w = isExtra(lang) ? [t('savings', lang), t('instalment', lang), t('interest', lang)]
+    : { te: ['పొదుపు', 'వాయిదా', 'వడ్డీ'], hi: ['बचत', 'किस्त', 'ब्याज'], en: ['savings', 'instalment', 'interest'] }[lang];
   const parts = [`${w[0]} ${e.savings}`];
   if (e.instalment > 0) parts.push(`${w[1]} ${e.instalment}`);
   if (e.interest > 0) parts.push(`${w[2]} ${e.interest}`);
@@ -136,7 +139,7 @@ export const turnHint = (lang: Lang, e: { savings: number; instalment: number; i
 };
 export const quoted = (k: HintKey, lang: Lang) => `"${hint(k, lang)}"`;
 
-const PURPOSE_NAMES: Record<string, Texts> = {
+const PURPOSE_NAMES: Record<string, Core> = {
   goats: { te: 'మేకలు', hi: 'बकरी', en: 'goats' },
   buffalo: { te: 'గేదెలు', hi: 'भैंस', en: 'buffalo' },
   education: { te: 'చదువు', hi: 'पढ़ाई', en: 'education' },
@@ -147,14 +150,14 @@ const PURPOSE_NAMES: Record<string, Texts> = {
   cow: { te: 'ఆవు', hi: 'गाय', en: 'cow' },
 };
 /** A loan purpose in the group's language; a word the parser did not know is shown as it was said. */
-export const purposeName = (p: string, lang: Lang) => PURPOSE_NAMES[p]?.[lang] ?? p;
+export const purposeName = (p: string, lang: Lang) => (isExtra(lang) ? PACKS[lang].purposes[p as keyof LangPack['purposes']] : PURPOSE_NAMES[p]?.[lang as CoreLang]) ?? p;
 
-const DECISION_NAMES: Record<string, Texts> = {
+const DECISION_NAMES: Record<string, Core> = {
   given: { te: 'ఇచ్చారు', hi: 'दिया गया', en: 'Given' },
   next_month: { te: 'వచ్చే నెల', hi: 'अगले महीने', en: 'Next month' },
   refused: { te: 'ఇవ్వలేదు', hi: 'नहीं दिया', en: 'Not given' },
 };
-export const decisionName = (d: string, lang: Lang) => DECISION_NAMES[d]?.[lang] ?? d;
+export const decisionName = (d: string, lang: Lang) => (isExtra(lang) ? PACKS[lang].decisions[d as keyof LangPack['decisions']] : DECISION_NAMES[d]?.[lang as CoreLang]) ?? d;
 
 export const inr = (n: number) => n.toLocaleString('en-IN');
 
@@ -163,44 +166,63 @@ export const cashLine = (cash: number, lang: Lang) => {
   const v = cashView(cash);
   return `${t(v.withdraw ? 'withdraw' : 'cash', lang)} ${inr(v.amount)}`;
 };
+type Core = Record<CoreLang, string>;
 type Texts = Record<Lang, string>;
+const EXTRA = LANGS.filter(isExtra) as ExtraLang[];
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
+/** Telugu, Hindi and English texts as written here, plus the same sentence from each other language's template. */
+const mk = (core: Core, f: (p: LangPack, l: ExtraLang) => string): Texts => {
+  const out = { ...core } as Texts;
+  for (const l of EXTRA) out[l] = PACKS[l] ? f(PACKS[l], l) : core.en;
+  return out;
+};
 
 /** What is short (or over) against what is due, with the amount, e.g. "Savings 50 short." */
 export function shortfalls(exp: Expected, v: TurnValues): Texts {
-  const out: Texts[] = [];
+  const out: Core[] = [];
   const add = (te: string, hi: string, en: string) => out.push({ te, hi, en });
+  // the same findings for the other languages: [template, label, amount]
+  const x: ['short' | 'missed' | 'over', LabelKey, string][] = [];
   if (v.savings < exp.savings) {
     const d = inr(exp.savings - v.savings);
     add(`పొదుపు ${d} తక్కువ.`, `बचत ${d} कम।`, `Savings ${d} short.`);
+    x.push(['short', 'savings', d]);
   }
   if (exp.instalment > 0 && v.principal === 0) {
     const d = inr(exp.instalment);
     add(`వాయిదా ${d} కట్టలేదు.`, `किस्त ${d} नहीं दी।`, `Instalment ${d} missed.`);
+    x.push(['missed', 'instalment', d]);
   } else if (v.principal < exp.instalment) {
     const d = inr(exp.instalment - v.principal);
     add(`వాయిదా ${d} తక్కువ.`, `किस्त ${d} कम।`, `Instalment ${d} short.`);
+    x.push(['short', 'instalment', d]);
   }
   if (v.interest < exp.interest) {
     const d = inr(exp.interest - v.interest);
     add(`వడ్డీ ${d} తక్కువ.`, `ब्याज ${d} कम।`, `Interest ${d} short.`);
+    x.push(['short', 'interest', d]);
   } else if (v.interest > exp.interest) {
     const d = inr(v.interest - exp.interest);
     add(`వడ్డీ ${d} ఎక్కువ.`, `ब्याज ${d} ज़्यादा।`, `Interest ${d} over.`);
+    x.push(['over', 'interest', d]);
   }
-  return { te: out.map((x) => x.te).join(' '), hi: out.map((x) => x.hi).join(' '), en: out.map((x) => x.en).join(' ') };
+  return mk({ te: out.map((y) => y.te).join(' '), hi: out.map((y) => y.hi).join(' '), en: out.map((y) => y.en).join(' ') },
+    (p, l) => x.map(([k, f, d]) => fill(p.say[k], { w: t(f, l), d })).join(' '));
 }
 
+const sayAll = (key: keyof LangPack['say'], core: Core, v: Record<string, string | number> = {}): Texts => mk(core, (p) => fill(p.say[key], v));
+
 export const say = {
-  rollName: (n: string): Texts => ({ te: `${n} గారు?`, hi: `${n} जी?`, en: `${n}?` }),
-  again: (): Texts => ({ te: 'మళ్ళీ చెప్పండి', hi: 'फिर से बोलिए', en: 'Please say again' }),
+  rollName: (n: string): Texts => mk({ te: `${n} గారు?`, hi: `${n} जी?`, en: `${n}?` }, (p) => fill(p.say.addr, { n }) + '?'),
+  again: (): Texts => sayAll('again', { te: 'మళ్ళీ చెప్పండి', hi: 'फिर से बोलिए', en: 'Please say again' }),
   /** after a miss: ask to come closer when the recording was soft or the room loud, else to say it again */
   retry: (level: string): Texts => (level === 'ok' ? say.again() : level === 'noisy' ? say.onePerson() : say.closer()),
   /** a loud room usually means several people spoke at once */
-  onePerson: (): Texts => ({ te: 'ఒక్కరే చెప్పండి, ఫోన్ దగ్గరగా', hi: 'एक-एक करके बोलिए, फ़ोन के पास', en: 'One person at a time, close to the phone' }),
-  meanStart: (): Texts => ({ te: 'మీటింగ్ మొదలు పెట్టాలా? సరే అనండి', hi: 'मीटिंग शुरू करें? हाँ बोलिए', en: 'Start the meeting? Say yes' }),
-  closer: (): Texts => ({ te: 'కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి', hi: 'थोड़ा पास आकर बोलिए', en: 'Please come closer to the phone' }),
-  keypad: (): Texts => ({ te: 'కీప్యాడ్ వాడండి', hi: 'कीपैड इस्तेमाल करें', en: 'Please use the keypad' }),
-  noSignal: (): Texts => ({ te: 'సిగ్నల్ లేదు, కీప్యాడ్ వాడండి', hi: 'सिग्नल नहीं है, कीपैड इस्तेमाल करें', en: 'No signal, use the keypad' }),
+  onePerson: (): Texts => sayAll('onePerson', { te: 'ఒక్కరే చెప్పండి, ఫోన్ దగ్గరగా', hi: 'एक-एक करके बोलिए, फ़ोन के पास', en: 'One person at a time, close to the phone' }),
+  meanStart: (): Texts => sayAll('meanStart', { te: 'మీటింగ్ మొదలు పెట్టాలా? సరే అనండి', hi: 'मीटिंग शुरू करें? हाँ बोलिए', en: 'Start the meeting? Say yes' }),
+  closer: (): Texts => sayAll('closer', { te: 'కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి', hi: 'थोड़ा पास आकर बोलिए', en: 'Please come closer to the phone' }),
+  keypad: (): Texts => sayAll('keypad', { te: 'కీప్యాడ్ వాడండి', hi: 'कीपैड इस्तेमाल करें', en: 'Please use the keypad' }),
+  noSignal: (): Texts => sayAll('noSignal', { te: 'సిగ్నల్ లేదు, కీప్యాడ్ వాడండి', hi: 'सिग्नल नहीं है, कीपैड इस्तेमाल करें', en: 'No signal, use the keypad' }),
   readBack: (n: string, v: TurnValues, exp: Expected): Texts => {
     const sf = shortfalls(exp, v);
     // te / hi skip an amount that is 0 and was not due, so a turn with only savings is one short line
@@ -209,31 +231,32 @@ export const say = {
       ...(say0(v.principal, exp.instalment) ? [`${w[1]} ${inr(v.principal)}`] : []),
       ...(say0(v.interest, exp.interest) ? [`${w[2]} ${inr(v.interest)}`] : []),
       ...(v.fine > 0 ? [`${w[3]} ${inr(v.fine)}`] : [])].join(', ');
-    return {
+    return mk({
       te: `${n} గారు, ${part(['పొదుపు', 'వాయిదా', 'వడ్డీ', 'జరిమానా'])}. ${sf.te ? sf.te + ' ' : ''}సరేనా?`,
       hi: `${n} जी, ${part(['बचत', 'किस्त', 'ब्याज', 'जुर्माना'])}। ${sf.hi ? sf.hi + ' ' : ''}ठीक है?`,
       en: `${n}, savings ${inr(v.savings)}, instalment ${inr(v.principal)}, interest ${inr(v.interest)}, fine ${inr(v.fine)}. ${sf.en ? sf.en + ' ' : ''}Correct?`,
-    };
+    }, (p, l) => `${fill(p.say.addr, { n })}, ${part([t('savings', l), t('instalment', l), t('interest', l), t('fine', l)])}. ${sf[l] ? sf[l] + ' ' : ''}${p.say.ok}`);
   },
-  balance: (n: string, s: number, l: number): Texts => ({
+  balance: (n: string, s: number, l: number): Texts => mk({
     te: `${n} గారు, మొత్తం పొదుపు ${inr(s)}, మిగిలిన అప్పు ${inr(l)}`,
     hi: `${n} जी, कुल बचत ${inr(s)}, बाकी कर्ज़ ${inr(l)}`,
     en: `${n}, total savings ${inr(s)}, loan left ${inr(l)}`,
-  }),
-  loanWho: (): Texts => ({ te: t('loanSpoken', 'te'), hi: t('loanSpoken', 'hi'), en: t('loanSpoken', 'en') }),
-  askMonths: (): Texts => ({ te: 'ఎన్ని నెలలు?', hi: 'कितने महीने?', en: 'How many months?' }),
-  totals: (x: Totals): Texts => ({
+  }, (p, g) => `${fill(p.say.addr, { n })}, ${t('savingsTotal', g)} ${inr(s)}, ${t('loanLeft', g)} ${inr(l)}`),
+  loanWho: (): Texts => mk({ te: t('loanSpoken', 'te'), hi: t('loanSpoken', 'hi'), en: t('loanSpoken', 'en') }, (_, l) => t('loanSpoken', l)),
+  askMonths: (): Texts => sayAll('askMonths', { te: 'ఎన్ని నెలలు?', hi: 'कितने महीने?', en: 'How many months?' }),
+  totals: (x: Totals): Texts => mk({
     te: `హాజరు ${x.present}. పొదుపు ${inr(x.savings)}. అసలు ${inr(x.principal)}. వడ్డీ ${inr(x.interest)}. జరిమానాలు ${inr(x.fines)}. ఇచ్చిన అప్పులు ${inr(x.loansGiven)}. ${cashLine(x.cash, 'te')}.`,
     hi: `हाज़िर ${x.present}। बचत ${inr(x.savings)}। मूलधन ${inr(x.principal)}। ब्याज ${inr(x.interest)}। जुर्माने ${inr(x.fines)}। दिए कर्ज़ ${inr(x.loansGiven)}। ${cashLine(x.cash, 'hi')}।`,
     en: `Present ${x.present}. Savings ${inr(x.savings)}. Principal ${inr(x.principal)}. Interest ${inr(x.interest)}. Fines ${inr(x.fines)}. Loans given ${inr(x.loansGiven)}. `
       + `${cashLine(x.cash, 'en')}.`,
-  }),
-  closest: (names: string[]): Texts => ({ te: `మీరు ${names.join(', ')} అన్నారా?`, hi: `क्या आपने ${names.join(', ')} कहा?`, en: `Did you mean ${names.join(', ')}?` }),
+  }, (_, l) => `${t('presentCount', l)} ${x.present}. ${t('savings', l)} ${inr(x.savings)}. ${t('principal', l)} ${inr(x.principal)}. ${t('interest', l)} ${inr(x.interest)}. `
+    + `${t('fines', l)} ${inr(x.fines)}. ${t('loansGiven', l)} ${inr(x.loansGiven)}. ${cashLine(x.cash, l)}.`),
+  closest: (names: string[]): Texts => mk({ te: `మీరు ${names.join(', ')} అన్నారా?`, hi: `क्या आपने ${names.join(', ')} कहा?`, en: `Did you mean ${names.join(', ')}?` }, (p) => fill(p.say.closest, { names: names.join(', ') })),
   // an amount that looks like the amount due with a zero lost or added
-  didYouMean: (f: LabelKey, from: number, to: number): Texts => ({
+  didYouMean: (f: LabelKey, from: number, to: number): Texts => mk({
     te: `${t(f, 'te')} ${inr(from)} విన్నాను. మీరు ${inr(to)} అన్నారా?`,
     hi: `${t(f, 'hi')} ${inr(from)} सुना। क्या आपने ${inr(to)} कहा?`,
     en: `Heard ${t(f, 'en')} ${inr(from)}. Did you mean ${inr(to)}?`,
-  }),
-  exportNow: (): Texts => ({ te: 'ఇప్పుడే ఫైల్ పంపండి', hi: 'अभी फ़ाइल भेजें', en: 'Export now' }),
+  }, (p, l) => fill(p.say.didYou, { f: t(f, l), from: inr(from), to: inr(to) })),
+  exportNow: (): Texts => sayAll('exportNow', { te: 'ఇప్పుడే ఫైల్ పంపండి', hi: 'अभी फ़ाइल भेजें', en: 'Export now' }),
 };

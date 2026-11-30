@@ -1,7 +1,8 @@
 import type { Lang } from '../ledger';
+import { PACKS, isExtra, type CoreLang } from '../lang';
 
 type Row = [string, string, string];
-const IDX: Record<Lang, number> = { te: 0, hi: 1, en: 2 };
+const IDX: Record<CoreLang, number> = { te: 0, hi: 1, en: 2 };
 
 const S = {
   title: ['రిపోర్టులు', 'रिपोर्ट', 'Reports'],
@@ -130,4 +131,4 @@ const S = {
 } satisfies Record<string, Row>;
 
 export type RKey = keyof typeof S;
-export const rt = (k: RKey, lang: Lang) => S[k][IDX[lang]];
+export const rt = (k: RKey, lang: Lang) => (isExtra(lang) ? PACKS[lang].reports[k] : S[k][IDX[lang]]);

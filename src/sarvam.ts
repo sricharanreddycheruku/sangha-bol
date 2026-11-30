@@ -1,10 +1,11 @@
 import type { Lang } from './ledger';
+import { LOCALE, withPacks } from './lang';
 import { chooseAlternative, hasCmd, hasUnsafeAmount, matchName, normalise, parseLoanRequest, parseUtterance, paymentMember, type Field } from './parser';
 
 // Optional Sarvam voice through our own server (/api/*). Everything here fails soft: any error means
 // the caller uses the browser voice or recogniser instead.
 
-export const LOCALE: Record<Lang, string> = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
+export { LOCALE };
 export const AI_FIELDS = ['savings', 'instalment', 'interest', 'fine'] as const;
 export type AiField = typeof AI_FIELDS[number];
 const MAX_AMOUNT = 200000;
@@ -131,9 +132,11 @@ export async function transcribe(audio: Blob, lang: Lang, ms = 15000): Promise<s
 
 // ---- wrong language from the browser recogniser ----
 
-const SCRIPT: Partial<Record<Lang, RegExp>> = { te: /[ఀ-౿]/, hi: /[ऀ-ॿ]/ };
+const SCRIPT: Partial<Record<Lang, RegExp>> = {
+  te: /[ఀ-౿]/, hi: /[ऀ-ॿ]/, mr: /[ऀ-ॿ]/, bn: /[ঀ-৿]/, gu: /[઀-૿]/, od: /[଀-୿]/, ta: /[஀-௿]/, kn: /[ಀ-೿]/, ml: /[ഀ-ൿ]/,
+};
 /**
- * True when Telugu or Hindi was chosen but every guess came back in Latin letters with no digits,
+ * True when an Indian language was chosen but every guess came back in Latin letters with no digits,
  * which is what a browser without that language does (it hears English words instead).
  */
 export function wrongScript(alts: string[], lang: Lang): boolean {
@@ -360,9 +363,9 @@ export async function aiRescue(alts: string[], lang: Lang, members: string[], c:
 
 /** Shown while the model reads the sentence, and the roll call check of what it understood. */
 export const AI_TEXT = {
-  thinking: { te: 'అర్థం చేసుకుంటోంది…', hi: 'समझ रहा है…', en: 'Understanding…' },
-  rollCheck: { te: '{line}. సరేనా? అవును లేదా కాదు అనండి.', hi: '{line}. ठीक है? हाँ या नहीं बोलिए.', en: '{line}. Is that right? Say yes or no.' },
-} satisfies Record<string, Record<Lang, string>>;
+  thinking: withPacks({ te: 'అర్థం చేసుకుంటోంది…', hi: 'समझ रहा है…', en: 'Understanding…' }, (p) => p.ai.thinking),
+  rollCheck: withPacks({ te: '{line}. సరేనా? అవును లేదా కాదు అనండి.', hi: '{line}. ठीक है? हाँ या नहीं बोलिए.', en: '{line}. Is that right? Say yes or no.' }, (p) => p.ai.rollCheck),
+};
 
 export const isAiField = (f: Field): f is AiField => (AI_FIELDS as readonly string[]).includes(f);
 
@@ -370,13 +373,13 @@ export const isAiField = (f: Field): f is AiField => (AI_FIELDS as readonly stri
 
 export type VoicePath = 'sarvam' | 'clips' | 'browser';
 export const VOICE_PATH_TEXT: Record<VoicePath, Record<Lang, string>> = {
-  sarvam: { te: 'సర్వం వాయిస్', hi: 'सर्वम आवाज़', en: 'Sarvam voice' },
+  sarvam: withPacks({ te: 'సర్వం వాయిస్', hi: 'सर्वम आवाज़', en: 'Sarvam voice' }, (p) => p.voicePath.sarvam),
   // only the fixed prompts are recorded; read-backs still use the browser voice
-  clips: { te: 'బ్రౌజర్ వాయిస్ + రికార్డ్ చేసిన మాటలు', hi: 'ब्राउज़र आवाज़ + रिकॉर्ड की गई बातें', en: 'Browser voice + recorded prompts' },
-  browser: { te: 'బ్రౌజర్ వాయిస్', hi: 'ब्राउज़र आवाज़', en: 'Browser voice' },
+  clips: withPacks({ te: 'బ్రౌజర్ వాయిస్ + రికార్డ్ చేసిన మాటలు', hi: 'ब्राउज़र आवाज़ + रिकॉर्ड की गई बातें', en: 'Browser voice + recorded prompts' }, (p) => p.voicePath.clips),
+  browser: withPacks({ te: 'బ్రౌజర్ వాయిస్', hi: 'ब्राउज़र आवाज़', en: 'Browser voice' }, (p) => p.voicePath.browser),
 };
 export const VOICE_LABELS = {
-  sarvam: { te: 'సర్వం (సహజ)', hi: 'सर्वम (प्राकृतिक)', en: 'Sarvam (natural)' },
-  clips: { te: 'రికార్డ్ చేసిన క్లిప్స్', hi: 'रिकॉर्ड की गई क्लिप', en: 'Recorded clips' },
-  auto: { te: 'ఆటోమేటిక్', hi: 'अपने आप', en: 'Automatic' },
+  sarvam: withPacks({ te: 'సర్వం (సహజ)', hi: 'सर्वम (प्राकृतिक)', en: 'Sarvam (natural)' }, (p) => p.voiceLabels.sarvam),
+  clips: withPacks({ te: 'రికార్డ్ చేసిన క్లిప్స్', hi: 'रिकॉर्ड की गई क्लिप', en: 'Recorded clips' }, (p) => p.voiceLabels.clips),
+  auto: withPacks({ te: 'ఆటోమేటిక్', hi: 'अपने आप', en: 'Automatic' }, (p) => p.voiceLabels.auto),
 };

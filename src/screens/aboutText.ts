@@ -1,5 +1,6 @@
 import type { Lang } from '../ledger';
 import { ABOUT_FACTS as F } from '../about';
+import { PACKS, isExtra, LANGS, type CoreLang } from '../lang';
 
 export interface AboutSection { head: string; body: string[]; unchecked?: boolean }
 
@@ -7,7 +8,7 @@ const n = F.corpus, f = F.corpusFloor, k = F.tamperTests;
 const h = F.heldout2;
 const pct = (x: number) => (Math.round(x / h.total * 1000) / 10).toFixed(1);
 
-export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = {
+const CORE: Record<CoreLang, { title: string; sections: AboutSection[] }> = {
   te: {
     title: 'ఈ యాప్ గురించి, మీ డేటా గురించి',
     sections: [
@@ -102,3 +103,11 @@ export const ABOUT: Record<Lang, { title: string; sections: AboutSection[] }> = 
     ],
   },
 };
+
+/** The other languages have a shorter text; its last section is the list of what has not been checked yet. */
+const extra = (l: Lang) => {
+  const a = isExtra(l) ? PACKS[l]?.about : undefined;
+  return a ? { title: a.title, sections: a.sections.map((s, i, all): AboutSection => (i === all.length - 1 ? { ...s, unchecked: true } : s)) } : CORE.en;
+};
+
+export const ABOUT = Object.fromEntries(LANGS.map((l) => [l, isExtra(l) ? extra(l) : CORE[l as CoreLang]])) as Record<Lang, { title: string; sections: AboutSection[] }>;

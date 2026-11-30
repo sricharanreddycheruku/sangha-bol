@@ -1,12 +1,13 @@
 // Questions the whole group can ask aloud during a meeting. Answers come from the books, worked out in code.
 import { inr } from './i18n';
+import { ASK_MORE } from './lang/rollwords';
 import { replay, type Entry, type Group, type Lang } from './ledger';
 import { loanWalk } from './reports/loans';
 
-type Texts = Record<Lang, string>;
+import type { Texts } from './lang';
 export type GroupAsk = 'unpaid' | 'collected' | 'overdue';
 
-const WORDS: Record<GroupAsk, string[]> = {
+const BASE: Record<GroupAsk, string[]> = {
   unpaid: ['evaru ivvaledu', 'evaru ivvaledhu', 'evaru kattaledu', 'inka evaru', 'ఎవరు ఇవ్వలేదు', 'ఎవరు కట్టలేదు', 'ఇంకా ఎవరు',
     'kisne nahi diya', 'kisne nahin diya', 'kaun baaki hai', 'kaun reh gaya', 'किसने नहीं दिया', 'कौन बाकी है', 'कौन रह गया', 'कौन रह गई',
     'who has not paid', "who hasn't paid", 'who is left', 'who is still left'],
@@ -16,6 +17,8 @@ const WORDS: Record<GroupAsk, string[]> = {
   overdue: ['vaayida baaki', 'evari vaayida baaki', 'baaki unnavaru', 'ఎవరి వాయిదా బాకీ', 'వాయిదా బాకీ', 'బాకీ ఉన్నవారు',
     'kist baaki', 'kiski kist baaki', 'किसकी किस्त बाकी', 'किस्त बाकी', 'who is overdue', 'overdue', 'missed instalment'],
 };
+
+const WORDS: Record<GroupAsk, string[]> = { unpaid: [...BASE.unpaid, ...ASK_MORE.unpaid], collected: [...BASE.collected, ...ASK_MORE.collected], overdue: [...BASE.overdue, ...ASK_MORE.overdue] };
 
 const clean = (s: string) => s.toLowerCase().replace(/’/g, "'").replace(/[.,?!।|"“”]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -52,14 +55,25 @@ const list = (names: string[]) => names.join(', ');
 
 export const groupSay = {
   unpaid: (names: string[]): Texts => names.length
-    ? { te: `ఇంకా ఇవ్వనివారు ${names.length}: ${list(names)}`, hi: `अभी बाकी ${names.length}: ${list(names)}`, en: `Still to pay, ${names.length}: ${list(names)}` }
-    : { te: 'వచ్చిన అందరూ ఇచ్చారు', hi: 'आए हुए सबने दे दिया', en: 'Everyone present has paid' },
+    ? { te: `ఇంకా ఇవ్వనివారు ${names.length}: ${list(names)}`, hi: `अभी बाकी ${names.length}: ${list(names)}`, en: `Still to pay, ${names.length}: ${list(names)}`,
+      bn: `এখনও বাকি ${names.length}: ${list(names)}`, mr: `अजून बाकी ${names.length}: ${list(names)}`, ta: `இன்னும் கட்டாதவர்கள் ${names.length}: ${list(names)}`,
+      kn: `ಇನ್ನೂ ಕಟ್ಟದವರು ${names.length}: ${list(names)}`, od: `ଏବେ ବି ବାକି ${names.length}: ${list(names)}`, ml: `ഇനിയും അടയ്ക്കാനുള്ളവർ ${names.length}: ${list(names)}`, gu: `હજી બાકી ${names.length}: ${list(names)}` }
+    : { te: 'వచ్చిన అందరూ ఇచ్చారు', hi: 'आए हुए सबने दे दिया', en: 'Everyone present has paid',
+      bn: 'উপস্থিত সবাই দিয়েছেন', mr: 'आलेल्या सगळ्यांनी दिले', ta: 'வந்த அனைவரும் கட்டிவிட்டனர்', kn: 'ಬಂದವರೆಲ್ಲರೂ ಕಟ್ಟಿದ್ದಾರೆ',
+      od: 'ଆସିଥିବା ସମସ୍ତେ ଦେଇଛନ୍ତି', ml: 'വന്ന എല്ലാവരും അടച്ചു', gu: 'આવેલા બધાએ આપી દીધું' },
   collected: (t: { savings: number; principal: number; interest: number; fines: number }): Texts => {
     const all = inr(t.savings + t.principal + t.interest + t.fines);
     return {
       te: `ఈ రోజు పొదుపు ${inr(t.savings)}, వాయిదా ${inr(t.principal)}, వడ్డీ ${inr(t.interest)}, జరిమానా ${inr(t.fines)}. మొత్తం ${all}`,
       hi: `आज बचत ${inr(t.savings)}, किस्त ${inr(t.principal)}, ब्याज ${inr(t.interest)}, जुर्माना ${inr(t.fines)}। कुल ${all}`,
       en: `Today savings ${inr(t.savings)}, instalments ${inr(t.principal)}, interest ${inr(t.interest)}, fines ${inr(t.fines)}. Total ${all}`,
+      bn: `আজ সঞ্চয় ${inr(t.savings)}, কিস্তি ${inr(t.principal)}, সুদ ${inr(t.interest)}, জরিমানা ${inr(t.fines)}। মোট ${all}`,
+      mr: `आज बचत ${inr(t.savings)}, हप्ता ${inr(t.principal)}, व्याज ${inr(t.interest)}, दंड ${inr(t.fines)}. एकूण ${all}`,
+      ta: `இன்று சேமிப்பு ${inr(t.savings)}, தவணை ${inr(t.principal)}, வட்டி ${inr(t.interest)}, அபராதம் ${inr(t.fines)}. மொத்தம் ${all}`,
+      kn: `ಇಂದು ಉಳಿತಾಯ ${inr(t.savings)}, ಕಂತು ${inr(t.principal)}, ಬಡ್ಡಿ ${inr(t.interest)}, ದಂಡ ${inr(t.fines)}. ಒಟ್ಟು ${all}`,
+      od: `ଆଜି ସଞ୍ଚୟ ${inr(t.savings)}, କିସ୍ତି ${inr(t.principal)}, ସୁଧ ${inr(t.interest)}, ଜରିମାନା ${inr(t.fines)}। ମୋଟ ${all}`,
+      ml: `ഇന്ന് സമ്പാദ്യം ${inr(t.savings)}, തവണ ${inr(t.principal)}, പലിശ ${inr(t.interest)}, പിഴ ${inr(t.fines)}. ആകെ ${all}`,
+      gu: `આજે બચત ${inr(t.savings)}, હપ્તો ${inr(t.principal)}, વ્યાજ ${inr(t.interest)}, દંડ ${inr(t.fines)}. કુલ ${all}`,
     };
   },
   overdue: (rows: { name: string; missed: number }[]): Texts => rows.length
@@ -67,13 +81,28 @@ export const groupSay = {
       te: 'వాయిదా బాకీ: ' + rows.map((r) => `${r.name} ${r.missed} ${r.missed === 1 ? 'నెల' : 'నెలలు'}`).join(', '),
       hi: 'किस्त बाकी: ' + rows.map((r) => `${r.name} ${r.missed} ${r.missed === 1 ? 'महीना' : 'महीने'}`).join(', '),
       en: 'Instalments overdue: ' + rows.map((r) => `${r.name} ${r.missed} ${r.missed === 1 ? 'month' : 'months'}`).join(', '),
+      bn: 'কিস্তি বাকি: ' + rows.map((r) => `${r.name} ${r.missed} মাস`).join(', '),
+      mr: 'हप्ता थकीत: ' + rows.map((r) => `${r.name} ${r.missed} ${r.missed === 1 ? 'महिना' : 'महिने'}`).join(', '),
+      ta: 'தவணை நிலுவை: ' + rows.map((r) => `${r.name} ${r.missed} மாதம்`).join(', '),
+      kn: 'ಕಂತು ಬಾಕಿ: ' + rows.map((r) => `${r.name} ${r.missed} ತಿಂಗಳು`).join(', '),
+      od: 'କିସ୍ତି ବାକି: ' + rows.map((r) => `${r.name} ${r.missed} ମାସ`).join(', '),
+      ml: 'തവണ കുടിശ്ശിക: ' + rows.map((r) => `${r.name} ${r.missed} മാസം`).join(', '),
+      gu: 'હપ્તો બાકી: ' + rows.map((r) => `${r.name} ${r.missed} ${r.missed === 1 ? 'મહિનો' : 'મહિના'}`).join(', '),
     }
-    : { te: 'ఎవరి వాయిదా బాకీ లేదు', hi: 'किसी की किस्त बाकी नहीं', en: 'No instalment is overdue' },
+    : { te: 'ఎవరి వాయిదా బాకీ లేదు', hi: 'किसी की किस्त बाकी नहीं', en: 'No instalment is overdue',
+      bn: 'কারও কিস্তি বাকি নেই', mr: 'कोणाचाही हप्ता थकीत नाही', ta: 'யாருடைய தவணையும் நிலுவையில் இல்லை', kn: 'ಯಾರದೂ ಕಂತು ಬಾಕಿ ಇಲ್ಲ',
+      od: 'କାହାର କିସ୍ତି ବାକି ନାହିଁ', ml: 'ആരുടെയും തവണ കുടിശ്ശികയില്ല', gu: 'કોઈનો હપ્તો બાકી નથી' },
   booksAge: (days: number | null): Texts => days === null
-    ? { te: 'ఇంకా ఏ మీటింగ్ ముగించలేదు', hi: 'अभी कोई मीटिंग बंद नहीं हुई', en: 'No meeting closed yet' }
+    ? { te: 'ఇంకా ఏ మీటింగ్ ముగించలేదు', hi: 'अभी कोई मीटिंग बंद नहीं हुई', en: 'No meeting closed yet',
+      bn: 'এখনও কোনো মিটিং বন্ধ হয়নি', mr: 'अजून एकही बैठक बंद झाली नाही', ta: 'இன்னும் எந்தக் கூட்டமும் முடிக்கப்படவில்லை',
+      kn: 'ಇನ್ನೂ ಯಾವುದೇ ಸಭೆ ಮುಗಿದಿಲ್ಲ', od: 'ଏଯାଏଁ କୌଣସି ବୈଠକ ବନ୍ଦ ହୋଇନାହିଁ', ml: 'ഇതുവരെ ഒരു യോഗവും അവസാനിപ്പിച്ചിട്ടില്ല', gu: 'હજી કોઈ બેઠક બંધ થઈ નથી' }
     : days === 0
-      ? { te: 'పుస్తకాలు ఈ రోజు ముగించారు', hi: 'हिसाब आज बंद हुआ', en: 'Books closed today' }
-      : { te: `పుస్తకాలు ${days} రోజుల క్రితం ముగించారు`, hi: `हिसाब ${days} दिन पहले बंद हुआ`, en: `Books closed ${days} days ago` },
+      ? { te: 'పుస్తకాలు ఈ రోజు ముగించారు', hi: 'हिसाब आज बंद हुआ', en: 'Books closed today',
+        bn: 'হিসাব আজ বন্ধ হয়েছে', mr: 'हिशोब आज बंद झाला', ta: 'கணக்குகள் இன்று முடிக்கப்பட்டன',
+        kn: 'ಲೆಕ್ಕ ಇಂದು ಮುಗಿಸಲಾಗಿದೆ', od: 'ହିସାବ ଆଜି ବନ୍ଦ ହେଲା', ml: 'കണക്ക് ഇന്ന് അവസാനിപ്പിച്ചു', gu: 'હિસાબ આજે બંધ થયો' }
+      : { te: `పుస్తకాలు ${days} రోజుల క్రితం ముగించారు`, hi: `हिसाब ${days} दिन पहले बंद हुआ`, en: `Books closed ${days} days ago`,
+        bn: `হিসাব ${days} দিন আগে বন্ধ হয়েছে`, mr: `हिशोब ${days} दिवसांपूर्वी बंद झाला`, ta: `கணக்குகள் ${days} நாட்களுக்கு முன் முடிக்கப்பட்டன`,
+        kn: `ಲೆಕ್ಕ ${days} ದಿನಗಳ ಹಿಂದೆ ಮುಗಿಸಲಾಗಿದೆ`, od: `ହିସାବ ${days} ଦିନ ଆଗରୁ ବନ୍ଦ ହେଲା`, ml: `കണക്ക് ${days} ദിവസം മുമ്പ് അവസാനിപ്പിച്ചു`, gu: `હિસાબ ${days} દિવસ પહેલાં બંધ થયો` },
 };
 
 /** Books count as behind when the last close is more than 45 days old (one missed monthly meeting). */

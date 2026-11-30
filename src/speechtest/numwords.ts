@@ -53,14 +53,14 @@ function hi(n: number): string {
   return parts.join(' ');
 }
 
-/** A whole amount as words in Telugu or Hindi; English and anything over 99 lakh stay as digits. */
+/** A whole amount as words in Telugu or Hindi; other languages and anything over 99 lakh stay as digits, which each voice reads in its own language. */
 export function amountWords(n: number, lang: Lang): string {
-  if (!Number.isInteger(n) || n < 0 || n >= 10_000_000 || lang === 'en') return String(n);
+  if (!Number.isInteger(n) || n < 0 || n >= 10_000_000 || (lang !== 'te' && lang !== 'hi')) return String(n);
   return lang === 'te' ? te(n) : hi(n);
 }
 
 /** Replace every number in a sentence with its words ("1,250" -> words); English text is returned as it is. */
 export function spoken(text: string, lang: Lang): string {
-  if (lang === 'en') return text;
+  if (lang !== 'te' && lang !== 'hi') return text;
   return text.replace(/\d+(?:,\d+)*/g, (m) => amountWords(Number(m.replace(/,/g, '')), lang));
 }

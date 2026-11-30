@@ -88,10 +88,12 @@ export function suspectOf(field: Field, heard: number, exp: Partial<Record<Field
 export const FIX_MS = 10000;
 const PREV = /ఇంతకు ముందు|ముందు వాళ్ళ|intaku mundu|पिछल|pichl|\bprevious\b|\blast one\b/i;
 const UNDO = /కాదు|తప్పు|సరిచేయ|नहीं|नही|गलत|सुधार|\b(kaadu|kadu|kaadandi|tappu|wrong|no|nahi|nahin|galat|sudharo|sudhaar)\b|\bcorrect (it|that)\b|\bsari ?cheyy?i?\b/i;
+// the seven added languages: their "wrong" words anywhere, and a bare "no" as a whole word
+const UNDO_MORE = /ভুল|ঠিক নয়|ঠিক না|चूक|बरोबर नाही|ખોટું|ખોટુ|બરાબર નથી|ଭୁଲ|ଠିକ୍ ନୁହେଁ|தவறு|சரியில்லை|ತಪ್ಪು|ಸರಿಯಿಲ್ಲ|തെറ്റ്|ശരിയല്ല|(?:^|\s)(?:না|नाही|ના|ନା|ନାହିଁ|இல்லை|ಇಲ್ಲ|ഇല്ല)(?=[\s,.!?।]|$)/;
 /** "previous", "intaku mundudi", "pichla": the member before this one. */
 export const saysPrevious = (text: string) => PREV.test(text);
 /** "kaadu", "tappu", "wrong", "correct it" and the like: something just said or saved is wrong. */
-export const saysUndo = (text: string) => UNDO.test(text);
+export const saysUndo = (text: string) => UNDO.test(text) || UNDO_MORE.test(text);
 /** Only a yes, no, wrong or other command word, no amount: such a short answer is dropped as an echo only by time. */
 export const plainCmd = (text: string, p: Parsed) =>
   !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length && (p.cmds.length > 0 || saysNo(text) || saysUndo(text));
@@ -120,7 +122,7 @@ export const saysSkip = (text: string) => SKIP.test(text) || LATER.test(text);
 export const saysRepeat = (text: string, p: Parsed) => !saysNo(text) && (p.cmds.includes('repeat') || /दोबारा|\bdobara\b/i.test(text));
 
 const NOTHING = /ఏమీ (కట్టలేదు|ఇవ్వలేదు|లేదు)|కట్టలేదు|कुछ नहीं|नहीं दिया|\b(kattaledu|kuch nahi?n?|nahi?n? diya|(paid|gave) nothing|did ?n.?t pay|not paid)\b|^\s*nothing\s*$/i;
-const NONE_WORD = /^(లేదు|ledu|ledhu|nahi|nahin|नहीं|नही|కట్టలేదు|kattaledu|nil)$/i;
+const NONE_WORD = /^(లేదు|ledu|ledhu|nahi|nahin|नहीं|नही|కట్టలేదు|kattaledu|nil|নেই|নাই|नाही|નથી|ନାହିଁ|இல்லை|ಇಲ್ಲ|ഇല്ല)$/i;
 const FILLER = /^(ఈ|ee|is|this|month|इस|और|aur|and|కూడా|kuda|kooda|bhi|भी)$/i;
 const ALL_FIELDS: Field[] = ['savings', 'instalment', 'interest', 'fine'];
 /**

@@ -1,4 +1,5 @@
 import type { Lang } from '../ledger';
+import { isExtra, type CoreLang } from '../lang';
 
 // Text of the speech-test screen (te / hi / en)
 const S = {
@@ -36,10 +37,10 @@ const S = {
   share: { te: 'షేర్ చేయండి', hi: 'शेयर करें', en: 'Share' },
   again: { te: 'మళ్ళీ మొదలుపెట్టండి', hi: 'फिर से शुरू करें', en: 'Start over' },
   workedOther: { te: 'వేరే అంచనా సరిగా ఉంది', hi: 'दूसरा अनुमान सही था', en: 'another guess was right' },
-} satisfies Record<string, Record<Lang, string>>;
+} satisfies Record<string, Record<CoreLang, string>>;
 
 export type StKey = keyof typeof S;
 
 export function stx(k: StKey, lang: Lang, vars: Record<string, string | number> = {}): string {
-  return S[k][lang].replace(/\{(\w+)\}/g, (_, v) => String(vars[v] ?? ''));
+  return S[k][isExtra(lang) ? 'en' : lang].replace(/\{(\w+)\}/g, (_, v) => String(vars[v] ?? ''));
 }

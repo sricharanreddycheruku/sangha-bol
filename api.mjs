@@ -4,7 +4,9 @@
 
 const SARVAM = 'https://api.sarvam.ai';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
-const LOCALE = { te: 'te-IN', hi: 'hi-IN', en: 'en-IN' };
+export const LOCALE = {
+  te: 'te-IN', hi: 'hi-IN', en: 'en-IN', bn: 'bn-IN', mr: 'mr-IN', ta: 'ta-IN', kn: 'kn-IN', od: 'od-IN', ml: 'ml-IN', gu: 'gu-IN',
+};
 /** Bulbul v3 female voices offered in Settings; the first is the default. */
 export const VOICES = ['priya', 'ishita', 'kavya', 'neha', 'ritu', 'kavitha'];
 export const FIELDS = ['savings', 'instalment', 'interest', 'fine'];
@@ -151,11 +153,12 @@ export function readContext(b, members) {
 }
 
 const WORDS = 'savings is podupu, bachat. instalment is the loan repayment: vayida, vaayida, kisthi, kisht. interest is vaddi, byaaj. fine is jarimana, jurmana, penalty. '
+  + 'In the other languages savings is sanchay, bachat, semippu, ulitaya, sampadyam; instalment is kisti, hapta, thavanai, kantu, thavana; interest is sud, vyaj, vatti, baddi, palisha; loan is rin, karj, kadan, saala, vaypa. '
   + 'Number words: vanda, sau = 100; veyyi, hazaar = 1000; padi velu, das hazaar = 10000. ';
 
 function parsePrompt(fields, members, c) {
   const head = 'You read one sentence said at a monthly meeting of a women\'s self-help group in India. '
-    + 'It may be Telugu, Hindi or English, often mixed, in Telugu, Devanagari or English letters, and speech recognition may have misheard words. '
+    + 'It may be Telugu, Hindi, English, Bengali, Marathi, Tamil, Kannada, Odia, Malayalam or Gujarati, often mixed with English, in its own script or in English letters, and speech recognition may have misheard words. '
     + `Names must be copied exactly from this member list: ${JSON.stringify(members)}. `
     + 'Never guess an amount or a name that was not said. If she corrects a member ("Lakshmi kaadu, Padma"), use only the replacement name. If you cannot tell which member she means, return null for the member and leave amounts empty. ';
   const intent = 'intent is one of "yes", "no", "next", "pause", "balance", or null: yes when she agrees (avunu, sare, haan, correct), '
@@ -199,7 +202,16 @@ export function makeApi(opts = {}) {
   // gemini-2.5-flash shuts down on 1 Dec 2026 and 2.5 flash-lite is closed to new keys
   const gemModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const parseTimeout = opts.parseTimeoutMs ?? TIMEOUT.parse;
-  const parser = key ? 'sarvam' : gemKey ? 'gemini' : null;
+  // Sarvam calls per day (IST clock); 0 means no cap. Past the cap the voice routes answer 503 and the phone's own speech takes over.
+  const dailyLimit = opts.dailyLimit ?? (Number(process.env.SARVAM_DAILY_LIMIT) || 0);
+  let day = '';
+  let used = 0;
+  const capped = () => {
+    const d = new Date(now() + 19800000).toISOString().slice(0, 10);
+    if (d !== day) { day = d; used = 0; }
+    return dailyLimit > 0 && used >= dailyLimit;
+  };
+  const parserNow = () => (key && !capped() ? 'sarvam' : gemKey ? 'gemini' : null);
   const hits = new Map();
 
   const limited = (ip) => {
@@ -212,6 +224,8 @@ export function makeApi(opts = {}) {
 
   const upstream = async (path, init, signal) => {
     let r;
+    capped();
+    used++;
     try {
       r = await doFetch(SARVAM + path, { ...init, headers: { 'api-subscription-key': key, ...init.headers }, signal });
     } catch (e) {
@@ -272,7 +286,9 @@ export function makeApi(opts = {}) {
       const form = new FormData();
       form.append('file', new Blob([Buffer.from(b.audio, 'base64')], { type: mime.split(';')[0] }), 'speech.' + ext);
       form.append('model', 'saaras:v4');
-      form.append('mode', 'transcribe');
+      // Keep English words in Latin script and Indic words in their native scripts.
+      // The meeting language is the recognition hint, not a limit on the words the parser accepts.
+      form.append('mode', 'codemix');
       form.append('language_code', language);
       const terms = Array.isArray(b.keyterms) ? b.keyterms.filter((t) => typeof t === 'string' && t.trim() && t.length <= 64).slice(0, 50) : [];
       if (terms.length) form.append('keyterms', JSON.stringify(terms));
@@ -300,7 +316,7 @@ export function makeApi(opts = {}) {
         return checked(reply?.choices?.[0]?.message?.content);
       };
       const got = await withinParseBudget(async (signal) => {
-        if (key) {
+        if (key && !capped()) {
           try {
             const result = gemKey
               ? await withinParseBudget((short) => sarvamChat(AbortSignal.any([signal, short])), TIMEOUT.firstWithFallback)
@@ -323,14 +339,14 @@ export function makeApi(opts = {}) {
     try {
       if (name === 'caps') {
         if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method');
-        send(res, 200, { sarvam: !!key, voices: key ? VOICES : [], parse: parser });
+        send(res, 200, { sarvam: !!key && !capped(), voices: key && !capped() ? VOICES : [], parse: parserNow() });
         return true;
       }
       const route = Object.hasOwn(routes, name) ? routes[name] : null;
       if (!route) throw new HttpError(404, 'not found');
       if (req.method !== 'POST') throw new HttpError(405, 'method');
       if (limited(clientIp(req))) throw new HttpError(429, 'too many requests');
-      if (name === 'parse' ? !parser : !key) throw new HttpError(503, 'voice service off');
+      if (name === 'parse' ? !parserNow() : !key || capped()) throw new HttpError(503, 'voice service off');
       await route(req, res);
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
