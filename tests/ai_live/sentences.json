@@ -824,7 +824,7 @@
    "expect": {
     "member": "Saraswathi",
     "amount": 15000,
-    "months": null
+    "months": 12
    },
    "group": "miss"
   },
@@ -896,7 +896,7 @@
    "expect": {
     "member": "Fathima",
     "amount": 10000,
-    "months": null
+    "months": 12
    },
    "group": "miss"
   },

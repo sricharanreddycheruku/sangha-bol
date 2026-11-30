@@ -742,3 +742,86 @@ describe('loan purpose', () => {
   });
 });
 
+
+describe('English "not" after an amount, relative amounts, Hindi tens of thousands', () => {
+  it('"200 not 100" in English keeps the amount before the not', () => {
+    expect(parseUtterance('sorry savings two hundred not one hundred').corrections).toEqual([{ from: 100, to: 200, field: 'savings' }]);
+    expect(parseUtterance('the instalment should be four hundred, not five hundred').corrections).toEqual([{ from: 500, to: 400, field: 'instalment' }]);
+    expect(parseUtterance('interest forty rupees only madam, not fifty').corrections).toEqual([{ from: 50, to: 40, field: 'interest' }]);
+    expect(parseUtterance('400 not 500').corrections).toEqual([{ from: 500, to: 400, field: undefined }]);
+    expect(parseUtterance('savings 200 and not 100').corrections).toEqual([{ from: 100, to: 200, field: 'savings' }]);
+  });
+  it('"she gave two hundred, not one": the one is a hundred and nothing is saved as 1', () => {
+    const p = parseUtterance('uh the savings, she gave two hundred, not one');
+    expect(p.corrections).toEqual([{ from: 100, to: 200, field: 'savings' }]);
+    expect(p.fields).toEqual({});
+  });
+  it('keeps the other orders: "not 500, 400", "500 kaadu 400", "500 nahi 400", "100 not 100 make 200"', () => {
+    expect(parseUtterance('vaayida not 500, 400').corrections).toEqual([{ from: 500, to: 400, field: 'instalment' }]);
+    expect(parseUtterance('vaayida 500 kaadu 400').corrections).toEqual([{ from: 500, to: 400, field: 'instalment' }]);
+    expect(parseUtterance('kisht 500 nahi 400').corrections).toEqual([{ from: 500, to: 400, field: 'instalment' }]);
+    expect(parseUtterance('bachat 100 not 100 make 200').corrections).toEqual([{ from: 100, to: 200, field: 'savings' }]);
+  });
+  it('"vanda takkuva", "sau kam karo", "50 more": a change, never saved as the bare number', () => {
+    for (const s of ['vaayida lo vanda takkuva ichindi', 'kisht mein sau kam karo', 'savings 50 more', 'vaddi padi ekkuva', 'byaaj das zyada']) {
+      const p = parseUtterance(s);
+      expect(p.fields, s).toEqual({});
+      expect(p.loose, s).toEqual([]);
+      expect(p.doubt, s).toContain('relative');
+    }
+    expect(parseUtterance('no more, savings 100').doubt).toContain('relative');
+    expect(parseUtterance('nothing more').doubt).toEqual([]);
+  });
+  it('"dus hazar" and the other tens of thousands', () => {
+    expect(parseNumber('dus hazar')).toBe(10000);
+    expect(parseNumber('das hazaar')).toBe(10000);
+    expect(parseNumber('दस हज़ार')).toBe(10000);
+    expect(parseNumber('bees hazar')).toBe(20000);
+    expect(parseNumber('pachaas hazar')).toBe(50000);
+    expect(parseNumber('dedh hazar')).toBe(1500);
+    expect(parseNumber('dhai hazar')).toBe(2500);
+    expect(parseNumber('padi velu')).toBe(10000);
+    setMemberNames(['Fathima', 'Rani']);
+    try {
+      expect(parseLoanSentence('Fathima ji ko dus hazar chahiye, ek saal mein lautayengi', ['Fathima', 'Rani'])).toMatchObject({ name: 'Fathima', amount: 10000, months: 12 });
+    } finally { setMemberNames([]); }
+  });
+});
+
+describe('common words are never a member name', () => {
+  const members = ['Rani', 'Anjamma', 'Padma', 'Mary'];
+  it('raayandi, raayi, ani, andi, aaj do not match Rani or Anjamma', () => {
+    for (const s of ['raayandi', 'రాయండి', 'raayi', 'ani raayi', 'ani raayandi', 'andi', 'aaj', 'rasuko', 'likho', 'garu']) expect(matchName(s, members).best, s).toBeNull();
+    expect(matchName('Rani garu raayandi', members).best).toBe('Rani');
+    expect(matchName('Anjamma aaj', members).best).toBe('Anjamma');
+  });
+  it('a member really called by such a word is still found', () => {
+    expect(matchName('ani', ['Ani', 'Padma']).best).toBe('Ani');
+  });
+});
+
+describe('commands heard in new ways', () => {
+  it('give: icheyandi, approve, sanction; refusals stay refusals', () => {
+    for (const s of ['ఇచ్చేయండి', 'ఇచ్చెయ్యండి', 'ichheyandi', 'icheyandi', 'approve', 'approved', 'sanction']) {
+      expect(hasCmd(s, 'given'), s).toBe(true);
+      expect(hasCmd(s, 'refuse'), s).toBe(false);
+    }
+    for (const s of ['ఇవ్వొద్దు', 'मत दो', 'ఇవ్వద్దు', 'do not approve', 'मादो।', 'मद्दो।']) {
+      expect(hasCmd(s, 'refuse'), s).toBe(true);
+      expect(hasCmd(s, 'given'), s).toBe(false);
+    }
+    // "make it 6000" is not a give
+    expect(hasCmd('ఆరు వేలు చేయండి', 'given')).toBe(false);
+  });
+  it('"సయి." (heard for సరే) is a yes', () => {
+    expect(hasCmd('సయి.', 'yes')).toBe(true);
+  });
+  it('a came word with a not-came word is never present', () => {
+    expect(hasCmd('vachindi ledu', 'present')).toBe(false);
+    expect(hasCmd('vachindi ledu', 'absent')).toBe(true);
+    for (const s of ['nahi aa payi', 'nahi aayegi', 'raadu', 'nahi aayi aaj']) {
+      expect(hasCmd(s, 'absent'), s).toBe(true);
+      expect(hasCmd(s, 'present'), s).toBe(false);
+    }
+  });
+});

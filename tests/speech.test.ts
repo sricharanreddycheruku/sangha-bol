@@ -514,8 +514,9 @@ describe('soft voice or loud room on a recording', () => {
   it('the spoken answer after a miss follows the level', () => {
     expect(say.retry('ok')).toEqual(say.again());
     expect(say.retry('quiet').en).toBe('Please come closer to the phone');
-    expect(say.retry('noisy').te).toBe('కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి');
-    expect(say.retry('noisy').hi).toBe('थोड़ा पास आकर बोलिए');
+    expect(say.retry('quiet').te).toBe('కొంచెం ఫోన్ దగ్గరగా మాట్లాడండి');
+    expect(say.retry('noisy').te).toBe('ఒక్కరే చెప్పండి, ఫోన్ దగ్గరగా');
+    expect(say.retry('noisy').hi).toBe('एक-एक करके बोलिए, फ़ोन के पास');
   });
 });
 

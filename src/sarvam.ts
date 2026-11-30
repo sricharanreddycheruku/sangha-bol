@@ -234,13 +234,15 @@ export function guardAi(r: AiResult, heard: string, members: string[], current?:
   for (const c of parsed.corrections) if (c.field) finalAmounts[c.field] = c.to;
   const values: AiResult['values'] = {};
   const safeAmount = !hasUnsafeAmount(parsed);
+  // "savings 100 is wrong, it is 150": with a correction word the other amount said may replace the one the rules took
+  const fixes = saysWrong(heard);
   if (safeAmount) {
     const proposed = Object.entries(r.values) as [AiField, number][];
     const withoutLocalField = proposed.filter(([field]) => finalAmounts[field] === undefined);
     for (const [field, amount] of proposed) {
       const local = finalAmounts[field];
       if (local !== undefined) {
-        if (amount === local) values[field] = amount;
+        if (amount === local || (fixes && parsed.loose.includes(amount))) values[field] = amount;
         continue;
       }
       const available = parsed.loose.filter((spoken) => spoken === amount).length;
@@ -288,9 +290,12 @@ const NEG = ['kaadu', 'kadu', 'kaadhu', 'kadhu', 'tappu', 'thappu', 'ledu', 'no'
  */
 export function correctionMiss(text: string, corrections: number): boolean {
   if (corrections) return false;
+  return saysWrong(text) && amountsIn(text).size > 0;
+}
+
+function saysWrong(text: string): boolean {
   const words = text.toLowerCase().split(/[\s,.!?]+/).filter(Boolean);
-  const neg = words.some((w) => NEG.some((n) => w === n || (n.length > 3 && w.startsWith(n))));
-  return neg && amountsIn(text).size > 0;
+  return words.some((w) => NEG.some((n) => w === n || (n.length > 3 && w.startsWith(n))));
 }
 
 const FIELD_WORD: Record<AiField, string> = { savings: 'savings', instalment: 'instalment', interest: 'interest', fine: 'fine' };
@@ -341,7 +346,9 @@ export async function aiRescue(alts: string[], lang: Lang, members: string[], c:
     const safe = guardAi(r, heard, members, c.member, c.mode);
     if (c.mode !== 'rollcall') {
       const named = paymentMember(heard, members);
-      if (named.ambiguous || r.member !== safe.member || (named.best && !safe.member)) return null;
+      // the model often repeats the member on screen when the sentence names nobody: that is no disagreement
+      const echoedCurrent = !!c.member && r.member === c.member && !named.best;
+      if (named.ambiguous || (r.member !== safe.member && !echoedCurrent) || (named.best && !safe.member)) return null;
     }
     const s = aiSentence(safe, c.mode, c.stage);
     return s || null;

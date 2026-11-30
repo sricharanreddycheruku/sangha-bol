@@ -24,7 +24,7 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'num', key: '7', words: ['ఏడు', 'edu', 'yedu', 'saat', 'सात', 'seven', 'సెవెన్'] },
   { kind: 'num', key: '8', words: ['ఎనిమిది', 'enimidi', 'aath', 'आठ', 'eight', 'ఎయిట్'] },
   { kind: 'num', key: '9', words: ['తొమ్మిది', 'tommidi', 'nau', 'नौ', 'nine', 'నైన్'] },
-  { kind: 'num', key: '10', words: ['పది', 'padi', 'padhi', 'das', 'दस', 'ten', 'టెన్'] },
+  { kind: 'num', key: '10', words: ['పది', 'padi', 'padhi', 'das', 'dus', 'dass', 'दस', 'ten', 'టెన్'] },
   { kind: 'num', key: '11', words: ['పదకొండు', 'padakondu', 'gyarah', 'ग्यारह', 'eleven'] },
   { kind: 'num', key: '12', words: ['పన్నెండు', 'pannendu', 'barah', 'बारह', 'twelve'] },
   { kind: 'num', key: '13', words: ['పదమూడు', 'padamoodu', 'terah', 'तेरह', 'thirteen'] },
@@ -76,19 +76,22 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'field', key: 'interest', words: ['వడ్డీ', 'వడ్డి', 'vaddi', 'బడ్డీ', 'బడ్డి', 'baddi', 'baddee', 'byaaj', 'byaj', 'ब्याज', 'interest'] },
   { kind: 'field', key: 'loan', words: ['అప్పు', 'appu', 'karz', 'karza', 'कर्ज़', 'कर्ज', 'loan', 'లోన్', 'రుణం', 'runam'] },
   { kind: 'field', key: 'fine', words: ['జరిమానా', 'jarimana', 'jurmana', 'जुर्माना', 'fine', 'పెనాల్టీ', 'penalty'] },
-  { kind: 'cmd', key: 'yes', words: ['సరే', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా', 'all as due', 'as due', 'అన్నీ', 'అన్ని', 'anni', 'annii'] },
+  { kind: 'cmd', key: 'yes', words: ['సరే', 'సయి', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా', 'all as due', 'as due', 'అన్నీ', 'అన్ని', 'anni', 'annii'] },
   { kind: 'cmd', key: 'no', words: ['కాదు', 'కాదండి', 'kaadu', 'kadu', 'kaadandi', 'nahi', 'nahin', 'नहीं', 'नही', 'galat', 'गलत', 'no'] },
   { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'వచ్చింది', 'వచ్చిందండి', 'vachindi', 'vacchindi', 'vachindandi', 'హాజరు', 'హాజరున్నాను', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
-  { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'aayi nahi', 'aaya nahi', 'aaye nahi', 'आई नहीं', 'आया नहीं', 'आए नहीं', 'आयी नहीं', 'raale', 'raaledu', 'raledu', 'raaledandi', 'raledandi', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
+  { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'aayi nahi', 'aaya nahi', 'aaye nahi', 'आई नहीं', 'आया नहीं', 'आए नहीं', 'आयी नहीं', 'raale', 'raaledu', 'raledu', 'raadu',
+    // "nahi aa payi" (could not come), "nahi aayegi" (will not come)
+    'nahi aa payi', 'nahi aa paayi', 'aa nahi payi', 'aa nahi paayi', 'nahi aayegi', 'nahi aayengi', 'aayegi nahi', 'नहीं आ पाई', 'नहीं आ पायी', 'नहीं आएगी', 'नहीं आयेगी', 'raaledandi', 'raledandi', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
   { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ ఒకసారి చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'dobara boliye', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'inkosari cheppandi', 'ఇంకోసారి చెప్పండి', 'फिर से', 'phir se bolo', 'say that again', 'once again', 'once more', 'say again', 'repeat'] },
   { kind: 'cmd', key: 'next', words: ['తర్వాతి', 'tarvati', 'tarvaati', 'తర్వాత', 'తరువాత', 'tarvata', 'taruvata', 'తరువాతి', 'agla', 'अगला', 'నెక్స్ట్', 'next'] },
   { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'aagandi', 'ఆగండి', 'hold on', 'wait', 'pause', 'stop'] },
   { kind: 'cmd', key: 'balance', words: ['naa balance entha', 'నా బ్యాలెన్స్ ఎంత', 'balance', 'బ్యాలెన్స్', 'బ్యాలెన్సు', 'బాలెన్స్', 'బ్యాలన్స్', 'बैलेंस', 'बैलेन्स'] },
   { kind: 'cmd', key: 'start', words: ['meeting modalu pettu', 'మీటింగ్ మొదలు పెట్టు', 'మీటింగ్ మొదలుపెట్టు', 'మీటింగ్ స్టార్ట్', 'మీటింగ్ మొదలెట్టు', 'మొదలెట్టు', 'మొదలు పెడదాం', 'మొదలుపెడదాం', 'స్టార్ట్', 'meeting start', 'start', 'మొదలు పెట్టు', 'మొదలు పెట్టండి', 'మొదలుపెట్టు', 'మొదలుపెట్టండి', 'modalu pettandi', 'modalupettu', 'meeting shuru karo', 'meeting start karo', 'meeting shuru', 'मीटिंग शुरू करो', 'शुरू करो', 'शुरू करें', 'start meeting', 'begin meeting'] },
   { kind: 'cmd', key: 'close', words: ['meeting mugimpu', 'meeting close', 'మీటింగ్ క్లోజ్', 'క్లోజ్', 'మీటింగ్ అయిపోయింది', 'మీటింగ్ ముగిసింది', 'మీటింగ్ ముగింపు', 'meeting ayipoyindi', 'meeting aipoyindi', 'meeting mugisindi', 'meeting ayipoyindi',  'ముగింపు', 'ముగించు', 'ముగించండి', 'ముగిద్దాం', 'ముగిద్దామండి', 'mugiddam', 'mugiddamandi', 'mugimpu', 'meeting khatam', 'meeting khatam karo', 'मीटिंग खत्म', 'मीटिंग बंद', 'खत्म करो', 'close meeting', 'end meeting', 'meeting end', 'close the meeting', 'end the meeting'] },
-  { kind: 'cmd', key: 'given', words: ['ivvandi', 'ఇవ్వండి', 'ఇవ్వు', 'ఇద్దాం', 'ఇస్తాం', 'iddam', 'istam', 'de do', 'दे दो', 'दें', 'give', 'ivvachu', 'ఇవ్వచ్చు', 'dijiye', 'दीजिए', 'दीजिये'] },
+  { kind: 'cmd', key: 'given', words: ['ivvandi', 'ఇవ్వండి', 'ఇవ్వు', 'ఇద్దాం', 'ఇస్తాం', 'iddam', 'istam', 'de do', 'दे दो', 'दें', 'give', 'ivvachu', 'ఇవ్వచ్చు', 'dijiye', 'दीजिए', 'दीजिये',
+    'ఇచ్చేయండి', 'ఇచ్చెయ్యండి', 'ఇచ్చేయి', 'ichheyandi', 'icheyandi', 'ichcheyandi', 'ichheyyandi', 'approve', 'approved', 'sanction', 'sanctioned'] },
   { kind: 'cmd', key: 'nextmonth', words: ['vachhe nela', 'vache nela', 'వచ్చే నెల', 'agle mahine', 'अगले महीने', 'next month'] },
-  { kind: 'cmd', key: 'refuse', words: ['vaddu', 'వద్దు', 'cancel', 'refuse', 'క్యాన్సిల్', 'ivvoddu', 'ivvaddu', 'ఇవ్వొద్దు', 'nahi dena', 'nahin dena', 'mat dena', 'न दें', 'न दो', 'नहीं देना', 'ivvaddu', 'ఇవ్వద్దు', 'వద్దండి', 'mat do', 'मत दो', 'ivvakandi', 'ఇవ్వకండి', 'ivvaku', 'ఇవ్వకు', 'ivvoddandi', 'ఇవ్వొద్దండి', 'mat dijiye', 'मत दीजिए', 'मत दीजिये', 'mat dijie', 'मत देना', 'nahi dijiye', 'नहीं दीजिए'] },
+  { kind: 'cmd', key: 'refuse', words: ['vaddu', 'వద్దు', 'cancel', 'refuse', 'క్యాన్సిల్', 'ivvoddu', 'ivvaddu', 'ఇవ్వొద్దు', 'nahi dena', 'nahin dena', 'mat dena', 'न दें', 'न दो', 'नहीं देना', 'ivvaddu', 'ఇవ్వద్దు', 'వద్దండి', 'mat do', 'मत दो', 'मादो', 'मद्दो', 'maado', 'maddo', 'ivvakandi', 'ఇవ్వకండి', 'ivvaku', 'ఇవ్వకు', 'ivvoddandi', 'ఇవ్వొద్దండి', 'mat dijiye', 'मत दीजिए', 'मत दीजिये', 'mat dijie', 'मत देना', 'nahi dijiye', 'नहीं दीजिए'] },
   { kind: 'cmd', key: 'sendfile', words: ['file pampu', 'ఫైల్ పంపు', 'ఫైల్ పంపండి', 'ఫైల్ షేర్ చెయ్యి', 'file pampandi', 'file bhejo', 'फ़ाइल भेजो', 'send file'] },
   { kind: 'cmd', key: 'passbook', words: ['passbook', 'pass book', 'పాస్బుక్', 'పాస్ బుక్', 'पासबुक', 'पास बुक'] },
   { kind: 'cmd', key: 'months', words: ['nelalu', 'నెలలు', 'masalu', 'మాసాలు', 'nelala', 'నెలల', 'nela', 'నెల', 'months', 'month', 'mahine', 'महीने'] },
@@ -359,7 +362,7 @@ const JOINED_YEARS: Record<string, number> = {
 
 export type Tok =
   | { t: 'num'; v: number } | { t: 'mult'; v: number } | { t: 'field'; f: Field }
-  | { t: 'cmd'; c: Cmd } | { t: 'sep' } | { t: 'word'; w: string };
+  | { t: 'cmd'; c: Cmd; en?: true } | { t: 'sep' } | { t: 'word'; w: string };
 
 const CUT_HUNDRED = new Set(['వన', 'వం', 'వంద్', 'వండి', 'వంత', 'vana', 'vam', 'vandi', 'vanta']);
 
@@ -379,7 +382,7 @@ function withinOneEdit(a: string, b: string): boolean {
 // Normalisation splits apostrophes: "doesn't need" arrives as "doesn t need".
 const DECLINED_LOAN = /(?:^| )(?:(?:never|not|don t|doesn t|didn t|dont|doesnt|didnt) (?:need|want)(?! to(?: |$))|(?:avasaram|avasyaram) (?:ledu|ledhu)|(?:akkarledu|akkarledhu)|అవసరం లేదు|అక్కర్లేదు|అక్కరలేదు|(?:nahi|nahin) (?:chahiye|chahie)|(?:chahiye|chahie) (?:nahi|nahin)|(?:नहीं|नही) चाहिए|चाहिए (?:नहीं|नही))(?= |$)/;
 
-const POLITE_DO = new Set(['kijiye', 'kijie', 'keejiye', 'कीजिए', 'कीजिये', 'कीजिऐ']);
+const POLITE_DO = new Set(['kijiye', 'kijie', 'keejiye', 'कीजिए', 'कीजिये', 'कीजिऐ', 'చేయండి', 'చెయ్యండి', 'cheyandi', 'cheyyandi', 'చేయి', 'చెయ్యి', 'cheyi', 'cheyyi']);
 export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
   // "she is not here", "did not come" mean absent; "present" or "here" alone must not survive them
   const normalized = normalise(text);
@@ -387,7 +390,7 @@ export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
   if (ALL_DUE.test(normalized.replace(/(?: ,)+$/, ''))) return [{ t: 'cmd', c: 'all' }];
   const words = normalized.replace(/(?:\bnot|\bnt|n t) (?:here|present|come|came|coming)\b/g, 'absent')
     // "do not give" is a refusal; it must never read as the word "give"
-    .replace(/\b(?:do not|don t|dont|do nt|not|no|won t|wont|never|can t|cant|cannot|can not) (?:give|lend)\b/g, 'vaddu')
+    .replace(/\b(?:do not|don t|dont|do nt|not|no|won t|wont|never|can t|cant|cannot|can not) (?:give|lend|approve|sanction)\b/g, 'vaddu')
     // "ivvandi kaadu", "give no": a no right beside the give word is a refusal
     .replace(/(?:^| )(?:give|ivvandi|ఇవ్వండి|ivvachu|ఇవ్వచ్చు|de do|दे दो|dijiye|दीजिए|दीजिये) (?:kaadu|kadu|కాదు|no|not|nahi|nahin|नहीं|नही)(?= |$)/g, ' vaddu').split(' ').filter(Boolean);
   const L = lex();
@@ -396,6 +399,7 @@ export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
     const w = words[i];
     if (w === ',') { out.push({ t: 'sep' }); continue; }
     // "shuru kijiye" (please start): kijiye is one letter from dijiye (give) but only means "please do"
+    // "aaru velu cheyandi" (make it 6000): cheyandi is one letter from icheyandi (give) but only means "please do"
     if (POLITE_DO.has(w)) { out.push({ t: 'word', w }); continue; }
     let matched = false;
     for (const p of L.phrases) {
@@ -446,7 +450,7 @@ export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
   const postpones = out.some((k) => k.t === 'cmd' && k.c === 'nextmonth');
   const refuses = out.some((k) => k.t === 'cmd' && k.c === 'refuse');
   // "not 100, 200": a "not" right before an amount says that amount is wrong
-  const tokens = out.map((k, i): Tok => (k.t === 'word' && k.w === 'not' && (out[i + 1]?.t === 'num' || out[i + 1]?.t === 'mult') ? { t: 'cmd', c: 'no' } : k));
+  const tokens = out.map((k, i): Tok => (k.t === 'word' && k.w === 'not' && (out[i + 1]?.t === 'num' || out[i + 1]?.t === 'mult') ? { t: 'cmd', c: 'no', en: true } : k));
   if (!postpones && !refuses) return tokens;
   return tokens.filter((k) => k.t !== 'cmd' || (k.c !== 'yes' && !(postpones && !refuses && k.c === 'given')));
 }
@@ -575,6 +579,8 @@ const DENIED_PAYMENT = /(?:^| )(?:did not pay|didn t pay|didnt pay|not paid|hasn
  * unless exactly one field was asked for.
  */
 // a paying verb: kattanu, kattesa, paid, jama, chukaya, bhar diya, vapas
+// "vanda takkuva", "sau kam karo", "50 more": a change to an amount, not the amount itself
+const RELATIVE = /(?:^| )(?:takkuva|thakkuva|తక్కువ|ekkuva|yekkuva|ఎక్కువ|kam|कम|zyada|jyada|ziyada|ज़्यादा|ज्यादा|less|more|extra)(?= |$)/;
 const PAID = /(?:^| )(?:katt\S*|కట్ట\S*|కట్టే\S*|paid|repaid|pay|paying|returned|jama|जमा|chuka\S*|चुका\S*|bhara|bhar|भरा|भर|lautaya|लौटा\S*|wapas|vapas|वापस)(?= |$)/;
 export function parseUtterance(text: string, asked?: Field): Parsed {
   if (NUMERIC_RANGE.test(text)) {
@@ -604,11 +610,16 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
       return { fields: {}, corrections: [], loose: [], cmds: [], words: [], doubt: [...g.doubt, 'ambiguous-thousand'] };
     }
   }
+  if (RELATIVE.test(withUnit) && g.toks.some((k) => k.t === 'num' || k.t === 'mult')) {
+    return { fields: {}, corrections: [], loose: [], cmds: [], words: [], doubt: [...g.doubt, 'relative'] };
+  }
   const toks = fieldFirst(g.toks);
   const res: Parsed = { fields: {}, corrections: [], loose: [], cmds: [], words: [], doubt: g.doubt };
   let field: Field | null = null;
   let run: Tok[] = [];
   let pendingWrong: { v: number; f: Field | null } | null = null;
+  // "two hundred, not one hundred": the amount before an English "not" is the right one
+  let keepRight: { v: number; f: Field | null } | null = null;
   let lastNum: { v: number; f: Field | null } | null = null;
   const conflicting = new Set<Field>();
   // "not 100, 200": a no before the first amount; that amount is wrong only if a second one follows
@@ -624,6 +635,14 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
     if (!Number.isInteger(v)) { res.doubt.push('fraction'); lastNum = null; field = null; return; }
     lastNum = { v, f: field };
     anyNum = true;
+    if (keepRight) {
+      const right: { v: number; f: Field | null } = keepRight;
+      keepRight = null; lastNum = null; field = null;
+      // "two hundred, not one": the one is a hundred
+      const from = v < 10 && right.v >= 100 ? v * (right.v % 1000 === 0 ? 1000 : 100) : v;
+      res.corrections.push({ from, to: right.v, field: right.f ?? undefined });
+      return;
+    }
     if (preNo && !pendingWrong) {
       pendingWrong = { v, f: field };
       preNo = false; preWrong = true; lastNum = null; field = null;
@@ -671,7 +690,7 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
         const ln: { v: number; f: Field | null } = lastNum;
         if (ln.f && res.fields[ln.f] === ln.v) delete res.fields[ln.f];
         else res.loose = res.loose.filter((x) => x !== ln.v);
-        pendingWrong = ln;
+        if (k.en && rightBeforeNot(toks, i + 1, ln.v)) keepRight = ln; else pendingWrong = ln;
         lastNum = null;
       } else {
         if (k.c === 'no' && !anyNum) preNo = true;
@@ -702,6 +721,15 @@ export function parseUtterance(text: string, asked?: Field): Parsed {
     res.loose = [];
   }
   return res;
+}
+
+/** "400, not 500": one other amount right after the "not" and none after it. "100 not 100 make 200" is not this. */
+function rightBeforeNot(toks: Tok[], start: number, before: number): boolean {
+  const run: Tok[] = [];
+  let i = start;
+  while (toks[i] && (toks[i].t === 'num' || toks[i].t === 'mult')) run.push(toks[i++]);
+  if (!run.length || sumNumber([...run]) === before) return false;
+  return !toks.slice(i).some((k) => k.t === 'num' || k.t === 'mult');
 }
 
 /**
@@ -755,6 +783,8 @@ export function hasCmd(text: string, c: Cmd): boolean {
   const cmds = tokenize(text).filter((k) => k.t === 'cmd');
   // a decision the word list heard (yes, no, refuse, next month, give) is never overruled by meaning
   const decided = cmds.some((k) => k.t === 'cmd' && DECISIONS.has(k.c));
+  // "vachindi ledu": a came word with a not-came word is never present
+  if (c === 'present' && cmds.some((k) => k.t === 'cmd' && k.c === 'absent')) return false;
   const found = cmds.some((k) => k.t === 'cmd' && k.c === c) || (!decided && meansCmd(text, c));
   return found && ((c !== 'yes' && c !== 'given') || !hasUnsafeAmount(parseUtterance(text)));
 }
@@ -1100,6 +1130,11 @@ function nameKey(w: string): { stem: string; full: string } {
   return { stem, full };
 }
 
+// "raayandi" (write it), "ani" (that), "aaj" (today): common words that sound near a short name such as Rani or Anjamma
+const NOT_NAMES = new Set(['raayandi', 'rayandi', 'raayi', 'rayi', 'raayu', 'raasuko', 'rasuko', 'raasko', 'rasko', 'raasukondi', 'rasukondi', 'raasi', 'rasi',
+  'రాయండి', 'రాయి', 'రాయు', 'రాసుకో', 'రాసుకోండి', 'రాసి', 'ani', 'అని', 'andi', 'andee', 'అండి', 'అండీ', 'garu', 'గారు', 'amma', 'అమ్మ', 'అమ్మా',
+  'aaj', 'आज', 'likho', 'likhiye', 'likh', 'लिखो', 'लिखिए', 'लिख', 'hai', 'hain', 'है', 'हैं'].map((w) => nameKey(w).full));
+
 // A missing or extra letter ("Venkamma" for "Venkayamma") costs less than a wrong one ("Sunitha" for "Sujatha").
 function nameDist(a: string, b: string): number {
   // a name cut short at the end ("Kavya" for "Kavitha") is another name, not a dropped letter
@@ -1143,7 +1178,8 @@ export interface NameMatch {
  * is clearly the match; otherwise `close` has the candidates to ask about.
  */
 export function matchName(heard: string, names: string[]): NameMatch {
-  const words = normalise(heard).split(' ').filter((w) => w !== ',');
+  const exact = new Set(names.flatMap((n) => normalise(n).split(' ')));
+  const words = normalise(heard).split(' ').filter((w) => w !== ',' && (exact.has(w) || !NOT_NAMES.has(nameKey(w).full)));
   const keys = words.map(nameKey).filter((k) => k.full && !HONORIFICS.has(k.full));
   const joined = keys.map((k) => k.stem).join('');
   // "రానికి", "Rani ko": the word for "to" is also tried off, so a short name still matches

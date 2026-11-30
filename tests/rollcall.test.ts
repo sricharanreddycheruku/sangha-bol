@@ -129,3 +129,21 @@ describe('taking back a mark', () => {
     expect(goodValues(e(4, 'attendance', 'm1', { status: 'maybe' }), new Set(['m1']))).toBe(false);
   });
 });
+
+describe('negated came words in a roll call', () => {
+  const group = ['Bhavani', 'Mary', 'Anjamma', 'Rani'].map((name, i) => ({ id: 'b' + i, name }));
+  const who = (ids: string[]) => ids.map((id) => group.find((m) => m.id === id)!.name);
+  it('"nahi aayi aaj" names nobody, so the member on screen is marked', () => {
+    expect(namedRoll('nahi aayi aaj', group)).toBeNull();
+  });
+  it('"Bhavani didi bimaar hai, nahi aa payi" and "Mary aaj nahi aayegi" are absent', () => {
+    const b = namedRoll('Bhavani didi bimaar hai, nahi aa payi', group)!;
+    expect(who(b.absent)).toEqual(['Bhavani']);
+    expect(b.present).toEqual([]);
+    expect(who(namedRoll('Mary aaj nahi aayegi', group)!.absent)).toEqual(['Mary']);
+    expect(who(namedRoll('Rani vachindi ledu', group)!.absent)).toEqual(['Rani']);
+  });
+  it('"Lakshmi hai" still marks present', () => {
+    expect(nameOf(namedRoll('Lakshmi hai', members)!.present)).toEqual(['Lakshmi']);
+  });
+});

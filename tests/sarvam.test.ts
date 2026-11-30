@@ -357,3 +357,24 @@ describe('mic path', () => {
     expect(micPath()).toBe('browser');
   });
 });
+
+describe('model corrections the rules missed', () => {
+  const names = ['Padma', 'Rani'];
+  it('"savings 100 is wrong, it is 150": the corrected amount replaces the one the rules took', () => {
+    expect(guardAi({ member: null, values: { savings: 150 } }, 'savings 100 is wrong, it is 150', names, 'Padma', 'turn').values).toEqual({ savings: 150 });
+    // without a correction word the rules' amount stays
+    expect(guardAi({ member: null, values: { savings: 150 } }, 'savings 100, 150', names, 'Padma', 'turn').values).toEqual({});
+    // an amount that was never said is still dropped
+    expect(guardAi({ member: null, values: { savings: 200 } }, 'savings 100 is wrong, it is 150', names, 'Padma', 'turn').values).toEqual({});
+  });
+  it('"500 vaddu, 400 raayandi": raayandi is not Rani, so the model reply is used', async () => {
+    resetSarvam({ sarvam: false, parse: true, voices: [] });
+    const mock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ member: 'Padma', values: { instalment: 400 } })));
+    try {
+      expect(await aiRescue(['ఐదు వందలు వద్దు, నాలుగు వందలు రాయండి'], 'te', names, { mode: 'turn', member: 'Padma', stage: 'confirm' })).toBe('instalment 400');
+    } finally {
+      mock.mockRestore();
+      resetSarvam();
+    }
+  });
+});

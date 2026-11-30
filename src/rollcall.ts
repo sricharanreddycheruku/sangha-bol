@@ -9,13 +9,19 @@ const REST = keys(['rest', 'others', 'remaining', 'baaki', 'बाकी', 'ब�
 const EXCEPT = keys(['except', 'excluding', 'without', 'tappa', 'తప్ప', 'tappaa', 'chhodkar', 'chodkar', 'छोड़कर', 'छोड़के', 'chhodke', 'chhod', 'छोड़', 'sivay', 'sivaay', 'सिवाय', 'सिवा']);
 const AND = keys(['and', 'aur', 'और', 'mariyu', 'మరియు', 'inka', 'ఇంకా', 'tatha', 'तथा']);
 // small words that carry no name: particles and honorific tails
-const FILLER = keys(['ko', 'को', 'ki', 'की', 'ni', 'ని', 'ku', 'కు', 'కి', 'than', 'other', 'else', 'the', 'is', 'are', 'was', 'were', 'ho', 'గారు', 'garu']);
+const FILLER = keys(['ko', 'को', 'ki', 'की', 'ni', 'ని', 'ku', 'కు', 'కి', 'than', 'other', 'else', 'the', 'is', 'are', 'was', 'were', 'ho', 'గారు', 'garu',
+  'aaj', 'आज', 'today', 'eeroju', 'ఈరోజు', 'aa', 'आ']);
 // "came" words that the shared command list does not carry
 const CAME = keys(['vachharu', 'vacharu', 'vachaaru', 'వచ్చారు', 'వచ్చాం', 'vachham', 'vachcharu', 'aaye', 'aae', 'आए', 'आये', 'aayi', 'आई', 'आईं', 'आयी', 'आयीं', 'aayin', 'aaya', 'आया', 'came', 'here', 'present',
+  // "nahi aa payi" (could not come), "nahi aayegi" (will not come)
+  'vachindi', 'vacchindi', 'వచ్చింది', 'payi', 'paayi', 'पाई', 'पायी', 'aayegi', 'aayengi', 'आएगी', 'आयेगी',
   // "baaki sab hain": in a roll call "is" or "are" means she is here
   'hain', 'हैं', 'hai', 'है']);
 // "nahi aayi", "aaye nahi": a no next to a came word is absent
-const NOT = keys(['nahi', 'nahin', 'नहीं', 'नही', 'not', 'na', 'ना']);
+const NOT = keys(['nahi', 'nahin', 'नहीं', 'नही', 'not', 'na', 'ना', 'ledu', 'ledhu', 'లేదు']);
+// "bimaar hai" (she is sick): that "hai" is no came word
+const REASON = keys(['bimaar', 'beemar', 'bimar', 'बीमार', 'sick', 'ill', 'unwell']);
+const IS = keys(['hai', 'hain', 'है', 'हैं']);
 const NOT_CAME = keys(['raaledu', 'రాలేదు', 'రాలేరు', 'raaleru', 'absent', 'gairhaazir', 'गैरहाज़िर']);
 
 /** A roll call word ("all", "came", "except"), never part of a member's name. */
@@ -41,6 +47,9 @@ export function parseBulkRoll(text: string, members: Member[], opts: { named?: b
   const words: string[] = [];
   for (const w of normalise(text).split(' ').filter(Boolean)) {
     const prev = words[words.length - 1];
+    if (prev && REASON.has(key(prev)) && IS.has(key(w))) continue;
+    // "nahi aa payi": the "aa" between the not and the came word
+    if (prev && NOT.has(key(prev)) && (w === 'aa' || w === 'आ')) continue;
     if (prev && ((NOT.has(key(prev)) && CAME.has(key(w))) || (CAME.has(key(prev)) && NOT.has(key(w))))) words[words.length - 1] = 'absent';
     else words.push(w);
   }
