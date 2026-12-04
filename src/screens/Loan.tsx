@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { pickText } from '../lang';
-import { canGiveLoan, instalmentFor, loanLeftGive, loanOk, owedOf } from '../ledger';
+import { LANGS, pickText } from '../lang';
+import { canGiveLoan, instalmentFor, loanLeftGive, loanOk, owedOf, totalRepayable } from '../ledger';
 import { chooseAlternative, hasCmd, parseLoanRequest, parseLoanSentence, parseMonths, parseRate, withoutName, PURPOSES } from '../parser';
 import { fmtPct } from '../app/setup';
 import { t, say, inr, quoted, purposeName, decisionName } from '../i18n';
 import { params, type Ctx, type Texts } from '../app/ctx';
-import { hasQuorum, loanSay, loanWarnings } from '../loanRules';
+import { hasQuorum, loanSay, loanWarnings, APPROVERS, isLeader, canApprove, saysObject, OBJECT_MS } from '../loanRules';
+import { nameSaid } from '../sarvam';
 import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
 import { Icon } from '../app/icons';
 import { str, strT } from './strings';
@@ -44,6 +45,8 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const [otherPay, setOtherPay] = useState<number | null>(null);
   // yes votes counted by the group; null means not counted, and the loan is not held back
   const [votes, setVotes] = useState<number | null>(null);
+  // objections said or tapped while this request is open; kept on the loan entry and in the minutes
+  const [objections, setObjections] = useState(0);
   // after a loan is given she says the amount, months and instalment back
   const [teach, setTeach] = useState<{ state: TeachBack; line: Texts } | null>(null);
   const saving = useRef(false);
@@ -75,6 +78,15 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     if (stage === 'ask' || stage === 'months') { setFix(true); ctx.speakT(say.keypad()); } else ctx.speakT(strT('tapSay'));
   };
   const present = group.members.filter((m) => meeting!.attendance[m.id] === 'present');
+  // a loan to a leader: two other present members, not leaders, say yes by name before it can be given
+  const [okBy, setOkBy] = useState<string[]>([]);
+  useEffect(() => setOkBy([]), [who]);
+  const leaderLoan = isLeader(group.leaders, who);
+  const okFrom = leaderLoan ? present.filter((m) => canApprove(group.leaders, who!, m.id)) : [];
+  const needOk = leaderLoan && okBy.length < APPROVERS;
+  const nameOfId = (id: string) => group.members.find((m) => m.id === id)?.name ?? id;
+  const leaderLine = (l: Lang) => ui('leaderNeed', l, { name: nameOfId(who ?? ''), n: okBy.length });
+  const leaderSay = (): Texts => Object.fromEntries(LANGS.map((l) => [l, leaderLine(l)])) as Texts;
   const owed = who ? owedOf(ctx.members[who]) : 0;
   // one active loan per member: someone who still owes gets no new loan
   const blocked = !!who && !canGiveLoan(ctx.members[who]);
@@ -103,9 +115,16 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const voteShort = votes !== null && !loanVoteCarried(votes, present.length);
   const shortVote = (): Texts => ({ te: ui('voteShort', 'te'), hi: ui('voteShort', 'hi'), en: ui('voteShort', 'en') });
   const join = (a: Texts, b: Texts | null): Texts => (b ? { te: a.te + ' ' + b.te, hi: a.hi + ' ' + b.hi, en: a.en + ' ' + b.en } : a);
+  // the whole amount she will pay back, said before the vote so nobody votes on the loan amount alone
+  const repayLine = (l: Lang) => {
+    const a = amount ?? 0, mo = months ?? 1, total = totalRepayable(a, mo, rate ?? group.rate);
+    return ui('repayTotal', l, { name: whoName ?? '', total: inr(total), amt: inr(a), int: inr(total - a), months: mo });
+  };
+  const repayT = (): Texts => Object.fromEntries(LANGS.map((l) => [l, repayLine(l) + ' ' + ui('objectAsk', l)])) as Texts;
+  const object = () => { const n = objections + 1; setObjections(n); ctx.speakT(Object.fromEntries(LANGS.map((l) => [l, ui('objectNoted', l, { n })])) as Texts); };
   useEffect(() => {
     if (stage !== 'decide') return;
-    if (!quorum) ctx.speakT(noQuorum()); else if (otherQ && otherPay === null) ctx.speakT(warn ? joinT(warn, otherQ) : otherQ); else if (warn) ctx.speakT(warn);
+    if (!quorum) ctx.speakT(noQuorum()); else if (otherQ && otherPay === null) ctx.speakT(joinT(repayT(), warn ? joinT(warn, otherQ) : otherQ)); else ctx.speakT(warn ? joinT(repayT(), warn) : repayT());
   }, [stage, who]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (blocked && !saving.current) { setPend(null); ctx.speakT(blockText()); }
@@ -131,7 +150,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     if (ctx.loanFrom && !(closeMeeting && meeting)) { ctx.loanBack(); return; }
     ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close');
   };
-  const reset = () => { warned.current = false; setOtherPay(null); setVotes(null); setWho(null); setAmount(null); setPurpose(''); setMonths(null); setRate(null); setHeardText(''); setKp(''); setFix(false); setErr(''); setPend(null); setPick([]); setChanged(null); setSw(null); setLearnt(''); };
+  const reset = () => { warned.current = false; setOtherPay(null); setVotes(null); setObjections(0); setWho(null); setAmount(null); setPurpose(''); setMonths(null); setRate(null); setHeardText(''); setKp(''); setFix(false); setErr(''); setPend(null); setPick([]); setChanged(null); setSw(null); setLearnt(''); };
   // "tarvati", "vaddu" or "kaadu" while a request is open drops it and asks who is next
   const dropsRequest = (a: string) => hasCmd(a, 'next') || hasCmd(a, 'refuse') || hasCmd(a, 'no') || hasCmd(a, 'absent');
   const badLoan = () => { setErr(str('loanBad', lang)); ctx.speakT({ te: str('loanBad', 'te'), hi: str('loanBad', 'hi'), en: str('loanBad', 'en') }); };
@@ -181,7 +200,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     }
     if (teach) setTeach(null);
     const a = stage === 'who' || stage === 'blocked' ? alts[0] ?? '' : best.text;
-    setHeardText(a); setErr(''); setLearnt(''); setPick([]); setRetry(false); setSteer(false); setChanged(null);
+    setHeardText(ctx.heardOf(a)); setErr(''); setLearnt(''); setPick([]); setRetry(false); setSteer(false); setChanged(null);
     // the answer to "Switch to Lakshmi?": yes takes her request, no keeps this loan, other words go on as usual
     const asked = sw; setSw(null);
     if (asked) {
@@ -194,6 +213,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     // "kaadu" to "which one is right?" over guesses that disagree: the question goes, the request stays
     if (dropsPick(best.text, best.parsed, pick)) { setErr(str('pickNo', lang)); ctx.speakT(strT('pickNo')); return; }
     if (hasCmd(a, 'close')) { leave(true); return; }
+    if (stage === 'decide' && !pend && saysObject(a)) { object(); return; }
     // "vaddi okka rupayi" at any step sets this loan's rate; said alone it is read back and the step stays
     const said = parseRate(a);
     if (said !== null) {
@@ -238,6 +258,17 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
       // "vere appu ledu" to the other-loans question; amounts are typed, since a number here edits the loan
       if (!pend && otherPay === null && parseOtherLoans(a)?.has === false && !parseLoanRequest(a).amount) {
         setOtherPay(0); ctx.speakT(strT('sayGive')); return;
+      }
+      // a leader's loan: members naming themselves to agree are counted, not taken as a switch to their own loan
+      if (needOk && !pend) {
+        const said = okFrom.filter((m) => !okBy.includes(m.id) && nameSaid(a, m.name, present.map((x) => x.name)));
+        if (said.length) {
+          const next = [...okBy, ...said.map((m) => m.id)].slice(0, APPROVERS);
+          setOkBy(next);
+          const names = next.map(nameOfId).join(', ');
+          ctx.speakT(Object.fromEntries(LANGS.map((l) => [l, ui('leaderOk', l, { names }) + ' ' + (next.length >= APPROVERS ? pickText(strT('sayGive'), l) : ui('leaderNeed', l, { name: nameOfId(who ?? ''), n: next.length }))])) as Texts);
+          return;
+        }
       }
       // "12 months" or "make it 6000" before the decision changes that field; another member's name does not
       const other = parseLoanSentence(a, present.map((m) => m.name)).name;
@@ -290,6 +321,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     // the no-quorum note is already on screen; the phone says it again
     if (decision === 'given' && !quorum) { setPend(null); ctx.speakT(noQuorum()); return; }
     if (decision === 'given' && voteShort) { setPend(null); setErr(ui('voteShort', lang)); ctx.speakT(shortVote()); return; }
+    if (decision === 'given' && needOk) { setPend(null); setErr(leaderLine(lang)); ctx.speakT(leaderSay()); return; }
     setPend({ decision, alts, text, mode }); saveOnce.reset(); warned.current = false;
     ctx.speakT(decision === 'given' ? join(confirmText(decision), warn) : confirmText(decision));
   };
@@ -298,11 +330,12 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     if (pend.decision === 'given' && blocked) { setPend(null); ctx.speakT(blockText()); return; }
     if (pend.decision === 'given' && !quorum) { setPend(null); ctx.speakT(noQuorum()); return; }
     if (pend.decision === 'given' && voteShort) { setPend(null); ctx.speakT(shortVote()); return; }
+    if (pend.decision === 'given' && needOk) { setPend(null); ctx.speakT(leaderSay()); return; }
     if (!saveOnce.take()) return;
     saving.current = true; ctx.stopMic();
     setBusy(true);
     try {
-      await ctx.append({ meetingId: meeting!.id, type: 'loan', member: who, values: { amount, purpose, months, decision: pend.decision, instalment: instalmentFor(amount ?? 0, months ?? 1), rate: rate ?? group.rate },
+      await ctx.append({ meetingId: meeting!.id, type: 'loan', member: who, values: { amount, purpose, months, decision: pend.decision, instalment: instalmentFor(amount ?? 0, months ?? 1), rate: rate ?? group.rate, ...(leaderLoan ? { approvedBy: okBy } : {}), ...(objections ? { objections } : {}) },
         alternatives: pend.alts, chosenText: pend.text, mode: pend.mode, corrects: null });
       const given = pend.decision === 'given';
       reset();
@@ -404,6 +437,12 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
         )}
         {stage === 'decide' && quorum && (
           <div className="card vote" role="group" aria-label={ui('voteYes', lang)}>
+            <p className="repay" role="status"><b>{repayLine(lang)}</b></p>
+            <div className="objectrow">
+              <span>{ui('objectAsk', lang)}</span>
+              <button type="button" className="mini" onClick={object}>{ui('objectBtn', lang)}{objections > 0 ? ` (${objections})` : ''}</button>
+              <i key={who + ':' + amount + ':' + months} className="undobar" aria-hidden="true" style={{ animationDuration: OBJECT_MS + 'ms' }} />
+            </div>
             <p>{pickText(fs.voteNeed(present.length, need), lang)}</p>
             <div className="row">
               <span className="lbl">{ui('voteYes', lang)}</span>
@@ -412,6 +451,16 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
               <button type="button" className="mini" aria-label="+1" onClick={() => setVotes(Math.min(present.length, (votes ?? need - 1) + 1))}>+</button>
             </div>
             {voteShort && <div className="note warn" role="alert">{ui('voteShort', lang)}</div>}
+          </div>
+        )}
+        {stage === 'decide' && leaderLoan && (
+          <div className={'card guard' + (needOk ? ' need' : '')} role="group" aria-label={ui('leadersLbl', lang)} data-leaderloan>
+            <p>{needOk ? leaderLine(lang) : ui('leaderOk', lang, { names: okBy.map(nameOfId).join(', ') })}</p>
+            <div className="row wrap">{okFrom.map((m) => {
+              const on = okBy.includes(m.id);
+              return <button key={m.id} type="button" className={'pill' + (on ? ' on' : '')} aria-pressed={on} disabled={!on && !needOk}
+                onClick={() => setOkBy(on ? okBy.filter((x) => x !== m.id) : [...okBy, m.id])}>{on && <Icon name="check" size={14} />} {m.name}</button>;
+            })}</div>
           </div>
         )}
         {stage === 'decide' && (

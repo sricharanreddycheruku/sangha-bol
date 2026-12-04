@@ -1,9 +1,10 @@
 import type { Lang, TurnValues } from '../ledger';
-import { PURPOSES, chooseAlternative, hasCmd, knownWord, matchName, normalise, parseLoanRequest, parseNumber, phon, tokenize, transliterate, type Field, type Parsed } from '../parser';
+import { PURPOSES, chooseAlternative, hasCmd, knownWord, matchName, normalise, parseLoanRequest, parseNumber, parseUtterance, phon, tokenize, transliterate, type Field, type Parsed } from '../parser';
 import { MAX_MISSES } from '../app/auto';
 import { t, inr, type LabelKey } from '../i18n';
 import { str, strT } from './strings';
 import { LANGS } from '../lang';
+import { ui } from '../app/uiStrings';
 
 const everyLang = (one: (l: Lang) => string) => Object.fromEntries(LANGS.map((l) => [l, one(l)])) as Record<Lang, string>;
 
@@ -450,4 +451,88 @@ export function rememberAlias(group: string, said: string, members: { id: string
   const w = chosen ? aliasWord(said, members.map((m) => m.name), chosen.name) : null;
   if (!w) return null;
   try { localStorage.setItem(aliasKey(group), JSON.stringify(learnAlias(loadAliases(group), w, id))); return w; } catch { return null; }
+}
+
+export interface AmountChoice { field: Field | null; a: number; b: number; texts: [string, string] }
+/**
+ * Two guesses that are the same sentence but for one amount ("nalabhai" heard as 40 and as 140): the field and both
+ * amounts, first guess first, so the phone can ask "40 aa, 140 aa?". Names, corrections and doubtful amounts never
+ * qualify; those keep the full pick list.
+ */
+export function amountChoice(choices: string[], asked?: Field): AmountChoice | null {
+  if (choices.length !== 2) return null;
+  const [x, y] = choices.map((c) => parseUtterance(c, asked));
+  const bare = (p: Parsed) => !p.corrections.length && !p.doubt.length && p.loose.length <= 1;
+  if (!bare(x) || !bare(y) || x.words.join(' ') !== y.words.join(' ') || x.cmds.join() !== y.cmds.join() || x.loose.length !== y.loose.length) return null;
+  const keys = Object.keys(x.fields).sort() as Field[];
+  if (keys.join() !== Object.keys(y.fields).sort().join()) return null;
+  const diff: [Field | null, number, number][] = keys.filter((k) => x.fields[k] !== y.fields[k]).map((k) => [k, x.fields[k]!, y.fields[k]!]);
+  if (x.loose.length && x.loose[0] !== y.loose[0]) diff.push([null, x.loose[0], y.loose[0]]);
+  if (diff.length !== 1) return null;
+  const [field, a, b] = diff[0];
+  return { field, a, b, texts: [choices[0], choices[1]] };
+}
+
+/** The answer to "A aa, B aa?": either amount picks that guess, a plain yes picks the first; anything else is null. */
+export function choiceAnswer(c: AmountChoice, text: string): string | null {
+  const n = parseNumber(text);
+  if (n === c.a) return c.texts[0];
+  if (n === c.b) return c.texts[1];
+  return n === null && hasCmd(text, 'yes') && !hasCmd(text, 'no') ? c.texts[0] : null;
+}
+
+/** "Savings: 40 or 140?" in each language. */
+export const choiceSay = (c: AmountChoice) =>
+  everyLang((l) => (c.field ? t(c.field as LabelKey, l) + ': ' : '') + ui('amountOr', l, { a: inr(c.a), b: inr(c.b) }));
+
+/**
+ * When each sentence of a spoken text starts, in ms from the start, after a lead of leadChars: one time per sentence,
+ * from its share of the characters at about 60 ms a character at normal speed (slower speech stretches it).
+ */
+export function litTimes(text: string, leadChars = 0, rate = 0.9): number[] {
+  const parts = text.split(/(?<=[.।])\s+/).filter(Boolean);
+  const ms = 60 * (0.9 / rate);
+  let at = leadChars + (leadChars ? 1 : 0);
+  return parts.map((p) => { const t = Math.round(at * ms); at += p.length + 1; return t; });
+}
+
+// number words a recogniser often hears for another amount: each word with the amount it may really have been
+const SOUND_ALIKE: [string[], number, number][] = [
+  [['fifteen'], 15, 50], [['fifty'], 50, 15], [['thirteen'], 13, 30], [['thirty'], 30, 13], [['fourteen'], 14, 40], [['forty'], 40, 14],
+  [['sixteen'], 16, 60], [['sixty'], 60, 16], [['seventeen'], 17, 70], [['seventy'], 70, 17], [['eighteen'], 18, 80], [['eighty'], 80, 18],
+  [['nineteen'], 19, 90], [['ninety'], 90, 19],
+  [['pachees', 'pachchees', 'पच्चीस'], 25, 50], [['pachaas', 'pachas', 'पचास'], 50, 25],
+  [['saath', 'साठ'], 60, 7], [['saat', 'सात'], 7, 60], [['sattar', 'सत्तर'], 70, 17], [['satrah', 'sattrah', 'सत्रह'], 17, 70],
+  [['debbai', 'డెబ్బై', 'డెబ్బది'], 70, 90], [['tombhai', 'thombhai', 'తొంభై', 'తొంబై'], 90, 70],
+  [['padihenu', 'పదిహేను'], 15, 16], [['padahaaru', 'padaharu', 'పదహారు'], 16, 15],
+];
+
+/**
+ * A lone amount said with a word that is often misheard ("fifty" for "fifteen", "pachaas" for "pachees"), when it is
+ * not the amount due for that field: the same "A or B?" question as two disagreeing guesses. The guesses carry digits,
+ * so the answer is never asked about again.
+ */
+export function soundAlike(text: string, asked: Field | undefined, due: (f: Field) => number | undefined): AmountChoice | null {
+  const words = normalise(text).split(' ');
+  const hit = SOUND_ALIKE.find(([w]) => w.some((x) => words.includes(x)));
+  if (!hit) return null;
+  const [w, a, b] = hit;
+  const p = parseUtterance(text, asked);
+  if (p.corrections.length || p.doubt.length) return null;
+  const fs = (Object.keys(p.fields) as Field[]).filter((f) => p.fields[f] === a);
+  const field = fs.length === 1 ? fs[0] : !fs.length && p.loose.length === 1 && p.loose[0] === a ? asked ?? null : undefined;
+  if (field === undefined || (field && due(field) === a)) return null;
+  const word = w.find((x) => words.includes(x))!;
+  const swap = (n: number) => words.map((x) => (x === word ? String(n) : x)).join(' ');
+  return { field, a, b, texts: [swap(a), swap(b)] };
+}
+
+export type HeardRule = 'ruleNone' | 'ruleFix' | 'ruleWords' | 'ruleDue' | 'ruleCmd' | 'ruleNothing';
+/** Which rule turned the heard words into amounts, for the "what did it hear" panel. */
+export function heardRule(raw: Parsed, used: Parsed, none: boolean): HeardRule {
+  if (none) return 'ruleNone';
+  if (used.corrections.length) return 'ruleFix';
+  if (Object.keys(raw.fields).length) return 'ruleWords';
+  if (Object.keys(used.fields).length) return 'ruleDue';
+  return used.cmds.length ? 'ruleCmd' : 'ruleNothing';
 }

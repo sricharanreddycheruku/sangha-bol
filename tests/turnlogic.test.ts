@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, toLast, movesOn, bigOf, bigText, turnRisk, SURE_RISK, allAsDue, shortReadBack, saysUndo, saysNo, saysPrevious, FIX_MS, spansOf, missCount, textOf, focusLost, loanEdit, switchReply, saysSkip, saysRepeat, noneOf, dropsAsk, dropsPick, whileOn, lastSaveKept, savedLineOf, saveAge, plainCmd, missReply, aliasWord, learnAlias, withAlias, loadAliases, rememberAlias, ALIAS_MAX } from '../src/screens/turnLogic';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, suspectOf, toLast, movesOn, bigOf, bigText, turnRisk, SURE_RISK, allAsDue, shortReadBack, saysUndo, saysNo, saysPrevious, FIX_MS, spansOf, missCount, textOf, focusLost, loanEdit, switchReply, saysSkip, saysRepeat, noneOf, dropsAsk, dropsPick, whileOn, lastSaveKept, savedLineOf, saveAge, plainCmd, missReply, aliasWord, learnAlias, withAlias, loadAliases, rememberAlias, ALIAS_MAX, amountChoice, choiceAnswer, choiceSay } from '../src/screens/turnLogic';
 import { createElement } from 'react';
 import { chooseAlternative, hasCmd, isLoanRequest, parseUtterance, parseLoanSentence } from '../src/parser';
 
@@ -640,5 +640,76 @@ describe('short read-back for a sure turn as due', () => {
     const tx = shortReadBack('Lakshmi', due);
     expect(tx.en).toBe('All as due, Lakshmi, 100, 1,000, 70. Correct?');
     for (const l of ['te', 'hi', 'en'] as const) { expect(tx[l]).toContain('Lakshmi'); expect(tx[l]).not.toMatch(/[{}]/); }
+  });
+});
+
+describe('"40 aa, 140 aa?" when the guesses differ in one amount', () => {
+  it('asks between the two amounts of the same field, first guess first', () => {
+    expect(amountChoice(['savings 40', 'savings 140'])).toEqual({ field: 'savings', a: 40, b: 140, texts: ['savings 40', 'savings 140'] });
+    expect(amountChoice(['podupu nalabhai', 'podupu nuta nalabhai'])?.field).toBe('savings');
+    expect(amountChoice(['40', '140'])).toMatchObject({ field: null, a: 40, b: 140 });
+    expect(choiceSay(amountChoice(['savings 40', 'savings 140'])!)).toMatchObject({ en: 'Savings: 40 or 140?', te: 'పొదుపు: 40 ఆ, 140 ఆ?', hi: 'बचत: 40 या 140?' });
+  });
+  it('never for names, two amounts, corrections or three guesses', () => {
+    expect(amountChoice(['Lakshmi 40', 'Padma 140'])).toBeNull();
+    expect(amountChoice(['savings 40 interest 70', 'savings 140 interest 170'])).toBeNull();
+    expect(amountChoice(['savings 40 kaadu 50', 'savings 140 kaadu 50'])).toBeNull();
+    expect(amountChoice(['savings 40', 'savings 140', 'savings 400'])).toBeNull();
+  });
+  it('an amount picks its guess, a yes picks the first, anything else is no answer', () => {
+    const c = amountChoice(['savings 40', 'savings 140'])!;
+    expect(choiceAnswer(c, 'నూట నలభై')).toBe('savings 140');
+    expect(choiceAnswer(c, 'chalis')).toBe('savings 40');
+    expect(choiceAnswer(c, 'avunu')).toBe('savings 40');
+    expect(choiceAnswer(c, 'kaadu')).toBeNull();
+    expect(choiceAnswer(c, '400')).toBeNull();
+  });
+});
+
+describe('totals rows light up as they are read', () => {
+  it('one start time per sentence, in order, later after a lead and when slower', async () => {
+    const { litTimes } = await import('../src/screens/turnLogic');
+    const { say } = await import('../src/i18n');
+    const x = { present: 10, savings: 1000, principal: 500, interest: 50, fines: 0, loansGiven: 0, cash: 1550 };
+    for (const l of ['te', 'hi', 'en'] as const) {
+      const at = litTimes(say.totals(x)[l]);
+      expect(at, l).toHaveLength(7);
+      expect(at[0]).toBe(0);
+      for (let i = 1; i < at.length; i++) expect(at[i]).toBeGreaterThan(at[i - 1]);
+      expect(litTimes(say.totals(x)[l], 40)[0]).toBeGreaterThan(0);
+      expect(litTimes(say.totals(x)[l], 0, 0.6)[3]).toBeGreaterThan(at[3]);
+    }
+  });
+});
+
+describe('sound-alike amounts are asked, not guessed', () => {
+  const due = (f: string) => (f === 'savings' ? 100 : f === 'interest' ? 30 : 0);
+  it('fifty or fifteen, pachaas or pachees, debbai or tombhai: one short question with digits', async () => {
+    const { soundAlike } = await import('../src/screens/turnLogic');
+    expect(soundAlike('savings fifty', undefined, due)).toEqual({ field: 'savings', a: 50, b: 15, texts: ['savings 50', 'savings 15'] });
+    expect(soundAlike('बचत पचास', undefined, due)).toMatchObject({ field: 'savings', a: 50, b: 25 });
+    expect(soundAlike('పొదుపు డెబ్బై', undefined, due)).toMatchObject({ field: 'savings', a: 70, b: 90 });
+    expect(soundAlike('vaddi padihenu', undefined, due)).toMatchObject({ field: 'interest', a: 15, b: 16 });
+  });
+  it('not asked when it is the amount due, part of a bigger number, a correction, or said in digits', async () => {
+    const { soundAlike } = await import('../src/screens/turnLogic');
+    expect(soundAlike('interest thirty', undefined, due)).toBeNull();
+    expect(soundAlike('fifty thousand', undefined, due)).toBeNull();
+    expect(soundAlike('savings fifty kaadu sixty', undefined, due)).toBeNull();
+    expect(soundAlike('savings 50', undefined, due)).toBeNull();
+  });
+});
+
+describe('what did it hear: rule used', () => {
+  it('names the rule behind the amounts', async () => {
+    const { heardRule } = await import('../src/screens/turnLogic');
+    const words = parseUtterance('podupu 200');
+    expect(heardRule(words, words, false)).toBe('ruleWords');
+    const lone = parseUtterance('200');
+    expect(heardRule(lone, { ...lone, fields: { savings: 200 }, loose: [] }, false)).toBe('ruleDue');
+    expect(heardRule(lone, lone, true)).toBe('ruleNone');
+    const fix = parseUtterance('kaadu 300');
+    expect(heardRule(fix, { ...fix, corrections: [{ from: 200, to: 300 }] }, false)).toBe('ruleFix');
+    expect(heardRule(parseUtterance('avunu'), parseUtterance('avunu'), false)).toBe('ruleCmd');
   });
 });

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { aloud } from '../app/prefs';
 import { chooseAlternative, hasCmd } from '../parser';
 import { t, say, quoted } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { speechIn, type TakeLevel } from '../speech';
 import type { Lang } from '../ledger';
 import { LANGS, pickText, type Texts } from '../lang';
-import { Dock, buzz } from '../app/ui';
+import { Dock, buzz, showAboveDock } from '../app/ui';
 import { Icon } from '../app/icons';
 import { oneShot } from '../app/auto';
 import { namedRoll, parseBulkRoll, type Bulk, type Status } from '../rollcall';
@@ -65,6 +66,14 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   // misses in a row reached the limit: point to the Present / Absent buttons
   const [steer, setSteer] = useState(false);
   const nameRef = useRef<HTMLDivElement>(null);
+  // the consent note is read once before the first name; on a small phone it is scrolled clear of the dock
+  const consentRef = useRef<HTMLDivElement>(null);
+  const showConsent = !Object.keys(meeting!.attendance).length && !!meeting!.consent;
+  useEffect(() => {
+    if (!showConsent) return;
+    const id = setTimeout(() => showAboveDock(consentRef.current), 400);
+    return () => clearTimeout(id);
+  }, [showConsent]);
   // marks the AI backup read from a sentence: read back first, marked only after a yes
   const aiPend = useRef<string | null>(null);
   const aiOk = useRef(false);
@@ -107,7 +116,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       overdueSaid.add(meeting!.id);
       const od = overdueList(group, ctx.log);
       // with the money behind each name where those words exist; other languages keep the names and months
-      if (od.length) pre = { ...groupSay.overdue(od), ...overdueSpoken(overdueAtStart(group, ctx.log)) };
+      if (od.length) pre = aloud({ ...groupSay.overdue(od), ...overdueSpoken(overdueAtStart(group, ctx.log)) });
+      // the group's first meeting on this phone: the members hear once where their voices go
+      if (meeting!.consent) { const od2 = pre; pre = Object.fromEntries(LANGS.map((l) => [l, ui('consentSay', l).replace(/[.।]$/, '') + (od2 ? '. ' + pickText(od2, l) : '')])) as Texts; }
     }
     const nm = say.rollName(m.name);
     ctx.speakT(pre ? Object.fromEntries(LANGS.map((l) => [l, pickText(pre!, l) + '. ' + pickText(nm, l)])) as Texts : nm);
@@ -137,6 +148,8 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     return true;
   };
   const mark = (...args: Parameters<typeof markCurrent>) => write(async () => { await markCurrent(...args); });
+  // a tapped answer settles this name, so a question left from a miss on it goes too
+  const tapMark = (st: Status) => { if (retry) setNote(''); mark(st); };
   const att = meeting!.attendance;
   const lineFor = (a: Record<string, Status>) => {
     const out = group.members.filter((x) => a[x.id] === 'absent').map((x) => x.name);
@@ -385,6 +398,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
           <div className="whotop">{t('rollcall', lang)} · {idx + 1}/{group.members.length}</div>
           <div className="bigname" ref={nameRef} tabIndex={-1}>{m.name}{lang === 'te' ? ' గారు?' : lang === 'hi' ? ' जी?' : '?'}</div>
         </div>
+        {showConsent && (
+          <div ref={consentRef} className="note consent" role="note"><b>{ui('consentTitle', lang)}</b><div>{ui('consentSay', lang)}</div></div>
+        )}
         {!Object.keys(meeting!.attendance).length && overdue.length > 0 && (
           <div className="note warn overdue" role="status"><b>{ui('overdueTitle', lang)}</b>
             <div>{pickText(overdueSpoken(overdue), lang)}</div></div>
@@ -398,8 +414,8 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         {note && <div className="readback" role="status">{note}</div>}
         {quietNote}
         <div className="row answer">
-          <button className="yes" disabled={busy} onClick={() => mark('present')}><Icon name="check" /> {t('present', lang)}</button>
-          <button className="no" disabled={busy} onClick={() => mark('absent')}><Icon name="x" /> {t('absent', lang)}</button>
+          <button className="yes" disabled={busy} onClick={() => tapMark('present')}><Icon name="check" /> {t('present', lang)}</button>
+          <button className="no" disabled={busy} onClick={() => tapMark('absent')}><Icon name="x" /> {t('absent', lang)}</button>
         </div>
         <div className="row">
           <button className="secondary" onClick={() => ctx.speakT(say.rollName(m.name))}><Icon name="repeat" /> {t('repeat', lang)}</button>

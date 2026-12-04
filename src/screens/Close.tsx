@@ -1,27 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { absentUnpaid, cashView, meetingGaps, type Lang } from '../ledger';
 import { chooseAlternative, hasCmd, parseNumber } from '../parser';
-import { t, say, inr, quoted, type LabelKey } from '../i18n';
+import { t, say, inr, quoted, cashLine, type LabelKey } from '../i18n';
 import type { Texts } from '../app/ctx';
 import type { Ctx } from '../app/ctx';
 import { Dock, buzz, showAboveDock } from '../app/ui';
 import { Icon } from '../app/icons';
-import { loanReceiptsFor, receiptsFor } from '../reports/receipts';
+import { loanReceiptsFor, receiptCode, receiptsFor, spellCode } from '../reports/receipts';
 import { rt, rtf } from '../reports/strings';
 import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
 import { oneShot } from '../app/auto';
 import TrialCard from '../reports/TrialCard';
 import CashCount, { statusLine } from '../reports/CashCount';
-import { reconcile } from '../reports/reconcile';
+import { joinLines, reconcile, suspectLine } from '../reports/reconcile';
 import { minutes, shortMinutes, waLink, openWa } from '../reports/minutes';
 import { monthSpoken, monthSummary, nextDue, nextDueSpoken, type MonthSummary } from '../features/summary';
 import { bankReminder } from '../features/loanGuards';
 import { ReminderList } from '../features/ReminderList';
 import { ui } from '../app/uiStrings';
 import { joinT } from '../features/join';
-import { pickText } from '../lang';
+import { LANGS, pickText } from '../lang';
 import type { Entry } from '../ledger';
+import { getRate } from '../speech';
+import { litTimes } from './turnLogic';
 
 export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
   const { meeting, lang, group } = ctx;
@@ -32,13 +34,25 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   const gaps = meetingGaps(group, meeting!);
   const gapIds = [...gaps.unpaid, ...gaps.unmarked];
   const gapLine = (l: Lang) => rtf('gapsSay', l, { n: gapIds.length, names: gapIds.map(nameOf).join(', ') });
-  useEffect(() => { ctx.speakT(gapIds.length ? tri((l) => gapLine(l) + ' ' + say.totals(x)[l]) : say.totals(x)); }, []);
+  // blind count: the book cash stays hidden until the box is counted, so nobody can just read it off the screen
+  const [counted, setCounted] = useState<number | null>(null);
+  const [shown, setShown] = useState(false);
+  const blind = x.cash >= 0 && counted === null && !shown;
+  const totals: Texts = blind ? Object.fromEntries(LANGS.map((l) => [l, say.totals(x)[l].replace(cashLine(x.cash, l), ui('blindAsk', l))])) as Texts : say.totals(x);
+  // while the totals are read, the row being said lights up, so a member who cannot read follows along
+  const [lit, setLit] = useState(-1);
+  const litT = useRef<number[]>([]);
+  const readTotals = (gapsFirst = false) => {
+    litT.current.forEach(clearTimeout);
+    ctx.speakT(gapsFirst ? tri((l) => gapLine(l) + ' ' + totals[l]) : totals);
+    const at = litTimes(pickText(totals, lang), gapsFirst ? gapLine(lang).length : 0, getRate());
+    litT.current = [...at.map((ms, i) => window.setTimeout(() => setLit(i), ms)), window.setTimeout(() => setLit(-1), at[at.length - 1] + 2500)];
+  };
+  useEffect(() => { readTotals(gapIds.length > 0); return () => litT.current.forEach(clearTimeout); }, []);
   // one lock per tap or word, even when a stale result or a double tap arrives
   const lockOnce = useRef(oneShot()).current;
   const [pick, setPick] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  // the cash the secretary counted in the box; saved on the close entry when she locks
-  const [counted, setCounted] = useState<number | null>(null);
   // why the box differs from the book, said or typed; refs because a voice result can arrive in an older render
   const [reason, setReasonS] = useState('');
   const countedRef = useRef<number | null>(null), reasonRef = useRef(''), askingReason = useRef(false);
@@ -48,11 +62,13 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
   const warned = useRef({ gaps: false, reason: false, at: 0 });
   const warnRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (warn) showAboveDock(warnRef.current); }, [warn]);
+  // the short or over line must be in view after a count, not under the dock; when a reason is asked, its box too
+  useEffect(() => { if (counted !== null) showAboveDock(document.querySelector('.reasonbox') ?? document.querySelector('.cashcount')); }, [counted]);
   const count = (n: number) => {
     setCounted(n); countedRef.current = n;
     const r = reconcile(group, meeting!, ctx.members, n);
     askingReason.current = r.status !== 'match' && !reasonRef.current;
-    ctx.speakT(tri((l) => statusLine(r, l) + (askingReason.current ? '. ' + rt('reasonAsk', l) : '')));
+    ctx.speakT(tri((l) => joinLines([statusLine(r, l), suspectLine(r, nameOf, l), askingReason.current ? rt('reasonAsk', l) : ''])));
   };
   const goTurn = (id: string) => {
     const queue = group.members.filter((m) => meeting!.attendance[m.id] === 'present');
@@ -97,8 +113,10 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         mode: ctx.mode, corrects: null });
     } catch { lockOnce.reset(); return; } // the save-failed banner explains; the secretary can try again
     buzz();
+    // the seal code, said one character at a time, for the paper minutes book
+    const sealT: Texts = Object.fromEntries(LANGS.map((l) => [l, ui('sealSay', l, { code: spellCode(receiptCode(e)) })])) as Texts;
     const said = monthLine([...ctx.log, e], c);
-    if (said) ctx.speakT(said);
+    ctx.speakT(said ? joinT(said, sealT) : sealT);
     ctx.setSession(null); ctx.go('records');
   };
   const onResult = (alts: string[]) => {
@@ -115,7 +133,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
       ctx.speakT(tri((l) => rt('reasonSaved', l) + ': ' + said)); return;
     }
     // on this screen "meeting mugiddam" means the same as yes: lock the books
-    if (hasCmd(best.text, 'yes') || (hasCmd(best.text, 'close') && !hasCmd(best.text, 'no'))) lock(); else if (n !== null && !cv.withdraw) count(n); else ctx.speakT(say.totals(x));
+    if (hasCmd(best.text, 'yes') || (hasCmd(best.text, 'close') && !hasCmd(best.text, 'no'))) lock(); else if (n !== null && !cv.withdraw) count(n); else readTotals();
   };
   const rows: [LabelKey, number, boolean][] = [
     ['presentCount', x.present, false], ['savings', x.savings, true], ['principal', x.principal, true],
@@ -133,9 +151,10 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     <section className="screen two">
       <div className="pane">
         <h1>{t('close', lang)}</h1>
-        <div className={'cashbox' + (cv.withdraw ? ' out' : '')}><div className="lbl">{t(cv.withdraw ? 'withdraw' : 'cash', lang)}</div><div className="num xl">₹{inr(cv.amount)}</div>
-          <div className="cbhint">{str('lockHint', lang)}</div></div>
-        <div className="totals">{rows.map(([k, v, money]) => <div key={k} className="trow"><span>{t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
+        <div className={'cashbox' + (cv.withdraw ? ' out' : '') + (lit === rows.length ? ' on' : '')}><div className="lbl">{t(cv.withdraw ? 'withdraw' : 'cash', lang)}</div><div className="num xl">{blind ? '₹ ?' : '₹' + inr(cv.amount)}</div>
+          <div className="cbhint">{blind ? ui('blindHint', lang) : str('lockHint', lang)}</div>
+          {blind && <button type="button" className="mini showbook" onClick={() => setShown(true)}>{ui('showBook', lang)}</button>}</div>
+        <div className="totals">{rows.map(([k, v, money], i) => <div key={k} className={'trow' + (lit === i ? ' on' : '')}><span>{t(k, lang)}</span><b>{money ? '₹' + inr(v) : `${v}/${group.members.length}`}</b></div>)}</div>
         {!cv.withdraw && <CashCount ctx={ctx} counted={counted} onCount={count} />}
         {!cv.withdraw && counted !== null && counted !== x.cash && (
           <label className="reasonbox">{rt('reasonLabel', lang)}
@@ -161,7 +180,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
             {warn === 'gaps' ? gapLine(lang) : rt('reasonAsk', lang)} {rt('gapsAgain', lang)}
           </div>
         )}
-        <div className="readback" aria-live="polite">{say.totals(x)[lang]} <StopSpeak lang={lang} /></div>
+        <div className="readback" aria-live="polite">{totals[lang]} <StopSpeak lang={lang} /></div>
         {month && (
           <div className="card monthsum" role="status">
             <div className="lbl">{ui('monthTitle', lang)}</div>
@@ -171,7 +190,7 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
         )}
         {bank?.overdue && <div className="note warn" role="alert"><Icon name="alert" size={16} /> {pickText(bank.text, lang)}</div>}
         <div className="row wrap">
-          <button type="button" className="mini" aria-label={rt('hearTotals', lang)} onClick={() => ctx.speakT(say.totals(x))}>
+          <button type="button" className="mini" aria-label={rt('hearTotals', lang)} onClick={() => readTotals()}>
             <Icon name="speaker" /> {rt('hearTotals', lang)}
           </button>
           <button className="secondary" aria-label={str('whatsapp', lang)} onClick={() => openWa(waLink([minutes(group, meeting!, lang, chainOk), shortMinutes(group, meeting!, lang, chainOk)]))}>
