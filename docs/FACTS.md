@@ -61,8 +61,8 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 1,165 tests in 67 files | `npx vitest run`, 30 Nov 2026 |
-| 13,164 lines of TypeScript in 88 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 30 Nov 2026 |
+| 1,232 tests in 75 files | `npx vitest run`, 2 Dec 2026 |
+| 14,805 lines of TypeScript in 91 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 2 Dec 2026 |
 | Reply after a lone yes or no: about 2.55 s to about 1.25 s (headless, simulated speech) | `docs/EVAL.md`, "Speed and taps", 30 Nov 2026 |
 | AI backup on 30 typed sentences the parser missed: 28 rescued, 0 of 51 parser hits changed (Sarvam chat first, Gemini backup; parser alone 12 of 30) | `tests/ai_live/results.txt`, run of 30 Nov 2026; parser-only half re-run 30 Nov after the last parser changes, unchanged |
 | 785 corpus phrases, 785 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 30 Nov 2026 |
@@ -71,6 +71,7 @@ None of these is a result from real users. No real SHG member has used the app y
 | Held-out set 1: 75.3% first run (67 of 89), now dev data because 51 of 181 phrases overlap the corpus | `docs/EVAL.md`, "Held-out set 1" |
 | Dev set 3 (248 phrases): 93.5% first run, 99.6% after fixes. Dev data | `docs/EVAL.md`, "Dev set 3" |
 | Audio test, synthetic voices (Sarvam Bulbul, 2 voices per language, 160 clean and noisy clips through our STT proxy and rules parser): first run 123 of 160 right (76.9%), 18.8% asked again, 4.4% wrong; after fixes tuned on that set 155 of 160 (96.9%), 0 wrong. Not SHG members, not phone mics | `docs/EVAL.md`, "Audio test (synthetic voices)" |
+| 1,480 amounts from Rs 1 to Rs 1,00,000 said as words in te, hi and en (and as shown on screen) parse back to the same number, 0 misses. Text only, not real speech | `tests/amounts_all.test.ts` |
 | 9 tamper tests, 6 receipt tests, 2 loan receipt tests | `tests/receipts.test.ts` (the "tamper tests" block) |
 
 See [EVAL.md](EVAL.md) for what these measure and what they do not.

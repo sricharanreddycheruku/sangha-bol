@@ -28,8 +28,8 @@ Target setup for recording: open `http://localhost:8080` in Chrome at phone widt
 ### 0:20 to 0:45 | Step 1: Start meeting and Roll call
 
 - **Click / Action:**
-  1. Tap `⌨ టైప్ (Type)` at the bottom right to open the text box `⌨ ఇక్కడ టైప్ చేయండి (Type instead of speaking)` (or tap the green mic button `🎤` and speak).
-  2. Type or say `meeting modalu pettu` and press Enter.
+  1. Tap the green mic button `🎤` once and say `meeting modalu pettu` (judges hear voice within the first 20 seconds). If the mic fails, tap `⌨ టైప్ (Type)` and type the same words.
+  2. On the group's first meeting, the app first says the consent line once (`సభ్యులకు ఒకసారి చెప్పినది / Said to the members once`): the meeting is written on this phone, voices go over the internet to a speech service, and anyone who does not agree tells the secretary, who uses the keypad.
   3. On **హాజరు (Roll call)** (`Saraswathi గారు?`), type or say `unnanu` (marks Saraswathi present and moves to Lakshmi).
   4. Type or say `all present except Rani and Mary` (marks the whole group in one sentence and opens the roll call summary).
   5. Tap `▶ చెల్లింపులకు వెళ్ళండి (Go to turns)`.
@@ -44,8 +44,9 @@ Target setup for recording: open `http://localhost:8080` in Chrome at phone widt
   2. On **Lakshmi** (`సభ్యురాలు 2/10`), type or say `podupu vanda, vaayida veyyi, vaddi debbai`. Point at the green `విన్నది (heard)` tags on Savings, Instalment, Interest and the grey `రావాల్సింది (due)` tag on Fine, plus `📉 మిగిలిన అప్పు: ₹7,000 -> ₹6,000`. Tap `✓ సరే, సేవ్ (Yes, save)` (saves the `₹100` entry and moves to Padma).
   3. To show an append-only correction in the audit log, tap `← వెనక్కి (Back)` to return to Lakshmi (now marked `✓ అయిపోయింది / Already done`), type or say `vanda kaadu, rendu vandalu`, and confirm with `✓ సరే, సేవ్ (Yes, save)`. (In `?play`, the correction happens before save; correcting after save adds a second entry pointing to the first, leaving the original `₹100` line struck through in her Passbook.)
   4. Now back on **Padma** (`సభ్యురాలు 3/10`), type or say `podupu yabhai, vaayida 500, vaddi 50`. Point out the amber Savings chip (`▼ తక్కువ / less`) and read-back shortfall warning (`పొదుపు 50 తక్కువ / Savings 50 short`). Tap `✓ సరే, సేవ్ (Yes, save)`.
+  4a. Open `ఏమి వినిపించింది? (What did it hear?)` under the read-back: the words heard, other guesses, amounts and the rule used. After a save, the green saved line has a bar that runs down over the 10 s in which `kaadu` still fixes it. Say `nemmadiga cheppu` (slower) once to show the next read-back is slower, for older members.
   5. Tap `⌨ కీప్యాడ్ (Keypad)` at the top right briefly to show the large numeric keypad, then tap `🎤 మాట (Voice)` (or step through the remaining turns with `✓ అన్నీ రావాల్సినంత (All as due)` + `✓ సరే, సేవ్ (Yes, save)`, or tap `🏦` in the top stepper to jump to **🏦 అప్పులు (Loans)**).
-  6. On **🏦 అప్పు అడగండి (Loan request)**, tap **Venkayamma** (or say `Venkayamma`). Type or say `naaku padi vela appu kavali, mekala kosam`, then `padi nelalu`, then `ivvandi` (or tap `✓ ఇవ్వండి / Give`). Tap `✓ సరే, సేవ్ చేయి (Confirm and save)`. Then tap `🔒 మీటింగ్ ముగింపు ▶ (Close meeting)` at the bottom.
+  6. On **🏦 అప్పు అడగండి (Loan request)**, tap **Venkayamma** (or say `Venkayamma`). Type or say `naaku padi vela appu kavali, mekala kosam`, then `padi nelalu`. Before the vote the app says the total she pays back (loan plus interest over the months) and asks "anyone against this loan? say objection now"; an `abhyantaram` is counted and goes into the minutes. Then say `ivvandi` (or tap `✓ ఇవ్వండి / Give`). Tap `✓ సరే, సేవ్ చేయి (Confirm and save)`. Then tap `🔒 మీటింగ్ ముగింపు ▶ (Close meeting)` at the bottom.
 - **On screen:** Each turn is checked against deterministic ledger rules, read back before saving, and Venkayamma's Rs 10,000 goat loan is recorded with computed monthly instalment (Rs 1,000) and loan-left preview.
 - **Say:**
   "On each turn, saying 'sare' fills what is due, or a member states her amounts. If we need to fix an already saved entry, 'vanda kaadu, rendu vandalu' adds a new correction entry instead of overwriting, so the old 100 line stays in the log. When Padma pays 50 instead of 100, the chip turns amber and the phone announces 'Savings 50 short' before saving. Money maths is plain tested code, never an LLM. Next we record Venkayamma's Rs 10,000 loan for goats over 10 months."
@@ -55,7 +56,8 @@ Target setup for recording: open `http://localhost:8080` in Chrome at phone widt
 - **Click / Action:**
   1. On **🔒 మీటింగ్ ముగింపు (Close meeting)**, point at the gold cash card `🏧 బ్యాంకు నుంచి తీసుకోవాల్సింది (Cash to withdraw)` showing `₹4,850` if all 10 turns ran (or the meeting's computed withdrawal total if turns 4 to 10 were skipped) with no minus sign, and the breakdown (`హాజరు / Present`, `పొదుపు / Savings`, `అసలు / Principal`, `వడ్డీ / Interest`, `జరిమానాలు / Fines`, `ఇచ్చిన అప్పులు / Loans given`).
   2. Scroll slightly to show **🧾 సభ్యుల రసీదులు (Member receipts)** (6-character codes like `7K2-9QF`) and the `📈 ఈ మీటింగ్ ఎలా జరిగింది (How this meeting went)` card.
-  3. Tap `🔒 సరే, లాక్ చేయండి (Yes, lock)` (or say `sare`).
+  3. Blind count: the cash card shows `₹ ?` until the counted cash is entered (`పెట్టె డబ్బు లెక్కపెట్టండి / Count the cash box`). Enter a count `₹450` off the book to show the app naming the entry to check, for example "Saraswathi, savings ₹500: ₹50 aa?", and asking for a reason; or enter the right count.
+  4. Tap `🔒 సరే, లాక్ చేయండి (Yes, lock)` (or say `sare`). Listen for the 6-character **seal code** said letter by letter. Say: "The secretary writes this code in the paper book. If anyone changes this meeting on the phone later, the code no longer matches."
 - **On screen:** Meeting locks and opens **📒 రికార్డులు (Records)** with minutes, cash box, and export buttons (`⬇ ఫోన్‌లో దాచు (CSV) / Download CSV`, `📤 ఫైల్ పంపండి (CSV) / Send file (CSV)`, `💾 పూర్తి బ్యాకప్ (JSON) / JSON backup`).
 - **Say:**
   "At close, the app adds everything up and shows the cash to deposit or withdraw from the bank with no confusing minus sign. Each paying member gets a 6-character receipt code to write down. Locking the meeting writes the minutes and builds a LokOS-ready CSV and JSON backup."
@@ -110,6 +112,16 @@ Target setup for recording: open `http://localhost:8080` in Chrome at phone widt
 
 - **Typed meeting without `?play`:** On Home, tap `⌨ టైప్ (Type)` at the bottom right, type `meeting modalu pettu` into `⌨ ఇక్కడ టైప్ చేయండి (Type instead of speaking)`, then `all present`, tap `▶ Go to turns`, type `sare` then `sare` (or `podupu yabhai`), and confirm it reads back and advances just like live voice.
 - **Try your microphone:** Open `http://localhost:8080` (no `?play`, `?sim`, `?say=`, or `?screen=`) in Chrome or Edge with a microphone and internet, allow the mic, tap the green mic button (`🎤`), and say `meeting modalu pettu`. On roll call and turns, hands-free re-opens the mic automatically after each name prompt and read-back; loans and close require tapping the mic button.
+- **Guided tour:** open `?play&tour&lang=en`; the sample meeting plays with a `Tour n of 8` line saying what to watch.
+- **Two amounts heard:** on a turn, type `savings 40 | savings 140` in `?sim` (two recogniser guesses); the app asks "40 or 140?" and takes either number.
+- **Spoken help:** on any turn, say `emi cheppali` (or `help`); the app says what can be said here.
+- **Private balance:** in Settings tick "Do not say balances aloud, show them on screen only", then on a turn say `naa balance entha`; the balance shows on screen and the app only says "Shown on the screen".
+- **Said by:** on a turn, set `చెప్పినవారు (Said by)` to another member before saving; the minutes and her receipt then say "Lakshmi for Saraswathi".
+- **Leader's loan:** in Settings mark Saraswathi under "Leaders", save, then ask a loan for her; "give" waits until two other members are named.
+- **Savings register:** Reports > `Savings register`: member by month table, `Print register` prints it landscape on its own.
+- **Language by ear:** on Home, tap the speaker pills `తెలుగు / हिंदी / English`; each says a line in that language and switches to it.
+- **Backup check without the app:** save a JSON backup in Records, then run `node scripts/verify-backup.mjs <file>`. Edit one amount by hand and run it again; it names the changed entry.
+- **Wispr Flow:** on a laptop, click the typed box and dictate `podupu vanda` with Wispr Flow; it is sent after a short pause and read back (with Wispr Flow itself: NOT VERIFIED YET).
 - **Restore from backup:** Save a JSON backup from **Records** (`💾 JSON backup`), then pick it under **Reports > Restore from backup**. A valid file asks to confirm replacement; a modified file is refused with the broken entry number.
 
 ## Notes

@@ -32,6 +32,12 @@ describe('README and EVAL numbers', () => {
     expect(evalDoc).toContain(`${none.silent} (${pct(none.silent, test.length)})`);
   });
 
+  it('amount round-trip count matches tests/amounts_all.test.ts', () => {
+    const n = new Set([...Array.from({ length: 1000 }, (_, i) => i + 1), ...Array.from({ length: Math.ceil(99000 / 211) }, (_, i) => 1001 + i * 211),
+      1001, 1010, 1100, 9999, 10000, 10001, 11111, 25000, 50000, 99999, 100000]).size.toLocaleString('en-IN');
+    for (const doc of [readme, evalDoc, facts]) expect(doc).toContain(`${n} amounts from Rs 1 to Rs 1,00,000`);
+  });
+
   it('every sourced number in the README is in docs/FACTS.md', () => {
     for (const n of ['94.16 lakh', '10.03 crore', '4,36,372', '46,84,429', '64.1%', '57.5%', '15,229.40', '15%']) {
       expect(readme, n).toContain(n);

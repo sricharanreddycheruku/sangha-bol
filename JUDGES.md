@@ -42,12 +42,18 @@ Nothing is saved until you say or type `yes` (`sare`, `avunu`, `haan`, `হ্�
 fills everything as due and reads it back; a second `sare` saves it.
 
 4. Cash box check. In a fresh private window: `start meeting`, `all present`, **Go to turns**, then
-   `sare` twice (Saraswathi pays her Rs 100 savings as due). Tap **Close** in the top bar and type
+   `sare` twice (Saraswathi pays her Rs 100 savings as due). Tap **Close** in the top bar. The book cash
+   shows `Rs ?` until the box is counted, so nobody can read the figure off the screen. Type
    `veyyi` (one thousand; `one thousand` and `ek hazaar` work too), or tap **Count the cash box** and
    use the keypad. It shows **Rs 900 extra** and the likely cause: *Saraswathi, Savings Rs 100: a zero
    may have slipped*. It also names an entry that may be counted twice, or a present member whose due
    was paid but not said, when the gap equals one of those. Type `yes` to lock; the count is saved on
-   the close entry.
+   the close entry, and the app says a 6-character meeting seal code to write in the paper minutes book.
+
+5. Check a backup without our app. **Records > JSON backup** saves a file. On any computer with Node:
+   `node scripts/verify-backup.mjs <file>.json` prints `OK`, or the first changed entry with its member,
+   meeting date and the field that changed (for example `savings was 100, now 600`). Add receipt or seal
+   codes after the file name to look them up.
 
 **Keypad:** the **Keypad** button at the top right turns off the mic; every step then works by taps.
 
