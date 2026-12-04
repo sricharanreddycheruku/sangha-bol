@@ -1,16 +1,25 @@
 import { useState } from 'react';
-import { t, inr, type LabelKey } from '../i18n';
+import { inr } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { Keypad } from '../app/ui';
-import { reconcile, type CashCheck, type CauseField } from './reconcile';
+import { reconcile, causeLine, type CashCheck } from './reconcile';
 import { rt } from './strings';
-import type { Lang } from '../ledger';
-
-const FIELD: Record<Exclude<CauseField, 'due'>, LabelKey> = { savings: 'savings', principal: 'principal', interest: 'interest', fine: 'fines', loan: 'loansGiven' };
+import { countGap, type Lang, type MeetingView } from '../ledger';
 
 export function statusLine(r: CashCheck, lang: Lang) {
   if (r.status === 'match') return `₹${inr(r.counted)}: ${rt('cashMatch', lang)}`;
   return `₹${inr(Math.abs(r.diff))} ${rt(r.status === 'short' ? 'cashShort' : 'cashExtra', lang)}`;
+}
+
+/** Under the deposit card of a past meeting: what the box held at close when it did not match the book. */
+export function CountedNote({ M, lang }: { M: MeetingView; lang: Lang }) {
+  const gap = countGap(M);
+  if (!gap) return null;
+  return (
+    <p className={'counted ' + (gap.diff < 0 ? 'short' : 'over')} data-counted={gap.counted}>
+      {rt('cashCount', lang)} ₹{inr(gap.counted)}, ₹{inr(Math.abs(gap.diff))} {rt(gap.diff < 0 ? 'cashShort' : 'cashExtra', lang)}{gap.reason ? ': ' + gap.reason : ''}
+    </p>
+  );
 }
 
 /** The secretary counts the box at close; the gap is named from this meeting's own entries. */
@@ -30,7 +39,7 @@ export default function CashCount({ ctx, counted, onCount }: { ctx: Ctx; counted
           {r.status !== 'match' && <p className="muted">{rt('bookSays', lang)} ₹{inr(r.expected)}, {rt('cashCount', lang)} ₹{inr(r.counted)}</p>}
           {r.status !== 'match' && (r.causes.length > 0 ? (
             <><p className="muted">{rt('likely', lang)}:</p><ul className="causes">{r.causes.slice(0, 4).map((c, i) => (
-              <li key={i}><b>{name(c.member)}</b>, {c.field === 'due' ? rt('dueWord', lang) : t(FIELD[c.field], lang)} ₹{inr(c.amount)}: {rt(c.kind === 'zero' ? 'causeZero' : c.kind === 'twice' ? 'causeTwice' : 'causeUnsaid', lang)}</li>
+              <li key={i}>{causeLine(c, name(c.member), lang)}</li>
             ))}</ul></>
           ) : <p className="muted">{rt('causeNone', lang)}</p>)}
         </div>

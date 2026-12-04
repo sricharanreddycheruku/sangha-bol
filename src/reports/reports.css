@@ -49,3 +49,19 @@
 .rp .rp-srow { border-bottom: 1px solid var(--line); padding: 8px 0 4px; }
 .rp .rp-srow:last-child { border-bottom: 0; }
 .rp .rp-srow .rp-prow { padding: 2px 0; }
+.rp .rp-regwrap { margin: 8px 0; }
+.rp .rp-regt { font-size: 14px; border-collapse: collapse; }
+.rp .rp-regt th, .rp .rp-regt td { padding: 5px 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.rp .rp-regt th:first-child { text-align: left; position: sticky; left: 0; background: var(--card); z-index: 1; }
+.rp .rp-regt thead small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+.rp .rp-regt tfoot th, .rp .rp-regt tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; }
+.printonly-inline { display: none; }
+@page reg { size: A4 landscape; margin: 10mm; }
+@media print {
+  body[data-print='register'] .rp > .rp-reg { display: block !important; page: reg; }
+  body[data-print='register'] .rp > .rp-print { display: none !important; }
+  body[data-print='register'] .printonly-inline { display: inline; }
+  .rp .rp-regt { font-size: 9pt; }
+  .rp .rp-regt th, .rp .rp-regt td { padding: 2px 4px; color: #000; }
+}
+@media (max-width: 599px) { .rp .rp-scroll.rp-regwrap { display: block; } }

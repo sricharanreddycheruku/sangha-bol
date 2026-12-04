@@ -39,7 +39,7 @@ describe('meetingStats', () => {
     const s = meetingStats(g, build(), 'm2')!;
     expect(s).toMatchObject({
       number: 2, sample: false, closed: false, minutes: 3, members: 4, present: 3, turnsSaved: 3,
-      entries: 8, voice: 4, keypad: 2, typed: 2, voicePct: 50, corrections: 1, secondGuess: 1, medianSecs: 45,
+      entries: 8, voice: 4, keypad: 2, typed: 2, voicePct: 50, typedPct: 25, corrections: 1, secondGuess: 1, medianSecs: 45,
     });
   });
   it('ends at the close entry when the meeting is closed', () => {
@@ -60,6 +60,11 @@ describe('meetingStats', () => {
   it('old entries without via count as voice', () => {
     const s = meetingStats(g, [e('m1', 0, { type: 'start', values: { date: 'x' } }), att('m1', 30, 'a', 'present')], 'm1')!;
     expect(s).toMatchObject({ voice: 1, typed: 0, keypad: 0, voicePct: 100, minutes: 1 });
+  });
+  it('a meeting dictated into the typed box has its own share, not 0% by voice alone', () => {
+    const typed = { ...att('m1', 30, 'a', 'present'), values: { status: 'present', via: 'text' } } as Entry;
+    const s = meetingStats(g, [e('m1', 0, { type: 'start', values: { date: 'x' } }), typed], 'm1')!;
+    expect(s).toMatchObject({ voice: 0, typed: 1, voicePct: 0, typedPct: 100 });
   });
 });
 

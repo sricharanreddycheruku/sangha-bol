@@ -3,6 +3,7 @@ import type { Ctx } from '../app/ctx';
 import { meetingCard, meetingCardLine, meetingStats, trialLine } from './trial';
 import { shareText } from './minutes';
 import { rt } from './strings';
+import { ui } from '../app/uiStrings';
 import './reports.css';
 
 /** Numbers for one meeting, worked out from its own log; the line can be shared as plain text. */
@@ -18,7 +19,7 @@ export default function TrialCard({ ctx, meetingId }: { ctx: Pick<Ctx, 'group' |
     ['👥', rt('tPresentLbl', lang), `${s.present}/${s.members}`],
     ['🎤', rt('tVoiceLbl', lang), s.voicePct + '%'],
     ['⌨', rt('tKeypadLbl', lang), String(s.keypad)],
-    ['✍', rt('tTypedLbl', lang), String(s.typed)],
+    ['✍', ui('typedShareLbl', lang), s.typedPct + '%'],
     ['✏', rt('tCorrLbl', lang), String(s.corrections)],
     ['🔁', rt('tGuessLbl', lang), String(s.secondGuess)],
     ['⏲', rt('tMedLbl', lang), s.medianSecs === null ? '-' : String(s.medianSecs)],

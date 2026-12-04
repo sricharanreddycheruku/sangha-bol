@@ -27,8 +27,20 @@ export function loanReceiptsFor(M: Pick<MeetingView, 'loans'>): Record<string, s
   return Object.fromEntries(M.loans.filter((e) => e.member && e.values.decision === 'given').map((e) => [e.member!, receiptCode(e)]));
 }
 
-/** Entries that carry a receipt code: payments and loans given. */
-const hasReceipt = (e: Entry) => e.type === 'turn' || (e.type === 'loan' && e.values.decision === 'given');
+/**
+ * The meeting seal code: the receipt code of the close entry. Its hash covers every entry before it,
+ * so the code written in the paper minutes book stops matching if anything in the meeting is changed.
+ */
+export function sealCode(log: Entry[], meetingId: string): string {
+  const e = log.find((x) => x.type === 'close' && x.meetingId === meetingId);
+  return e ? receiptCode(e) : '';
+}
+
+/** A code said aloud one character at a time: "7K2-9QF" as "7 K 2, 9 Q F". */
+export const spellCode = (code: string) => code.split('-').map((p) => p.split('').join(' ')).join(', ');
+
+/** Entries that carry a code: payments, loans given and the close of a meeting (its seal). */
+const hasReceipt = (e: Entry) => e.type === 'turn' || e.type === 'close' || (e.type === 'loan' && e.values.decision === 'given');
 
 export type ReceiptResult =
   | { status: 'unknown' }

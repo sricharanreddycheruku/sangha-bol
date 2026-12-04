@@ -1,8 +1,12 @@
-import { expectedFor, type Group, type MeetingView, type MemberState, type TurnValues } from '../ledger';
+import { expectedFor, type Group, type Lang, type MeetingView, type MemberState, type TurnValues } from '../ledger';
+import { t, inr, type LabelKey } from '../i18n';
+import { rt } from './strings';
+import { ui } from '../app/uiStrings';
 
 export type CauseKind = 'zero' | 'twice' | 'unsaid';
 export type CauseField = 'savings' | 'principal' | 'interest' | 'fine' | 'loan' | 'due';
-export interface Cause { kind: CauseKind; member: string; field: CauseField; amount: number }
+/** alt: for a slipped zero, the amount that was most likely really paid or given */
+export interface Cause { kind: CauseKind; member: string; field: CauseField; amount: number; alt?: number }
 export interface CashCheck { expected: number; counted: number; diff: number; status: 'match' | 'short' | 'extra'; causes: Cause[] }
 
 const FIELDS: (keyof TurnValues)[] = ['savings', 'principal', 'interest', 'fine'];
@@ -32,7 +36,8 @@ export function reconcile(g: Group, M: MeetingView, members: Record<string, Memb
     // a loan leaves the box, so its effect on the cash has the opposite sign
     const d = a.out ? -diff : diff;
     // a zero dropped when writing (extra by 9x what was written) or added (short by 0.9x)
-    if (same(d, 9 * a.amount) || same(-d, 0.9 * a.amount)) causes.push({ kind: 'zero', member: a.member, field: a.field, amount: a.amount });
+    if (same(d, 9 * a.amount)) causes.push({ kind: 'zero', member: a.member, field: a.field, amount: a.amount, alt: a.amount * 10 });
+    else if (same(-d, 0.9 * a.amount)) causes.push({ kind: 'zero', member: a.member, field: a.field, amount: a.amount, alt: a.amount / 10 });
     else if (same(-d, a.amount)) causes.push({ kind: 'twice', member: a.member, field: a.field, amount: a.amount });
   }
 
@@ -46,3 +51,20 @@ export function reconcile(g: Group, M: MeetingView, members: Record<string, Memb
   }
   return { expected, counted, diff, status, causes };
 }
+
+const FIELD: Record<Exclude<CauseField, 'due'>, LabelKey> = { savings: 'savings', principal: 'principal', interest: 'interest', fine: 'fines', loan: 'loansGiven' };
+
+/** One likely cause in words: a slipped zero is asked as "was it ₹X?", the others say what may have happened. */
+export function causeLine(c: Cause, name: string, lang: Lang) {
+  const field = c.field === 'due' ? rt('dueWord', lang) : t(FIELD[c.field], lang);
+  if (c.kind === 'zero' && c.alt !== undefined) return ui('causeWasIt', lang, { name, field, amt: inr(c.amount), alt: inr(c.alt) });
+  return `${name}, ${field} ₹${inr(c.amount)}: ${rt(c.kind === 'twice' ? 'causeTwice' : 'causeUnsaid', lang)}`;
+}
+
+/** The one or two entries to check first, said right after the gap so the secretary checks them, not the whole book. */
+export function suspectLine(r: CashCheck, name: (id: string) => string, lang: Lang) {
+  return joinLines(r.causes.slice(0, 2).map((c) => causeLine(c, name(c.member), lang)));
+}
+
+/** Sentences joined with a full stop, but none after one that already ends in ? ! or a stop. */
+export const joinLines = (a: string[]) => a.filter(Boolean).reduce((s, x) => (s ? s + (/[.?!।]$/.test(s) ? ' ' : '. ') + x : x), '');

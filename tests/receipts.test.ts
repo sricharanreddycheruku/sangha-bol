@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { replay, type Entry } from '../src/ledger';
 import { hashEntry, seal, verifyChain } from '../src/chain';
 import { sampleGroup } from '../src/sample';
-import { checkReceipt, cleanCode, loanReceiptsFor, receiptCode, receiptsFor } from '../src/reports/receipts';
+import { checkReceipt, cleanCode, loanReceiptsFor, receiptCode, receiptsFor, sealCode, spellCode } from '../src/reports/receipts';
+import { toCSV } from '../src/ledger';
+import { minutes } from '../src/reports/minutes';
 
 const g = sampleGroup();
 const lakshmi = g.members.find((m) => m.name === 'Lakshmi')!;
@@ -192,5 +194,29 @@ describe('receipt check after corrections', () => {
     const fix = await add({ meetingId: 'M1', type: 'turn', member: lakshmi.id, values: turn(200), corrects: a.id });
     const final = await add({ meetingId: 'M1', type: 'turn', member: lakshmi.id, values: turn(300), corrects: fix.id });
     expect(await checkReceipt(log, receiptCode(a))).toMatchObject({ status: 'replaced', by: { id: final.id } });
+  });
+});
+
+describe('meeting seal code', () => {
+  it('is the close entry code, checks like a receipt, and goes into the minutes and the CSV', async () => {
+    const { log } = await closed();
+    const seal = sealCode(log, 'M1');
+    expect(seal).toBe(receiptCode(log.at(-1)!));
+    expect(spellCode('7K2-9QF')).toBe('7 K 2, 9 Q F');
+    const r = await checkReceipt(log, seal.toLowerCase());
+    expect(r.status === 'ok' && r.entry.type).toBe('close');
+    const M = replay(g, log).meetings[0];
+    expect(minutes(g, M, 'en', true, seal)).toContain('Meeting seal code ' + seal);
+    const csv = toCSV(g, M, true, seal).trim().split('\n');
+    expect(csv[0].endsWith(',meeting seal')).toBe(true);
+    expect(csv[1].endsWith(',' + seal)).toBe(true);
+  });
+
+  it('stops matching when an amount in the meeting is edited after the close', async () => {
+    const { log } = await closed();
+    const seal = sealCode(log, 'M1');
+    const bad = copy(log); bad[3].values.savings = 600;
+    expect((await checkReceipt(bad, seal)).status).toBe('changed');
+    expect((await checkReceipt(await rehash(bad), seal)).status).toBe('unknown');
   });
 });

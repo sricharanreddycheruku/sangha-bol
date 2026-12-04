@@ -1,13 +1,19 @@
-import { absentUnpaid, cashView, loanRate, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
+import { absentUnpaid, cashView, countGap, loanRate, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
 import { inr, purposeName, t } from '../i18n';
 import { isExtra } from '../lang';
 import { rt } from './strings';
+import { ui } from '../app/uiStrings';
 import { receiptCode } from './receipts';
 
 const dash = '-';
 
-/** Resolution-book text for one meeting, one line per point. */
-export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): string {
+/** Resolution-book text for one meeting, one line per point; a locked meeting ends with its seal code. */
+export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true, seal = ''): string {
+  const body = minutesBody(g, M, lang, chainOk);
+  return seal ? body + '\n' + ui('sealSay', lang, { code: seal }) : body;
+}
+
+function minutesBody(g: Group, M: MeetingView, lang: Lang, chainOk: boolean): string {
   const name = (id: string | null) => g.members.find((m) => m.id === id)?.name ?? '?';
   const ids = (s: 'present' | 'absent') => Object.entries(M.attendance).filter(([, v]) => v === s).map(([id]) => name(id));
   const present = ids('present'), absent = ids('absent');
@@ -18,7 +24,8 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
   const list = (a: string[]) => a.join(', ') || dash;
   const loan = (e: (typeof given)[number]) => {
     const amount = n(Number(e.values.amount)), months = Number(e.values.months), purpose = purposeName(String(e.values.purpose ?? ''), lang);
-    const p = purpose ? ` (${purpose})` : '';
+    const ob = Number(e.values.objections) || 0;
+    const p = (purpose ? ` (${purpose})` : '') + (ob ? `, ${ui('objectMin', lang, { n: ob })}` : '');
     const rate = Number(((loanRate(e.values) ?? g.rate) * 100).toFixed(2));
     if (lang === 'te') return `${name(e.member)}: ${amount}, ${months} నెలలు, నెలకు ${rate}% వడ్డీ${p}`;
     if (lang === 'hi') return `${name(e.member)}: ${amount}, ${months} महीने, ${rate}% प्रति माह ब्याज${p}`;
@@ -28,9 +35,10 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
   const loans = given.length ? given.map(loan).join('; ') : dash;
   const chain = rt(chainOk ? 'chainOk' : 'chainBad', lang);
   // the box count at close differed from the book: the gap and the reason the secretary gave
-  const diff = M.counted === undefined ? 0 : M.counted - x.cash;
-  const cashDiff = diff === 0 ? [] : [`${rt('cashDiff', lang)} ${n(Math.abs(diff))} ${rt(diff < 0 ? 'cashShort' : 'cashExtra', lang)}${M.cashReason ? ': ' + M.cashReason : ''}`];
+  const gap = countGap(M);
+  const cashDiff = !gap ? [] : [`${rt('cashDiff', lang)} ${n(Math.abs(gap.diff))} ${rt(gap.diff < 0 ? 'cashShort' : 'cashExtra', lang)}${gap.reason ? ': ' + gap.reason : ''}`];
 
+  const saidBy = saidByOf(g, M, lang);
   if (lang === 'te') return [
     `${g.name}: నెలవారీ మీటింగ్, ${M.date}`,
     `హాజరు ${x.present}/${g.members.length}: ${list(present)}`,
@@ -39,6 +47,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `ఇచ్చిన అప్పులు: ${loans}`,
     `${cash.withdraw ? 'బ్యాంకు నుంచి తీసింది' : 'బ్యాంకులో వేసింది'}: ${n(cash.amount)}`,
     ...cashDiff,
+    ...saidBy,
     chain,
   ].join('\n');
   if (lang === 'hi') return [
@@ -49,6 +58,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `दिए गए कर्ज़: ${loans}`,
     `${cash.withdraw ? 'बैंक से निकाला' : 'बैंक में जमा'}: ${n(cash.amount)}`,
     ...cashDiff,
+    ...saidBy,
     chain,
   ].join('\n');
   if (isExtra(lang)) return [
@@ -58,6 +68,7 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `${t('savings', lang)} ${n(x.savings)}, ${t('principal', lang)} ${n(x.principal)}, ${t('interest', lang)} ${n(x.interest)}, ${t('fines', lang)} ${n(x.fines)}`,
     `${t('loansGiven', lang)}: ${loans}`,
     `${rt(cash.withdraw ? 'cashOut' : 'cashIn', lang)}: ${n(cash.amount)}`,
+    ...saidBy,
     chain,
   ].join('\n');
   return [
@@ -68,8 +79,16 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): s
     `Loans given: ${loans}`,
     `${cash.withdraw ? 'Cash withdrawn from bank' : 'Cash deposited in bank'}: ${n(cash.amount)}`,
     ...cashDiff,
+    ...saidBy,
     chain,
   ].join('\n');
+}
+
+/** Turns another member said for her ("Sita for Lakshmi"), as one minutes line; none: no line. */
+export function saidByOf(g: Group, M: MeetingView, lang: Lang): string[] {
+  const name = (id: string) => g.members.find((m) => m.id === id)?.name ?? '?';
+  const pairs = Object.entries(M.turns).filter(([, e]) => typeof e.values.saidBy === 'string').map(([id, e]) => ui('saidByPair', lang, { by: name(String(e.values.saidBy)), for: name(id) }));
+  return pairs.length ? [ui('saidByMin', lang, { list: pairs.join('; ') })] : [];
 }
 
 /** Members who paid less than due today, or were absent and did not pay. */
@@ -104,10 +123,11 @@ export function receiptLine(g: Group, M: MeetingView, id: string, lang: Lang): s
   if (!e) return '';
   const v = e.values as unknown as TurnValues, n = (a: number) => '₹' + inr(a), code = receiptCode(e);
   const name = g.members.find((m) => m.id === id)?.name ?? '?';
-  if (lang === 'te') return `${g.name}, ${M.date}\n${name}: పొదుపు ${n(v.savings)}, అసలు ${n(v.principal)}, వడ్డీ ${n(v.interest)}, జరిమానా ${n(v.fine)}\nరసీదు కోడ్: ${code}`;
-  if (lang === 'hi') return `${g.name}, ${M.date}\n${name}: बचत ${n(v.savings)}, मूलधन ${n(v.principal)}, ब्याज ${n(v.interest)}, जुर्माना ${n(v.fine)}\nरसीद कोड: ${code}`;
-  if (isExtra(lang)) return `${g.name}, ${M.date}\n${name}: ${t('savings', lang)} ${n(v.savings)}, ${t('principal', lang)} ${n(v.principal)}, ${t('interest', lang)} ${n(v.interest)}, ${t('fine', lang)} ${n(v.fine)}\n${rt('colReceipt', lang)}: ${code}`;
-  return `${g.name}, ${M.date}\n${name}: savings ${n(v.savings)}, principal ${n(v.principal)}, interest ${n(v.interest)}, fine ${n(v.fine)}\nReceipt code: ${code}`;
+  const by = typeof e.values.saidBy === 'string' ? '\n' + ui('saidByPair', lang, { by: g.members.find((m) => m.id === e.values.saidBy)?.name ?? '?', for: name }) : '';
+  if (lang === 'te') return `${g.name}, ${M.date}\n${name}: పొదుపు ${n(v.savings)}, అసలు ${n(v.principal)}, వడ్డీ ${n(v.interest)}, జరిమానా ${n(v.fine)}${by}\nరసీదు కోడ్: ${code}`;
+  if (lang === 'hi') return `${g.name}, ${M.date}\n${name}: बचत ${n(v.savings)}, मूलधन ${n(v.principal)}, ब्याज ${n(v.interest)}, जुर्माना ${n(v.fine)}${by}\nरसीद कोड: ${code}`;
+  if (isExtra(lang)) return `${g.name}, ${M.date}\n${name}: ${t('savings', lang)} ${n(v.savings)}, ${t('principal', lang)} ${n(v.principal)}, ${t('interest', lang)} ${n(v.interest)}, ${t('fine', lang)} ${n(v.fine)}${by}\n${rt('colReceipt', lang)}: ${code}`;
+  return `${g.name}, ${M.date}\n${name}: savings ${n(v.savings)}, principal ${n(v.principal)}, interest ${n(v.interest)}, fine ${n(v.fine)}${by}\nReceipt code: ${code}`;
 }
 
 export const WA = 'https://wa.me/?text=';

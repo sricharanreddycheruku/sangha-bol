@@ -104,6 +104,26 @@ describe('minutes', () => {
     expect(minutes(g, M1, 'en', false)).toContain('Records were changed');
     expect(minutes(g, replay(g, log).meetings[1], 'en')).toContain('Absent: Padma');
   });
+  it('a turn said by another member is named in the minutes and her receipt', async () => {
+    const log = await twoMeetings();
+    const M1 = replay(g, log).meetings[0];
+    const [id, e] = Object.entries(M1.turns)[0];
+    const by = g.members.find((x) => x.id !== id)!;
+    const her = g.members.find((x) => x.id === id)!.name;
+    const M = { ...M1, turns: { ...M1.turns, [id]: { ...e, values: { ...e.values, saidBy: by.id } } } };
+    expect(minutes(g, M, 'en')).toContain(`Said by another member: ${by.name} for ${her}`);
+    expect(minutes(g, M, 'hi')).toContain(`${her} की ओर से ${by.name}`);
+    expect(receiptLine(g, M, id, 'en')).toContain(`${by.name} for ${her}\nReceipt code`);
+    expect(minutes(g, M1, 'en')).not.toContain('Said by');
+  });
+  it('a loan given over an objection says so in the minutes', async () => {
+    const log = await twoMeetings();
+    const M1 = replay(g, log).meetings[0];
+    const loans = M1.loans.map((e) => ({ ...e, values: { ...e.values, objections: 1 } }));
+    expect(minutes(g, { ...M1, loans }, 'en')).toContain('(goats), objections: 1');
+    expect(minutes(g, { ...M1, loans }, 'te')).toContain('అభ్యంతరాలు: 1');
+    expect(minutes(g, M1, 'en')).not.toContain('objections');
+  });
   it('says withdrawn when the loans are bigger than the money coming in', async () => {
     const log: Entry[] = [];
     await addMeeting(log, 'M1', '2026-10-14', { loans: [['Anjamma', 90000, 10]] });

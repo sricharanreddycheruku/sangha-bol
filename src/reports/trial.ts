@@ -18,6 +18,8 @@ export interface MeetingStats {
   typed: number;
   /** share of entries made by voice, 0 to 100 */
   voicePct: number;
+  /** share dictated or typed into the typed box (Wispr Flow or the keyboard mic), 0 to 100 */
+  typedPct: number;
   /** entries that correct an earlier entry */
   corrections: number;
   /** entries where the saved text was not the first thing the phone heard */
@@ -67,6 +69,7 @@ export function meetingStats(group: Group, log: Entry[], meetingId: string): Mee
     entries: acts.length,
     voice, keypad, typed,
     voicePct: acts.length ? Math.round((voice / acts.length) * 100) : 0,
+    typedPct: acts.length ? Math.round((typed / acts.length) * 100) : 0,
     corrections: acts.filter((e) => e.corrects != null).length,
     secondGuess: acts.filter((e) => e.alternatives.length > 0 && e.chosenText !== e.alternatives[0]).length,
     medianSecs: (() => { const m = median(gaps); return m === null ? null : Math.round(m); })(),

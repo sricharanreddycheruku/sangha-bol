@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expectedFor, totalsOf, type Entry, type Group, type MeetingView, type MemberState } from '../src/ledger';
+import { countGap, expectedFor, totalsOf, type Entry, type Group, type MeetingView, type MemberState } from '../src/ledger';
 import { reconcile } from '../src/reports/reconcile';
 
 const g: Group = {
@@ -27,7 +27,7 @@ describe('cash box count', () => {
   it('a zero added when writing: short by 0.9x of that entry', () => {
     const r = reconcile(g, M, members, 600);
     expect(r.status).toBe('short');
-    expect(r.causes).toEqual([{ kind: 'zero', member: 'b', field: 'savings', amount: 2000 }]);
+    expect(r.causes).toEqual([{ kind: 'zero', member: 'b', field: 'savings', amount: 2000, alt: 200 }]);
   });
 
   it('a zero dropped when writing: extra by 9x of that entry', () => {
@@ -53,10 +53,37 @@ describe('cash box count', () => {
     const M3 = meeting([turn('a', 200), turn('b', 200), turn('c', 200)], [loan]);
     expect(M3.totals.cash).toBe(-49400);
     const r = reconcile(g, M3, members, -49400 + 45000);
-    expect(r.causes).toEqual([{ kind: 'zero', member: 'a', field: 'loan', amount: 50000 }]);
+    expect(r.causes).toEqual([{ kind: 'zero', member: 'a', field: 'loan', amount: 50000, alt: 5000 }]);
   });
 
   it('names nothing when no single entry explains the gap', () => {
     expect(reconcile(g, M, members, 2390).causes).toEqual([]);
+  });
+});
+
+describe('cash gap: the entries to check, said aloud', () => {
+  it('asks "was it" with the likely amount for a slipped zero', async () => {
+    const { suspectLine } = await import('../src/reports/reconcile');
+    const M = meeting([turn('a', 200), turn('b', 2000), turn('c', 200)]);
+    const name = (id: string) => id.toUpperCase();
+    expect(suspectLine(reconcile(g, M, members, 600), name, 'en')).toBe('B, Savings ₹2,000: was it ₹200?');
+    expect(suspectLine(reconcile(g, M, members, 600), name, 'hi')).toContain('₹200');
+    // two entries explain it: both are named, no more
+    expect(suspectLine(reconcile(g, M, members, 4200), name, 'en')).toBe('A, Savings ₹200: was it ₹2,000? C, Savings ₹200: was it ₹2,000?');
+    expect(suspectLine(reconcile(g, M, members, 2390), name, 'en')).toBe('');
+    const { joinLines } = await import('../src/reports/reconcile');
+    expect(joinLines(['₹450 short', 'was it ₹50?', '', 'Why?'])).toBe('₹450 short. was it ₹50? Why?');
+  });
+});
+
+describe('counted gap after the lock', () => {
+  const view = (cash: number, counted?: number, cashReason?: string) => ({ totals: { cash } as MeetingView['totals'], counted, cashReason });
+  it('is empty with no count or a matching count', () => {
+    expect(countGap(view(1070))).toBeNull();
+    expect(countGap(view(1070, 1070))).toBeNull();
+  });
+  it('gives the counted amount, the gap and the reason', () => {
+    expect(countGap(view(1070, 700, 'Rani took it home'))).toEqual({ counted: 700, diff: -370, reason: 'Rani took it home' });
+    expect(countGap(view(500, 550))).toEqual({ counted: 550, diff: 50, reason: '' });
   });
 });
