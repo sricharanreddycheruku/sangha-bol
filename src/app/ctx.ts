@@ -9,7 +9,7 @@ import type { Intent, Money } from '../intent';
 export type Screen = 'setup' | 'home' | 'rollcall' | 'turn' | 'loan' | 'close' | 'records' | 'reports' | 'speechtest' | 'about';
 export const SCREENS: Screen[] = ['setup', 'home', 'rollcall', 'turn', 'loan', 'close', 'records', 'reports', 'speechtest', 'about'];
 export { LANGS } from '../lang';
-export type BannerKind = 'network' | 'mic' | 'unsupported' | 'storage' | 'novoice' | 'saveFail';
+export type BannerKind = 'network' | 'mic' | 'unsupported' | 'storage' | 'novoice' | 'saveFail' | 'booksChanged';
 import type { Texts } from '../lang';
 export type { Texts };
 
@@ -71,9 +71,11 @@ export interface Ctx {
    * it cannot (no key, sample run, words that came from the AI); otherwise `done` later gets the checked action and,
    * for amounts, commands, names and loans, a plain sentence to run through the screen's own handler.
    */
-  understand(heard: string, c: { screen: string; member?: string | null; due?: Partial<Record<Money, number>> }, done: (a: Intent, sentence: string | null) => void): boolean;
+  understand(heard: string, c: { screen: string; member?: string | null; due?: Partial<Record<Money, number>>; stage?: 'confirm' | null }, done: (a: Intent, sentence: string | null) => void): boolean;
   /** True when these words are the AI backup's sentence, not what was heard. */
   fromAi(alts: string[]): boolean;
+  /** The words really heard behind a sentence the app wrote for itself ("all as due" or the AI's sentence). */
+  heardOf(text: string): string;
   /** open the loan screen for a request said or tapped outside the loan step; text is what was said ('' to pick a name) */
   openLoan(text: string, who?: string): void;
   /** set while the loan screen was opened that way: the screen it came from and the turn to go back to */
