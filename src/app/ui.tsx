@@ -3,12 +3,12 @@ import type { Lang, Mode } from '../ledger';
 import { t } from '../i18n';
 import { useDev, type BannerKind, type Ctx, type Screen } from './ctx';
 import { str, type StrKey } from '../screens/strings';
-import { speechIn, voicePath } from '../speech';
+import { speechIn, voicePath, onMicLevel, levelBars, speak } from '../speech';
 import { textOf } from '../screens/turnLogic';
 import VoiceNotice from '../screens/VoiceNotice';
 import { Icon, type IconName } from './icons';
 import { ui, type UiKey } from './uiStrings';
-import { LANGS } from '../lang';
+import { LANGS, LANG_NAMES, type Texts } from '../lang';
 
 // the typed box is closed until "Type" is tapped (always open with the demo tools on)
 const TypeBox = createContext<{ open: boolean; toggle(): void }>({ open: false, toggle() {} });
@@ -23,6 +23,7 @@ export function Shell(p: {
   bare?: boolean;
   /** pick the voice to use when the phone has none for the group's language */
   onVoice?(l: Lang): void;
+  onDismiss?(b: BannerKind): void;
   /** set while the sample group is loaded: shows the sample note; onOwn goes to the setup screen */
   onOwn?(): void;
   /** meeting screens get the step bar, a home button and the voice / keypad switch */
@@ -45,6 +46,29 @@ export function Shell(p: {
   useEffect(() => { window.scrollTo(0, 0); }, [p.screen]);
   const dev = useDev();
   const sim = !p.bare && (dev || typeOpen);
+  // a dictation tool (Wispr Flow, a keyboard mic) drops a whole phrase in at once; such a burst is sent after a short pause.
+  // Typing one letter at a time never starts it, and the read-back still waits for a yes before anything is saved.
+  const burst = useRef<{ timer?: number; text: string }>({ text: '' });
+  const send = (x: string) => { clearTimeout(burst.current.timer); burst.current.timer = undefined; if (x.trim()) p.runSim(x); p.setSimText(''); };
+  const typed = (v: string) => {
+    const grew = v.length - p.simText.length;
+    p.setSimText(v);
+    burst.current.text = v;
+    if (grew < 4 && !burst.current.timer) return;
+    clearTimeout(burst.current.timer);
+    burst.current.timer = window.setTimeout(() => send(burst.current.text), 1200);
+  };
+  useEffect(() => () => clearTimeout(burst.current.timer), []);
+  // the dock sits on top of the typed box, so it needs the box's real height (the hint lines wrap differently per language)
+  const simRef = useRef<HTMLFormElement>(null);
+  const [simH, setSimH] = useState(0);
+  useEffect(() => {
+    const el = simRef.current;
+    if (!sim || !el || typeof ResizeObserver === 'undefined') { setSimH(0); return; }
+    const ro = new ResizeObserver(() => setSimH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sim]);
   const step = STEPS.findIndex((x) => x[0] === p.screen);
   const mainRef = useRef<HTMLElement>(null);
   const prevScreen = useRef(p.screen);
@@ -67,10 +91,11 @@ export function Shell(p: {
   const text: Record<BannerKind, string> = {
     network: t('banNetwork', p.lang), mic: t('banMic', p.lang), unsupported: t('banUnsupported', p.lang),
     storage: t('banStorage', p.lang), novoice: t('banNoVoice', p.lang), saveFail: str('saveFail', p.lang),
+    booksChanged: ui('booksChanged', p.lang),
   };
   return (
     <TypeBox.Provider value={{ open: sim, toggle: () => setTypeOpen((x) => !x) }}>
-    <div className={'app' + (sim ? ' withsim' : '') + (sim && !dev ? ' typehint' : '')}>
+    <div className={'app' + (sim ? ' withsim' : '') + (sim && !dev ? ' typehint' : '')} style={simH ? { ['--simh' as string]: simH + 'px' } : undefined}>
       {(p.top || step >= 0) && (
         <div className="topstick">
           {p.top}
@@ -85,8 +110,8 @@ export function Shell(p: {
                 </li>
               ))}</ol>
               {p.chip}
-              {p.setCaptions && p.lang !== 'en' && <button className={'hbtn cc' + (p.captions ? ' on' : '')} aria-pressed={!!p.captions} aria-label={'EN ' + t('captions', p.lang)} title={t('captions', p.lang)}
-                onClick={() => p.setCaptions!(!p.captions)}>EN</button>}
+              {p.setCaptions && p.lang !== 'en' && <button className={'hbtn cc' + (p.captions ? ' on' : '')} aria-pressed={!!p.captions} aria-label={t('captions', p.lang)} title={t('captions', p.lang)}
+                onClick={() => p.setCaptions!(!p.captions)}>{ui('ccLbl', p.lang)}</button>}
               {!p.bare && <button className={'hbtn mode' + (p.mode === 'keypad' ? ' on' : '')} aria-label={t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)} onClick={() => p.setMode(p.mode === 'voice' ? 'keypad' : 'voice')}>
                 <Icon name={p.mode === 'voice' ? 'keyboard' : 'mic'} size={22} /><span className="mlbl">{t(p.mode === 'voice' ? 'keypad' : 'voice', p.lang)}</span>
               </button>}
@@ -118,27 +143,47 @@ export function Shell(p: {
           )}
         </div>
       )}
-      {!p.chainOk && <div className="banner red" role="alert"><Icon name="alert" /> {t('banTampered', p.lang)}{p.lang !== 'en' && <small>Records changed outside a meeting</small>}</div>}
+      {!p.chainOk && <div className="banner red" role="alert"><Icon name="alert" /> {t('banTampered', p.lang)}</div>}
       {p.offline && <div className="banner amber" role="status"><Icon name="offline" /> {t('offlineVoice', p.lang)}</div>}
       {p.banners.filter((b) => b !== 'novoice' || (!hideVoice && (!p.screen || p.screen === 'home' || p.screen === 'setup'))).map((b) => (
-        <div key={b} role={b === 'novoice' ? 'status' : 'alert'} className={'banner ' + (b === 'storage' || b === 'saveFail' ? 'red' : b === 'novoice' && quiet ? 'quiet' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
+        <div key={b} role={b === 'novoice' ? 'status' : 'alert'} className={'banner ' + (b === 'storage' || b === 'saveFail' || b === 'booksChanged' ? 'red' : b === 'novoice' && quiet ? 'quiet' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
           {b === 'novoice' ? <span>{quiet ? str('noVoiceQuiet', p.lang) : text[b]}</span> : <><Icon name="alert" /> <span>{text[b]}</span></>}
           {b === 'novoice' && p.onVoice && (
             <div className="row">{(['hi', 'en'] as Lang[]).filter((l) => l !== p.lang).map((l) => <button key={l} className="mini" onClick={() => p.onVoice!(l)}>{t(l === 'hi'
               ? 'voiceHi' : 'voiceEn', p.lang)}</button>)}</div>
           )}
           {b === 'novoice' && <button className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setHideVoice(true)}><Icon name="x" size={18} /></button>}
+          {(b === 'saveFail' || b === 'booksChanged') && p.onDismiss && <button className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => p.onDismiss!(b)}><Icon name="x" size={18} /></button>}
         </div>
       ))}
       <main ref={mainRef} tabIndex={-1}>{p.children}</main>
-      {sim && <form className="sim" onSubmit={(e) => { e.preventDefault(); p.runSim(p.simText); p.setSimText(''); }}>
+      {sim && <form ref={simRef} className="sim" onSubmit={(e) => { e.preventDefault(); send(p.simText); }}>
         {!dev && <div className="simhint">{str('typeHint', p.lang)}<button type="button" className="mini x" aria-label={t('dismiss', p.lang)} onClick={() => setTypeOpen(false)}><Icon name="x" size={18} /></button></div>}
-        <input aria-label="simulate speech" placeholder={t('typeBox', p.lang)} value={p.simText} onChange={(e) => p.setSimText(e.target.value)} autoFocus={!dev} />
+        <div className="simhint dictate">{ui('dictateLbl', p.lang)}</div>
+        <input aria-label={t('typeBox', p.lang)} placeholder={t('typeBox', p.lang)} value={p.simText} onChange={(e) => typed(e.target.value)} autoFocus={!dev} />
         <button aria-label={t('typeBox', p.lang)}><Icon name="fwd" size={22} /></button>
       </form>}
     </div>
     </TypeBox.Provider>
   );
+}
+
+/** Telugu, Hindi and English with a speaker each: a tap says a line in that language and switches to it, for a secretary who chooses by ear. */
+export function LangByEar({ lang, onPick }: { lang: Lang; onPick(l: Lang): void }) {
+  return (
+    <div className="row ear" role="group" aria-label={ui('earLbl', lang)}>{(['te', 'hi', 'en'] as Lang[]).map((l) => (
+      <button key={l} type="button" lang={l} className={'pill' + (l === lang ? ' on' : '')} aria-pressed={l === lang} data-ear={l}
+        onClick={() => { speak(Object.fromEntries(LANGS.map((x) => [x, ui('earSay', l)])) as Texts, l, l); onPick(l); }}>
+        <Icon name="speaker" size={16} /> {LANG_NAMES[l]}</button>
+    ))}</div>
+  );
+}
+
+/** Five bars that follow the mic level while it listens, so the secretary can see the phone hears her. */
+export function MicLevel() {
+  const [n, setN] = useState(0);
+  useEffect(() => onMicLevel((v) => setN(levelBars(v))), []);
+  return <i className="lvl" data-level={n} aria-hidden="true">{[1, 2, 3, 4, 5].map((i) => <b key={i} className={i <= n ? 'on' : ''} />)}</i>;
 }
 
 /**
@@ -207,7 +252,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, phase, children }: {
             {!children && talk}
             <div className={'dhint vs-' + (voice ? vs : 'off') + (ctx.listening || ctx.sending ? ' live' : '')} aria-live="polite">
               {voice && <span className="vstate"><i className="vsdot" aria-hidden="true">{vs === 'saved' && <Icon name="check" size={14} />}</i>{ui(vsKey[vs], lang)}
-                {(ctx.listening || ctx.sending) && <i className="wave" aria-hidden="true"><b /><b /><b /><b /></i>}</span>}
+                {ctx.listening ? <MicLevel /> : ctx.sending && <i className="wave" aria-hidden="true"><b /><b /><b /><b /></i>}</span>}
               {voice && (ctx.listening || ctx.sending ? ctx.interim && <em className="interim">{ctx.interim}</em>
                 : ctx.missed ? <span className="dwarn" role="alert">{str('missHint', lang)}</span> : ctx.paused ? <span className="dpaused"><Icon name="pause" size={16} /> {t('micPaused', lang)}</span> : hint && <span className="dsay">{hint}</span>)}
             </div>

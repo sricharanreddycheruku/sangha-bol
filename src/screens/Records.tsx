@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { aloud } from '../app/prefs';
 import { type MeetingView, toCSV, cashView, replay } from '../ledger';
 import { hasCmd, matchName } from '../parser';
 import { t, say, inr, quoted } from '../i18n';
@@ -8,8 +9,9 @@ import { Icon } from '../app/icons';
 import Passbook from './Passbook';
 import { SyncPanel } from '../app/SyncPanel';
 import { minutes } from '../reports/minutes';
-import { checkReceipt, receiptCode, type ReceiptResult } from '../reports/receipts';
+import { checkReceipt, receiptCode, sealCode, type ReceiptResult } from '../reports/receipts';
 import { rt, rtf } from '../reports/strings';
+import { CountedNote } from '../reports/CashCount';
 import { str, receiptKey } from './strings';
 import { receiptSpeech } from '../features/voiceReceipt';
 import { ReceiptShareButton } from '../features/ReceiptShareButton';
@@ -23,6 +25,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   const [sel, setSel] = useState<string | null>(ctx.recSel ?? meetings.filter((m) => m.locked).at(-1)?.id ?? meetings.at(-1)?.id ?? null);
   const [msg, setMsg] = useState(ctx.pbStart && !ctx.pbStart.id ? str('whoBalance', ctx.lang) : '');
   const M = meetings.find((m) => m.id === sel);
+  const seal = M?.locked ? sealCode(log, M.id) : '';
   const [code, setCode] = useState('');
   const [rc, setRc] = useState<ReceiptResult | null>(null);
   const [showEn, setShowEn] = useState(false);
@@ -42,12 +45,12 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
   }, [rc]);
   const nameOf = (id: string | null) => group.members.find((m) => m.id === id)?.name ?? '';
 
-  const readPb = (id: string) => { const m = group.members.find((x) => x.id === id)!; const s = members[id]; ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding)); };
+  const readPb = (id: string) => { const m = group.members.find((x) => x.id === id)!; const s = members[id]; ctx.speakT(aloud(say.balance(m.name, s.savingsTotal, s.loanOutstanding))); };
   useEffect(() => { if (ctx.pbStart?.id) readPb(ctx.pbStart.id); else if (ctx.pbStart) ctx.speakT({ te: str('whoBalance', 'te'), hi: str('whoBalance', 'hi'), en: str('whoBalance', 'en') }); }, []);
   const base = () => `${group.name.replace(/\s+/g, '_')}_${M!.date}`;
   const save = (f: File) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); URL.revokeObjectURL(a.href); };
   // one file per tap, so the browser does not block a second download; saving to the phone needs no network
-  const csvFile = async () => new File([toCSV(group, M!, await verify())], base() + '.csv', { type: 'text/csv' });
+  const csvFile = async () => new File([toCSV(group, M!, await verify(), seal)], base() + '.csv', { type: 'text/csv' });
   const download = async () => { if (M) save(await csvFile()); };
   const share = async () => {
     if (!M) return;
@@ -101,13 +104,21 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
           <>
             <div className={'cashbox' + (cashView(M.totals.cash).withdraw ? ' out' : '')}><div className="lbl">{t(cashView(M.totals.cash).withdraw ? 'withdraw' : 'cash',
               lang)}</div><div className="num">₹{inr(cashView(M.totals.cash).amount)}</div></div>
+            <CountedNote M={M} lang={lang} />
+            {seal && (
+              <div className="card seal" role="status">
+                <div className="lbl">{ui('sealTitle', lang)}</div>
+                <code className="sealcode">{seal}</code>
+                <p className="muted">{ui('sealHint', lang)}</p>
+              </div>
+            )}
             <button className="primary" aria-label={str('downloadCsv', lang)} onClick={download}><Icon name="download" /> {str('downloadCsv', lang)}</button>
             <div className="row">
               <button className="secondary" aria-label={t('sendFile', lang)} onClick={share}><Icon name="share" /> {t('sendFile', lang)} (CSV)</button>
               <button className="secondary" aria-label={t('jsonBackup', lang)} onClick={backup}><Icon name="save" /> {t('jsonBackup', lang)}</button>
             </div>
             <h2>{t('minutes', lang)}</h2>
-            <p className="minutes">{minutes(group, M, lang, chainOk)}</p>
+            <p className="minutes">{minutes(group, M, lang, chainOk, seal)}</p>
             {(() => {
               // loans left as they stood when this meeting ended, less what it gave, so the receipt counts each loan once
               const end = log.map((e) => e.meetingId).lastIndexOf(M.id);
@@ -135,7 +146,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
                 <button type="button" className="mini" aria-expanded={showEn} onClick={() => setShowEn(!showEn)}>
                   {rt(showEn ? 'hideEnglish' : 'showEnglish', lang)}
                 </button>
-                {showEn && <p className="minutes" lang="en">{minutes(group, M, 'en', chainOk)}</p>}
+                {showEn && <p className="minutes" lang="en">{minutes(group, M, 'en', chainOk, seal)}</p>}
               </>
             )}
           </>
@@ -171,7 +182,8 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
 
 function ReceiptNote({ r, lang, name, openNot }: { r: ReceiptResult; lang: Ctx['lang']; name: string; openNot: boolean }) {
   if (r.status === 'unknown') return <div className="note bad" role="alert">{str('receiptUnknown', lang)}</div>;
-  if (r.status === 'changed') return <div className="note bad" role="alert">{str('receiptChanged', lang)}</div>;
+  if (r.status === 'changed') return <div className="note bad" role="alert">{r.entry.type === 'close' ? ui('sealChanged', lang, { date: r.date }) : str('receiptChanged', lang)}</div>;
+  if (r.status === 'ok' && r.entry.type === 'close') return <div className={r.chainIntact ? 'note' : 'note warn'} role="status">{ui('sealOk', lang, { date: r.date })}</div>;
   if (r.status === 'replaced') return <div className="note" role="status">{str('receiptReplaced', lang, { name, date: r.date, code: receiptCode(r.by) })}</div>;
   const v = r.entry.values as Record<string, number>;
   return (

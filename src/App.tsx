@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
 import { groupDigest, seal, verifyBooks } from './chain';
-import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNames } from './parser';
-import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, type Listener, type SpeechError, type TakeLevel } from './speech';
+import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNames, voiceAsk } from './parser';
+import { helpSay } from './app/help';
+import { speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, slowDown, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say, t } from './i18n';
 import { isExtra } from './lang';
 import { loanFor } from './loanIntent';
@@ -19,7 +20,8 @@ const meetingWords = (l: Lang): string[] => (isExtra(l) ? (['savings', 'instalme
 import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, beginSampleBooks, restoreSampleBooks, BooksChangedError, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo } from './demo';
-import { PLAY_SCRIPT } from './app/play';
+import { playScript, TOUR_STEPS } from './app/play';
+import { ui, type UiKey } from './app/uiStrings';
 import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
 import { Shell, Empty, HttpsNote } from './app/ui';
 import { Icon } from './app/icons';
@@ -106,8 +108,13 @@ function Main() {
   const wake = useRef<any>(null);
   // set while the sample meeting is on screen: speech output stays silent
   const demoRef = useRef<{ stopped: boolean; owner: string } | null>(null);
+  // the last thing the phone said, so "slower" can say it again at the new speed
+  const lastSaid = useRef<Texts | null>(null);
   const syncRef = useRef<Engine | null>(null);
   const [demo, setDemo] = useState<'off' | 'playing' | 'done'>('off');
+  // ?play&tour: a coach line on the demo bar says what to watch at each part of the sample meeting
+  const tourOn = params.has('tour');
+  const [tourAt, setTourAt] = useState<{ key: UiKey | ''; n: number }>({ key: '', n: 0 });
   const [caption, setCaption] = useState('');
   // English under what the phone says, for a helper who does not read Telugu or Hindi; kept on this phone
   const [captions, setCaptionsS] = useState(() => { try { return localStorage.getItem('sb-captions') === '1'; } catch { return false; } });
@@ -219,6 +226,7 @@ function Main() {
 
   const speakT = useCallback((x: Texts, onStart?: () => void) => {
     if (demoRef.current) return;
+    lastSaid.current = x;
     if (capOn.current) setSaid(x.en);
     // the mic never stays open while the phone speaks
     if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); }
@@ -248,7 +256,7 @@ function Main() {
       try {
         const scope = { group: group!, sampleOwner };
         if (next === undefined) await appendLog(e, scope); else await appendEntryWithSession(e, next, scope);
-        setBanners((x) => x.filter((k) => k !== 'saveFail'));
+        setBanners((x) => x.filter((k) => k !== 'saveFail' && k !== 'booksChanged'));
         syncRef.current?.nudge();
         // a new meeting carries the group fingerprint, so the opening balances are covered from here on
         if (e.type === 'start' && typeof e.values.groupHash === 'string') setCovered(true);
@@ -257,6 +265,8 @@ function Main() {
         // nothing was saved: take the entry back out, show why, and show what the phone really holds
         logRef.current = before; setLog(before);
         if (err instanceof BooksChangedError && sampleOwner) finishSample(sampleOwner);
+        // another tab or a synced phone moved the books on: say that, not a disk failure
+        else if (err instanceof BooksChangedError) { addBanner('booksChanged'); speakT({ te: ui('booksChanged', 'te'), hi: ui('booksChanged', 'hi'), en: ui('booksChanged', 'en') }); }
         else if (err instanceof StorageFullError) { addBanner('storage'); speakT(say.exportNow()); }
         else { addBanner('saveFail'); speakT({ te: str('saveFail', 'te'), hi: str('saveFail', 'hi'), en: str('saveFail', 'en') }); }
         await loadBooks().catch(() => {});
@@ -294,6 +304,10 @@ function Main() {
       if (done) return;
       done = true; a.silent = 0; setSending(false);
       if (alts.includes('all as due')) dueHeard.current = [];
+      // "nemmadiga" / "dheere bolo": slow the voice and say the last line again; "emi cheppali" / "madad": say what works here
+      const va = screenRef.current !== 'setup' ? voiceAsk(alts[0] ?? '') : null;
+      if (va === 'slower') { slowDown(); speakT(lastSaid.current ?? helpSay(screenRef.current)); return; }
+      if (va === 'help') { speakT(helpSay(screenRef.current)); return; }
       // a loan asked for someone by name during the turns opens the loan screen for her; the turn waits
       if (screenRef.current === 'turn' && meeting && group) {
         const queue = group.members.filter((m) => meeting.attendance[m.id] === 'present');
@@ -346,6 +360,9 @@ function Main() {
   const stopAuto = (manual?: boolean) => { if (manual) byHand(auto.current); else auto.current.off = true; stopLive(); };
   // leaving the meeting screens closes an auto listen
   useEffect(() => { if (!AUTO_SCREENS.includes(screen)) stopLive(); }, [screen]);
+  // a failed write belongs to the screen it happened on; the Close screen lists any member still missing
+  useEffect(() => { setBanners((x) => x.filter((b) => b !== 'saveFail' && b !== 'booksChanged')); }, [screen]);
+  const dismissBanner = (b: BannerKind) => setBanners((x) => x.filter((k) => k !== b));
 
   const setSession = (s: Session | null) => { newMember(auto.current); setSessionS(s); s ? putKV('session', s) : delKV('session'); };
 
@@ -464,13 +481,15 @@ function Main() {
       if (gen !== listenGen.current || demoRef.current) return;
       setThinking(false);
       if (screenRef.current !== scr) return;
-      const s = intentSentence(a);
+      const s = intentSentence(a, c.stage);
       if (s) { aiText.current = s; aiHeard.current = heard; }
       done(a, s);
     });
     return true;
   };
   const fromAi = (alts: string[]) => !!aiText.current && alts[0] === aiText.current;
+  const heardOf = (text: string) => text === 'all as due' && dueHeard.current.length ? dueHeard.current[0]
+    : aiText.current && text === aiText.current && aiHeard.current ? aiHeard.current : text;
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const checkBooks = async (g: Group | undefined, l: Entry[]) => {
@@ -520,15 +539,17 @@ function Main() {
     demoRef.current = run;
     window.speechSynthesis?.cancel();
     await loadBooks();
-    setMode('voice'); setBanners((x) => x.filter((b) => b !== 'network')); setScreen('home'); setDemo('playing');
+    setMode('voice'); setBanners((x) => x.filter((b) => b !== 'network')); setScreen('home'); setDemo('playing'); setTourAt({ key: '', n: 0 });
     await sleep(1200);
-    for (const st of PLAY_SCRIPT) {
+    for (const st of playScript(lang)) {
       if (run.stopped) return;
       if ((await getKV<{ owner?: string }>('demoBackup'))?.owner !== run.owner) { finishSample(run.owner); await loadBooks(); return; }
       setCaption(st.say); runSim(st.say);
-      await sleep(st.wait);
+      // the tour leaves each coach line up a little longer so it can be read
+      if (st.tour && tourOn) setTourAt((x) => ({ key: st.tour!, n: x.n + 1 }));
+      await sleep(st.wait + (st.tour && tourOn ? 1500 : 0));
     }
-    if (!run.stopped) { setCaption(''); setDemo('done'); }
+    if (!run.stopped) { setCaption(''); setDemo('done'); if (tourOn) setTourAt((x) => ({ key: 'tourDone', n: x.n })); }
   };
   const stopDemo = async () => {
     if (!demoRef.current) return;
@@ -555,7 +576,7 @@ function Main() {
   if (!ready) return <div className="app" />;
 
   if (!group || screen === 'setup') {
-    return <Shell onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode} simText={simText} setSimText={setSimText} runSim={runSim} offline={!online} screen="setup">
+    return <Shell onVoice={chooseVoice} onDismiss={dismissBanner} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode} simText={simText} setSimText={setSimText} runSim={runSim} offline={!online} screen="setup">
       <Setup lang={lang} dock={{ listening, talkRef, interim, mode, stopMic, runSim }} listen={(r, f) => listen(r, f)}
         canCancel={!!group} onCancel={() => setScreen('home')} replacing={!!group && !group.sample && log.length > 0}
         onDone={async (g) => {
@@ -580,12 +601,13 @@ function Main() {
     queue.current = p.catch(() => null);
     await p.catch(() => addBanner('saveFail'));
   };
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, understand, fromAi, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
+  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, understand, fromAi, heardOf, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>
       <Icon name={demo === 'playing' ? 'play' : 'check'} size={16} /> {demo === 'playing' ? str('demoBar', lang) : str('demoDone', lang)}
       {demo === 'playing' && caption && <small><Icon name="mic" size={14} /> {caption}</small>}
+      {tourOn && tourAt.key && <span className="tourline" role="status"><b>{ui('tourStep', lang, { n: tourAt.n, of: TOUR_STEPS })}</b> {ui(tourAt.key, lang)}</span>}
     </button>
   );
 
@@ -616,7 +638,7 @@ function Main() {
   const onJump = meeting ? (s: Screen) => { if (s === 'loan' && screen === 'turn') { openLoan(''); return; } setSession({ meetingId: meeting.id, step: STEP_OF[s]!, index: 0 }); go(s); } : undefined;
 
   return (
-    <Shell top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} captions={captions} setCaptions={setCaptions} bare={screen === 'speechtest'} onLang={MEETING_SCREENS.includes(screen) && meeting && demo === 'off' ? changeLang : undefined} onVoice={chooseVoice} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
+    <Shell top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} captions={captions} setCaptions={setCaptions} bare={screen === 'speechtest'} onLang={MEETING_SCREENS.includes(screen) && meeting && demo === 'off' ? changeLang : undefined} onVoice={chooseVoice} onDismiss={dismissBanner} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
       {thinking && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>{AI_TEXT.thinking[lang]}</div>}
       {!MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
@@ -648,7 +670,7 @@ function Main() {
             if (safeReplay(group, logRef.current).meetings.some((m) => !m.locked)) return;
             const id = crypto.randomUUID();
             try {
-              await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group) }, alternatives: [], chosenText: '', mode, corrects: null },
+              await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group), ...(logRef.current.some((e) => e.type === 'start' && e.values.consent) ? {} : { consent: true }) }, alternatives: [], chosenText: '', mode, corrects: null },
                 { meetingId: id, step: 'rollcall', index: 0 });
             } catch { return; } // the failure note is already on screen
             go('rollcall');

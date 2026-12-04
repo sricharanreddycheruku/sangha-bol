@@ -7,9 +7,11 @@ import { inr, shortfalls, t } from '../i18n';
 import { groupHealth } from '../reports/health';
 import { loanBook } from '../reports/loans';
 import { shareOut } from '../reports/shareout';
+import { sealCode } from '../reports/receipts';
 import { minutes, shareText } from '../reports/minutes';
 import { BackupError, MAX_BACKUP_BYTES, parseBackup, restoreBackup } from '../reports/restore';
 import { rt } from '../reports/strings';
+import { CountedNote } from '../reports/CashCount';
 import '../reports/reports.css';
 import TrialCard from '../reports/TrialCard';
 import { str } from './strings';
@@ -17,6 +19,8 @@ import { BankReadinessCard } from '../features/BankReadinessCard';
 import { BankView } from '../features/BankView';
 import { fs, say } from '../features/strings';
 import { localDate } from '../app/prefs';
+import { ui } from '../app/uiStrings';
+import { savingsRegister } from '../reports/register';
 
 const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिंदी'], ['en', 'English']];
 
@@ -25,6 +29,14 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const health = useMemo(() => groupHealth(group, log), [group, log]);
   const book = useMemo(() => loanBook(group, log), [group, log]);
   const shares = useMemo(() => shareOut(group, log), [group, log]);
+  const reg = useMemo(() => savingsRegister(group, log), [group, log]);
+  // the register prints on its own, landscape; the minutes print on their own
+  const printReg = () => {
+    document.body.dataset.print = 'register';
+    const done = () => { delete document.body.dataset.print; window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+  };
   const [chainOk, setChainOk] = useState(true);
   useEffect(() => { verifyBooks(group, log).then((r) => setChainOk(r.ok)); }, [group, log]);
 
@@ -32,7 +44,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const [mlang, setMlang] = useState<Lang>(lang);
   const [note, setNote] = useState('');
   const M = meetings.find((m) => m.id === sel);
-  const text = M ? minutes(group, M, mlang, chainOk) : '';
+  const text = M ? minutes(group, M, mlang, chainOk, M.locked ? sealCode(log, M.id) : '') : '';
 
   // members who paid short, missed an instalment, or were absent unpaid in the selected meeting
   const shortList = useMemo(() => {
@@ -131,6 +143,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
               <div className="num">₹{inr(todayCash.amount)}</div>
             </div>
           )}
+          <CountedNote M={M} lang={lang} />
           <div className="rp-tgrid">
             <div className="card"><div className="lbl">{t('presentCount', lang)}</div><div className="num sm">{M.totals.present}/{group.members.length}</div></div>
             <div className="card"><div className="lbl">{t('savings', lang)}</div><div className="num sm">₹{inr(M.totals.savings)}</div></div>
@@ -256,6 +269,23 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
             <div className="rp-prow"><span>₹{inr(r.savings)}</span><span>+ ₹{inr(r.share)}</span><b>₹{inr(r.total)}</b></div>
           </div>
         ))}
+      </div>
+
+      <div className="rp-reg">
+        <h2>{ui('regTitle', lang)} <span className="printonly-inline">· {group.name}</span></h2>
+        <p className="muted">{ui('regHint', lang)}</p>
+        {reg.dates.length === 0 ? <div className="muted">{rt('noMeeting', lang)}</div> : (
+          <div className="rp-scroll rp-regwrap"><table className="mtable rp-regt" data-register>
+            <thead><tr><th>{rt('colName', lang)}</th>{reg.dates.map((d, i) => <th key={i}>{d.slice(8, 10)}/{d.slice(5, 7)}<small>{d.slice(0, 4)}</small></th>)}<th>{ui('regSaved', lang)}</th><th>{ui('regTotal', lang)}</th></tr></thead>
+            <tbody>{reg.rows.map((r) => (
+              <tr key={r.memberId}><th scope="row">{r.name}</th>
+                {r.cells.map((c, i) => <td key={i} className={c.mark === '✕' ? 'rp-bad' : c.mark ? 'rp-pwarn' : ''}>{c.savings === null ? c.mark || '-' : inr(c.savings) + (c.mark ? ' ' + c.mark : '')}</td>)}
+                <td>{r.saved}/{reg.dates.length}</td><td><b>₹{inr(r.total)}</b></td></tr>
+            ))}</tbody>
+            <tfoot><tr><th>{ui('regTotal', lang)}</th>{reg.totals.map((n, i) => <td key={i}><b>{inr(n)}</b></td>)}<td /><td><b>₹{inr(reg.rows.reduce((s, r) => s + r.total, 0))}</b></td></tr></tfoot>
+          </table></div>
+        )}
+        {reg.dates.length > 0 && <button className="secondary noprint" onClick={printReg}><Icon name="print" /> {ui('regPrint', lang)}</button>}
       </div>
 
       <h2>{rt('minutes', lang)}</h2>

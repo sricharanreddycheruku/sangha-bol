@@ -7,7 +7,7 @@ import { t, quoted, inr } from '../i18n';
 import { sampleGroup } from '../sample';
 import type { Ctx } from '../app/ctx';
 import { fmtPct, setupOk, moneyText, splitNames, setupFields, rateAnswer } from '../app/setup';
-import { Dock, showAboveDock } from '../app/ui';
+import { Dock, LangByEar, showAboveDock } from '../app/ui';
 import { Icon } from '../app/icons';
 import { rt } from '../reports/strings';
 import { str } from './strings';
@@ -89,6 +89,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
             {LANGS.map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}
           </select>
         </div>
+        <LangByEar lang={lang} onPick={setLang} />
         <label htmlFor="gname">{t('groupName', lang)}</label>
         <input id="gname" className="field" aria-label={t('groupName', lang)} value={name} onChange={(e) => setName(e.target.value)} />
         <label htmlFor="madd">{t('members', lang)} ({members.length})</label>

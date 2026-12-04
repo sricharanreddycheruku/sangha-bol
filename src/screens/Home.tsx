@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { aloud, privateOn, setPrivateOn } from '../app/prefs';
 import { LANGS, LANG_NAMES, pickText, type Texts } from '../lang';
 import { answerAsk, intentHint, type Intent } from '../intent';
 import { expectedFor, owedOf, type Lang, type MeetingView } from '../ledger';
@@ -6,9 +7,9 @@ import { hasCmd, matchName, parseSynonymLines } from '../parser';
 import { t, say, cashLine, quoted, hint } from '../i18n';
 import type { Settings } from '../store';
 import type { Ctx } from '../app/ctx';
-import { Dock, showAboveDock } from '../app/ui';
+import { Dock, LangByEar, showAboveDock } from '../app/ui';
 import { useDev, setDev } from '../app/ctx';
-import { listVoices, getVoiceChoice, setVoiceChoice, onVoicesChanged, voicePath, micPath } from '../speech';
+import { listVoices, getVoiceChoice, setVoiceChoice, onVoicesChanged, voicePath, micPath, RATES, getRate, setRate } from '../speech';
 import { VOICE_PATH_TEXT, onCaps } from '../sarvam';
 import { rt } from '../reports/strings';
 import { str } from './strings';
@@ -37,6 +38,10 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   const [extrasMsg, setExtrasMsg] = useState('');
   const dev = useDev();
   const [voice, setVoice] = useState(getVoiceChoice(lang) ?? 'auto');
+  const [priv, setPriv] = useState(privateOn);
+  const [rate, setRateS] = useState(getRate);
+  // "slower" said by voice changes the speed, so the settings read it again each time they open
+  useEffect(() => { if (showSet) { setRateS(getRate()); setPriv(privateOn()); } }, [showSet]);
   const [, setVt] = useState(0);
   useEffect(() => onVoicesChanged(() => setVt((n) => n + 1)), []);
   useEffect(() => onCaps(() => setVt((n) => n + 1)), []);
@@ -60,7 +65,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
     setMiss(''); setAnswer('');
     // "ee nela entha vachindi" and the like: answered from the books, nothing is saved
     const q = groupAsk(alts[0] ?? '');
-    if (q) { const tx = groupAnswer(q, group, ctx.log, meeting?.id); setAnswer(pickText(tx, lang)); ctx.speakT(tx); return; }
+    if (q) { const tx = groupAnswer(q, group, ctx.log, meeting?.id); setAnswer(pickText(tx, lang)); ctx.speakT(q === 'overdue' ? aloud(tx) : tx); return; }
     const asked = meeting && alts.find((x) => loanFor(x, present.map((m) => m.name)));
     if (asked) ctx.openLoan(asked);
     // after "Start the meeting?" a plain yes starts it
@@ -75,7 +80,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         ctx.speakT({ te: t('whichOne', 'te') + ' ' + q.te, hi: t('whichOne', 'hi') + ' ' + q.hi, en: t('whichOne', 'en') + ' ' + q.en });
       } else {
         const b = r.best ? myBalance(group, ctx.log, r.best) : null;
-        if (b?.kind === 'ok') { setAnswer(pickText(b.text, lang)); ctx.speakT(b.text); }
+        if (b?.kind === 'ok') { setAnswer(pickText(b.text, lang)); ctx.speakT(aloud(b.text)); }
         ctx.openPassbook(b?.kind === 'ok' ? b.balance.memberId : null);
       }
     }
@@ -84,12 +89,12 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   };
   // what the server made of words the rules could not read; answers come from the books, never from the model
   const onIntent = (x: Intent, s: string | null) => {
-    const reply = (tx: Texts) => { setAnswer(pickText(tx, lang)); ctx.speakT(tx); };
-    if (x.action === 'ask') reply(answerAsk(x.kind, group, ctx.log, meeting?.id, x.member));
+    const reply = (tx: Texts, money = false) => { setAnswer(pickText(tx, lang)); ctx.speakT(money ? aloud(tx) : tx); };
+    if (x.action === 'ask') reply(answerAsk(x.kind, group, ctx.log, meeting?.id, x.member), x.kind === 'overdue' || x.kind === 'member_balance');
     else if (x.action === 'loan_request' && meeting) ctx.openLoan(s!, group.members.find((m) => m.name === x.member)?.id);
     else if (x.action === 'open' && (x.screen === 'records' || x.screen === 'reports')) ctx.go(x.screen);
     else if (x.action === 'open' && (x.screen === 'loan' || x.screen === 'close') && meeting) { if (x.screen === 'loan') ctx.openLoan(''); else resume(); }
-    else if (x.action === 'pick_member') reply(myBalance(group, ctx.log, x.name).text);
+    else if (x.action === 'pick_member') reply(myBalance(group, ctx.log, x.name).text, true);
     else reply(intentHint(x.action === 'none' ? x.reason : 'unclear'));
   };
   const resume = () => ctx.go(ctx.session?.step === 'turns' ? 'turn' : ctx.session?.step === 'loans' ? 'loan' : ctx.session?.step === 'close' ? 'close' : 'rollcall');
@@ -113,6 +118,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
           </select>
           <button ref={helpRef} className="pill help" aria-expanded={tips} aria-label={str('help', lang)} onClick={toggleTips}>?</button>
         </div>
+        <LangByEar lang={lang} onPick={onLang} />
         <div className="hero">
         <h1 className="gname">{group.name}</h1>
         <div className={'chain ' + (chainOk ? 'ok' : 'bad')}>{chainOk ? <Icon name="lock" size={16} /> : <Icon name="alert" size={16} />}{chainOk ? (!covered && ctx.log.some((e) => e.type === 'start') ? str('booksOpenNot', lang) : t('chainOk', lang)) : t('banTampered', lang)}
@@ -167,7 +173,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
               <div className="card">
                 <GroupExtras members={group.members} value={extras} onChange={(v) => { setExtras(v); setExtrasMsg(''); }} lang={lang} />
                 <button className="mini" onClick={async () => {
-                  const { phones: _p, bankDue: _b, ...rest } = group;
+                  const { phones: _p, bankDue: _b, leaders: _l, ...rest } = group;
                   await onGroup({ ...rest, ...cleanExtras(extras) });
                   setExtrasMsg(ui('extrasSaved', lang));
                 }}>{t('save', lang)}</button>
@@ -187,6 +193,11 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
               </button>
             </div>
             {voices.length < 2 && <div className="note">{str('voiceNone', lang)}</div>}
+            <label className="check"><input type="checkbox" data-private checked={priv} onChange={(e) => { setPriv(e.target.checked); setPrivateOn(e.target.checked); }} /> {ui('privateLbl', lang)}</label>
+            <label htmlFor="rpick">{ui('rateLbl', lang)}</label>
+            <select id="rpick" value={rate} onChange={(e) => { const r = Number(e.target.value); setRateS(r); setRate(r); }}>
+              {RATES.map((r, i) => <option key={r} value={r}>{ui((['rateNormal', 'rateSlow', 'rateSlower'] as const)[i], lang)}</option>)}
+            </select>
             <label htmlFor="syntxt">{t('synonyms', lang)}</label>
             <textarea id="syntxt" rows={4} value={syn} onChange={(e) => setSyn(e.target.value)} placeholder={'podhupu = savings\nvaddi = interest'} />
             <button className="mini" onClick={() => {

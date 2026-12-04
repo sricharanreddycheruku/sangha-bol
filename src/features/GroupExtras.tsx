@@ -1,15 +1,16 @@
 import type { Group, Lang, MemberDef } from '../ledger';
 import { ui } from '../app/uiStrings';
 
-export interface Extras { phones: Record<string, string>; bankDue: { date: string; amount: number } | null }
+export interface Extras { phones: Record<string, string>; bankDue: { date: string; amount: number } | null; leaders?: string[] }
 
 /** The optional contact fields of a group, with empty values for books saved before they existed. */
-export const extrasOf = (g: Pick<Group, 'phones' | 'bankDue'>): Extras => ({ phones: { ...(g.phones ?? {}) }, bankDue: g.bankDue ?? null });
+export const extrasOf = (g: Pick<Group, 'phones' | 'bankDue' | 'leaders'>): Extras => ({ phones: { ...(g.phones ?? {}) }, bankDue: g.bankDue ?? null, ...(g.leaders?.length ? { leaders: [...g.leaders] } : {}) });
 
 /** Drops empty phones and an incomplete bank due, so the saved group only holds what was filled in. */
-export function cleanExtras(x: Extras): Partial<Pick<Group, 'phones' | 'bankDue'>> {
+export function cleanExtras(x: Extras): Partial<Pick<Group, 'phones' | 'bankDue' | 'leaders'>> {
   const phones = Object.fromEntries(Object.entries(x.phones).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
-  const out: Partial<Pick<Group, 'phones' | 'bankDue'>> = {};
+  const out: Partial<Pick<Group, 'phones' | 'bankDue' | 'leaders'>> = {};
+  if (x.leaders?.length) out.leaders = [...x.leaders];
   if (Object.keys(phones).length) out.phones = phones;
   if (x.bankDue && x.bankDue.date && x.bankDue.amount > 0) out.bankDue = x.bankDue;
   return out;
@@ -28,6 +29,13 @@ export function GroupExtras({ members, value, onChange, lang }: { members: Membe
         <label className="xfield"><span>{ui('bankAmt', lang)}</span>
           <input inputMode="numeric" className="field" value={due.amount || ''} onChange={(e) => setDue({ amount: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></label>
       </div>
+      <div className="xfield"><span>{ui('leadersLbl', lang)}</span>
+        <div className="row wrap" role="group" aria-label={ui('leadersLbl', lang)}>{members.map((m) => {
+          const on = !!value.leaders?.includes(m.id);
+          return <button key={m.id} type="button" className={'pill' + (on ? ' on' : '')} aria-pressed={on} data-leader={m.id}
+            onClick={() => onChange({ ...value, leaders: on ? (value.leaders ?? []).filter((x) => x !== m.id) : [...(value.leaders ?? []), m.id] })}>{m.name}</button>;
+        })}</div>
+        <small className="muted">{ui('leadersHint', lang)}</small></div>
       <details className="phonebox">
         <summary>{ui('phoneLbl', lang)} ({Object.values(value.phones).filter((v) => v.trim()).length}/{members.length})</summary>
         <div className="phones">

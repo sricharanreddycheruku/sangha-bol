@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { expectedFor, csvCell, type Entry, type MeetingView, type TurnValues } from '../ledger';
+import { aloud } from '../app/prefs';
+import { expectedFor, csvCell, sourceOf, SOURCE_KEY, type Entry, type MeetingView, type TurnValues } from '../ledger';
+import { ui } from '../app/uiStrings';
 import { t, say, inr } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { Empty } from '../app/ui';
@@ -25,7 +27,7 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
   useEffect(() => { setCopied(false); }, [id]);
   const prevM = group.members.length > 1 ? group.members[(idx - 1 + group.members.length) % group.members.length] : null;
   const nextM = group.members.length > 1 ? group.members[(idx + 1) % group.members.length] : null;
-  const read = () => ctx.speakT(say.balance(m.name, s.savingsTotal, s.loanOutstanding));
+  const read = () => ctx.speakT(aloud(say.balance(m.name, s.savingsTotal, s.loanOutstanding)));
   const last = meetings.filter((x) => x.turns[m.id]).map((x) => ({ date: x.date, turn: x.turns[m.id], M: x })).at(-1);
   const activeLoan = loanBook(group, log).find((r) => r.memberId === m.id && r.status === 'active');
   const loanPct = activeLoan && activeLoan.principal > 0 ? Math.min(100, Math.round((activeLoan.paid / activeLoan.principal) * 100)) : 0;
@@ -72,7 +74,7 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
           <td>{v.fine ? inr(v.fine) : '-'}</td>
           <td>
             <code>{receiptCode(e)}</code>
-            {e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}
+            <span className={'tag src-' + sourceOf(e, group.sample)} title={e.values.via === 'ai' ? str('aiTag', lang) : undefined}>{ui(SOURCE_KEY[sourceOf(e, group.sample)], lang)}</span>
             {isMissed && <span className="tag tg-warn">{rt('missedTag', lang)}</span>}
             {!isMissed && isShort && <span className="tag tg-warn">{rt('shortTag', lang)}</span>}
           </td>
