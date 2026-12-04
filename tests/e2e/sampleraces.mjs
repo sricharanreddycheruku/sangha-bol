@@ -13,7 +13,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 const out = resolve(process.env.OUT || mkdtempSync(join(tmpdir(), 'sample-shots-'))); mkdirSync(out, { recursive: true });
 const dir = mkdtempSync(join(tmpdir(), 'sample-races-'));
 if (!resolve(dir).startsWith(resolve(tmpdir()) + sep)) throw new Error('unexpected temporary directory');
-for (const file of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, file), join(dir, file));
+for (const file of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, file), join(dir, file));
 cpSync(join(repo, 'dist'), join(dir, 'dist'), { recursive: true });
 const port = process.env.PORT || '8090', base = `http://127.0.0.1:${port}/`;
 const env = { ...process.env, PORT: port, SYNC_DIR: join(dir, 'data') }; delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1"; delete env.GEMINI_API_KEY;
@@ -30,7 +30,7 @@ const state = (page) => page.evaluate(() => new Promise((done, fail) => {
   };
 }));
 const books = ({ group, log, session }) => ({ group, log, session });
-const type = async (page, text) => { const input = page.locator('input[aria-label="simulate speech"]'); await input.fill(text); await input.press('Enter'); await page.waitForTimeout(100); };
+const type = async (page, text) => { const input = page.locator('form.sim input'); await input.fill(text); await input.press('Enter'); await page.waitForTimeout(100); };
 const home = async (page) => { if (await page.locator('.bar .hbtn').count()) await page.locator('.bar .hbtn').first().click(); await page.locator('[data-start]').waitFor(); };
 const settings = async (page) => { if (!(await page.locator('.card.settings').isVisible())) await page.getByRole('button', { name: /Settings|సెట్టింగ్స్|सेटिंग्स/ }).click(); };
 const play = async (page) => { await settings(page); await page.getByRole('button', { name: /Play sample meeting|నమూనా మీటింగ్ ప్లే|नमूना बैठक चलाएं/ }).first().click(); };

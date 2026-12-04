@@ -96,7 +96,9 @@ const open = async () => {
   await ctx.addInitScript(fakeSpeech);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  // headless Chromium here has no sound card, so Chrome itself logs this when the mic tone plays; not an app error
+  const noDevice = /^The AudioContext encountered an error from the audio device or the WebAudio renderer/;
+  page.on('console', (m) => { if (m.type() === 'error' && !noDevice.test(m.text())) errs.push('console: ' + m.text()); });
   return { ctx, page };
 };
 let { ctx, page } = await open();
@@ -407,16 +409,22 @@ try {
   const sum = (k) => live.reduce((a, e) => a + Number(e.values[k] ?? 0), 0);
   const given = log.filter((e) => e.type === 'loan' && e.meetingId === meetingId && e.values.decision === 'given').reduce((a, e) => a + Number(e.values.amount), 0);
   const want = sum('savings') + sum('principal') + sum('interest') + sum('fine') - given;
+  // blind count: the book cash is hidden until the box is counted; the count is said, then the figure shows
+  const blindText = s.scr === 'close' ? await page.locator('.cashbox .num').first().textContent().catch(() => '') : '';
+  const blindOk = want < 0 || (s.scr === 'close' && !/\d/.test(blindText));
+  if (s.scr === 'close' && want >= 0) await sayAll(String(want));
   const cashText = s.scr === 'close' ? await page.locator('.cashbox .num').first().textContent().catch(() => '') : '';
   const cash = Number(String(cashText).replace(/[^\d]/g, ''));
   const totalsShown = s.scr === 'close' && await page.locator('.totals .trow').count() >= 5;
+  await shot('l-counted');
   if (s.scr === 'close') await sayAll(L.yes);
   log = await entries();
-  const closed = log.some((e) => e.type === 'close' && e.meetingId === meetingId);
+  const closeE = log.find((e) => e.type === 'close' && e.meetingId === meetingId);
+  const closed = !!closeE && (want < 0 || closeE.values.counted === want);
   await shot('l-locked');
-  check('l close by voice, totals shown, cash = savings + principal + interest + fines - loans',
-    totalsShown && cash === want && closed && live.length === 12,
-    `screen ${s.scr}, totals shown ${totalsShown}, cash shown ${cashText} vs ${want} from ${live.length} turns and loans ${given}, locked ${closed}`);
+  check('l close by voice, cash hidden until counted, totals shown, cash = savings + principal + interest + fines - loans',
+    blindOk && totalsShown && cash === want && closed && live.length === 12,
+    `screen ${s.scr}, before count ${blindText}, totals shown ${totalsShown}, cash shown ${cashText} vs ${want} from ${live.length} turns and loans ${given}, locked ${!!closeE} counted ${closeE?.values?.counted}`);
 
   // m: passbook print view has text column headers
   await page.goto(base + '?lang=' + lang);

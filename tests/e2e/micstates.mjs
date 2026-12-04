@@ -42,7 +42,7 @@ try {
       Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => ['te', 'hi', 'en'].map((lang) => ({ lang: lang + '-IN', name: lang, voiceURI: lang })), addEventListener() {}, cancel() {}, speaking: false, pending: false, speak(u) { window.testSpoken.push(u.text); queueMicrotask(() => { u.onstart?.(); u.onend?.(); }); } } });
     });
     const page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message));
-    const type = async (text) => { const box = page.locator('input[aria-label="simulate speech"]'); await box.fill(text); await box.press('Enter'); await page.waitForTimeout(150); };
+    const type = async (text) => { const box = page.locator('form.sim input'); await box.fill(text); await box.press('Enter'); await page.waitForTimeout(150); };
     const listen = () => listenOn(page);
     const states = async (screen) => {
       await listen();
@@ -143,7 +143,7 @@ try {
       await page.goto(base + '?dev&lang=en'); await page.locator('[data-start]').waitFor(); await caps;
       await page.getByRole('button', { name: /Settings/ }).first().click();
       await page.getByRole('checkbox', { name: /Hands-free/ }).uncheck();
-      const input = page.locator('input[aria-label="simulate speech"]'); await input.fill('start meeting'); await input.press('Enter'); await page.locator('.bigname').waitFor();
+      const input = page.locator('form.sim input'); await input.fill('start meeting'); await input.press('Enter'); await page.locator('.bigname').waitFor();
       // the recorder path has no browser recogniser unless setup falls back to one
       await page.locator('.talk').click(); await page.locator('.dock[data-mic-state="listening"]').waitFor();
       if (failure === 'context' || failure === 'recorder') await until(page, () => !!window.testRecognizer);
@@ -178,7 +178,7 @@ try {
   try {
     const caps = playbackPage.waitForResponse((r) => r.url().endsWith('/api/caps'));
     await playbackPage.goto(base + '?dev&lang=en'); await playbackPage.locator('[data-start]').waitFor(); await caps;
-    const input = playbackPage.locator('input[aria-label="simulate speech"]'); await input.fill('start meeting'); await input.press('Enter');
+    const input = playbackPage.locator('form.sim input'); await input.fill('start meeting'); await input.press('Enter');
     await playbackPage.getByRole('button', { name: 'Stop', exact: true }).first().click();
     check(heldAudio.length > 0, 'playback: the read-back request was still pending when Stop was pressed');
     holdAudio = false;

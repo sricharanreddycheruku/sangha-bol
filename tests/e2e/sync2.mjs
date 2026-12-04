@@ -22,7 +22,7 @@ const out = resolve(process.env.OUT || mkdtempSync(join(tmpdir(), 'sync-shots-')
 mkdirSync(out, { recursive: true });
 const dir = mkdtempSync(join(tmpdir(), 'sangha-sync-'));
 if (!resolve(dir).startsWith(resolve(tmpdir()) + sep)) throw new Error('unexpected temporary directory');
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
 cpSync(dist, join(dir, 'dist'), { recursive: true });
 const port = Number(process.env.PORT || 8090);
 const base = `http://127.0.0.1:${port}/`;
@@ -50,7 +50,7 @@ const device = async (width = 360, height = 800, code = '') => {
   return page;
 };
 const type = async (page, text) => {
-  const box = page.locator('input[aria-label="simulate speech"]');
+  const box = page.locator('form.sim input');
   if (!(await box.isVisible())) await page.getByRole('button', { name: /Type/ }).first().click();
   await box.fill(text); await box.press('Enter'); await page.waitForTimeout(250);
 };
@@ -191,6 +191,7 @@ try {
   for (const p of [phone, laptop]) await p.locator('.stepper button', { hasText: 'Close' }).click();
   const totalPhone = await phone.locator('.totals').innerText(), totalLaptop = await laptop.locator('.totals').innerText();
   check(totalPhone === totalLaptop && /1,000/.test(totalPhone), 'both screens show savings 1,000 and identical meeting totals');
+  for (const p of [phone, laptop]) await p.locator('.cashbox .showbook').click();
   check(await phone.locator('.cashbox .num').innerText() === await laptop.locator('.cashbox .num').innerText(), 'both screens show identical closing cash');
   await shot(phone, 'sync-5-same-totals-360'); await shot(laptop, 'sync-6-same-totals');
   for (const lang of ['te', 'hi', 'en']) {

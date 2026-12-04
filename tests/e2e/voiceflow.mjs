@@ -21,7 +21,7 @@ const wait = async (f, limit = 6000) => { const until = Date.now() + limit; do {
 const data = (page) => page.evaluate(() => new Promise((done) => {
   const r = indexedDB.open('sangha-bol'); r.onsuccess = () => { const tx = r.result.transaction(['log', 'kv']); const log = tx.objectStore('log').getAll(), group = tx.objectStore('kv').get('group'); tx.oncomplete = () => { done({ group: group.result, log: log.result }); r.result.close(); }; };
 }));
-const type = async (page, text, pause = 90) => { const box = page.locator('input[aria-label="simulate speech"]'); await box.fill(text); await box.press('Enter'); if (pause) await page.waitForTimeout(pause); };
+const type = async (page, text, pause = 90) => { const box = page.locator('form.sim input'); await box.fill(text); await box.press('Enter'); if (pause) await page.waitForTimeout(pause); };
 const shot = (page, name) => page.screenshot({ path: join(out, name + '.png'), fullPage: true });
 try {
   if (!(await wait(async () => { try { return (await fetch(base + 'healthz')).ok; } catch { return false; } }))) throw new Error('server did not start');

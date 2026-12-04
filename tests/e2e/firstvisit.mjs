@@ -29,7 +29,7 @@ const freePort = () => new Promise((res, rej) => {
 });
 const port = await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'sangha-e2e-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port) };
 delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
@@ -45,7 +45,7 @@ const fresh = async () => {
   return page;
 };
 const type = async (page, text) => {
-  const box = page.locator('input[aria-label="simulate speech"]');
+  const box = page.locator('form.sim input');
   if (!(await box.isVisible())) await page.locator('.dock .tbtn').last().click();
   await box.fill(text);
   await box.press('Enter');

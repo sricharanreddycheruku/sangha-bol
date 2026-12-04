@@ -24,7 +24,7 @@ const books = (page) => page.evaluate(() => new Promise((done, fail) => {
     tx.oncomplete = () => { done({ group: group.result, log: log.result, session: session.result }); r.result.close(); }; tx.onerror = () => fail(tx.error);
   };
 }));
-const type = async (page, text) => { const input = page.locator('input[aria-label="simulate speech"]'); await input.fill(text); await input.press('Enter'); await page.waitForTimeout(100); };
+const type = async (page, text) => { const input = page.locator('form.sim input'); await input.fill(text); await input.press('Enter'); await page.waitForTimeout(100); };
 const failNext = (page, type) => page.evaluate((type) => { window.failEntryType = type; }, type);
 try {
   if (!(await wait(async () => { try { return (await fetch(base + 'healthz')).ok; } catch { return false; } }))) throw new Error('server did not start');

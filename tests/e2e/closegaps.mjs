@@ -22,7 +22,7 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
 
 const port = Number(process.env.PORT) || 18603;
 const dir = mkdtempSync(join(tmpdir(), 'sangha-close-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
 delete env.SARVAM_API_KEY;
@@ -38,6 +38,7 @@ for (let i = 0; ; i++) {
 
 const W = {
   en: { start: 'start meeting', present: 'present', absent: 'absent', yes: 'yes', reason: 'Lakshmi will bring the rest tomorrow', diff: 'Cash difference ₹50 short' },
+  hi: { start: 'मीटिंग शुरू करो', present: 'हाज़िर', absent: 'गैरहाज़िर', yes: 'हाँ', reason: 'लक्ष्मी बाकी कल लाएगी', diff: 'पैसे में फ़र्क ₹50 कम है' },
   te: { start: 'మీటింగ్ మొదలుపెట్టు', present: 'ఉన్నారు', absent: 'రాలేదు', yes: 'సరే', reason: 'లక్ష్మి మిగతాది రేపు తెస్తుంది', diff: 'డబ్బు తేడా ₹50 తక్కువ ఉంది' },
 };
 
@@ -64,7 +65,7 @@ const run = async (browser, lang) => {
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  const box = 'input[aria-label="simulate speech"]';
+  const box = 'form.sim input';
   const say = async (t) => { await page.fill(box, t); await page.press(box, 'Enter'); await page.waitForTimeout(700); };
   const shot = async (n) => {
     await page.screenshot({ path: join(out, `${n}-${lang}-360.png`), fullPage: true });
@@ -101,7 +102,7 @@ const run = async (browser, lang) => {
   const gapText = await page.textContent('.gaps').catch(() => '');
   check(s.scr === 'close' && gapText.includes(skipped), `${lang}: Close lists ${skipped} as not done (${gapText.trim().slice(0, 80)})`);
   const said = await page.evaluate(() => window.__said[0] ?? '');
-  check(said.startsWith(lang === 'en' ? 'Not done yet' : 'ఇంకా పూర్తి కానివారు') && said.split('.')[0].includes(skipped), `${lang}: close summary names ${skipped} (${said.slice(0, 100)})`);
+  check(said.startsWith({ en: 'Not done yet', hi: 'अभी बाकी', te: 'ఇంకా పూర్తి కానివారు' }[lang]) && said.split('.')[0].includes(skipped), `${lang}: close summary names ${skipped} (${said.slice(0, 100)})`);
   await shot('close-gaps');
 
   // the gap button opens her turn
@@ -119,6 +120,11 @@ const run = async (browser, lang) => {
   await shot('close-warn');
 
   // count the box ₹50 short: the reason is asked, said, and kept
+  // blind count: no digits before the count; the treasurer can still ask for the book figure on purpose
+  const hidden = await page.textContent('.cashbox .num');
+  check(!/\d/.test(hidden) && await page.isVisible('.cashbox .showbook'), `${lang}: book cash hidden before the count (${hidden})`);
+  await shot('close-blind');
+  await page.click('.cashbox .showbook');
   const book = Number((await page.textContent('.cashbox .num')).replace(/[^\d]/g, ''));
   await page.evaluate(() => { window.__said = []; });
   await say(String(book - 50));
@@ -129,7 +135,8 @@ const run = async (browser, lang) => {
   check(typed === w.reason, `${lang}: spoken reason fills the box (${typed})`);
   await shot('close-reason');
 
-  // second yes locks with the count and the reason on the close entry
+  // second yes locks with the count and the reason on the close entry, and says the meeting seal code letter by letter
+  await page.evaluate(() => { window.__said = []; });
   await say(w.yes);
   await page.waitForTimeout(500);
   log = await readLog(page);
@@ -137,6 +144,12 @@ const run = async (browser, lang) => {
   check(!!close && close.values.counted === book - 50 && close.values.cashReason === w.reason, `${lang}: second yes locks with counted and reason (${JSON.stringify(close?.values?.cashReason)})`);
   const mins = await page.textContent('.minutes').catch(() => '');
   check(mins.includes(`${w.diff}: ${w.reason}`), `${lang}: minutes show "${w.diff}: ${w.reason}"`);
+  const seal = (await page.textContent('.seal .sealcode').catch(() => '')).trim();
+  const sealSaid = await page.evaluate(() => window.__said.join(' | '));
+  check(/^[0-9A-Z]{3}-[0-9A-Z]{3}$/.test(seal) && mins.includes(seal) && [...seal.replace(/[^A-Z]/g, '')].every((c) => new RegExp(`(^|\\s)${c}(\\s|,|$)`).test(sealSaid)),
+    `${lang}: seal code ${seal} shown, in the minutes and said letter by letter (${sealSaid.slice(-60)})`);
+  await page.evaluate(() => document.querySelector('.seal')?.scrollIntoView({ block: 'center' }));
+  await shot('seal');
   await page.evaluate(() => document.querySelector('.minutes')?.scrollIntoView({ block: 'center' }));
   await shot('minutes');
   check(errs.length === 0, `${lang}: no console errors (${errs.slice(0, 2).join(' / ')})`);
@@ -145,7 +158,7 @@ const run = async (browser, lang) => {
 
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ['--headless', '--mute-audio'] });
 try {
-  for (const lang of (process.env.LANGS || 'te,en').split(',')) await run(browser, lang);
+  for (const lang of (process.env.LANGS || 'te,hi,en').split(',')) await run(browser, lang);
 } finally {
   await browser.close();
   server.kill();

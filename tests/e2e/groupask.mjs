@@ -20,7 +20,7 @@ const wait = async (f, limit = 6000) => { const until = Date.now() + limit; do {
 const data = (page) => page.evaluate(() => new Promise((done) => {
   const r = indexedDB.open('sangha-bol'); r.onsuccess = () => { const tx = r.result.transaction(['log']); const log = tx.objectStore('log').getAll(); tx.oncomplete = () => { done(log.result); r.result.close(); }; };
 }));
-const type = async (page, text, pause = 150) => { const box = page.locator('input[aria-label="simulate speech"]'); await box.fill(text); await box.press('Enter'); if (pause) await page.waitForTimeout(pause); };
+const type = async (page, text, pause = 150) => { const box = page.locator('form.sim input'); await box.fill(text); await box.press('Enter'); if (pause) await page.waitForTimeout(pause); };
 const shot = (page, name) => page.screenshot({ path: join(out, name + '.png') });
 const text = (page, sel) => page.locator(sel).allInnerTexts().then((x) => x.join(' | '));
 const fresh = async () => {

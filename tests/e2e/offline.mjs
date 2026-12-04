@@ -23,7 +23,7 @@ const wait = async (f, limit = 8000) => { const until = Date.now() + limit; do {
 const data = (page) => page.evaluate(() => new Promise((done) => {
   const r = indexedDB.open('sangha-bol'); r.onsuccess = () => { const tx = r.result.transaction(['log', 'kv']); const log = tx.objectStore('log').getAll(), group = tx.objectStore('kv').get('group'); tx.oncomplete = () => { done({ group: group.result, log: log.result }); r.result.close(); }; };
 }));
-const type = async (page, text) => { const box = page.locator('input[aria-label="simulate speech"]'); await box.fill(text); await box.press('Enter'); await page.waitForTimeout(90); };
+const type = async (page, text) => { const box = page.locator('form.sim input'); await box.fill(text); await box.press('Enter'); await page.waitForTimeout(90); };
 const count = async (page, type) => (await data(page)).log.filter((e) => e.type === type).length;
 
 try {

@@ -22,7 +22,7 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
 
 const port = Number(process.env.PORT) || 18602;
 const dir = mkdtempSync(join(tmpdir(), 'sangha-shell-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
 delete env.SARVAM_API_KEY;
@@ -61,7 +61,7 @@ const run = async (browser, lang) => {
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  const box = 'input[aria-label="simulate speech"]';
+  const box = 'form.sim input';
   const say = async (t) => { await page.fill(box, t); await page.press(box, 'Enter'); await page.waitForTimeout(700); };
   const reload = async () => { await page.waitForTimeout(400); await page.reload(); await page.waitForSelector(box); await page.waitForTimeout(900); };
   const back = async () => { await page.goBack({ waitUntil: 'commit' }).catch(() => {}); await page.waitForTimeout(600); };

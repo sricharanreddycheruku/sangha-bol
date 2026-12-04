@@ -35,7 +35,7 @@ const freePort = () => new Promise((res, rej) => {
 });
 const port = Number(process.env.PORT) || await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'sangha-voice-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
 delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
@@ -95,7 +95,7 @@ const meeting = async (browser, lang) => {
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  const box = 'input[aria-label="simulate speech"]';
+  const box = 'form.sim input';
   const said = [];
   const say = async (t) => { said.push(t); await page.fill(box, t); await page.press(box, 'Enter'); await page.waitForTimeout(700); };
   await page.goto(base + '?sim&lang=' + lang);
@@ -136,6 +136,7 @@ const meeting = async (browser, lang) => {
       if (!onClose) {
         onClose = true;
         const shown = await page.evaluate(() => [...document.querySelectorAll('.totals .trow b')].map((b) => b.textContent));
+        if (await page.locator('.cashbox .showbook').count()) await page.click('.cashbox .showbook');
         const cash = await page.locator('.cashbox .num').textContent();
         page.closeView = { shown, cash };
         await page.screenshot({ path: join(out, `voice-${lang}-close.png`) });
@@ -214,7 +215,7 @@ const picks = async (browser, lang) => {
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  const box = 'input[aria-label="simulate speech"]';
+  const box = 'form.sim input';
   const say = async (t) => { await page.fill(box, t); await page.press(box, 'Enter'); await page.waitForTimeout(700);
     await page.waitForFunction(() => !document.querySelector('.note[style*="position: fixed"]'), null, { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(150); };
   const tap = async (sel, ms = 300) => { await page.click(sel); await page.waitForTimeout(ms); };
@@ -235,9 +236,11 @@ const picks = async (browser, lang) => {
         `${lang}: roll pick + "${W.no}" drops the question, Saraswathi stays present`);
       rollPick = true;
     } else if (s.scr === 'roll' && s.name === 'Lakshmi' && !rollRetry) {
-      await say('blah blah'); const a = await look(page);
-      await tap('.row.answer button.yes', 500); const b = await look(page);
-      check(a.retry && b.name !== 'Lakshmi' && !b.retry, `${lang}: roll "try again" goes with a tapped answer`);
+      // a miss shows the words heard with the question (or a bare "try again"); a tapped answer clears both
+      const missNote = () => page.locator('.pane .note[role=status], .pane .readback[role=status]').count();
+      await say('blah blah'); const a = await look(page); const na = await missNote();
+      await tap('.row.answer button.yes', 500); const b = await look(page); const nb = await missNote();
+      check((a.retry || na > 0) && b.name !== 'Lakshmi' && !b.retry && nb === 0, `${lang}: roll "try again" goes with a tapped answer (miss: retry ${a.retry}, notes ${na}; after tap: ${b.name}, retry ${b.retry}, notes ${nb})`);
       rollRetry = true;
     } else if (s.scr === 'roll' && rollRetry) await tap('.dock .primary', 600);
     else if (s.scr === 'roll') await say(W.present);
