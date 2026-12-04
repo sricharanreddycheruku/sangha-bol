@@ -21,6 +21,12 @@ async function meeting() {
 }
 
 describe('ledger', () => {
+  it('the meeting where members were told where voices go keeps that mark; others do not', async () => {
+    const { log, add } = await meeting();
+    await add({ ...base, meetingId: 'M2', type: 'start', member: null, values: { date: '2026-12-14', consent: true } });
+    const ms = replay(g, log).meetings;
+    expect(ms.map((m) => m.consent)).toEqual([undefined, true]);
+  });
   it("Lakshmi's worked example: exact numbers", () => {
     const st = { savingsTotal: 3300, loanOutstanding: 7000, instalment: 1000 };
     const exp = expectedFor(g, st);
@@ -145,5 +151,16 @@ describe('loan left on the confirm card', () => {
     // more than owed is capped, the same as commitTurn
     expect(loanLeftTurn(m, { savings: 100, principal: 3000, interest: 20, fine: 0 })).toEqual({ from: 2000, to: 0 });
     expect(loanLeftGive({ ...m, loanOutstanding: 0 }, 10000, 10)).toEqual({ from: 0, to: 10000 });
+  });
+});
+
+describe('source badge', () => {
+  it('sample, AI, keypad, typed box, else voice', async () => {
+    const { sourceOf } = await import('../src/ledger');
+    expect(sourceOf({ mode: 'voice', values: {} })).toBe('voice');
+    expect(sourceOf({ mode: 'voice', values: { via: 'text' } })).toBe('typed');
+    expect(sourceOf({ mode: 'keypad', values: { via: 'text' } })).toBe('keypad');
+    expect(sourceOf({ mode: 'voice', values: { via: 'ai' } })).toBe('ai');
+    expect(sourceOf({ mode: 'voice', values: { via: 'ai' } }, true)).toBe('sample');
   });
 });

@@ -15,6 +15,8 @@ export interface Group {
   phones?: Record<string, string>;
   /** optional next bank-loan instalment, read out at close */
   bankDue?: { date: string; amount: number } | null;
+  /** optional member ids of the president, secretary and treasurer: a loan to one of them needs two other names */
+  leaders?: string[];
 }
 export interface MemberState {
   savingsTotal: number; loanOutstanding: number; instalment: number;
@@ -85,6 +87,14 @@ export function commitTurn(m: MemberState, v: TurnValues): MemberState {
 /** Monthly instalment for a new loan: rounded to 10, never 0 (the last one is capped at what is still owed). */
 export const instalmentFor = (amount: number, months: number) => Math.max(10, round10(amount / months));
 
+/** What she pays back in all if every instalment is on time: the amount plus each month's interest on what is still owed. */
+export function totalRepayable(amount: number, months: number, rate: number): number {
+  const inst = instalmentFor(amount, months);
+  let owed = amount, total = 0;
+  for (let k = 0; owed > 0 && k < 1000; k++) { total += Math.round(owed * rate) + Math.min(inst, owed); owed -= Math.min(inst, owed); }
+  return total;
+}
+
 export function giveLoan(m: MemberState, amount: number, months: number, rate?: number): MemberState {
   if (!loanOk(amount, months)) return m;
   const out: MemberState = { ...m, loanOutstanding: m.loanOutstanding + amount, instalment: instalmentFor(amount, months) };
@@ -127,9 +137,21 @@ export function cashToDeposit(t: Omit<Totals, 'cash' | 'present'>): number {
 
 /** Negative cash to deposit means the group withdraws that much from the bank. */
 export const cashView = (n: number) => ({ withdraw: n < 0, amount: Math.abs(n) });
+/** The box count at close when it differed from the book: what was counted, the gap (negative = short) and the reason. */
+export function countGap(M: Pick<MeetingView, 'counted' | 'cashReason' | 'totals'>): { counted: number; diff: number; reason: string } | null {
+  if (M.counted === undefined || M.counted === M.totals.cash) return null;
+  return { counted: M.counted, diff: M.counted - M.totals.cash, reason: M.cashReason ?? '' };
+}
 
 /** All four amounts exactly as due (the leader says only "sare"). */
 export const dueValues = (e: Expected): TurnValues => ({ savings: e.savings, principal: e.instalment, interest: e.interest, fine: e.fine });
+
+export type Source = 'voice' | 'typed' | 'keypad' | 'ai' | 'sample';
+/** How a saved line came in, for the small badge beside it: the sample group, the AI rescue, the keypad, the typed box, else voice. */
+export function sourceOf(e: Pick<Entry, 'mode' | 'values'>, sample = false): Source {
+  return sample ? 'sample' : e.values.via === 'ai' ? 'ai' : e.mode === 'keypad' ? 'keypad' : e.values.via === 'text' ? 'typed' : 'voice';
+}
+export const SOURCE_KEY = { voice: 'srcVoice', typed: 'srcTyped', keypad: 'srcKeypad', ai: 'srcAi', sample: 'srcSample' } as const;
 
 /** Entries that count: a correction replaces the entry it points to; both stay in the log. */
 export function effective(log: Entry[]): Entry[] {
@@ -145,6 +167,8 @@ export interface MeetingView {
   totals: Totals;
   /** cash counted in the box at close, and why it differed from the book; only when the secretary counted */
   counted?: number; cashReason?: string;
+  /** the members were told once, at this meeting's roll call, where their voices go */
+  consent?: boolean;
 }
 
 /** Replay the whole log from opening balances. */
@@ -160,7 +184,7 @@ export function replay(g: Group, log: Entry[]) {
 
   for (const e of log) {
     if (e.type === 'start') {
-      meetings.push({ id: e.meetingId, date: String(e.values.date), locked: false, attendance: {}, turns: {}, loans: [], totals: zero() });
+      meetings.push({ id: e.meetingId, date: String(e.values.date), locked: false, attendance: {}, turns: {}, loans: [], totals: zero(), ...(e.values.consent ? { consent: true } : {}) });
       continue;
     }
     const M = mv(e.meetingId);
@@ -238,8 +262,9 @@ export const csvCell = (s: unknown) => {
 };
 
 /** One CSV row per member for LokOS entry. */
-export function toCSV(g: Group, M: MeetingView, chainOk: boolean): string {
-  const head = ['group', 'date', 'member', 'member code', 'attendance', 'savings', 'principal', 'interest', 'fine', 'new loan', 'purpose', 'flags'];
+/** seal: the locked meeting's seal code, added as the last column so the file can be matched to the paper minutes book. */
+export function toCSV(g: Group, M: MeetingView, chainOk: boolean, seal = ''): string {
+  const head = ['group', 'date', 'member', 'member code', 'attendance', 'savings', 'principal', 'interest', 'fine', 'new loan', 'purpose', 'flags', ...(seal ? ['meeting seal'] : [])];
   const rows = [head.join(',')];
   const unpaid = new Set(absentUnpaid(M));
   for (const m of g.members) {
@@ -250,7 +275,7 @@ export function toCSV(g: Group, M: MeetingView, chainOk: boolean): string {
     if (unpaid.has(m.id)) flags.push('absent_unpaid');
     if (!chainOk) flags.push('records_changed');
     rows.push([g.name, M.date, m.name, m.code, M.attendance[m.id] ?? '', v.savings ?? 0, v.principal ?? 0, v.interest ?? 0, v.fine ?? 0,
-      given.reduce((n, l) => n + Number(l.values.amount), 0), given.map((l) => l.values.purpose).filter(Boolean).join('; '), flags.join(' ')].map(csvCell).join(','));
+      given.reduce((n, l) => n + Number(l.values.amount), 0), given.map((l) => l.values.purpose).filter(Boolean).join('; '), flags.join(' '), ...(seal ? [seal] : [])].map(csvCell).join(','));
   }
   return rows.join('\n') + '\n';
 }

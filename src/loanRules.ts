@@ -9,6 +9,11 @@ export type LoanWarn = 'overSavings' | 'openLoan' | 'cashShort';
 export const quorumNeeded = (members: number) => Math.ceil((members * 2) / 3);
 export const hasQuorum = (present: number, members: number) => members > 0 && present >= quorumNeeded(members);
 
+/** A loan to a leader needs this many other members, not leaders, to say yes by name. */
+export const APPROVERS = 2;
+export const isLeader = (leaders: string[] | undefined, id: string | null) => !!id && !!leaders?.includes(id);
+export const canApprove = (leaders: string[] | undefined, borrower: string, id: string) => id !== borrower && !leaders?.includes(id);
+
 /** Times her own savings a loan may reach before the group is warned. */
 export const SAVINGS_TIMES = 4;
 
@@ -53,3 +58,9 @@ export const loanSay = {
     };
   },
 };
+
+/** How long the group is invited to object before a loan is given, in ms. */
+export const OBJECT_MS = 10000;
+const OBJECT_WORDS = ['objection', 'object', 'abhyantaram', 'abhyantharam', 'అభ్యంతరం', 'aapatti', 'apatti', 'आपत्ति', 'etraaz', 'aitraaz', 'एतराज', 'एतराज़'];
+/** A member speaks against the loan: "abhyantaram", "aapatti", "objection". */
+export const saysObject = (text: string) => text.toLowerCase().split(/[\s,.!?।]+/).some((w) => OBJECT_WORDS.includes(w));

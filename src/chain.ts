@@ -48,7 +48,8 @@ export async function verifyChain(log: Entry[]): Promise<{ ok: boolean; brokenAt
  */
 export function groupDigest(g: Group): Promise<string> {
   // phone numbers and the bank due date are contact details that change; they are not part of the books
-  const { lang: _lang, phones: _phones, bankDue: _bankDue, ...setup } = g;
+  // leaders are roles, not money, and can be set after the books began
+  const { lang: _lang, phones: _phones, bankDue: _bankDue, leaders: _leaders, ...setup } = g;
   return sha256(canonical(setup));
 }
 
