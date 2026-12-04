@@ -177,6 +177,15 @@ export function micPath(): 'sarvam' | 'browser' {
 }
 
 /** Length of the mic tones, and the wait after the open tone before the mic is used, so the tone is never recorded. */
+// the mic level for the bar beside the mic: rms on the recorder path; the browser recogniser only says when sound
+// and speech start and stop, so that path shows a steady middle level while she speaks
+const levelSubs = new Set<(v: number) => void>();
+export function onMicLevel(cb: (v: number) => void): () => void { levelSubs.add(cb); return () => { levelSubs.delete(cb); }; }
+const micLevel = (v: number) => levelSubs.forEach((cb) => cb(v));
+/** rms levels that light one more of the five bars */
+export const LEVEL_STEPS = [0.004, 0.01, 0.02, 0.04, 0.08];
+export const levelBars = (v: number) => LEVEL_STEPS.filter((x) => v >= x).length;
+
 export const TONE_MS = 70;
 export const TONE_GAP_MS = TONE_MS + 60;
 let toneCtx: AudioContext | null = null;
@@ -207,6 +216,17 @@ export function tone(kind: 'open' | 'close'): boolean {
     o.connect(g).connect(c.destination);
     o.start(t0); o.stop(t1);
     return true;
+  } catch { return false; }
+}
+
+/**
+ * A short buzz when the mic opens (one pulse) and closes (two), so she can feel it in a loud room. Same silence rules as
+ * the tone, and only after the page has been tapped (Chrome refuses it before). Returns true when it buzzed.
+ */
+export function micBuzz(kind: 'open' | 'close'): boolean {
+  try {
+    if (quietPage() || simulated || navigator.userActivation?.hasBeenActive === false || !navigator.vibrate) return false;
+    return navigator.vibrate(kind === 'open' ? 30 : [20, 60, 20]);
   } catch { return false; }
 }
 
@@ -375,6 +395,7 @@ class SpeechIn {
           let sum = 0;
           for (const v of buf) sum += v * v;
           const rms = Math.sqrt(sum / buf.length);
+          micLevel(rms);
           const now = mono();
           // the first 300 ms give the room's noise level: their quietest moment, capped, so a voice that starts at the
           // tap is not taken for the room; that voice is then checked against the line like any later sound
@@ -410,7 +431,7 @@ class SpeechIn {
         }, 100);
       };
       // the recording starts once the open tone has ended
-      this.opened = tone('open');
+      this.opened = tone('open'); micBuzz('open');
       if (this.opened) window.setTimeout(begin, TONE_GAP_MS); else begin();
     }).catch(recover);
   }
@@ -445,6 +466,9 @@ class SpeechIn {
     const silence = (ms = SILENCE_MS) => { this.clear(1); this.timers[1] = window.setTimeout(end, ms); };
     let capTimer = () => {};
     this.now = () => { if (!words) return false; this.clear(0); this.clear(1); end(); return true; };
+    r.onsoundstart = () => { if (this.rec === r) micLevel(0.012); };
+    r.onspeechstart = () => { if (this.rec === r) micLevel(0.03); };
+    r.onspeechend = () => { if (this.rec === r) micLevel(0.004); };
     r.onresult = (ev: any) => {
       if (this.rec !== r) return;
       capTimer();
@@ -495,7 +519,7 @@ class SpeechIn {
     this.rec = r;
     const go = () => { if (this.rec !== r) return; try { r.start(); } catch { this.fail('other'); } };
     // the recogniser starts once the open tone has ended, so it never hears the tone
-    this.opened = !ownBeeps() && tone('open');
+    this.opened = !ownBeeps() && tone('open'); micBuzz('open');
     if (this.opened) window.setTimeout(go, TONE_GAP_MS); else go();
   }
 
@@ -521,9 +545,9 @@ class SpeechIn {
   /** The app went to the background: the take is dropped unsent and ends, so the screen shows the tap button again. */
   leave() { const l = this.l; this.stop(); l?.onEnd(); }
   private clear(i: number) { if (this.timers[i]) clearTimeout(this.timers[i]); }
-  private cleanup() { this.timers.forEach((t) => clearTimeout(t)); this.timers = []; this.rec = null; this.l = null; this.now = null; this.shut(); }
+  private cleanup() { this.timers.forEach((t) => clearTimeout(t)); this.timers = []; this.rec = null; this.l = null; this.now = null; this.shut(); micLevel(0); }
   /** The close tone, once, when an open tone was played for this listen. */
-  private shut() { if (this.opened) { this.opened = false; tone('close'); } }
+  private shut() { if (this.opened) { this.opened = false; tone('close'); micBuzz('close'); } }
   private failLater(e: SpeechError) {
     const generation = this.generation;
     queueMicrotask(() => { if (generation === this.generation) this.fail(e); });
@@ -576,6 +600,21 @@ export function voiceLang(lang: Lang): Lang {
 
 /** A little slower than normal speech, so a member can follow numbers, but not so slow that it drags. */
 export const SPEECH_RATE = 0.9;
+/** Speed steps for "slower" and the setting: normal, slow, slower. The choice is kept on the phone. */
+export const RATES = [SPEECH_RATE, 0.75, 0.6];
+const RATE_KEY = 'sb-rate';
+export function getRate(): number {
+  try { const r = Number(localStorage.getItem(RATE_KEY)); return RATES.includes(r) ? r : SPEECH_RATE; } catch { return SPEECH_RATE; }
+}
+export function setRate(r: number) {
+  try { localStorage.setItem(RATE_KEY, String(r)); } catch { /* private window */ }
+}
+/** "Slower": one step down, staying at the slowest. Returns the new rate. */
+export function slowDown(): number {
+  const r = RATES[Math.min(RATES.length - 1, RATES.indexOf(getRate()) + 1)];
+  setRate(r);
+  return r;
+}
 
 let utterSeq = 0;
 
@@ -648,6 +687,8 @@ function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: numb
     const url = typeof source === 'string' ? source : (audioUrl = URL.createObjectURL(source));
     const a = new Audio(url);
     audio = a;
+    // recorded and Sarvam audio is made at normal speed, so "slower" stretches it by the same step
+    a.playbackRate = getRate() / SPEECH_RATE;
     a.onplaying = () => onStart?.();
     a.onended = () => finish(true);
     a.onerror = () => finish(false);
@@ -690,7 +731,7 @@ function browserSpeak(texts: Texts, lang: Lang, useLang: Lang | undefined, onSta
   const choice = getVoiceChoice(use);
   const v = (choice?.startsWith('browser:') ? voices.find((x) => 'browser:' + x.voiceURI === choice) : undefined) ?? pickVoice(voices, use);
   if (v) u.voice = v;
-  u.rate = SPEECH_RATE;
+  u.rate = getRate();
   u.pitch = 1.05;
   if (onStart) u.onstart = onStart;
   if (end) {

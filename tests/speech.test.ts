@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSarvam } from '../src/sarvam';
-import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, QUICK_SILENCE_MS, quietTake, NOISY_FLOOR, roomLevel, tone, TONE_GAP_MS, setSimulated, noticeDue, voiced, isEcho, ECHO_MS, VOICED_MS, dropMic, latinUnheard, LATIN_MISS_LIMIT } from '../src/speech';
+import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, QUICK_SILENCE_MS, quietTake, NOISY_FLOOR, roomLevel, tone, TONE_GAP_MS, setSimulated, noticeDue, voiced, isEcho, ECHO_MS, VOICED_MS, dropMic, latinUnheard, LATIN_MISS_LIMIT, levelBars, onMicLevel, NOISY_FLOOR as LOUD, micBuzz } from '../src/speech';
 import { afterEach as afterEachMic } from 'vitest';
 afterEachMic(() => dropMic());
 import { hasCmd } from '../src/parser';
@@ -1167,5 +1167,45 @@ describe('noise measured through the recorder', () => {
     expect(r.onQuiet).not.toHaveBeenCalled();
     expect(r.onError).toHaveBeenCalledWith('no-speech');
     expect(r.stopTrack).toHaveBeenCalled();
+  });
+});
+
+describe('mic level bar', () => {
+  it('a quiet room lights none or one bar, a voice three or more, the noisy floor three', () => {
+    expect(levelBars(0)).toBe(0);
+    expect(levelBars(0.003)).toBe(0);
+    expect(levelBars(0.012)).toBe(2);
+    expect(levelBars(0.03)).toBe(3);
+    expect(levelBars(LOUD)).toBe(3);
+    expect(levelBars(0.05)).toBe(4);
+    expect(levelBars(0.5)).toBe(5);
+  });
+  it('listeners can be added and removed', () => {
+    const off = onMicLevel(() => {});
+    expect(typeof off).toBe('function');
+    off();
+  });
+});
+
+describe('mic buzz', () => {
+  afterEach(() => { vi.unstubAllGlobals(); setSimulated(false); });
+  it('one pulse to open, two to close; none in the sample meeting, typed speech, before a tap or without vibrate', () => {
+    const vibrate = vi.fn(() => true);
+    vi.stubGlobal('location', { search: '' });
+    vi.stubGlobal('navigator', { vibrate, userActivation: { hasBeenActive: true } });
+    expect(micBuzz('open')).toBe(true);
+    expect(micBuzz('close')).toBe(true);
+    expect(vibrate.mock.calls).toEqual([[30], [[20, 60, 20]]]);
+    vi.stubGlobal('location', { search: '?play' });
+    expect(micBuzz('open')).toBe(false);
+    vi.stubGlobal('location', { search: '' });
+    setSimulated(true);
+    expect(micBuzz('open')).toBe(false);
+    setSimulated(false);
+    vi.stubGlobal('navigator', { vibrate, userActivation: { hasBeenActive: false } });
+    expect(micBuzz('open')).toBe(false);
+    vi.stubGlobal('navigator', { userActivation: { hasBeenActive: true } });
+    expect(micBuzz('open')).toBe(false);
+    expect(vibrate).toHaveBeenCalledTimes(2);
   });
 });

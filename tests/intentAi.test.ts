@@ -174,4 +174,12 @@ describe('intentSentence', () => {
     expect(parseLoanRequest(loan)).toMatchObject({ amount: 20000, months: 10, purpose: 'buffalo' });
     expect(intentSentence({ action: 'ask', kind: 'unpaid' })).toBeNull();
   });
+
+  it('never gives a model "yes" or "close meeting" while a read-back waits for the secretary', () => {
+    expect(intentSentence({ action: 'cmd', name: 'yes' }, 'confirm')).toBeNull();
+    expect(intentSentence({ action: 'cmd', name: 'done' }, 'confirm')).toBeNull();
+    expect(hasCmd(intentSentence({ action: 'cmd', name: 'no' }, 'confirm')!, 'no')).toBe(true);
+    expect(parseUtterance(intentSentence({ action: 'set_fields', fields: { savings: 200 } }, 'confirm')!).fields).toMatchObject({ savings: 200 });
+    expect(hasCmd(intentSentence({ action: 'cmd', name: 'yes' }, null)!, 'yes')).toBe(true);
+  });
 });

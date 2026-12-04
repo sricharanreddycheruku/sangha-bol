@@ -220,7 +220,7 @@ function amountsIn(text: string): Set<number> {
 }
 
 /** True when a word or two of the sentence sound like this member and no other. */
-function nameSaid(heard: string, name: string, members: string[]): boolean {
+export function nameSaid(heard: string, name: string, members: string[]): boolean {
   const w = heard.split(/[\s,.!?]+/).filter(Boolean);
   return w.some((x, i) => matchName(x, members).best === name || (i + 1 < w.length && matchName(x + ' ' + w[i + 1], members).best === name));
 }

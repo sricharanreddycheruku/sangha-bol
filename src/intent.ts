@@ -181,11 +181,14 @@ export async function askIntent(text: string, c: IntentContext, ms = 4000): Prom
 // plain words the rule parser reads, so the screen's own handlers do the work with what is on screen now
 const CMD_SAY: Record<IntentCmd, string> = { next: 'next', back: 'previous', undo: 'correct that', repeat: 'repeat', skip: 'skip', yes: 'yes', no: 'no', done: 'close meeting' };
 
-/** The action as a sentence for the normal parse path; null for questions, pages and none. */
-export function intentSentence(a: Intent): string | null {
+/**
+ * The action as a sentence for the normal parse path; null for questions, pages and none.
+ * While a read-back waits, a model "yes" or "close meeting" is dropped: only the secretary's own yes saves.
+ */
+export function intentSentence(a: Intent, stage?: 'confirm' | null): string | null {
   switch (a.action) {
     case 'set_fields': return MONEY.filter((f) => a.fields[f] !== undefined).map((f) => `${f} ${a.fields[f]}`).join(' ');
-    case 'cmd': return CMD_SAY[a.name];
+    case 'cmd': return stage === 'confirm' && (a.name === 'yes' || a.name === 'done') ? null : CMD_SAY[a.name];
     case 'pick_member': return a.name;
     case 'loan_request': return [a.member ?? '', 'loan', String(a.amount), a.purpose ? 'for ' + a.purpose : '', a.months ? a.months + ' months' : ''].filter(Boolean).join(' ');
     default: return null;
