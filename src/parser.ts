@@ -1236,9 +1236,16 @@ export function matchName(heard: string, names: string[]): NameMatch {
     }
     return { n, d };
   }).sort((a, b) => a.d - b.d);
-  // a full name said in full beats a shared first name
+  // a full name said in full beats a shared first name, even with other words around it ("Chinna Lakshmi savings 100")
   if (keys.length > 1) {
-    const exact = scored.filter((s) => s.n && normalise(s.n).split(' ').filter(Boolean).map((x) => nameKey(x).stem).join('') === joined);
+    const stems = keys.map((k) => k.stem).join(' ');
+    const said = (n: string) => {
+      const parts = normalise(n).split(' ').filter(Boolean).map((x) => nameKey(x).stem);
+      return parts.join('') === joined ? 99 : parts.length > 1 && (' ' + stems + ' ').includes(' ' + parts.join(' ') + ' ') ? parts.length : 0;
+    };
+    const hits = scored.map((s) => ({ n: s.n, w: said(s.n) })).filter((h) => h.w);
+    const most = Math.max(0, ...hits.map((h) => h.w));
+    const exact = hits.filter((h) => h.w === most);
     if (exact.length === 1) return { best: exact[0].n, close: [exact[0].n], ambiguous: false };
   }
   const near = scored.filter((s) => s.d <= NAME_LIMIT);
@@ -1274,4 +1281,18 @@ export function paymentMember(heard: string, members: string[], parsed = parseUt
     if (first && second.best && second.best !== first) return second;
   }
   return matchName(parsed.words.join(' '), members);
+}
+
+// "Slower" and "help" count only as the whole sentence, so a payment line that happens to hold one of
+// these words is never taken for them, and the fuzzy word list stays as it was.
+const SLOWER = new Set(['slower', 'slow', 'slowly', 'slow down', 'speak slowly', 'more slowly', 'speak slower',
+  'నెమ్మదిగా', 'నెమ్మదిగా చెప్పు', 'నెమ్మదిగా చెప్పండి', 'మెల్లగా', 'మెల్లగా చెప్పు', 'mellaga', 'nemmadiga', 'nemmadiga cheppu',
+  'धीरे', 'धीरे बोलो', 'धीरे बोलिए', 'धीरे से बोलो', 'और धीरे', 'dheere', 'dheere bolo', 'dhire bolo']);
+const HELP = new Set(['help', 'what can i say', 'what do i say', 'what should i say',
+  'సహాయం', 'ఏమి చెప్పాలి', 'ఏం చెప్పాలి', 'ఏమని చెప్పాలి', 'sahayam', 'emi cheppali', 'em cheppali',
+  'मदद', 'क्या बोलूँ', 'क्या बोलूं', 'क्या बोलना है', 'madad', 'kya bolun', 'kya bolna hai']);
+/** A request about the voice itself: say it slower, or say what can be said here. */
+export function voiceAsk(text: string): 'slower' | 'help' | null {
+  const t = text.toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+  return SLOWER.has(t) ? 'slower' : HELP.has(t) ? 'help' : null;
 }

@@ -433,6 +433,16 @@ describe('matching a heard name to the group', () => {
     expect(r.best).toBe('Lakshmi Bai');
     expect(r.ambiguous).toBe(false);
   });
+  it('"Chinna Lakshmi" said in full picks her, not the other Lakshmi, with or without more words', () => {
+    for (const g of [['Lakshmi', 'Chinna Lakshmi', 'Padma'], ['Pedda Lakshmi', 'Chinna Lakshmi', 'Padma']]) {
+      for (const h of ['Chinna Lakshmi', 'chinna lakshmi savings 100', 'చిన్న లక్ష్మి', 'చిన్న లక్ష్మి పొదుపు 100', 'चिन्ना लक्ष्मी बचत 100']) {
+        const r = matchName(h, g);
+        expect(r.best, h).toBe('Chinna Lakshmi');
+        expect(r.ambiguous, h).toBe(false);
+      }
+    }
+    expect(matchName('Pedda Lakshmi garu', ['Pedda Lakshmi', 'Chinna Lakshmi']).best).toBe('Pedda Lakshmi');
+  });
   it('nobody close: no best, not ambiguous', () => {
     const r = matchName('Kamala', group);
     expect(r.best).toBeNull();
