@@ -21,3 +21,5 @@ docs
 scripts
 data
 tests
+# the About screen re-runs the phrase corpus, so the build needs it
+!tests/corpus
