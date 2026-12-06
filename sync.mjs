@@ -13,7 +13,7 @@ const GENESIS = '0'.repeat(64);
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 const TOKEN = /^[A-Za-z0-9_-]{16,128}$/;
 const CODE = /^\d{4,6}$/;
-const TYPES = ['start', 'attendance', 'turn', 'loan', 'close'];
+const TYPES = ['start', 'attendance', 'turn', 'loan', 'close', 'exit'];
 
 class HttpError extends Error {
   constructor(status, msg, body) { super(msg); this.status = status; this.body = body; }
@@ -94,12 +94,15 @@ function goodGroup(g) {
 function goodValues(e, members) {
   const v = e.values;
   if (e.member !== null && !members.has(e.member)) return false;
-  if (['turn', 'loan', 'attendance'].includes(e.type) && e.member === null) return false;
+  if (['turn', 'loan', 'attendance', 'exit'].includes(e.type) && e.member === null) return false;
   if (e.type === 'turn') return ['savings', 'principal', 'interest', 'fine'].every((k) => money(v[k]))
     && (v.applied === undefined || (money(v.applied) && v.applied <= v.principal));
   if (e.type === 'loan') return money(v.amount) && v.amount > 0 && Number.isSafeInteger(v.months) && v.months >= 1
     && ['given', 'refused', 'next_month'].includes(v.decision) && str(v.purpose) && (v.rate === undefined || rate(v.rate));
-  if (e.type === 'attendance') return ['present', 'absent', 'unmarked'].includes(v.status);
+  if (e.type === 'attendance') return ['present', 'absent', 'unmarked'].includes(v.status) && (v.event === undefined || (v.status === 'present' && ['late', 'left'].includes(v.event)));
+  // a member leaving the group: savings back, loan taken off, payout = savings - loan (negative when she pays in)
+  if (e.type === 'exit') return money(v.savings) && money(v.loan) && Number.isFinite(v.payout) && v.payout === v.savings - v.loan;
+  if (e.type === 'close') return v.bank === undefined || money(v.bank);
   if (e.type === 'start') return str(v.date);
   return true;
 }
@@ -149,7 +152,7 @@ export function verifyBackup(b) {
     ids.set(e.id, e);
   }
   // phone numbers and the bank due date are contact details, left out of the setup fingerprint as in src/chain.ts
-  const { lang: _lang, phones: _phones, bankDue: _bankDue, ...setup } = b.group;
+  const { lang: _lang, phones: _phones, bankDue: _bankDue, leaders: _leaders, upi: _upi, quorum: _quorum, ...setup } = b.group;
   const digest = sha(canonical(setup));
   return b.log.every((e) => e.type !== 'start' || typeof e.values.groupHash !== 'string' || e.values.groupHash === digest);
 }
@@ -262,8 +265,8 @@ export function makeSync(opts = {}) {
         catch (e) { groups.delete(id + '.json'); throw e; }
         return { count: backup.log.length, head: headOf(backup.log), review: null };
       }
-      const { lang: _a, phones: _pa, bankDue: _ba, ...oldGroup } = rec.backup.group;
-      const { lang: _b, phones: _pb, bankDue: _bb, ...newGroup } = backup.group;
+      const { lang: _a, phones: _pa, bankDue: _ba, leaders: _la, upi: _ua, quorum: _qa, ...oldGroup } = rec.backup.group;
+      const { lang: _b, phones: _pb, bankDue: _bb, leaders: _lb, upi: _ub, quorum: _qb, ...newGroup } = backup.group;
       if (canonical(oldGroup) !== canonical(newGroup)) throw new HttpError(422, 'group setup changed');
       const old = rec.backup.log;
       const grows = backup.log.length >= old.length && (old.length === 0 || backup.log[old.length - 1].hash === headOf(old));

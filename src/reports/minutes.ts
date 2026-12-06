@@ -1,9 +1,11 @@
-import { absentUnpaid, cashView, countGap, loanRate, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
+import { absentUnpaid, cashView, countGap, inMeeting, loanRate, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
 import { inr, purposeName, t } from '../i18n';
 import { isExtra } from '../lang';
 import { rt } from './strings';
 import { ui } from '../app/uiStrings';
 import { receiptCode } from './receipts';
+import { vs } from '../features/voiceStrings';
+import { ev, hhmm } from '../features/eventStrings';
 
 const dash = '-';
 
@@ -16,8 +18,11 @@ export function minutes(g: Group, M: MeetingView, lang: Lang, chainOk = true, se
 function minutesBody(g: Group, M: MeetingView, lang: Lang, chainOk: boolean): string {
   const name = (id: string | null) => g.members.find((m) => m.id === id)?.name ?? '?';
   const ids = (s: 'present' | 'absent') => Object.entries(M.attendance).filter(([, v]) => v === s).map(([id]) => name(id));
-  const present = ids('present'), absent = ids('absent');
+  // came after the roll call or went home early: the time goes beside her name
+  const tag = (id: string) => (M.late?.[id] ? ` (${ev('lateTag', lang, { time: hhmm(M.late[id]) })})` : '') + (M.left?.[id] ? ` (${ev('leftTag', lang, { time: hhmm(M.left[id]) })})` : '');
+  const present = Object.entries(M.attendance).filter(([, v]) => v === 'present').map(([id]) => name(id) + tag(id)), absent = ids('absent');
   const x = M.totals;
+  const size = inMeeting(g, M).length;
   const given = M.loans.filter((e) => e.values.decision === 'given');
   const cash = cashView(x.cash);
   const n = (v: number) => '₹' + inr(v);
@@ -39,47 +44,59 @@ function minutesBody(g: Group, M: MeetingView, lang: Lang, chainOk: boolean): st
   const cashDiff = !gap ? [] : [`${rt('cashDiff', lang)} ${n(Math.abs(gap.diff))} ${rt(gap.diff < 0 ? 'cashShort' : 'cashExtra', lang)}${gap.reason ? ': ' + gap.reason : ''}`];
 
   const saidBy = saidByOf(g, M, lang);
+  // any other business the secretary added at close, as she said it or tidied
+  const notes = M.notes?.length ? [`${vs('aobMin', lang)}: ${M.notes.join('; ')}`] : [];
+  // a member who left the group at this meeting, and what was paid to her (minus: what she paid in)
+  const exits = M.exits && Object.keys(M.exits).length ? [`${ev('exitTitle', lang)}: ${Object.entries(M.exits).map(([id, p]) => `${name(id)} ${n(p)}`).join('; ')}`] : [];
   if (lang === 'te') return [
     `${g.name}: నెలవారీ మీటింగ్, ${M.date}`,
-    `హాజరు ${x.present}/${g.members.length}: ${list(present)}`,
+    `హాజరు ${x.present}/${size}: ${list(present)}`,
     `రానివారు: ${list(absent)}`,
     `పొదుపు ${n(x.savings)}, అసలు ${n(x.principal)}, వడ్డీ ${n(x.interest)}, జరిమానాలు ${n(x.fines)}`,
     `ఇచ్చిన అప్పులు: ${loans}`,
+    ...exits,
     `${cash.withdraw ? 'బ్యాంకు నుంచి తీసింది' : 'బ్యాంకులో వేసింది'}: ${n(cash.amount)}`,
     ...cashDiff,
     ...saidBy,
+    ...notes,
     chain,
   ].join('\n');
   if (lang === 'hi') return [
     `${g.name}: मासिक बैठक, ${M.date}`,
-    `उपस्थित ${x.present}/${g.members.length}: ${list(present)}`,
+    `उपस्थित ${x.present}/${size}: ${list(present)}`,
     `अनुपस्थित: ${list(absent)}`,
     `बचत ${n(x.savings)}, मूलधन ${n(x.principal)}, ब्याज ${n(x.interest)}, जुर्माना ${n(x.fines)}`,
     `दिए गए कर्ज़: ${loans}`,
+    ...exits,
     `${cash.withdraw ? 'बैंक से निकाला' : 'बैंक में जमा'}: ${n(cash.amount)}`,
     ...cashDiff,
     ...saidBy,
+    ...notes,
     chain,
   ].join('\n');
   if (isExtra(lang)) return [
     `${g.name}: ${rt('minutes', lang)}, ${M.date}`,
-    `${t('present', lang)} ${x.present}/${g.members.length}: ${list(present)}`,
+    `${t('present', lang)} ${x.present}/${size}: ${list(present)}`,
     `${t('absent', lang)}: ${list(absent)}`,
     `${t('savings', lang)} ${n(x.savings)}, ${t('principal', lang)} ${n(x.principal)}, ${t('interest', lang)} ${n(x.interest)}, ${t('fines', lang)} ${n(x.fines)}`,
     `${t('loansGiven', lang)}: ${loans}`,
+    ...exits,
     `${rt(cash.withdraw ? 'cashOut' : 'cashIn', lang)}: ${n(cash.amount)}`,
     ...saidBy,
+    ...notes,
     chain,
   ].join('\n');
   return [
     `${g.name}: monthly meeting, ${M.date}`,
-    `Present ${x.present} of ${g.members.length}: ${list(present)}`,
+    `Present ${x.present} of ${size}: ${list(present)}`,
     `Absent: ${list(absent)}`,
     `Savings ${n(x.savings)}, principal ${n(x.principal)}, interest ${n(x.interest)}, fines ${n(x.fines)}`,
     `Loans given: ${loans}`,
+    ...exits,
     `${cash.withdraw ? 'Cash withdrawn from bank' : 'Cash deposited in bank'}: ${n(cash.amount)}`,
     ...cashDiff,
     ...saidBy,
+    ...notes,
     chain,
   ].join('\n');
 }
@@ -95,26 +112,27 @@ export function saidByOf(g: Group, M: MeetingView, lang: Lang): string[] {
 function shortNames(g: Group, M: MeetingView): string[] {
   const unpaid = new Set(absentUnpaid(M));
   const short = (id: string) => ((M.turns[id]?.values.flags ?? []) as string[]).some((f) => /short|missed/.test(f));
-  return g.members.filter((m) => unpaid.has(m.id) || short(m.id)).map((m) => m.name);
+  return inMeeting(g, M).filter((m) => unpaid.has(m.id) || short(m.id)).map((m) => m.name);
 }
 
 /** Totals and the members who are short: what goes to WhatsApp when the full minutes are too long. */
 export function shortMinutes(g: Group, M: MeetingView, lang: Lang, chainOk = true): string {
-  const x = M.totals, cash = cashView(x.cash), n = (v: number) => '₹' + inr(v);
+  const x = M.totals, cash = cashView(x.cash), n = (v: number) => '₹' + inr(v), size = inMeeting(g, M).length;
   const names = shortNames(g, M).join(', ') || dash;
+  const ex = M.exits && Object.keys(M.exits).length ? [`${ev('exitTitle', lang)}: ${Object.entries(M.exits).map(([id, p]) => `${g.members.find((m) => m.id === id)?.name ?? '?'} ${n(p)}`).join('; ')}`] : [];
   const chain = rt(chainOk ? 'chainOk' : 'chainBad', lang);
-  if (lang === 'te') return [`${g.name}: నెలవారీ మీటింగ్, ${M.date}`, `హాజరు ${x.present}/${g.members.length}`,
+  if (lang === 'te') return [`${g.name}: నెలవారీ మీటింగ్, ${M.date}`, `హాజరు ${x.present}/${size}`,
     `పొదుపు ${n(x.savings)}, అసలు ${n(x.principal)}, వడ్డీ ${n(x.interest)}, జరిమానాలు ${n(x.fines)}, అప్పులు ${n(x.loansGiven)}`,
-    `${cash.withdraw ? 'బ్యాంకు నుంచి తీసింది' : 'బ్యాంకులో వేసింది'}: ${n(cash.amount)}`, `తక్కువ కట్టినవారు, కట్టనివారు: ${names}`, chain].join('\n');
-  if (lang === 'hi') return [`${g.name}: मासिक बैठक, ${M.date}`, `उपस्थित ${x.present}/${g.members.length}`,
+    ...ex, `${cash.withdraw ? 'బ్యాంకు నుంచి తీసింది' : 'బ్యాంకులో వేసింది'}: ${n(cash.amount)}`, `తక్కువ కట్టినవారు, కట్టనివారు: ${names}`, chain].join('\n');
+  if (lang === 'hi') return [`${g.name}: मासिक बैठक, ${M.date}`, `उपस्थित ${x.present}/${size}`,
     `बचत ${n(x.savings)}, मूलधन ${n(x.principal)}, ब्याज ${n(x.interest)}, जुर्माना ${n(x.fines)}, कर्ज़ ${n(x.loansGiven)}`,
-    `${cash.withdraw ? 'बैंक से निकाला' : 'बैंक में जमा'}: ${n(cash.amount)}`, `कम या बिना जमा: ${names}`, chain].join('\n');
-  if (isExtra(lang)) return [`${g.name}: ${rt('minutes', lang)}, ${M.date}`, `${t('present', lang)} ${x.present}/${g.members.length}`,
+    ...ex, `${cash.withdraw ? 'बैंक से निकाला' : 'बैंक में जमा'}: ${n(cash.amount)}`, `कम या बिना जमा: ${names}`, chain].join('\n');
+  if (isExtra(lang)) return [`${g.name}: ${rt('minutes', lang)}, ${M.date}`, `${t('present', lang)} ${x.present}/${size}`,
     `${t('savings', lang)} ${n(x.savings)}, ${t('principal', lang)} ${n(x.principal)}, ${t('interest', lang)} ${n(x.interest)}, ${t('fines', lang)} ${n(x.fines)}, ${t('loansGiven', lang)} ${n(x.loansGiven)}`,
-    `${rt(cash.withdraw ? 'cashOut' : 'cashIn', lang)}: ${n(cash.amount)}`, `${rt('whoShort', lang)}: ${names}`, chain].join('\n');
-  return [`${g.name}: monthly meeting, ${M.date}`, `Present ${x.present} of ${g.members.length}`,
+    ...ex, `${rt(cash.withdraw ? 'cashOut' : 'cashIn', lang)}: ${n(cash.amount)}`, `${rt('whoShort', lang)}: ${names}`, chain].join('\n');
+  return [`${g.name}: monthly meeting, ${M.date}`, `Present ${x.present} of ${size}`,
     `Savings ${n(x.savings)}, principal ${n(x.principal)}, interest ${n(x.interest)}, fines ${n(x.fines)}, loans ${n(x.loansGiven)}`,
-    `${cash.withdraw ? 'Cash withdrawn from bank' : 'Cash deposited in bank'}: ${n(cash.amount)}`, `Paid short or not paid: ${names}`, chain].join('\n');
+    ...ex, `${cash.withdraw ? 'Cash withdrawn from bank' : 'Cash deposited in bank'}: ${n(cash.amount)}`, `Paid short or not paid: ${names}`, chain].join('\n');
 }
 
 /** One member's payment in a meeting and its receipt code, or '' when she has no turn there. */

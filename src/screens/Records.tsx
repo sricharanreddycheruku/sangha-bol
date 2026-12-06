@@ -17,6 +17,7 @@ import { receiptSpeech } from '../features/voiceReceipt';
 import { ReceiptShareButton } from '../features/ReceiptShareButton';
 import { ReminderList } from '../features/ReminderList';
 import { ui } from '../app/uiStrings';
+import { PhonePending } from '../features/PhonePending';
 
 export default function Records({ ctx, meetings, chainOk, covered, verify }: { ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; verify(): Promise<boolean> }) {
   const { group, lang, members, log } = ctx;
@@ -154,6 +155,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
       </div>
       <aside className="side always">
         {msg && <div className="note" role="status">{msg}</div>}
+        <PhonePending ctx={ctx} />
         <h2>{str('receiptTitle', lang)}</h2>
         <p className="muted rchint">{rt('receiptCheckHelp', lang)}</p>
         <form className="rccheck" onSubmit={async (e) => { e.preventDefault(); setRc(await checkReceipt(log, code)); }}>

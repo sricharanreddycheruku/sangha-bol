@@ -1,27 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
-import { aloud, privateOn, setPrivateOn } from '../app/prefs';
-import { LANGS, LANG_NAMES, pickText, type Texts } from '../lang';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { aloud, privateOn } from '../app/prefs';
+import { privacyAnswer, privacyAsk, privacyDeclined, privateBalanceText } from '../features/privateBalance';
+import { LANGS, pickText, type Texts } from '../lang';
 import { answerAsk, intentHint, type Intent } from '../intent';
 import { expectedFor, owedOf, type Lang, type MeetingView } from '../ledger';
-import { hasCmd, matchName, parseSynonymLines } from '../parser';
-import { t, say, cashLine, quoted, hint } from '../i18n';
+import { hasCmd, matchName } from '../parser';
+import { t, say, cashLine, quoted, hint, inr } from '../i18n';
 import type { Settings } from '../store';
 import type { Ctx } from '../app/ctx';
-import { Dock, LangByEar, showAboveDock } from '../app/ui';
-import { useDev, setDev } from '../app/ctx';
-import { listVoices, getVoiceChoice, setVoiceChoice, onVoicesChanged, voicePath, micPath, RATES, getRate, setRate } from '../speech';
-import { VOICE_PATH_TEXT, onCaps } from '../sarvam';
+import { Bi, Dock, LangByEar, showAboveDock } from '../app/ui';
 import { rt } from '../reports/strings';
 import { str } from './strings';
 import { stepPhrases } from '../app/samples';
 import { loanFor } from '../loanIntent';
-import { SyncPanel } from '../app/SyncPanel';
 import { Icon } from '../app/icons';
 import { booksBehind, daysSinceClose, groupAnswer, groupAsk, groupSay } from '../groupAsk';
-import { GroupExtras, cleanExtras, extrasOf } from '../features/GroupExtras';
-import { myBalance } from '../features/summary';
+import { myBalance, homeTiles } from '../features/summary';
 import { ui } from '../app/uiStrings';
+import { MicCheck, micCheckOf, type MicHeard } from '../app/MicCheck';
 import type { Group } from '../ledger';
+import { ABOUT_FACTS } from '../about';
+
+const HomeSettings = lazy(() => import('./HomeSettings'));
 
 export default function Home({ ctx, meetings, chainOk, covered, settings, onInstall, onStart, onSettings, onLang, onGroup, onTamper, onReset, onPlay }: {
   ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; settings: Settings; onInstall?(): void; onStart(): void; onSettings(s: Settings): void; onLang(l: Lang): void; onGroup?(g: Group): Promise<void>;
@@ -29,38 +29,32 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
 }) {
   const { lang, group, meeting } = ctx;
   const [showSet, setShowSet] = useState(false);
-  const [syn, setSyn] = useState(settings.synonyms);
-  const [demoMsg, setDemoMsg] = useState('');
-  const [synMsg, setSynMsg] = useState('');
   const [which, setWhich] = useState<string[]>([]);
   const [tips, setTips] = useState(false);
-  const [extras, setExtras] = useState(() => extrasOf(group));
-  const [extrasMsg, setExtrasMsg] = useState('');
-  const dev = useDev();
-  const [voice, setVoice] = useState(getVoiceChoice(lang) ?? 'auto');
-  const [priv, setPriv] = useState(privateOn);
-  const [rate, setRateS] = useState(getRate);
-  // "slower" said by voice changes the speed, so the settings read it again each time they open
-  useEffect(() => { if (showSet) { setRateS(getRate()); setPriv(privateOn()); } }, [showSet]);
-  const [, setVt] = useState(0);
-  useEffect(() => onVoicesChanged(() => setVt((n) => n + 1)), []);
-  useEffect(() => onCaps(() => setVt((n) => n + 1)), []);
-  useEffect(() => setVoice(getVoiceChoice(lang) ?? 'auto'), [lang]);
-  const voices = listVoices(lang);
   // the tips wait behind the ? button so Start meeting stays in view; ?tips opens them
   useEffect(() => { if (new URLSearchParams(location.search).has('tips')) setTips(true); }, []);
   const helpRef = useRef<HTMLButtonElement>(null);
   const tipsRef = useRef<HTMLDivElement>(null);
   const whichRef = useRef<HTMLDivElement>(null);
-  const synMsgRef = useRef<HTMLDivElement>(null);
+  // whose balance waits for her yes to "this will be read aloud"
+  const privFor = useRef<string | null>(null);
   const missRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (which.length > 0) { showAboveDock(whichRef.current); whichRef.current?.focus({ preventScroll: true }); } }, [which]);
   const [miss, setMiss] = useState('');
+  const [mic, setMic] = useState<MicHeard | null>(null);
   const [answer, setAnswer] = useState('');
   useEffect(() => { if (miss) showAboveDock(missRef.current); }, [miss]);
   const present = meeting ? group.members.filter((m) => meeting.attendance[m.id] === 'present') : [];
   const onResult = (alts: string[]) => {
+    const mc = micCheckOf(alts, lang);
+    if (mc) { setMic(mc); if (mc.latin) { ctx.speakT(Object.fromEntries(LANGS.map((l) => [l, ui('micLatin', l, { heard: mc.heard })])) as Texts); return; } }
     const a = alts.join(' ');
+    if (privFor.current) {
+      const who = privFor.current; privFor.current = null;
+      const ans = privacyAnswer(alts[0] ?? '');
+      const tx = ans === 'yes' ? privateBalanceText(group, ctx.log, who) : ans === 'no' ? privacyDeclined() : null;
+      if (tx) { setAnswer(pickText(tx, lang)); ctx.speakT(tx); if (ans === 'yes') ctx.openPassbook(who); return; }
+    }
     const offered = !!miss;
     setMiss(''); setAnswer('');
     // "ee nela entha vachindi" and the like: answered from the books, nothing is saved
@@ -80,6 +74,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         ctx.speakT({ te: t('whichOne', 'te') + ' ' + q.te, hi: t('whichOne', 'hi') + ' ' + q.hi, en: t('whichOne', 'en') + ' ' + q.en });
       } else {
         const b = r.best ? myBalance(group, ctx.log, r.best) : null;
+        if (b?.kind === 'ok' && !privateOn()) { privFor.current = b.balance.memberId; const ask = privacyAsk(); setAnswer(pickText(ask, lang)); ctx.speakT(ask); return; }
         if (b?.kind === 'ok') { setAnswer(pickText(b.text, lang)); ctx.speakT(aloud(b.text)); }
         ctx.openPassbook(b?.kind === 'ok' ? b.balance.memberId : null);
       }
@@ -113,21 +108,15 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
     <section className="screen two home">
       <div className="pane">
         <div className="row langsw">
-          <select className="langpick" aria-label={t('language', lang)} value={lang} onChange={(e) => onLang(e.target.value as Lang)}>
-            {LANGS.map((x) => <option key={x} value={x}>{LANG_NAMES[x]}</option>)}
-          </select>
-          <button ref={helpRef} className="pill help" aria-expanded={tips} aria-label={str('help', lang)} onClick={toggleTips}>?</button>
+          <LangByEar lang={lang} onPick={onLang} />
         </div>
-        <LangByEar lang={lang} onPick={onLang} />
         <div className="hero">
+        <button ref={helpRef} className="pill help" aria-expanded={tips} aria-label={str('help', lang)} onClick={toggleTips}>?</button>
+        <p className="tagline">{ui('heroLine', lang)}</p>
         <h1 className="gname">{group.name}</h1>
         <div className={'chain ' + (chainOk ? 'ok' : 'bad')}>{chainOk ? <Icon name="lock" size={16} /> : <Icon name="alert" size={16} />}{chainOk ? (!covered && ctx.log.some((e) => e.type === 'start') ? str('booksOpenNot', lang) : t('chainOk', lang)) : t('banTampered', lang)}
           {ctx.log.length > 0 && ' · ' + (ctx.log.length === 1 ? str('entry1', lang) : str('entries', lang, { n: ctx.log.length }))}</div>
         <div className={'booksage' + (booksBehind(age) ? ' late' : '')} role="status"><Icon name={booksBehind(age) ? 'alert' : 'calendar'} size={16} /> {pickText(groupSay.booksAge(age), lang)}</div>
-        <div className="whatfor">
-          <p>{str('whatFor', lang)}</p>
-          <ol className="steps4" aria-label={str('stepsTitle', lang)}>{(['stRoll', 'stTurns', 'stLoans', 'stClose'] as const).map((k, i) => <li key={k}><b>{i + 1}</b>{str(k, lang)}</li>)}</ol>
-        </div>
         {tips && (
           <div ref={tipsRef} tabIndex={-1} className="tips" role="note">
             <b>{str('tipsTitle', lang)}</b>
@@ -135,13 +124,35 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
             <button className="mini" onClick={() => { setTips(false); helpRef.current?.focus(); }}>{str('gotIt', lang)}</button>
           </div>
         )}
-        <button className="primary huge" data-start aria-label={t(meeting ? 'resume' : 'start', lang)} onClick={meeting ? resume : onStart}>
-          <Icon name="mic" size={24} /> {t(meeting ? 'resume' : 'start', lang)}
+        {/* the three numbers come from src/about.ts, which tests/about.test.ts checks against the real test files */}
+        <button className="proof" data-proof aria-label={str('about', lang)} onClick={() => ctx.go('about')}>
+          <span><b>{ABOUT_FACTS.corpus}</b>{ui('proofPhrases', lang)}</span>
+          <span><b>{ABOUT_FACTS.tamperTests}</b>{ui('proofTamper', lang)}</span>
+          <span><b>{LANGS.length}</b>{ui('proofLangs', lang)}</span>
         </button>
+        <button className="startbig" data-start aria-label={t(meeting ? 'resume' : 'start', lang)} onClick={meeting ? resume : onStart}>
+          <span className="sbcircle" aria-hidden="true"><Icon name="play" size={44} /></span>
+          <Bi text={t(meeting ? 'resume' : 'start', lang)} en={t(meeting ? 'resume' : 'start', 'en')} lang={lang} />
+        </button>
+        {!meeting && <MicCheck lang={lang} heard={mic} onKeypad={() => ctx.setMode('keypad')} />}
         {present.length > 0 && <button className="secondary" data-loanfor onClick={() => ctx.openLoan('')}><Icon name="plus" /> {t('loanFor', lang)}</button>}
         {onPlay && group.sample && !meeting && (
           <button className="mini sample" aria-label={str('demoPlay', lang)} onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>
         )}
+        </div>
+        <div className="card saycard">
+          <h2>{str('sayTitle', lang)}</h2>
+          <div className="saylist">
+            <button className="sayrow go" onClick={meeting ? resume : () => tryIt(hint('start', lang))}><span><Icon name="play" size={14} /> {t(meeting ? 'resume' : 'start', lang)}</span><b>“{hint('start', lang)}”</b></button>
+            <div className="sayrow"><span>{str('stTurns', lang)}</span><b>“{ph.turn}”</b></div>
+            <button className="sayrow go" onClick={() => tryIt(ph.balance)}><span><Icon name="play" size={14} /> {t('balance', lang)}</span><b>“{ph.balance}”</b></button>
+          </div>
+        </div>
+        <div className="whatfor">
+          <p>{str('whatFor', lang)}</p>
+          <dl className="stat4" data-tiles>{(() => { const n = homeTiles(group, ctx.members, meetings); return ([
+            ['tileMembers', String(n.members)], ['tilePool', '₹' + inr(n.pool)], ['tileLoans', '₹' + inr(n.loans)], ['tileCash', '₹' + inr(n.cash)],
+          ] as const).map(([k, v]) => <div key={k} data-tile={k}><dt>{ui(k, lang)}</dt><dd>{v}</dd></div>); })()}</dl>
         </div>
         {miss && (
           <div ref={missRef} className="note warn mean" role="alert">{miss}
@@ -164,68 +175,10 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
           <button className="secondary" aria-expanded={showSet} aria-label={t('settings', lang)} onClick={() => setShowSet(!showSet)}><Icon name="gear" /> {t('settings', lang)}</button>
         </div>
         {onInstall && <button className="secondary" aria-label={str('install', lang)} onClick={onInstall}><Icon name="download" /> {str('install', lang)}</button>}
-        {showSet && (
-          <div className="card settings">
-            <div className="vstat" role="status">{str(micPath() === 'sarvam' ? 'micSarvam' : 'micBrowser', lang)} · {VOICE_PATH_TEXT[voicePath(lang)][lang]}</div>
-            <h3>{str('groupSet', lang)}</h3>
-            <button className="secondary" aria-label={t('newGroup', lang)} onClick={() => ctx.go('setup')}><Icon name="plus" /> {t('newGroup', lang)}</button>
-            {onGroup && (
-              <div className="card">
-                <GroupExtras members={group.members} value={extras} onChange={(v) => { setExtras(v); setExtrasMsg(''); }} lang={lang} />
-                <button className="mini" onClick={async () => {
-                  const { phones: _p, bankDue: _b, leaders: _l, ...rest } = group;
-                  await onGroup({ ...rest, ...cleanExtras(extras) });
-                  setExtrasMsg(ui('extrasSaved', lang));
-                }}>{t('save', lang)}</button>
-                {extrasMsg && <div className="note" role="status">{extrasMsg}</div>}
-              </div>
-            )}
-            <SyncPanel lang={lang} />
-            <label className="check"><input type="checkbox" checked={ctx.easy} onChange={(e) => ctx.setEasy(e.target.checked)} /> {str('easyRead', lang)}</label>
-            <label className="check"><input type="checkbox" checked={ctx.hands} onChange={(e) => ctx.setHands(e.target.checked)} /> {t('handsFree', lang)}</label>
-            <label htmlFor="vpick">{str('voicePick', lang)}</label>
-            <div className="row">
-              <select id="vpick" value={voice} onChange={(e) => { const v = e.target.value; setVoice(v); setVoiceChoice(lang, v === 'auto' ? null : v); }}>
-                {voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-              </select>
-              <button className="mini" aria-label={str('voiceTest', lang)} onClick={() => ctx.speakT({ te: str('voiceHello', 'te'), hi: str('voiceHello', 'hi'), en: str('voiceHello', 'en') })}>
-                <Icon name="speaker" size={16} /> {str('voiceTest', lang)}
-              </button>
-            </div>
-            {voices.length < 2 && <div className="note">{str('voiceNone', lang)}</div>}
-            <label className="check"><input type="checkbox" data-private checked={priv} onChange={(e) => { setPriv(e.target.checked); setPrivateOn(e.target.checked); }} /> {ui('privateLbl', lang)}</label>
-            <label htmlFor="rpick">{ui('rateLbl', lang)}</label>
-            <select id="rpick" value={rate} onChange={(e) => { const r = Number(e.target.value); setRateS(r); setRate(r); }}>
-              {RATES.map((r, i) => <option key={r} value={r}>{ui((['rateNormal', 'rateSlow', 'rateSlower'] as const)[i], lang)}</option>)}
-            </select>
-            <label htmlFor="syntxt">{t('synonyms', lang)}</label>
-            <textarea id="syntxt" rows={4} value={syn} onChange={(e) => setSyn(e.target.value)} placeholder={'podhupu = savings\nvaddi = interest'} />
-            <button className="mini" onClick={() => {
-              onSettings({ synonyms: syn });
-              // a line whose right side is not a known meaning gives no rule: say which ones
-              const bad = syn.split('\n').filter((x) => x.trim() && !parseSynonymLines(x).length);
-              setSynMsg(bad.length ? str('synBad', lang) + ' ' + bad.join(', ') : str('synSaved', lang));
-              requestAnimationFrame(() => synMsgRef.current?.focus({ preventScroll: true }));
-            }}>{t('save', lang)}</button>
-            {synMsg && <div ref={synMsgRef} tabIndex={-1} className="note" role="status">{synMsg}</div>}
-            <h3>{str('demoHelp', lang)}</h3>
-            <label className="check"><input type="checkbox" checked={dev} onChange={(e) => setDev(e.target.checked)} /> {str('devTools', lang)}</label>
-            <div className="row wrap">
-              {onPlay && <button className="mini" aria-label={str('demoPlay', lang)} onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>}
-              <button className="mini" aria-label={str('speechTest', lang)} onClick={() => ctx.go('speechtest')}><Icon name="mic" size={16} /> {str('speechTest', lang)}</button>
-              <button className="mini" aria-label={str('about', lang)} onClick={() => ctx.go('about')}><Icon name="info" size={16} /> {str('about', lang)}</button>
-            </div>
-            {dev && (group.sample ? (
-              <div className="row wrap">
-                <button className="mini" onClick={async () => setDemoMsg((await onTamper()) ? '' : t('tamperNone', lang))}>{t('tamper', lang)}</button>
-                <button className="mini" onClick={async () => { await onReset(); setDemoMsg(''); }}>{t('resetSample', lang)}</button>
-              </div>
-            ) : <div className="note">{str('demoSampleOnly', lang)}</div>)}
-            {demoMsg && <div className="note" role="status">{demoMsg}</div>}
-          </div>
-        )}
+        {showSet && <Suspense fallback={null}><HomeSettings ctx={ctx} settings={settings} onSettings={onSettings} onGroup={onGroup} onTamper={onTamper} onReset={onReset} onPlay={onPlay} /></Suspense>}
       </div>
       <aside className="side always">
+        <div className="sayfull">
         <h2>{str('sayTitle', lang)}</h2>
         <div className="muted">{str('sayTap', lang)}</div>
         <div className="saylist">
@@ -234,6 +187,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
           <div className="sayrow"><span>{str('stTurns', lang)}</span><b>“{ph.turn}”</b></div>
           <div className="sayrow"><span>{str('stLoans', lang)}</span><b>“{ph.loan}”</b></div>
           <button className="sayrow go" onClick={() => tryIt(ph.balance)}><span><Icon name="play" size={14} /> {t('balance', lang)}</span><b>“{ph.balance}”</b></button>
+        </div>
         </div>
         {past.length > 0 && <h2>{t('past', lang)}</h2>}
         {past.map((m) => (

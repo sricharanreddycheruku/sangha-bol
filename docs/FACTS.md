@@ -61,11 +61,11 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 1,232 tests in 75 files | `npx vitest run`, 2 Dec 2026 |
-| 14,805 lines of TypeScript in 91 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 2 Dec 2026 |
+| 1,426 tests in 92 files | `npx vitest run`, 6 Dec 2026 |
+| 16,139 lines of TypeScript in 108 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 5 Dec 2026 |
 | Reply after a lone yes or no: about 2.55 s to about 1.25 s (headless, simulated speech) | `docs/EVAL.md`, "Speed and taps", 30 Nov 2026 |
 | AI backup on 30 typed sentences the parser missed: 28 rescued, 0 of 51 parser hits changed (Sarvam chat first, Gemini backup; parser alone 12 of 30) | `tests/ai_live/results.txt`, run of 30 Nov 2026; parser-only half re-run 30 Nov after the last parser changes, unchanged |
-| 785 corpus phrases, 785 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 30 Nov 2026 |
+| 823 corpus phrases, 823 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 30 Nov 2026 |
 | Held-out set 2 (125 typed phrases, frozen before any parser change): 112 of 125 (89.6%) first run, 117 of 125 (93.6%) after one parser round, 122 of 125 (97.6%) after the audio test parser round, 124 of 125 (99.2%) now after later parser rounds (not blind: the audio phrases came from this set) | `docs/EVAL.md`, "Held-out set 2" |
 | Same set, the 121 phrases in no other set: 109 of 121 (90.1%) first run, 113 of 121 (93.4%) after, 118 of 121 (97.5%) after the audio test parser round, 120 of 121 (99.2%) now (not blind) | `docs/EVAL.md`, "Held-out set 2" |
 | Held-out set 1: 75.3% first run (67 of 89), now dev data because 51 of 181 phrases overlap the corpus | `docs/EVAL.md`, "Held-out set 1" |

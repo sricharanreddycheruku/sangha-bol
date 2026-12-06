@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { replay, type Entry, type Group } from '../ledger';
+import { activeMembers, inMeeting, replay, type Entry, type Group } from '../ledger';
+import { ev } from './eventStrings';
 import { inr } from '../i18n';
 import { Icon } from '../app/icons';
 import { groupHealth } from '../reports/health';
@@ -7,6 +8,9 @@ import { loanWalk } from '../reports/loans';
 import { shareText } from '../reports/minutes';
 import { bankReadiness, panchaName } from './bankReady';
 import { fs, say } from './strings';
+import { printDoc } from './PrintSheet';
+import { bankDoc } from '../reports/printDocs';
+import type { Lang } from '../ledger';
 import './bankview.css';
 
 const b = fs.bv;
@@ -16,23 +20,30 @@ export function bankFacts(g: Group, log: Entry[], chainOk: boolean, date: string
   const { members, meetings } = replay(g, log);
   const health = groupHealth(g, log);
   const late = loanWalk(g, log).rows.filter((r) => r.status === 'active' && r.missed > 0);
+  // members who left the group are settled and out: not counted, not listed
+  const active = activeMembers(g, members);
   return {
-    health,
+    health, members: active.length,
     ready: bankReadiness(g, log, chainOk, new Date(date)),
-    rows: g.members.map((m) => ({ id: m.id, name: m.name, savings: members[m.id]?.savingsTotal ?? 0, loan: Math.max(0, members[m.id]?.loanOutstanding ?? 0),
+    rows: active.map((m) => ({ id: m.id, name: m.name, savings: members[m.id]?.savingsTotal ?? 0, loan: Math.max(0, members[m.id]?.loanOutstanding ?? 0),
       missed: late.find((r) => r.memberId === m.id)?.missed ?? 0 })),
     overdue: { members: late.length, amount: late.reduce((s, r) => s + Math.min(r.missed * r.instalment, r.balance), 0) },
     last: meetings.filter((M) => M.locked || Object.keys(M.turns).length).slice(-6).reverse().map((M) => ({ id: M.id, date: M.date, locked: M.locked, present: M.totals.present,
-      savings: M.totals.savings, collected: M.totals.principal + M.totals.interest + M.totals.fines })),
+      size: inMeeting(g, M).length, savings: M.totals.savings, collected: M.totals.principal + M.totals.interest + M.totals.fines,
+      exits: Object.entries(M.exits ?? {}).map(([id, payout]) => ({ name: g.members.find((m) => m.id === id)?.name ?? '?', payout })) })),
   };
 }
+
+/** Payouts to members who left the group, one line per meeting, so the cash adds up on the sheet. */
+export const exitLines = (last: ReturnType<typeof bankFacts>['last'], lang: string) =>
+  last.filter((m) => m.exits.length).map((m) => `${m.date} · ${ev('exitTitle', lang as Lang)}: ${m.exits.map((x) => `${x.name} ₹${inr(x.payout)}`).join('; ')}`);
 
 /** Plain-text summary for WhatsApp or SMS. */
 export function bankSummary(g: Group, log: Entry[], chainOk: boolean, lang: string, date: string): string {
   const f = bankFacts(g, log, chainOk, date);
   return [
     `${say(b.title, lang)}: ${g.name}, ${date}`,
-    `${say(b.members, lang)}: ${g.members.length}`,
+    `${say(b.members, lang)}: ${f.members}`,
     `${say(b.savings, lang)}: ₹${inr(f.health.savingsPool)}`,
     `${say(b.out, lang)}: ₹${inr(f.health.loansOutstanding)}`,
     `${say(b.overdue, lang)}: ${f.overdue.members}, ₹${inr(f.overdue.amount)}`,
@@ -66,7 +77,7 @@ export function BankView({ group, log, chainOk, lang, date, onBack }: {
       </div>
 
       <div className="bv-kpis">
-        <div className="card"><div className="lbl">{say(b.members, lang)}</div><div className="num sm">{group.members.length}</div></div>
+        <div className="card"><div className="lbl">{say(b.members, lang)}</div><div className="num sm">{f.members}</div></div>
         <div className="card"><div className="lbl">{say(b.savings, lang)}</div><div className="num sm">₹{inr(f.health.savingsPool)}</div></div>
         <div className="card"><div className="lbl">{say(b.out, lang)}</div><div className="num sm">₹{inr(f.health.loansOutstanding)}</div></div>
         <div className={'card' + (f.overdue.members ? ' bv-warn' : '')}>
@@ -100,13 +111,14 @@ export function BankView({ group, log, chainOk, lang, date, onBack }: {
         <table className="mtable bv-table">
           <thead><tr><th>{say(b.date, lang)}</th><th>{say(b.present, lang)}</th><th>{say(b.savings, lang)}</th><th>{say(b.collected, lang)}</th></tr></thead>
           <tbody>{f.last.map((m) => (
-            <tr key={m.id}><td><span className="nowrap">{m.date}</span>{m.locked ? '' : ' …'}</td><td>{m.present}/{group.members.length}</td><td>₹{inr(m.savings)}</td><td>₹{inr(m.collected)}</td></tr>
+            <tr key={m.id}><td><span className="nowrap">{m.date}</span>{m.locked ? '' : ' …'}</td><td>{m.present}/{m.size}</td><td>₹{inr(m.savings)}</td><td>₹{inr(m.collected)}</td></tr>
           ))}</tbody>
         </table>
       )}
+      {exitLines(f.last, lang).map((l) => <p className="muted" key={l}>{l}</p>)}
 
       <div className="row noprint">
-        <button className="secondary" onClick={() => window.print()}><Icon name="print" /> {say(fs.print, lang)}</button>
+        <button className="secondary" onClick={() => printDoc(bankDoc(group, log, chainOk, lang as Lang, date), lang as Lang)}><Icon name="print" /> {say(fs.print, lang)}</button>
         <button className="secondary" onClick={share}><Icon name="share" /> {say(b.share, lang)}</button>
       </div>
       {note && <div className="note noprint" role="status">{note}</div>}

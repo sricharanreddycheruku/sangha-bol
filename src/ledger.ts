@@ -17,18 +17,24 @@ export interface Group {
   bankDue?: { date: string; amount: number } | null;
   /** optional member ids of the president, secretary and treasurer: a loan to one of them needs two other names */
   leaders?: string[];
+  /** optional UPI ID of the group account: reminders then carry a pay link */
+  upi?: string;
+  /** optional loan quorum, percent of members who must be present; unset means two thirds */
+  quorum?: number;
 }
 export interface MemberState {
   savingsTotal: number; loanOutstanding: number; instalment: number;
   /** monthly rate said for her current loan; the group rate when not set (opening loans, older entries) */
   rate?: number;
+  /** she left the group and was settled; no more turns, votes or roll call */
+  exited?: boolean;
 }
 
 /** Rate on the member's loan: the one said for that loan, else the group rate. */
 export const rateOf = (g: Group, m: MemberState) => (typeof m.rate === 'number' && Number.isFinite(m.rate) && m.rate >= 0 ? m.rate : g.rate);
 
 export interface TurnValues { savings: number; principal: number; interest: number; fine: number }
-export type EntryType = 'start' | 'attendance' | 'turn' | 'loan' | 'close';
+export type EntryType = 'start' | 'attendance' | 'turn' | 'loan' | 'close' | 'exit';
 
 export interface Entry {
   id: string; seq: number; meetingId: string; time: string; type: EntryType;
@@ -129,10 +135,18 @@ export const canGiveLoan = (m: MemberState) => !hasActiveLoan(m);
 
 export interface Totals {
   present: number; savings: number; principal: number; interest: number; fines: number; loansGiven: number; cash: number;
+  /** paid out to members who left the group (negative when they paid in); only set when someone left */
+  exits?: number;
 }
 
 export function cashToDeposit(t: Omit<Totals, 'cash' | 'present'>): number {
-  return t.savings + t.principal + t.interest + t.fines - t.loansGiven;
+  return t.savings + t.principal + t.interest + t.fines - t.loansGiven - (t.exits ?? 0);
+}
+
+/** Settlement for a member leaving: her savings back, minus what she still owes. A negative payout means she pays the group. */
+export function exitSettlement(m: MemberState) {
+  const savings = Math.max(0, m.savingsTotal), loan = owedOf(m);
+  return { savings, loan, payout: savings - loan };
 }
 
 /** Negative cash to deposit means the group withdraws that much from the bank. */
@@ -169,6 +183,16 @@ export interface MeetingView {
   counted?: number; cashReason?: string;
   /** the members were told once, at this meeting's roll call, where their voices go */
   consent?: boolean;
+  /** any other business, as short minute lines read back and agreed before the lock; never money */
+  notes?: string[];
+  /** member id -> time she came in after the roll call, or left before the end */
+  late?: Record<string, string>; left?: Record<string, string>;
+  /** member id -> payout when she left the group at this meeting */
+  exits?: Record<string, number>;
+  /** members who had left the group before this meeting; only set when someone had */
+  gone?: string[];
+  /** bank passbook balance the secretary read out at close; a check only, never money */
+  bankSaid?: number;
 }
 
 /** Replay the whole log from opening balances. */
@@ -184,7 +208,8 @@ export function replay(g: Group, log: Entry[]) {
 
   for (const e of log) {
     if (e.type === 'start') {
-      meetings.push({ id: e.meetingId, date: String(e.values.date), locked: false, attendance: {}, turns: {}, loans: [], totals: zero(), ...(e.values.consent ? { consent: true } : {}) });
+      const gone = g.members.filter((m) => members[m.id].exited).map((m) => m.id);
+      meetings.push({ id: e.meetingId, date: String(e.values.date), locked: false, attendance: {}, turns: {}, loans: [], totals: zero(), ...(e.values.consent ? { consent: true } : {}), ...(gone.length ? { gone } : {}) });
       continue;
     }
     const M = mv(e.meetingId);
@@ -195,6 +220,14 @@ export function replay(g: Group, log: Entry[]) {
     if (e.type === 'attendance' && e.member) {
       if (e.values.status === 'unmarked') delete M.attendance[e.member];
       else M.attendance[e.member] = e.values.status as 'present' | 'absent';
+      if (e.values.status !== 'present') { delete M.late?.[e.member]; delete M.left?.[e.member]; }
+      if (e.values.event === 'late') (M.late ??= {})[e.member] = e.time;
+      if (e.values.event === 'left') (M.left ??= {})[e.member] = e.time;
+    }
+    // the payout comes from her balance as replayed here, not from the numbers typed into the entry
+    if (e.type === 'exit' && e.member && !members[e.member].exited) {
+      (M.exits ??= {})[e.member] = exitSettlement(members[e.member]).payout;
+      members[e.member] = { savingsTotal: 0, loanOutstanding: 0, instalment: 0, exited: true };
     }
     if (e.type === 'turn' && e.member) {
       let st = members[e.member];
@@ -214,7 +247,9 @@ export function replay(g: Group, log: Entry[]) {
     if (e.type === 'close') {
       M.locked = true;
       if (typeof e.values.counted === 'number') M.counted = e.values.counted;
+      if (typeof e.values.bank === 'number') M.bankSaid = e.values.bank;
       if (typeof e.values.cashReason === 'string' && e.values.cashReason) M.cashReason = e.values.cashReason;
+      if (Array.isArray(e.values.notes)) { const n = e.values.notes.filter((x): x is string => typeof x === 'string' && !!x.trim()); if (n.length) M.notes = n; }
     }
   }
   for (const M of meetings) M.totals = totalsOf(M);
@@ -227,7 +262,7 @@ function undoTurn(m: MemberState, v: TurnValues, applied = appliedOf(v)): Member
 
 const zero = (): Totals => ({ present: 0, savings: 0, principal: 0, interest: 0, fines: 0, loansGiven: 0, cash: 0 });
 
-export function totalsOf(M: Pick<MeetingView, 'attendance' | 'turns' | 'loans'>): Totals {
+export function totalsOf(M: Pick<MeetingView, 'attendance' | 'turns' | 'loans' | 'exits'>): Totals {
   const t = zero();
   t.present = Object.values(M.attendance).filter((s) => s === 'present').length;
   for (const e of Object.values(M.turns)) {
@@ -235,6 +270,8 @@ export function totalsOf(M: Pick<MeetingView, 'attendance' | 'turns' | 'loans'>)
     t.savings += v.savings; t.principal += v.principal; t.interest += v.interest; t.fines += v.fine;
   }
   for (const e of M.loans) if (e.values.decision === 'given') t.loansGiven += Number(e.values.amount);
+  const out = Object.values(M.exits ?? {}).reduce((a, n) => a + n, 0);
+  if (out) t.exits = out;
   t.cash = cashToDeposit(t);
   return t;
 }
@@ -246,12 +283,39 @@ export function absentUnpaid(M: MeetingView): string[] {
 
 export interface MeetingGaps { unpaid: string[]; unmarked: string[] }
 
-/** Who is not done before close: present members with no saved turn, and members never marked in the roll call. */
-export function meetingGaps(g: Group, M: Pick<MeetingView, 'attendance' | 'turns'>): MeetingGaps {
+/**
+ * Who is not done before close: present members with no saved turn, and members never marked in the roll call.
+ * A member who left early is not waited for; `gone` lists members who left the group before this meeting.
+ */
+export function meetingGaps(g: Group, M: Pick<MeetingView, 'attendance' | 'turns' | 'left' | 'exits'>, gone: string[] = []): MeetingGaps {
+  const live = g.members.filter((m) => !gone.includes(m.id) && M.exits?.[m.id] === undefined);
   return {
-    unpaid: g.members.filter((m) => M.attendance[m.id] === 'present' && !M.turns[m.id]).map((m) => m.id),
-    unmarked: g.members.filter((m) => !M.attendance[m.id]).map((m) => m.id),
+    unpaid: live.filter((m) => M.attendance[m.id] === 'present' && !M.turns[m.id] && !M.left?.[m.id]).map((m) => m.id),
+    unmarked: live.filter((m) => !M.attendance[m.id]).map((m) => m.id),
   };
+}
+
+/** The members in the group at a meeting: those who had left before it are not counted or listed. */
+export const inMeeting = (g: Group, M: Pick<MeetingView, 'gone'>) => g.members.filter((m) => !M.gone?.includes(m.id));
+
+/** Members still in the group: those who left and were settled are out of the roll call, turns and votes. */
+export const activeMembers = (g: Group, members: Record<string, MemberState>) => g.members.filter((m) => !members[m.id]?.exited);
+
+/** True when she is at the meeting now: marked present and not gone home early. */
+export const isHere = (M: Pick<MeetingView, 'attendance' | 'left'>, id: string) => M.attendance[id] === 'present' && !M.left?.[id];
+
+/**
+ * What the bank passbook should show before this meeting's cash goes in: the balance said at the latest earlier close,
+ * plus that meeting's cash and every later one's, deposited (or withdrawn) in full. Null until a balance has been said once.
+ */
+export function bankBook(meetings: MeetingView[], meetingId: string): number | null {
+  let n: number | null = null;
+  for (const M of meetings) {
+    if (M.id === meetingId) break;
+    if (M.bankSaid !== undefined) n = M.bankSaid;
+    if (n !== null) n += M.totals.cash;
+  }
+  return n;
 }
 
 /** A text cell starting with = + - @ would run as a formula in a spreadsheet, so it gets a leading quote. Numbers stay as they are. */
@@ -264,10 +328,12 @@ export const csvCell = (s: unknown) => {
 /** One CSV row per member for LokOS entry. */
 /** seal: the locked meeting's seal code, added as the last column so the file can be matched to the paper minutes book. */
 export function toCSV(g: Group, M: MeetingView, chainOk: boolean, seal = ''): string {
-  const head = ['group', 'date', 'member', 'member code', 'attendance', 'savings', 'principal', 'interest', 'fine', 'new loan', 'purpose', 'flags', ...(seal ? ['meeting seal'] : [])];
+  // a member leaving at this meeting: her payout gets its own column, so the cash adds up from the file
+  const exits = M.exits && Object.keys(M.exits).length ? M.exits : null;
+  const head = ['group', 'date', 'member', 'member code', 'attendance', 'savings', 'principal', 'interest', 'fine', 'new loan', 'purpose', 'flags', ...(exits ? ['exit payout'] : []), ...(seal ? ['meeting seal'] : [])];
   const rows = [head.join(',')];
   const unpaid = new Set(absentUnpaid(M));
-  for (const m of g.members) {
+  for (const m of inMeeting(g, M)) {
     const t = M.turns[m.id];
     const v = (t?.values ?? {}) as Partial<TurnValues> & { flags?: string[] };
     const given = M.loans.filter((l) => l.member === m.id && l.values.decision === 'given');
@@ -275,7 +341,9 @@ export function toCSV(g: Group, M: MeetingView, chainOk: boolean, seal = ''): st
     if (unpaid.has(m.id)) flags.push('absent_unpaid');
     if (!chainOk) flags.push('records_changed');
     rows.push([g.name, M.date, m.name, m.code, M.attendance[m.id] ?? '', v.savings ?? 0, v.principal ?? 0, v.interest ?? 0, v.fine ?? 0,
-      given.reduce((n, l) => n + Number(l.values.amount), 0), given.map((l) => l.values.purpose).filter(Boolean).join('; '), flags.join(' '), ...(seal ? [seal] : [])].map(csvCell).join(','));
+      given.reduce((n, l) => n + Number(l.values.amount), 0), given.map((l) => l.values.purpose).filter(Boolean).join('; '), flags.join(' '), ...(exits ? [exits[m.id] ?? ''] : []), ...(seal ? [seal] : [])].map(csvCell).join(','));
   }
+  // any other business: one row per agreed line, the text in the purpose column and no amounts
+  for (const note of M.notes ?? []) rows.push([g.name, M.date, 'other business', '', '', '', '', '', '', '', note, '', ...(exits ? [''] : []), ...(seal ? [seal] : [])].map(csvCell).join(','));
   return rows.join('\n') + '\n';
 }

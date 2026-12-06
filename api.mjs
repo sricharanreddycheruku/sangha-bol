@@ -3,6 +3,9 @@
 // They never go to the browser and are never logged.
 
 import { makeIntent } from './intent.mjs';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 const SARVAM = 'https://api.sarvam.ai';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -13,14 +16,71 @@ export const LOCALE = {
 export const VOICES = ['priya', 'ishita', 'kavya', 'neha', 'ritu', 'kavitha'];
 export const FIELDS = ['savings', 'instalment', 'interest', 'fine'];
 const MAX_AMOUNT = 200000;
-const LIMITS = { tts: 4096, stt: 3 * 1024 * 1024, parse: 16384 };
-const TIMEOUT = { tts: 10000, stt: 20000, parse: 3600, firstWithFallback: 1500 };
+const LIMITS = { tts: 4096, stt: 3 * 1024 * 1024, parse: 16384, notes: 16384 };
+const TIMEOUT = { tts: 10000, ttsFirst: 2500, geminiTts: 6000, stt: 20000, sttFirst: 6000, parse: 5000, firstWithFallback: 1500 };
+// tried in this order; each model has its own small daily quota on the free tier
+export const GEMINI_TTS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview'];
+const GEMINI_VOICE = 'Kore';
+/** Cache key and file name (without extension) of a line spoken by Gemini; scripts/warm-voice.mjs fills the same files. */
+export const geminiCacheKey = (locale, text) => `gemini:${GEMINI_VOICE}|${locale}|${text}`;
+export const cacheName = (k) => createHash('sha256').update(k).digest('hex').slice(0, 32);
 
 /** Least thinking each model accepts: 2.5 takes a token budget, 3.x a level (3.8 and 4 have no "minimal"). */
 export function thinkingFor(model) {
   if (/^gemini-2\.5/.test(model)) return { thinkingBudget: 0 };
   if (/^gemini-(3\.8|4)/.test(model)) return { thinkingLevel: 'low' };
   return { thinkingLevel: 'minimal' };
+}
+
+/** Milliseconds from t to the next midnight in California, when Gemini's daily quotas start again. */
+export function untilPacificMidnight(t) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+    .formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return 86400000 - ((Number(p.hour) * 60 + Number(p.minute)) * 60 + Number(p.second)) * 1000;
+}
+
+/** Wraps raw 16-bit little-endian mono PCM (what Gemini speech returns) in a WAV header so any browser can play it. */
+export function pcmToWav(pcm, rate = 24000) {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8);
+  h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+
+// number words in English, Hindi and Telugu (script and romanised): a note line may use one only if the notes did
+const NUMBER_WORDS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'twenty', 'fifty', 'hundred', 'thousand', 'lakh', 'lakhs', 'crore',
+  'teen', 'paanch', 'panch', 'saat', 'aath', 'das', 'bees', 'pachaas', 'sau', 'hazaar', 'hazar', 'rendu', 'moodu', 'naalugu', 'aidu', 'padi', 'vanda', 'veyyi', 'velu', 'laksha',
+  'दो', 'तीन', 'चार', 'पाँच', 'पांच', 'छह', 'सात', 'आठ', 'नौ', 'दस', 'बीस', 'पचास', 'सौ', 'हज़ार', 'हजार', 'लाख', 'करोड़',
+  'రెండు', 'మూడు', 'నాలుగు', 'ఐదు', 'ఆరు', 'ఏడు', 'ఎనిమిది', 'తొమ్మిది', 'పది', 'ఇరవై', 'యాభై', 'వంద', 'వెయ్యి', 'వేలు', 'వేల', 'లక్ష'];
+// digits of the Indian scripts read as 0-9: Devanagari, Bengali, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam
+const INDIC_ZERO = [0x966, 0x9e6, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66];
+const asciiDigits = (s) => s.replace(/[\u0966-\u096f\u09e6-\u09ef\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f]/g,
+  (c) => String(c.charCodeAt(0) - INDIC_ZERO.find((z) => c.charCodeAt(0) >= z && c.charCodeAt(0) <= z + 9)));
+const numberWords = (s) => {
+  const words = s.toLowerCase().split(/[\s,.!?;:()"'\u0964\u0965-]+/).filter(Boolean);
+  // Indian-script words take endings (వందలు, हज़ारों), so those match on the start of the word, unless a virama
+  // joins on another consonant (లక్ష్మి is a name, not లక్ష)
+  return NUMBER_WORDS.filter((n) => words.some((w) => (/^[a-z]+$/.test(n) ? w === n : w.startsWith(n) && !/^[\u094d\u0c4d]/.test(w.slice(n.length)))));
+};
+
+/**
+ * Minute lines for "any other business": 1 to 5 short lines, and no digit run (any Indian script), number word
+ * or member name that the spoken notes do not contain. Anything else is refused and the page keeps the notes as said.
+ */
+export function validateNotes(obj, text, members) {
+  const lines = obj && typeof obj === 'object' && !Array.isArray(obj) ? obj.lines : null;
+  if (!Array.isArray(lines) || !lines.length || lines.length > 5) return null;
+  if (lines.some((x) => typeof x !== 'string' || !x.trim() || x.length > 160 || /[\r\n]/.test(x))) return null;
+  const digits = (s) => (asciiDigits(s).replace(/[,\u00a0]/g, '').match(/\d+/g) ?? []);
+  const said = new Set(digits(text)), saidWords = new Set(numberWords(text)), low = text.toLowerCase();
+  for (const line of lines) {
+    if (digits(line).some((d) => !said.has(d))) return null;
+    if (numberWords(line).some((n) => !saidWords.has(n))) return null;
+    if (members.some((m) => line.toLowerCase().includes(m.toLowerCase()) && !low.includes(m.toLowerCase()))) return null;
+  }
+  return { lines: lines.map((x) => x.trim()) };
 }
 
 class HttpError extends Error {
@@ -208,13 +268,91 @@ export function makeApi(opts = {}) {
   const dailyLimit = opts.dailyLimit ?? (Number(process.env.SARVAM_DAILY_LIMIT) || 0);
   let day = '';
   let used = 0;
-  const capped = () => {
+  // Gemini speech calls count against the same daily number, separately from Sarvam's
+  let gemSpoken = 0;
+  // a key Sarvam refuses (no credit, revoked) stays off until the server restarts, so phones stop waiting on it
+  let refused = false;
+  let gemTtsRefused = false;
+  const rollDay = () => {
     const d = new Date(now() + 19800000).toISOString().slice(0, 10);
-    if (d !== day) { day = d; used = 0; }
+    if (d !== day) { day = d; used = 0; gemSpoken = 0; }
+  };
+  const capped = () => {
+    if (refused) return true;
+    rollDay();
     return dailyLimit > 0 && used >= dailyLimit;
   };
   const parserNow = () => (key && !capped() ? 'sarvam' : gemKey ? 'gemini' : null);
+  // a speech model whose daily quota is spent rests until Google resets it, and the next one is used
+  const ttsRest = new Map();
+  const ttsModels = () => GEMINI_TTS.filter((m) => !(ttsRest.get(m) > now()));
+  const gemTtsOn = () => { rollDay(); return !!gemKey && !gemTtsRefused && ttsModels().length > 0 && !(dailyLimit > 0 && gemSpoken >= dailyLimit); };
+  // read-backs: Sarvam Bulbul first, Gemini speech when Sarvam is off or fails, else the phone's own voice
+  const ttsNow = () => (key && !capped() ? 'sarvam' : gemTtsOn() ? 'gemini' : null);
+  // spoken lines kept by voice, language and text, in memory and (when a folder is given) on disk
+  const cacheMax = opts.ttsCacheMax ?? 0;
+  const cacheDir = opts.ttsCacheDir || null;
+  const DISK_MAX = 2000;
+  const spokenCache = new Map();
+  let diskFiles = -1;
+  if (cacheDir && cacheMax) readdir(cacheDir).then((f) => { if (diskFiles < 0) diskFiles = f.length; }, () => { /* no cache yet */ });
+  const cacheFile = (k, ext) => join(cacheDir, cacheName(k) + '.' + ext);
+  const cacheGet = async (k) => {
+    if (!cacheMax) return null;
+    const hit = spokenCache.get(k);
+    if (hit) { spokenCache.delete(k); spokenCache.set(k, hit); return hit; }
+    if (!cacheDir) return null;
+    for (const [ext, type] of [['wav', 'audio/wav'], ['mp3', 'audio/mpeg']]) {
+      try { const got = { type, audio: await readFile(cacheFile(k, ext)) }; cachePut(k, got, false); return got; } catch { /* not cached */ }
+    }
+    return null;
+  };
+  const cachePut = (k, got, disk = true) => {
+    if (!cacheMax) return;
+    spokenCache.set(k, got);
+    if (spokenCache.size > cacheMax) spokenCache.delete(spokenCache.keys().next().value);
+    if (!disk || !cacheDir) return;
+    (async () => {
+      if (diskFiles < 0) { await mkdir(cacheDir, { recursive: true }); diskFiles = (await readdir(cacheDir)).length; }
+      if (diskFiles >= DISK_MAX) return;
+      await writeFile(cacheFile(k, got.type === 'audio/wav' ? 'wav' : 'mp3'), got.audio);
+      diskFiles++;
+    })().catch(() => { /* a read-only disk only loses the cache */ });
+  };
+  // lines already spoken are served even when every live voice rests (only on a server that has a key)
+  const cacheOffered = () => !!(key || gemKey) && cacheMax > 0 && (spokenCache.size > 0 || diskFiles > 0);
+  // speech to text: Sarvam Saaras first, Gemini hears the audio when Sarvam is off or fails
+  const sttNow = parserNow;
   const hits = new Map();
+  // Wispr Flow (optional): the server turns its key into a short-lived client token; the key never leaves the server
+  const wisprKey = 'wisprKey' in opts ? opts.wisprKey || '' : process.env.WISPR_API_KEY || '';
+  const wisprUrl = opts.wisprUrl ?? 'https://platform-api.wisprflow.ai/api/v1/dash';
+  let wisprRefused = false;
+  const wisprOn = () => !!wisprKey && !wisprRefused;
+  const tokenHits = new Map();
+  const tokenLimited = (ip) => {
+    const t = now();
+    if (tokenHits.size > 5000) for (const [k, h] of tokenHits) if (h.reset < t) tokenHits.delete(k);
+    let h = tokenHits.get(ip);
+    if (!h || h.reset < t) { h = { n: 0, reset: t + 60000 }; tokenHits.set(ip, h); }
+    return ++h.n > 6;
+  };
+  const wisprToken = async (req, res) => {
+    let r;
+    try {
+      r = await doFetch(wisprUrl + '/generate_access_token', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + wisprKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: 'sangha-bol-' + randomUUID().slice(0, 8), duration_secs: 300 }),
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch { throw new HttpError(504, 'upstream unreachable'); }
+    if (r.status === 401 || r.status === 403) { wisprRefused = true; throw new HttpError(503, 'voice service off'); }
+    if (!r.ok) throw new HttpError(502, 'upstream error');
+    let j;
+    try { j = await r.json(); } catch { throw new HttpError(502, 'upstream error'); }
+    if (typeof j?.access_token !== 'string' || !j.access_token) throw new HttpError(502, 'upstream error');
+    send(res, 200, { token: j.access_token, expires_in: Number(j.expires_in) || 300 });
+  };
 
   const limited = (ip) => {
     const t = now();
@@ -233,12 +371,17 @@ export function makeApi(opts = {}) {
     } catch (e) {
       throw new HttpError(504, e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'timeout' : 'upstream unreachable');
     }
-    if (r.status === 429) throw new HttpError(429, 'busy');
+    if (r.status === 401 || r.status === 402 || r.status === 403) { refused = true; throw new HttpError(503, 'voice service off'); }
+    if (r.status === 429) {
+      const why = await r.text().catch(() => '');
+      if (/quota|credit|balance/i.test(why)) { refused = true; throw new HttpError(503, 'voice service off'); }
+      throw new HttpError(429, 'busy');
+    }
     if (!r.ok) throw new HttpError(502, 'upstream error');
     try { return await r.json(); } catch { throw new HttpError(502, 'upstream error'); }
   };
 
-  const gemini = async (prompt, text, signal) => {
+  const gemini = async (prompt, text, signal, maxOutputTokens = 300) => {
     let r;
     try {
       r = await doFetch(`${GEMINI}/${gemModel}:generateContent`, {
@@ -246,7 +389,7 @@ export function makeApi(opts = {}) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: prompt }] },
           contents: [{ role: 'user', parts: [{ text }] }],
-          generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: 'application/json', thinkingConfig: thinkingFor(gemModel) },
+          generationConfig: { temperature: 0, maxOutputTokens, responseMimeType: 'application/json', thinkingConfig: thinkingFor(gemModel) },
         }),
         signal,
       });
@@ -261,6 +404,95 @@ export function makeApi(opts = {}) {
   };
 
   const intent = makeIntent({ key, geminiKey: gemKey, fetch: doFetch, chatModel, gemModel, thinking: thinkingFor(gemModel), spend: () => !capped() && ++used > 0 });
+  const NAMES = { 'te-IN': 'Telugu', 'hi-IN': 'Hindi', 'en-IN': 'Indian English', 'bn-IN': 'Bengali', 'mr-IN': 'Marathi', 'ta-IN': 'Tamil', 'kn-IN': 'Kannada', 'od-IN': 'Odia', 'ml-IN': 'Malayalam', 'gu-IN': 'Gujarati' };
+  // Gemini hears the recorded take: the meeting language, the members' names and digits for amounts
+  const geminiHear = async (audio, mime, locale, terms) => {
+    const name = NAMES[locale];
+    const prompt = `Transcribe this ${name} speech from a women's self-help group meeting exactly as spoken. `
+      + (locale === 'en-IN' ? 'Write it in English letters. ' : `Write ${name} words in ${name} script and English words in English letters. `)
+      + 'Write every amount or count as digits (200, 1500). Do not translate, explain or add anything. If there is no speech, reply with nothing.'
+      + (terms.length ? ` Names that may be said: ${terms.join(', ')}.` : '');
+    let r;
+    try {
+      r = await doFetch(`${GEMINI}/${gemModel}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gemKey },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: /^audio\/(webm|ogg|mp4|mpeg|wav|aac)$/.test(mime) ? mime : 'audio/webm', data: audio } }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 200, thinkingConfig: thinkingFor(gemModel) },
+        }),
+        signal: AbortSignal.timeout(TIMEOUT.stt),
+      });
+    } catch (e) {
+      throw new HttpError(504, e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'timeout' : 'upstream unreachable');
+    }
+    if (r.status === 429) throw new HttpError(429, 'busy');
+    if (!r.ok) throw new HttpError(502, 'upstream error');
+    let j;
+    try { j = await r.json(); } catch { throw new HttpError(502, 'upstream error'); }
+    return (j?.candidates?.[0]?.content?.parts ?? []).map((x) => (typeof x?.text === 'string' ? x.text : '')).join('').replace(/\s+/g, ' ').trim().slice(0, 400);
+  };
+  // Gemini speech: the text is already in the meeting language's script, so it is read in that language
+  const geminiSpeakWith = async (model, text, locale) => {
+    gemSpoken++;
+    try {
+      return await doFetch(`${GEMINI}/${model}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gemKey },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Read aloud in ${NAMES[locale]}, warmly and clearly: ${text}` }] }],
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE } } } },
+        }),
+        signal: AbortSignal.timeout(TIMEOUT.geminiTts),
+      });
+    } catch (e) {
+      throw new HttpError(504, e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'timeout' : 'upstream unreachable');
+    }
+  };
+  // a spent daily quota moves on to the next model; a per-minute limit with a short retry delay is waited out once
+  const geminiSpeak = async (text, locale) => {
+    for (const model of ttsModels()) {
+      for (let waited = false; ;) {
+        const r = await geminiSpeakWith(model, text, locale);
+        if (r.status === 401 || r.status === 403) { gemTtsRefused = true; throw new HttpError(503, 'voice service off'); }
+        if (r.status === 404) { ttsRest.set(model, now() + untilPacificMidnight(now())); break; }
+        if (r.status === 429) {
+          const why = await r.text().catch(() => '');
+          const delay = Number(/"retryDelay"\s*:\s*"([\d.]+)s"/.exec(why)?.[1]);
+          if (/PerDay|per_day/i.test(why)) { ttsRest.set(model, now() + (delay > 0 ? delay * 1000 : untilPacificMidnight(now()))); break; }
+          if (!waited && delay <= 3) { waited = true; await new Promise((ok) => setTimeout(ok, delay * 1000)); continue; }
+          throw new HttpError(429, 'busy');
+        }
+        if (!r.ok) throw new HttpError(502, 'upstream error');
+        let j;
+        try { j = await r.json(); } catch { throw new HttpError(502, 'upstream error'); }
+        const part = (j?.candidates?.[0]?.content?.parts ?? []).map((x) => x?.inlineData ?? x?.inline_data).find((d) => typeof d?.data === 'string' && d.data);
+        if (!part) throw new HttpError(502, 'no audio');
+        const raw = Buffer.from(part.data, 'base64');
+        const mime = String(part.mimeType ?? part.mime_type ?? '');
+        if (/wav/i.test(mime) || raw.subarray(0, 4).toString() === 'RIFF') return { type: 'audio/wav', audio: raw };
+        if (/mpeg|mp3/i.test(mime)) return { type: 'audio/mpeg', audio: raw };
+        return { type: 'audio/wav', audio: pcmToWav(raw, Number(/rate=(\d+)/.exec(mime)?.[1]) || 24000) };
+      }
+    }
+    throw new HttpError(503, 'voice service off');
+  };
+  // one Gemini speech call at a time; the same line asked for twice shares one call
+  let ttsChain = Promise.resolve();
+  const ttsGoing = new Map();
+  const geminiShared = (k, text, locale) => {
+    let p = ttsGoing.get(k);
+    if (p) return p;
+    p = ttsChain.then(async () => {
+      const hit = await cacheGet(k);
+      if (hit) return hit;
+      const got = await geminiSpeak(text, locale);
+      cachePut(k, got);
+      return got;
+    });
+    ttsChain = p.catch(() => {});
+    ttsGoing.set(k, p);
+    p.then(() => ttsGoing.delete(k), () => ttsGoing.delete(k));
+    return p;
+  };
   const lang = (l) => { if (!LOCALE[l]) throw new HttpError(400, 'bad lang'); return LOCALE[l]; };
 
   const routes = {
@@ -270,15 +502,30 @@ export function makeApi(opts = {}) {
       if (!text || text.length > 600) throw new HttpError(400, 'bad text');
       const speaker = VOICES.includes(b.voice) ? b.voice : VOICES[0];
       const pace = typeof b.pace === 'number' && b.pace >= 0.6 && b.pace <= 1.4 ? b.pace : 0.95;
-      const j = await upstream('/text-to-speech', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, language_code: lang(b.lang), model: 'bulbul:v3', speaker, pace, output_audio_codec: 'mp3', speech_sample_rate: 24000 }),
-      }, AbortSignal.timeout(TIMEOUT.tts));
-      const audios = Array.isArray(j?.audios) ? j.audios.filter((a) => typeof a === 'string') : [];
-      if (!audios.length) throw new HttpError(502, 'no audio');
-      const audio = Buffer.concat(audios.map((a) => Buffer.from(a, 'base64')));
-      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'Content-Length': audio.length });
-      res.end(audio);
+      const locale = lang(b.lang);
+      const sarvamKey = `sarvam:${speaker}:${pace}|${locale}|${text}`;
+      const gemCacheKey = geminiCacheKey(locale, text);
+      let got = (await cacheGet(sarvamKey)) ?? (await cacheGet(gemCacheKey));
+      // the page asks for cached lines only while the live voices rest; those never call out
+      if (!got && b.cached === true) throw new HttpError(404, 'not cached');
+      if (!got && key && !capped()) {
+        try {
+          const j = await upstream('/text-to-speech', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, language_code: locale, model: 'bulbul:v3', speaker, pace, output_audio_codec: 'mp3', speech_sample_rate: 24000 }),
+          }, AbortSignal.timeout(gemTtsOn() ? TIMEOUT.ttsFirst : TIMEOUT.tts));
+          const audios = Array.isArray(j?.audios) ? j.audios.filter((a) => typeof a === 'string') : [];
+          if (!audios.length) throw new HttpError(502, 'no audio');
+          got = { type: 'audio/mpeg', audio: Buffer.concat(audios.map((a) => Buffer.from(a, 'base64'))) };
+          cachePut(sarvamKey, got);
+        } catch (e) { if (!gemTtsOn()) throw e; }
+      }
+      if (!got) {
+        if (!gemTtsOn()) throw new HttpError(503, 'voice service off');
+        got = await geminiShared(gemCacheKey, text, locale);
+      }
+      res.writeHead(200, { 'Content-Type': got.type, 'Cache-Control': 'no-store', 'Content-Length': got.audio.length });
+      res.end(got.audio);
     },
     async stt(req, res) {
       const b = await readJson(req, LIMITS.stt);
@@ -295,8 +542,30 @@ export function makeApi(opts = {}) {
       form.append('language_code', language);
       const terms = Array.isArray(b.keyterms) ? b.keyterms.filter((t) => typeof t === 'string' && t.trim() && t.length <= 64).slice(0, 50) : [];
       if (terms.length) form.append('keyterms', JSON.stringify(terms));
-      const j = await upstream('/speech-to-text', { method: 'POST', body: form }, AbortSignal.timeout(TIMEOUT.stt));
-      send(res, 200, { transcript: typeof j?.transcript === 'string' ? j.transcript : '' });
+      if (key && !capped()) {
+        try {
+          const j = await upstream('/speech-to-text', { method: 'POST', body: form }, AbortSignal.timeout(gemKey ? TIMEOUT.sttFirst : TIMEOUT.stt));
+          send(res, 200, { transcript: typeof j?.transcript === 'string' ? j.transcript : '' });
+          return;
+        } catch (e) { if (!gemKey) throw e; }
+      }
+      const transcript = await geminiHear(b.audio, mime.split(';')[0], language, terms);
+      send(res, 200, { transcript });
+    },
+    // any other business: Gemini tidies the secretary's notes into short minute lines; money is never part of this
+    async notes(req, res) {
+      const b = await readJson(req, LIMITS.notes);
+      const text = typeof b?.text === 'string' ? b.text.trim() : '';
+      if (!text || text.length > 1200) throw new HttpError(400, 'bad text');
+      const name = NAMES[lang(b.lang)];
+      const members = Array.isArray(b.members) ? b.members.filter((m) => typeof m === 'string' && m.trim() && m.length <= 60).slice(0, 80) : [];
+      const prompt = `You write the minutes of a women's self-help group meeting. The secretary spoke the "any other business" notes below, in ${name}. `
+        + `Rewrite them as 1 to 5 short, plain minute lines in ${name}, in the same script as the notes. Keep every fact as said and add nothing: `
+        + 'no amount, number, date or name that is not in the notes. Keep each number exactly as said: number words stay words, digits stay digits. Drop filler words and repeats. '
+        + 'Reply only with JSON: {"lines": ["..."]}.' + (members.length ? ` Member names, spelled as in the book: ${members.join(', ')}.` : '');
+      const got = await withinParseBudget(async (signal) => validateNotes(jsonFrom(await gemini(prompt, text, signal, 800)), text, members), parseTimeout + 3000);
+      if (!got) throw new HttpError(422, 'unreadable');
+      send(res, 200, { ...got, via: 'gemini' });
     },
     async parse(req, res) {
       const b = await readJson(req, LIMITS.parse);
@@ -318,21 +587,24 @@ export function makeApi(opts = {}) {
         }, signal);
         return checked(reply?.choices?.[0]?.message?.content);
       };
+      // via says which model read the sentence, for the timing strip on the read-back
+      let via = 'gemini';
       const got = await withinParseBudget(async (signal) => {
         if (key && !capped()) {
           try {
             const result = gemKey
               ? await withinParseBudget((short) => sarvamChat(AbortSignal.any([signal, short])), TIMEOUT.firstWithFallback)
               : await sarvamChat(signal);
-            if (result || !gemKey) return result;
+            if (result || !gemKey) { via = 'sarvam'; return result; }
           } catch (e) {
             if (!gemKey || signal.aborted) throw e;
           }
         }
+        via = 'gemini';
         return checked(await gemini(prompt, text, signal));
       }, parseTimeout);
       if (!got) throw new HttpError(422, 'unreadable');
-      send(res, 200, got);
+      send(res, 200, { ...got, via });
     },
   };
 
@@ -342,7 +614,14 @@ export function makeApi(opts = {}) {
     try {
       if (name === 'caps') {
         if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method');
-        send(res, 200, { sarvam: !!key && !capped(), voices: key && !capped() ? VOICES : [], parse: parserNow() });
+        send(res, 200, { sarvam: !!key && !capped(), voices: key && !capped() ? VOICES : [], parse: parserNow(), ...(sttNow() === 'gemini' ? { stt: 'gemini' } : {}), ...(ttsNow() === 'gemini' ? { tts: 'gemini' } : {}), ...(cacheOffered() ? { ttsCache: true } : {}), ...(wisprOn() ? { wispr: true } : {}) });
+        return true;
+      }
+      if (name === 'wispr-token' && wisprKey) {
+        if (req.method !== 'POST') throw new HttpError(405, 'method');
+        if (tokenLimited(clientIp(req))) throw new HttpError(429, 'too many requests');
+        if (!wisprOn()) throw new HttpError(503, 'voice service off');
+        await wisprToken(req, res);
         return true;
       }
       if (name === 'intent') { if (req.method !== 'POST') throw new HttpError(405, 'method'); if (limited(clientIp(req))) throw new HttpError(429, 'too many requests'); await intent.handle(req, res); return true; }
@@ -350,7 +629,7 @@ export function makeApi(opts = {}) {
       if (!route) throw new HttpError(404, 'not found');
       if (req.method !== 'POST') throw new HttpError(405, 'method');
       if (limited(clientIp(req))) throw new HttpError(429, 'too many requests');
-      if (name === 'parse' ? !parserNow() : !key || capped()) throw new HttpError(503, 'voice service off');
+      if (name === 'parse' ? !parserNow() : name === 'stt' ? !sttNow() : name === 'tts' ? !ttsNow() && !cacheOffered() : name === 'notes' ? !gemKey : !key || capped()) throw new HttpError(503, 'voice service off');
       await route(req, res);
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;

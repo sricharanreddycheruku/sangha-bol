@@ -48,3 +48,9 @@ export const withPacks = (core: Record<CoreLang, string>, f: (p: LangPack) => st
   for (const l of LANGS) if (isExtra(l)) out[l] = PACKS[l] ? f(PACKS[l]) : core.en;
   return out;
 };
+
+/** The browser's own language when the app speaks it, else null and the first visit asks by ear. */
+export function browserLang(langs: readonly string[]): Lang | null {
+  const l = (langs[0] ?? '').toLowerCase().slice(0, 2);
+  return l === 'en' || l === 'hi' ? l : null;
+}

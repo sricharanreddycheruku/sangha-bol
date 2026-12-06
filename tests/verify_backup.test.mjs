@@ -67,4 +67,11 @@ describe('scripts/verify-backup.mjs (offline, no app)', () => {
     expect(bad.code).toBe(1);
     expect(bad.out).toContain('group setup');
   });
+
+  it('accepts a UPI id added later, like the app and sync', async () => {
+    const log = await books();
+    const r = run({ group: { ...g, upi: 'sangham@upi' }, log });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('OK: 4 entries');
+  });
 });

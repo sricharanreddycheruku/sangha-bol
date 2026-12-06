@@ -24,6 +24,7 @@ export function memberStatement(group, log, memberId, finalState) {
   let savings = member.openingSavings, loan = member.openingLoan;
   const totals = { savings: 0, principalRecorded: 0, principalApplied: 0, interest: 0, fine: 0, loansDisbursed: 0 };
   const rows = [];
+  let exited = false;
   for (let index = 0; index < log.length; index++) {
     const e = log[index];
     if (e.member !== memberId) continue;
@@ -73,6 +74,14 @@ export function memberStatement(group, log, memberId, finalState) {
         interest: 0, fine: 0, loanGiven: amount, months, instalment, rate, vote,
         purpose: typeof e.values.purpose === 'string' ? e.values.purpose : '',
         corrected: false, corrects: null, replacedEntry: null, closed: closed.has(e.meetingId), savingsBalance: savings, loanBalance: loan });
+    } else if (e.type === 'exit' && !exited) {
+      // she left the group: her savings less her loan is paid out (or paid in) and both balances end at zero
+      exited = true;
+      rows.push({ entry: e, date: dates.get(e.meetingId) ?? '', meetingId: e.meetingId,
+        kind: 'exit', savings: 0, principalRecorded: 0, principalApplied: 0, interest: 0, fine: 0, loanGiven: 0,
+        months: 0, instalment: 0, rate: null, vote: null, purpose: '', corrected: false, corrects: null, replacedEntry: null,
+        closed: closed.has(e.meetingId), payout: savings - loan, savingsBalance: 0, loanBalance: 0 });
+      savings = 0; loan = 0;
     }
   }
   if (savings !== finalState.savingsTotal || loan !== finalState.loanOutstanding) return null;

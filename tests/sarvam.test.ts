@@ -340,6 +340,19 @@ describe('read-back voice path', () => {
     markDown('tts');
     expect(voiceState('te')).not.toBe('yes');
   });
+  it('Gemini speech counts as the server voice, and a refused listen does not turn it off', () => {
+    vi.stubGlobal('window', { speechSynthesis: { getVoices: () => [] } });
+    resetSarvam({ sarvam: false, voices: [], stt: 'gemini', tts: 'gemini' });
+    expect(voiceState('te')).toBe('yes');
+    expect(voicePath('te', 'లక్ష్మి గారు?')).toBe('sarvam');
+    markDown('stt', new Error('http 503'));
+    expect(sarvamUp('tts')).toBe(true);
+    markDown('tts', new Error('http 503'));
+    const later = Date.now() + 61000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    expect(sarvamUp('tts')).toBe(false);
+    vi.restoreAllMocks();
+  });
 });
 
 describe('mic path', () => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LANGS, pickText } from '../lang';
-import { canGiveLoan, instalmentFor, loanLeftGive, loanOk, owedOf, totalRepayable } from '../ledger';
+import { activeMembers, canGiveLoan, isHere, instalmentFor, loanLeftGive, loanOk, owedOf, totalRepayable } from '../ledger';
 import { chooseAlternative, hasCmd, parseLoanRequest, parseLoanSentence, parseMonths, parseRate, withoutName, PURPOSES } from '../parser';
 import { fmtPct } from '../app/setup';
 import { t, say, inr, quoted, purposeName, decisionName } from '../i18n';
@@ -77,7 +77,9 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     ctx.stopAuto(); setSteer(true);
     if (stage === 'ask' || stage === 'months') { setFix(true); ctx.speakT(say.keypad()); } else ctx.speakT(strT('tapSay'));
   };
-  const present = group.members.filter((m) => meeting!.attendance[m.id] === 'present');
+  // a member who went home early has no vote and does not count for the quorum after she left
+  const present = group.members.filter((m) => isHere(meeting!, m.id) && !ctx.members[m.id]?.exited);
+  const groupSize = activeMembers(group, ctx.members).length;
   // a loan to a leader: two other present members, not leaders, say yes by name before it can be given
   const [okBy, setOkBy] = useState<string[]>([]);
   useEffect(() => setOkBy([]), [who]);
@@ -93,9 +95,9 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const stage = !who ? 'who' : blocked ? 'blocked' : amount == null ? 'ask' : months == null ? 'months' : 'decide';
   useEffect(() => { misses.current = 0; setSteer(false); setRetry(false); }, [stage]);
   const blockText = () => strT('loanBlocked', { name: group.members.find((m) => m.id === who)?.name ?? '', x: inr(owed) });
-  // a loan is given only with two thirds of the group present
-  const quorum = hasQuorum(present.length, group.members.length);
-  const noQuorum = () => loanSay.noQuorum(present.length, group.members.length);
+  // a loan is given only with the group's quorum present (two thirds unless the group set its own rule)
+  const quorum = hasQuorum(present.length, groupSize, group.quorum);
+  const noQuorum = () => loanSay.noQuorum(present.length, groupSize, group.quorum);
   // said before the vote; they inform and do not block. An open loan is already blocked above
   const warnsFor = (amt: number): Texts | null => {
     if (!who) return null;
@@ -335,7 +337,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
     saving.current = true; ctx.stopMic();
     setBusy(true);
     try {
-      await ctx.append({ meetingId: meeting!.id, type: 'loan', member: who, values: { amount, purpose, months, decision: pend.decision, instalment: instalmentFor(amount ?? 0, months ?? 1), rate: rate ?? group.rate, ...(leaderLoan ? { approvedBy: okBy } : {}), ...(objections ? { objections } : {}) },
+      await ctx.append({ meetingId: meeting!.id, type: 'loan', member: who, values: { amount, purpose, months, decision: pend.decision, instalment: instalmentFor(amount ?? 0, months ?? 1), rate: rate ?? group.rate, quorum: { pct: group.quorum ?? Math.round(20000 / 3) / 100, present: present.length, of: groupSize }, ...(leaderLoan ? { approvedBy: okBy } : {}), ...(objections ? { objections } : {}) },
         alternatives: pend.alts, chosenText: pend.text, mode: pend.mode, corrects: null });
       const given = pend.decision === 'given';
       reset();
@@ -386,9 +388,8 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           </div>
         )}
         {stage === 'months' && <div className="readback" aria-live="polite">{say.askMonths()[lang]}</div>}
-        {heardText && (stage === 'ask' || stage === 'months')
-          ? <button className="heard" aria-live="polite" onClick={() => setFix(true)}><Icon name="mic" /> {str('heard', lang)}: “{heardText}” <span>{str('tapFix', lang)}</span></button>
-          : heardText && <div className="heard" aria-live="polite"><Icon name="mic" /> {str('heard', lang)}: “{heardText}”</div>}
+        {/* the words themselves show once, in the bottom panel; here only the way to fix them */}
+        {heardText && (stage === 'ask' || stage === 'months') && <button className="heard" onClick={() => setFix(true)}><Icon name="edit" /> <span>{str('tapFix', lang)}</span></button>}
         {(ctx.mode === 'keypad' || fix) && (stage === 'ask' || stage === 'months') && (
           <div className="kpwrap" ref={kpRef}>
             {stage === 'ask' && <div className="row wrap">{[...new Set(Object.values(PURPOSES))].map((x) => <button key={x} className={'pill' + (purpose === x ? ' on' : '')}

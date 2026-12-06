@@ -368,8 +368,8 @@ describe('noneOf (a field said as none)', () => {
     expect(noneOf('किस्त नहीं')).toEqual({ instalment: 0 });
     expect(noneOf('vaddi ledu jarimana ledu')).toEqual({ interest: 0, fine: 0 });
     expect(noneOf('appu vayida kattaledu')).toEqual({ instalment: 0 });
-    // "emi" is also EMI, the instalment
-    expect(noneOf('emi kattaledu')).toEqual({ instalment: 0 });
+    // in Telugu "emi kattaledu" is "paid nothing", not the English EMI; the read-back still shows it
+    expect(noneOf('emi kattaledu')).toEqual({ savings: 0, instalment: 0, interest: 0, fine: 0 });
   });
   it('sets all four to 0 for paid nothing', () => {
     const z = { savings: 0, instalment: 0, interest: 0, fine: 0 };
@@ -711,5 +711,42 @@ describe('what did it hear: rule used', () => {
     const fix = parseUtterance('kaadu 300');
     expect(heardRule(fix, { ...fix, corrections: [{ from: 200, to: 300 }] }, false)).toBe('ruleFix');
     expect(heardRule(parseUtterance('avunu'), parseUtterance('avunu'), false)).toBe('ruleCmd');
+  });
+});
+
+describe('one read-back holds every doubt (foldDoubts)', () => {
+  const exp = { savings: 100, instalment: 1000, interest: 50, fine: 0 };
+  const v = (x: Partial<{ savings: number; principal: number; interest: number; fine: number }>) => ({ savings: 100, principal: 1000, interest: 50, fine: 0, ...x });
+  it('"podupu vanda, vaddi debbai" off the due: the sound-alike is one line in the read-back, so the turn is the amounts and one yes', async () => {
+    const { soundAlike, foldDoubts } = await import('../src/screens/turnLogic');
+    const c = soundAlike('పొదుపు వంద వడ్డీ డెబ్బై', undefined, (f) => (f === 'loan' ? undefined : exp[f]))!;
+    expect(c).toMatchObject({ field: 'interest', a: 70, b: 90 });
+    const p = parseUtterance(c.texts[0]);
+    const r = foldDoubts(v({ savings: p.fields.savings, interest: p.fields.interest }), exp, 5000, { field: c.field, a: c.a, b: c.b });
+    expect(r.v).toEqual(v({ interest: 70 }));
+    expect(r.notes).toHaveLength(1);
+    expect(r.notes[0].en).toBe('Interest ₹70, not ₹90.');
+    expect(r.notes[0].te).toContain('₹90 కాదు');
+  });
+  it('no loan: the instalment is cut to 0 and said, not asked', async () => {
+    const { foldDoubts } = await import('../src/screens/turnLogic');
+    const r = foldDoubts(v({ principal: 500 }), { ...exp, instalment: 0 }, 0);
+    expect(r.v.principal).toBe(0);
+    expect(r.notes.map((n) => n.en)).toEqual(['No loan, so no instalment.']);
+    const o = foldDoubts(v({ principal: 1000 }), exp, 300);
+    expect(o.v.principal).toBe(300);
+    expect(o.notes[0].en).toBe('Only ₹300 loan left, so instalment ₹300.');
+  });
+  it('a slip of a zero and a far-above amount are lines too; all doubts of one turn come back together', async () => {
+    const { foldDoubts } = await import('../src/screens/turnLogic');
+    const r = foldDoubts(v({ savings: 1000, fine: 50_000, principal: 2000 }), exp, 1000, null);
+    expect(r.v).toEqual(v({ savings: 1000, fine: 50_000, principal: 1000 }));
+    expect(r.notes.map((n) => n.en)).toEqual(['Only ₹1,000 loan left, so instalment ₹1,000.', 'Savings ₹1,000? Usually ₹100.', 'Fine ₹50,000? Usually ₹0.']);
+    expect(r.big).toEqual(['fine']);
+  });
+  it('a turn as due has no doubt lines', async () => {
+    const { foldDoubts } = await import('../src/screens/turnLogic');
+    expect(foldDoubts(v({}), exp, 5000).notes).toEqual([]);
+    expect(foldDoubts(v({ interest: 70 }), exp, 5000).notes).toEqual([]);
   });
 });

@@ -65,7 +65,7 @@ describe('/api/tts', () => {
     expect((await post(base, '/api/tts', { text: 'x', lang: 'fr' })).status).toBe(400);
   });
   it('turns an upstream error into a plain JSON error without its body or the key', async () => {
-    const f = fakeJson({ error: { message: 'bad key ' + KEY } }, 403);
+    const f = fakeJson({ error: { message: 'bad key ' + KEY } }, 500);
     const base = await start({ key: KEY, fetch: f });
     const r = await post(base, '/api/tts', { text: 'x', lang: 'en' });
     expect(r.status).toBe(502);
@@ -142,7 +142,7 @@ describe('/api/parse validation', () => {
     let f = reply('```json\n{"member":"Lakshmi","savings":200,"instalment":null}\n```');
     let base = await start({ key: KEY, fetch: f });
     const ok = await post(base, '/api/parse', { text: 'lakshmi rendu vandalu', lang: 'te', fields: F, members });
-    expect(await ok.json()).toEqual({ member: 'Lakshmi', values: { savings: 200 } });
+    expect(await ok.json()).toEqual({ member: 'Lakshmi', values: { savings: 200 }, via: 'sarvam' });
     const init = f.mock.calls[0][1];
     expect(init.headers.Authorization).toBe('Bearer ' + KEY);
     expect(JSON.parse(init.body).messages[0].content).toContain('Padma Rani');
@@ -183,7 +183,7 @@ describe('/api/parse with what is on screen', () => {
     const f = fakeJson({ choices: [{ message: { content: '{"member":"Padma","instalment":400,"savings":null,"intent":null}' } }] });
     const base = await start({ key: KEY, fetch: f });
     const r = await post(base, '/api/parse', { text: 'padma vaayida 500 kaadu 400', lang: 'te', fields: F, members, mode: 'turn', shown: { instalment: 500, savings: 100 }, member: 'Padma', stage: 'confirm' });
-    expect(await r.json()).toEqual({ member: 'Padma', values: { instalment: 400 } });
+    expect(await r.json()).toEqual({ member: 'Padma', values: { instalment: 400 }, via: 'sarvam' });
     const sys = JSON.parse(f.mock.calls[0][1].body).messages[0].content;
     expect(sys).toContain('{"savings":100,"instalment":500}');
     expect(sys).toContain('FINAL');
@@ -204,7 +204,7 @@ describe('/api/parse with Gemini', () => {
     const caps = await (await fetch(base + '/api/caps')).text();
     expect(JSON.parse(caps).parse).toBe('sarvam');
     expect(caps).not.toContain(GKEY);
-    expect(await (await post(base, '/api/parse', body)).json()).toEqual({ member: null, values: { instalment: 400 } });
+    expect(await (await post(base, '/api/parse', body)).json()).toEqual({ member: null, values: { instalment: 400 }, via: 'sarvam' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toContain('api.sarvam.ai');
   });
@@ -212,7 +212,7 @@ describe('/api/parse with Gemini', () => {
     for (const first of [new Response('x', { status: 500 }), chat('{"loan":7}'), chat('{}')]) {
       const fetchMock = vi.fn(async (url) => (String(url).includes('googleapis') ? gem('{"instalment":400}') : first));
       const base = await start({ key: KEY, geminiKey: GKEY, fetch: fetchMock });
-      expect(await (await post(base, '/api/parse', body)).json()).toEqual({ member: null, values: { instalment: 400 } });
+      expect(await (await post(base, '/api/parse', body)).json()).toEqual({ member: null, values: { instalment: 400 }, via: 'gemini' });
       expect(fetchMock).toHaveBeenCalledTimes(2);
       const [url, init] = fetchMock.mock.calls[1];
       expect(url).toContain('generativelanguage.googleapis.com');
@@ -226,11 +226,12 @@ describe('/api/parse with Gemini', () => {
       server = null;
     }
   });
-  it('with only the Gemini key, parse works and the voice routes stay off', async () => {
+  it('with only the Gemini key, parse, listening and the voice all go to Gemini', async () => {
     const base = await start({ key: '', geminiKey: GKEY, fetch: vi.fn(async () => gem('{"instalment":400}')) });
-    expect(await (await fetch(base + '/api/caps')).json()).toEqual({ sarvam: false, voices: [], parse: 'gemini' });
+    expect(await (await fetch(base + '/api/caps')).json()).toEqual({ sarvam: false, voices: [], parse: 'gemini', stt: 'gemini', tts: 'gemini' });
     expect((await post(base, '/api/parse', body)).status).toBe(200);
-    expect((await post(base, '/api/tts', { text: 'a', lang: 'te' })).status).toBe(503);
+    // this fake answers text, not audio, so the voice route reports an upstream problem rather than "off"
+    expect((await post(base, '/api/tts', { text: 'a', lang: 'te' })).status).toBe(502);
   });
 
   it.each(['{"instalment":', '', '{}'])('rejects an unusable Gemini reply (%j)', async (reply) => {
@@ -252,10 +253,10 @@ describe('/api/parse with Gemini', () => {
     const r = await post(base, '/api/parse', body);
     expect(r.status).toBe(504);
     expect(await r.json()).toEqual({ error: 'timeout' });
-    expect(performance.now() - started).toBeLessThan(4100);
+    expect(performance.now() - started).toBeLessThan(5600);
     expect(upstream).toHaveBeenCalledTimes(2);
     expect(signals.every((signal) => signal.aborted)).toBe(true);
-  });
+  }, 9000);
   it('returns 504 on /api/parse timeout without holding the screen over the budget', async () => {
     const slow = vi.fn((_url, init) => new Promise((_res, rej) => {
       init?.signal?.addEventListener('abort', () => rej(Object.assign(new Error('timeout'), { name: 'TimeoutError' })));
@@ -288,7 +289,7 @@ describe('/api/parse with Gemini', () => {
       text: 'Padma kaadu Lakshmi podupu 200', lang: 'te', members: ['Padma', 'Lakshmi'], mode: 'turn', member: 'Padma',
     });
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ member: 'Lakshmi', values: { savings: 200 } });
+    expect(await r.json()).toEqual({ member: 'Lakshmi', values: { savings: 200 }, via: 'gemini' });
     const sys = JSON.parse(fetchMock.mock.calls[0][1].body).systemInstruction.parts[0].text;
     expect(sys).toContain('switches names mid-sentence');
   });

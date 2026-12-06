@@ -32,6 +32,7 @@ Real SHG use and real-phone accuracy: NOT VERIFIED YET.
 | Real use numbers | NOT VERIFIED YET: no tester data yet. On tester day `scripts/tester-stats.ts` adds up tester backups into a counts file (plan in [docs/USER_TEST.md](docs/USER_TEST.md)) |
 | Build log | [docs/BUILD_LOG.md](docs/BUILD_LOG.md) |
 | Wispr Flow notes | [docs/WISPR_FLOW.md](docs/WISPR_FLOW.md) |
+| Phone line (a member calls in her saving) | [docs/PHONE.md](docs/PHONE.md) |
 
 ### Five phrases to type
 
@@ -81,9 +82,9 @@ that shows a red banner if anything changes after the meeting.
 | Claim | Label | Evidence |
 |---|---|---|
 | The nine Round 1 voice steps (start, roll call, turn, read-back, correction, short flag, loan, balance, close) run end to end | Measured | [tests/r1_acceptance.test.ts](tests/r1_acceptance.test.ts) |
-| 785 of 785 typed corpus phrases parse right (written with the parser, a regression guard) | Measured | [docs/EVAL.md](docs/EVAL.md#phrase-corpus) |
+| 1821 of 1821 typed corpus phrases parse right (written with the parser, a regression guard) | Measured | [docs/EVAL.md](docs/EVAL.md#phrase-corpus) |
 | Held-out set 2, frozen before any parser change: 112 of 125 (89.6%) on its first run | Measured | [docs/EVAL.md](docs/EVAL.md#held-out-set-2) |
-| With one recognizer guess, reading back only risky lines saved no wrong line silently on the test half, against 132 of 648 with no read-back (seeded damage, not real speech) | Measured | [docs/EVAL.md](docs/EVAL.md#silent-errors-seeded-recognizer-damage) |
+| With one recognizer guess, reading back only risky lines saved no wrong line silently on the test half, against 146 of 720 with no read-back (seeded damage, not real speech) | Measured | [docs/EVAL.md](docs/EVAL.md#silent-errors-seeded-recognizer-damage) |
 | A hand-edited entry breaks the chain and fails the member's receipt check | Measured | [docs/EVAL.md](docs/EVAL.md#tamper-and-receipt-checks) |
 | A member who hears a wrong amount read back says so and it is fixed | Design (not measured) | [docs/USER_TEST.md](docs/USER_TEST.md) |
 
@@ -176,18 +177,19 @@ Keys are optional. To use them, copy `.env.example` to `.env` and fill in `SARVA
 | Part | Without keys | With optional server keys |
 |---|---|---|
 | Full monthly meeting (roll call, payments, corrections, loans, close) | Works completely via browser voice, typed box, or number keypad | Same meeting flow |
-| Speech recognition (voice in) | Browser Web Speech API (`te-IN`, `hi-IN`, `en-IN`, `bn-IN`, `mr-IN`, `ta-IN`, `kn-IN`, `od-IN`, `ml-IN`, `gu-IN`) in Chrome or Edge (needs internet) | `SARVAM_API_KEY`: records audio on the mic and sends it through `/api/stt` to Sarvam Saaras v4 (needs internet) |
-| Spoken read-back (voice out) | Browser `speechSynthesis` plus 18 bundled clips under `public/voice/`, with Hindi or English fallback if the phone lacks a Telugu voice | `SARVAM_API_KEY`: `/api/tts` returns Sarvam Bulbul v3 speech (default `priya`); falls back to browser voice if Sarvam fails |
+| Speech recognition (voice in) | Browser Web Speech API (`te-IN`, `hi-IN`, `en-IN`, `bn-IN`, `mr-IN`, `ta-IN`, `kn-IN`, `od-IN`, `ml-IN`, `gu-IN`) in Chrome or Edge (needs internet) | `SARVAM_API_KEY`: records audio on the mic and sends it through `/api/stt` to Sarvam Saaras v4 (needs internet). With `GEMINI_API_KEY` too, Gemini hears the take if Sarvam is slow or fails. With only `GEMINI_API_KEY`, Gemini is the main listener for Telugu and the other seven languages, and the browser keeps Hindi and English. With neither, `WISPR_API_KEY` sends the mic to Wispr Flow (`src/wisprStream.ts`) |
+| Spoken read-back (voice out) | Browser `speechSynthesis` plus 18 bundled clips under `public/voice/`, with Hindi or English fallback if the phone lacks a Telugu voice | `SARVAM_API_KEY`: `/api/tts` returns Sarvam Bulbul v3 speech (default `priya`); falls back to browser voice if Sarvam fails. With only `GEMINI_API_KEY`, Gemini speech (voice Kore) when quota allows (the free tier is small); see "Server voice by Gemini" below |
 | Understanding words | Deterministic rules parser (`src/parser.ts`) in the browser, offline capable | `SARVAM_API_KEY` (Sarvam chat `sarvam-105b-conversations`, tried first) with `GEMINI_API_KEY` (`gemini-3.5-flash-lite`) as the backup, on `/api/parse` only when the rules parser misses; suggestions are read back and wait for "yes" |
 | Keypad and typed box | Works fully offline once loaded; completes every meeting step | Same |
 | Ledger, hash chain, receipts, CSV/JSON export, Reports | Stored locally in IndexedDB; SHA-256 chain and 6-char receipt check work offline | Same |
 | Live two-device sync | Off by default; "Use on another device" uses `/api/sync` on `server.mjs` with no external key | Same |
+| Phone line | Off | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `PHONE_GROUPS`, `PHONE_ADMIN_TOKEN`: a member rings a Twilio number, says her name and saving, hears it back and says yes; the line waits in Records until the secretary hears it and says yes, and only then is it saved ([docs/PHONE.md](docs/PHONE.md)). Checked with simulated Twilio requests only; real calls NOT VERIFIED YET |
 
 ## Honest limits
 
 - **Voice recognition needs a network.** Both the browser Web Speech API (Google in Chrome, Microsoft in Edge) and Sarvam Saaras send audio online. We do not claim offline Telugu speech recognition. Without internet, the keypad and typed box run the entire meeting offline once the page has loaded.
 - **Real phones and real SHG use: NOT VERIFIED YET.** No real SHG member has used the app yet. Browser recognition accuracy in noisy village rooms, Telugu read-back voice availability, and latency on low-cost Android phones are NOT VERIFIED YET.
-- **Accuracy numbers are on typed phrases and synthetic audio, not real voices.** The `785/785` (`100.0%`) corpus score is a regression guard written alongside the parser. Frozen held-out set 2 (typed text) scored `112/125` (`89.6%`) on its first blind run (`109/121` = `90.1%` non-overlapping) and `124/125` (`99.2%`) now, after later parser updates (not blind). The 160-clip audio test used Sarvam Bulbul synthetic voices (`76.9%` right and `4.4%` wrong first run; `96.9%` right after tuning on that set), not phone mics or SHG members.
+- **Accuracy numbers are on typed phrases and synthetic audio, not real voices.** The `1821/1821` (`100.0%`) corpus score is a regression guard written alongside the parser. Frozen held-out set 2 (typed text) scored `112/125` (`89.6%`) on its first blind run (`109/121` = `90.1%` non-overlapping) and `124/125` (`99.2%`) now, after later parser updates (not blind). The 160-clip audio test used Sarvam Bulbul synthetic voices (`76.9%` right and `4.4%` wrong first run; `96.9%` right after tuning on that set), not phone mics or SHG members.
 - **AI backup numbers (live, 30 Nov).** In `tests/ai_live/`, with both keys (Sarvam chat first, Gemini backup) the AI rescued `28` of `30` typed parser misses and made `0` right answers wrong (`51/51` hits, `16/16` asked; AI median 196 ms, max 480 ms). Sarvam is asked first; Gemini is only the backup. Typed text, not real speech. The parser-only half was re-run after the last parser changes (30 Nov, no keys) and is unchanged at `12/30`, `51/51`, `14/16`; the AI half needs paid keys and was not re-run.
 - **Live two-device sync.** Off by default; verified in a two-browser headless test only. Real-phone sync is NOT VERIFIED YET.
 - **Other limits.** Chrome or Edge on Android is the target (iPhone and Safari are NOT VERIFIED YET). The sample group ("Sri Lakshmi Podupu Sangham") and its 12 members are made up. Editing an individual member in an existing group is not built (create a new group via Settings > New group). There is no direct bank or LokOS API integration; Records exports a LokOS-style CSV for a bookkeeper. The finale additions listed under "What it does" are checked in unit tests and headless browser runs only; on real phones and with real SHG members: NOT VERIFIED YET.
@@ -223,7 +225,7 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | One core flow, end to end | Meeting to read-back to locked record to minutes, cash to deposit or withdraw, CSV for the bookkeeper, and a receipt code each member can check later. |
 | A real problem | SHG books are written by one person and the rest must trust them; only 15% of SHGs keep good records (MicroSave 2018, 2006 data). Sources in [docs/FACTS.md](docs/FACTS.md). |
 | Starts with one command and no keys | `docker compose up`, open http://localhost:8080. No keys, no accounts. Sarvam and Gemini keys are optional; without them the browser voice, rules parser, and keypad run the full meeting. |
-| Own code | Over 14,000 lines of TypeScript in `src/` (14,805 lines across 91 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, and `tests/` (1,232 tests in 75 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
+| Own code | Over 14,000 lines of TypeScript in `src/` (17,222 lines across 119 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, `phone.mjs`, and `tests/` (1,426 tests in 92 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
 | A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
 
 ### How Sangha Bol compares
@@ -242,7 +244,7 @@ Checked against existing SHG tools in [docs/FACTS.md](docs/FACTS.md) and public 
 
 - We used Wispr Flow to dictate our specs and build prompts instead of typing them.
 - It was a faster way to write down detailed rules such as the ledger logic, voice commands, and error states.
-- The app itself does not run on Wispr Flow; runtime speech uses the browser's Web Speech API or optional Sarvam APIs when configured.
+- The app can listen through Wispr Flow: with `WISPR_API_KEY` on the server (and no Sarvam or Gemini listener), the server makes a five-minute client token and the mic streams to Wispr Flow's socket (`src/wisprStream.ts`); the key never reaches the browser. Checked against a mocked Wispr server in `tests/wispr.test.ts` and `tests/wisprapi.test.mjs`; against the live service: NOT VERIFIED YET. Otherwise speech uses the browser's Web Speech API, or Sarvam and Gemini when their keys are set.
 - The typed box is Wispr-ready: open **Type** and dictate with Wispr Flow (or a phone keyboard mic). When a whole phrase lands at once, it is sent after a 1.2 s pause, with no Enter; one letter at a time never auto-sends, and the read-back still waits for a yes. Design (not measured).
 - Template for team notes and screenshots: [docs/WISPR_FLOW.md](docs/WISPR_FLOW.md).
 - Dictionary pack: [docs/wispr-dictionary.csv](docs/wispr-dictionary.csv) holds member names and Telugu and Hindi number and money words for a secretary's Wispr Flow dictionary, made by `scripts/wispr-pack.ts` from the parser's word table. Design (not measured): not tested inside Wispr Flow.
@@ -257,7 +259,7 @@ The first visit loads a sample group, "Sri Lakshmi Podupu Sangham", with 12 samp
 4. Return to **Home** (`← Home`), open **Settings > Demo and help**, tick **Show demo tools**, and tap **Edit one saved amount by hand**. The red banner **Records changed outside a meeting** appears. Go back to **Records** and check Bhavani's code again: "This entry was changed after the meeting. Do not trust this record."
 5. Return to **Home** and tap **Reports**: group health, the loan book with Venkayamma's loan, printable/shareable meeting minutes, meeting stats card, and **Restore from backup**.
 6. From **Home > Settings > Demo and help**, open **Speech test** (or `?speechtest` for typed mode): 9 phrases, auto verdict with manual override, tally, and CSV download.
-7. From **Home > Settings > Demo and help**, open **About, data** (`?screen=about`): plain summary of storage, network calls, checked numbers (`785` corpus phrases, `9` tamper tests, held-out set 2 scores), and what is not checked yet.
+7. From **Home > Settings > Demo and help**, open **About, data** (`?screen=about`): plain summary of storage, network calls, checked numbers (`1821` corpus phrases, `9` tamper tests, held-out set 2 scores), and what is not checked yet.
 8. Tap the green bar at the top to restore your own books. For a guided run, open `?play&tour&lang=en`: a "Tour n of 8" line says what to watch at each step.
 9. **Try your microphone.** Open http://localhost:8080 (no `?play`, `?sim`, `?screen=`, or `?say=`) in Chrome or Edge with a microphone and internet, allow the mic, tap the green mic button, and say "meeting modalu pettu". This is the only step that uses live speech recognition.
 
@@ -328,6 +330,13 @@ Added for the finale (checked in unit tests and headless browser runs only; on r
 - **Totals read with the row lit** (Close): each totals row lights while it is read aloud.
 - **Guided judge tour** (`?play&tour`): the sample meeting plays with a "Tour n of 8" line that says what to watch at each step.
 - **Wispr-ready typed box**: a dictated burst (Wispr Flow on a laptop, or a phone keyboard mic) is sent after a short pause, like speech; normal typing waits for Enter.
+- **Server voice by Gemini, when quota allows** (Design; fallback Measured in unit tests): with `GEMINI_API_KEY` the read-back can use Gemini speech. The free tier is small (about 10 lines a day per model), so the server tries three speech models in order, rests a model whose daily quota is spent until its reset, sends one request at a time, and keeps every spoken line on disk (`data/tts-cache`). When all models are spent it says so in `/api/caps`, and the page plays lines already cached and uses the phone's voice for the rest. `node scripts/warm-voice.mjs` fills the cache with the sample group's roll call lines and prompts, day by day (`--dry` prints `N cached / M total`). The roll call says the lead and the name as two lines, so the same name line is cached once. Gemini voice in a live demo is not guaranteed.
+- **Natural voices in Edge** (Design, unit test only): on Windows Edge the online Telugu and Hindi voices (for example "Mohan Online (Natural)") are chosen over the older built-in ones. Not checked on a real Windows machine.
+- **Any other business** (Close; Measured in `tests/e2e/aob.mjs`): the secretary says or types notes before the lock; they are read back as short minute lines and kept only after a yes. With a key the AI may tidy the wording, but a line with an amount, number word or member name that was not said is refused (Indian-script digits included) and the notes stay as said. The lines go into the close entry, the minutes and the meeting CSV.
+- **Indicative group grade** (Close and Reports): an A/B/C grade in the style of the NABARD SHG rating from attendance, repayment on time and savings regularity, all from the books. A member who joined later counts only from her first meeting. Not an official rating.
+- **Early default warning** (Close and Reports): members whose last two or more instalments in a row were missed or short. A member who has caught up is not listed for old misses.
+- **UPI pay link in reminders** (Settings): when the group saves a UPI ID, each WhatsApp reminder carries a `upi://` link for the amount due. Nothing is paid or checked by the app.
+- **Live check on About**: a slice of the phrase corpus is run through the rules parser in the browser when About opens, and the score is shown next to the stored number.
 
 ## Try the words
 
@@ -431,8 +440,8 @@ What is not built: no direct bank or LokOS API push (export is LokOS-ready CSV).
 npm test
 ```
 
-Vitest runs **1,232 tests in 75 files** (re-run 2 Dec 2026):
-- `tests/corpus.test.ts`: **785 of 785** phrases understood (**100.0%**, 95% gate).
+Vitest runs **1,426 tests in 92 files** (re-run 6 Dec 2026):
+- `tests/corpus.test.ts`: **1821 of 1821** phrases understood (**100.0%**, 95% gate).
 - `tests/heldout2.test.ts`: **124 of 125** (**99.2%**) current score on the frozen held-out set (`112/125` = `89.6%` blind first run; see [docs/EVAL.md](docs/EVAL.md)).
 - `tests/receipts.test.ts`: `9` tamper tests and `6` receipt tests (plus `1` tamper-wording test and `2` loan receipt tests).
 - `tests/amounts_all.test.ts`: 1,480 amounts from Rs 1 to Rs 1,00,000 (every amount up to 1,000, then every 211th) read back as words in Telugu, Hindi and English, and as shown on screen, and heard back as the same number. This proves the app agrees with itself; it is not a real speech result.

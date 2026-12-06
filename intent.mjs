@@ -176,7 +176,7 @@ export function makeIntent(opts = {}) {
   const gemModel = opts.gemModel || 'gemini-3.5-flash-lite';
   const thinking = opts.thinking ?? { thinkingLevel: 'minimal' };
   const spend = opts.spend ?? (() => true);
-  const timeoutMs = opts.timeoutMs ?? 4000;
+  const timeoutMs = opts.timeoutMs ?? 5500;
   const sarvamMs = opts.sarvamMs ?? 2500;
 
   const sarvam = async (prompt, text, signal) => {

@@ -80,6 +80,8 @@ label.check input { width: 24px; height: 24px; flex: none; accent-color: var(--b
 .hbtn.mode .mlbl { font-size: 14px; font-weight: 700; }
 .hbtn.mode.on, .hbtn.cc.on { background: var(--brand); color: #fff; border-color: var(--brand); }
 .hbtn.cc { font-size: 12px; font-weight: 800; padding: 4px 6px; }
+.hbtn.cc { display: inline-flex; align-items: center; gap: 4px; }
+.ccmark { border: 1.5px solid currentColor; border-radius: 4px; padding: 0 3px; font-size: 10px; line-height: 1.4; letter-spacing: .02em; }
 .stepper { flex: 1; display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; min-width: 0; }
 .stepper li { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; font-weight: 650; min-width: 0; white-space: nowrap; }
 .stepper li::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 2px; height: 4px; border-radius: 2px; background: var(--line); }
@@ -150,9 +152,9 @@ label.check input { width: 24px; height: 24px; flex: none; accent-color: var(--b
 
 /* the fixed bottom dock: voice strip, then the mic and the main action */
 .dock { position: fixed; left: 0; right: 0; bottom: var(--simh); z-index: 30; pointer-events: none; }
-.dockin { pointer-events: auto; max-width: 520px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: 22px 22px 0 0; box-shadow: var(--sh2); padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
+.dockin { pointer-events: auto; max-width: 520px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: 22px 22px 0 0; box-shadow: var(--sh2); padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); }
 .app.withsim .dockin { padding-bottom: 10px; }
-.dtop { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-bottom: 10px; }
+.dtop { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-bottom: 6px; }
 .dtop > .dhint { grid-row: span 2; }
 .dtop > .dhint.vs-off { grid-row: auto; }
 /* no screen action (home, records): mic, strip and tools share one row */
@@ -162,7 +164,7 @@ label.check input { width: 24px; height: 24px; flex: none; accent-color: var(--b
 .dtop.solo > .tbtn { grid-column: 3; }
 .drow { display: flex; align-items: center; gap: 12px; }
 /* the strip: state in a word, then what to say or what was heard */
-.dhint { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; border-radius: 14px; padding: 6px 12px; min-height: 52px; background: var(--surface2); border: 1px solid var(--line); color: var(--muted); font-size: 15px; font-weight: 600; line-height: 1.35; transition: background-color .2s, color .2s; }
+.dhint { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; border-radius: 14px; padding: 4px 12px; min-height: 52px; background: var(--surface2); border: 1px solid var(--line); color: var(--muted); font-size: 15px; font-weight: 600; line-height: 1.35; transition: background-color .2s, color .2s; }
 .dhint.vs-off { background: none; border: 0; padding: 0; min-height: 0; }
 .vstate { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; color: var(--ink); }
 .vsdot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--line2); display: inline-grid; place-items: center; color: #fff; }
@@ -317,7 +319,8 @@ label.check input { width: 24px; height: 24px; flex: none; accent-color: var(--b
 .namechips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; margin: 6px 0 12px; }
 .nchip { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 10px; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; font-size: 17px; font-weight: 650; text-align: left; min-width: 0; }
 .nchip b { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; }
-.nchip span { min-width: 0; overflow-wrap: anywhere; hyphens: none; }
+.nchip span { min-width: 0; overflow-wrap: break-word; hyphens: none; }
+.side .nchip { font-size: 15px; gap: 6px; padding: 8px; }
 .nchip.present { border-color: var(--green); background: #f4faf6; }
 .nchip.present b { background: var(--green); color: #fff; }
 .nchip.absent { border-color: var(--red); background: var(--red2); color: var(--red); border-width: 2px; }
@@ -458,7 +461,7 @@ label.check input { width: 24px; height: 24px; flex: none; accent-color: var(--b
 .receipts { margin: 12px 0; }
 .rcgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 12px; }
 .rcrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; font-size: 16px; min-height: 52px; }
-.rcrow span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+.rcrow span { flex: 1; overflow-wrap: break-word; font-weight: 650; }
 .rcrow .rccopy { flex: none; min-width: var(--tap); white-space: nowrap; }
 .receipts code, .mtable code, .card code { font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace; font-weight: 800; white-space: nowrap; }
 .rccheck { display: flex; gap: 8px; margin: 6px 0; }
@@ -567,6 +570,8 @@ main > .syncchip { position: relative; width: fit-content; margin: 8px 0; }
 :lang(te) body, :lang(hi) body { line-height: 1.6; }
 :lang(te) h1, :lang(hi) h1, :lang(te) .bigname, :lang(hi) .bigname { letter-spacing: 0; line-height: 1.4; }
 :lang(te) .primary, :lang(te) .yes, :lang(te) .no, :lang(te) .dact > button { font-size: 19px; font-weight: 700; line-height: 1.4; }
+:lang(ml) .dact > button, :lang(ta) .dact > button { font-size: 16px; padding: 8px 10px; }
+:lang(ml) .dact .bi, :lang(ta) .dact .bi { white-space: nowrap; }
 :lang(te) .primary.huge { font-size: clamp(21px, 6.5vw, 25px); }
 :lang(te) .secondary, :lang(te) .pill { font-size: 16px; line-height: 1.45; }
 :lang(te) .bigname, :lang(te) .cv, :lang(te) .num { font-weight: 750; }
@@ -692,3 +697,129 @@ details.nextdue ul { margin: 6px 0 0; padding-left: 18px; }
 .tag.src-typed, .tag.src-keypad { color: var(--blue); background: var(--blue2); font-style: normal; }
 .tag.src-ai { color: var(--blue); background: var(--blue2); border: 1px solid var(--blue); font-style: normal; }
 .tag.src-sample { color: var(--muted); background: transparent; border: 1px dashed var(--line2); font-style: normal; }
+
+/* first visit: pick a language by ear */
+.firstlang { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, .45); padding: 16px; }
+.firstlang .card { display: grid; gap: 10px; width: min(360px, 100%); }
+.firstlang .pill.big { min-height: 56px; font-size: 1.2rem; justify-content: center; }
+.miccheck { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.miccheck .note { width: 100%; margin: 0; }
+.miccheck .note .row { flex-wrap: wrap; gap: 6px; }
+.stat4 { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.stat4 > div { background: var(--surface2); border-radius: 12px; padding: 8px 4px; text-align: center; min-width: 0; }
+.stat4 dt { font-size: clamp(11px, 3vw, 13px); color: var(--muted); font-weight: 600; line-height: 1.3; }
+.stat4 dd { margin: 2px 0 0; font-size: clamp(13px, 3.8vw, 18px); font-weight: 750; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* main controls: the screen language with English below, two lines at most */
+.bi { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; min-width: 0; }
+.bi small { font-size: .72em; font-weight: 600; opacity: .85; white-space: nowrap; }
+/* a turn's panel: mic, the main action and More; No, examples and Type open above it */
+.dmore { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px; }
+.dmore .tbtn.no { min-width: 0; color: var(--red); }
+.drow > .moreb { min-height: 64px; border-radius: 16px; padding: 4px 14px; }
+.dtop.solo:not(:has(.talk)) { grid-template-columns: minmax(0, 1fr); margin-bottom: 8px; }
+/* the member's name stays in view while the read-back scrolls */
+.turn .who { position: sticky; top: var(--toph, 0px); z-index: 20; }
+/* phones: the bottom panel stays near a fifth of the screen */
+@media (max-width: 899px) {
+  .dockin { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .talk { width: 60px; height: 60px; }
+  .dtop.solo > .talk { width: 60px; height: 60px; }
+  .dact > button, .drow > .moreb { min-height: 56px; font-size: 18px; }
+  .dhint { min-height: 44px; padding: 4px 10px; }
+  .dock .dsay { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .dtop { margin-bottom: 6px; }
+}
+/* leader chips: each sized to its name and wrapped, never squeezed into equal boxes */
+.extras .row.wrap { gap: 8px; }
+.extras .row.wrap > .pill { flex: 0 0 auto; width: auto; min-width: var(--tap); white-space: nowrap; padding: 8px 12px; font-size: 16px; }
+/* ?device=phone on a wide screen */
+.phoneframe { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--line2); padding: 16px; }
+.phoneframe iframe { width: 400px; height: min(860px, calc(100vh - 32px)); border: 10px solid #1d2b26; border-radius: 28px; background: var(--bg, #fff); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
+/* Wispr Flow runs on laptops: the shortcut is shown there only */
+.flowb kbd { font: inherit; font-size: 12px; border: 1px solid var(--line2); border-radius: 6px; padding: 1px 5px; margin-left: 6px; }
+@media (max-width: 899px) { .flowb { display: none; } }
+/* home hero: the line, the group, three checked numbers, one big start button */
+.tagline { font-size: clamp(26px, 7.5vw, 34px); line-height: 1.2; font-weight: 850; letter-spacing: -0.01em; color: var(--brand-d); margin: 0 0 12px; }
+.hero .gname { font-size: 20px; }
+.startbig { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; background: none; margin: 18px 0 6px; padding: 4px; font-size: 21px; font-weight: 800; color: var(--brand-d); }
+.sbcircle { width: 116px; height: 116px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; box-shadow: 0 0 0 10px var(--brand2), 0 10px 24px rgba(13, 92, 76, .35); }
+.sbcircle .ic { margin-left: 6px; }
+.startbig:hover .sbcircle { background: var(--brand-d); }
+.proof { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; gap: 8px; width: 100%; margin: 12px 0 0; padding: 10px 0; background: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; }
+.proof span { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--muted); }
+.proof b { font-size: 26px; font-weight: 850; line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
+.saycard { margin: 0 0 12px; padding: 4px 14px 10px; }
+.saycard h2 { margin: 8px 0 2px; }
+.row.langsw { align-items: flex-start; }
+.langsw > .ear { flex: 1; margin: 0; }
+.row.ear > .langpick { flex: 1 1 auto; width: auto; min-width: 0; font-size: 16px; font-weight: 650; padding: 8px 34px 8px 12px; border-radius: 12px; min-height: var(--tap);
+  appearance: none; -webkit-appearance: none; background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2317211d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.row.ear > .langpick.on { border-color: var(--brand); background-color: var(--brand2); color: var(--brand-d); }
+.row.ear > .pill { flex: 1 1 auto; }
+@media (min-width: 900px) {
+  .saycard { display: none; }
+  .hero { padding: 24px 28px; }
+}
+/* phones: tabs at the bottom, the dock above them; bigger text for Indian scripts */
+.tabbar { display: none; }
+@media (max-width: 899px) {
+  .app:has(.tabbar) { --tabh: calc(62px + env(safe-area-inset-bottom)); }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 32; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 520px; margin: 0 auto; padding: 2px 4px env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); }
+  .tabbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 58px; padding: 4px 2px; background: none; color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.25; }
+  .tabbar button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabbar button .ic { box-sizing: content-box; padding: 3px 16px; border-radius: 999px; }
+  .tabbar button.on { color: var(--brand-d); }
+  .tabbar button.on .ic { background: var(--brand2); }
+  .app:has(.tabbar) .dock { bottom: calc(var(--simh) + var(--tabh)); }
+  .app:has(.tabbar) .dockin { padding-bottom: 8px; }
+  .app:has(.tabbar) .sim { bottom: var(--tabh); }
+  .app:has(.tabbar) main { padding-bottom: calc(var(--dockh, 0px) + var(--simh) + var(--tabh) + 24px); }
+  .app:has(.tabbar) .tiles { grid-template-columns: minmax(0, 1fr); }
+  .app:has(.tabbar) .tiles > button:nth-child(-n+2) { display: none; }
+  .app:has(.tabbar) .tiles .secondary { flex-direction: row; min-height: 52px; }
+  .home .whatfor p, .home .sayfull { display: none; }
+  body { font-size: 17px; }
+  .muted, .note, .tips ol, .sayrow { font-size: 16px; }
+  .sayrow b { font-size: 18px; }
+  label, .lbl { font-size: 16px; }
+}
+:lang(bn) body, :lang(gu) body, :lang(kn) body, :lang(ml) body, :lang(mr) body, :lang(or) body, :lang(od) body, :lang(ta) body { line-height: 1.6; }
+.hero { position: relative; }
+.hero > .help { position: absolute; top: 12px; right: 12px; width: var(--tap); padding: 0; font-weight: 900; border-radius: 999px; }
+.hero > .tagline { padding-right: 52px; }
+.row.ear { flex-wrap: nowrap; }
+.row.ear > .pill { gap: 6px; padding: 8px 10px; white-space: nowrap; }
+.row.ear > .langpick { flex: 0 0 auto; }
+@media (max-width: 899px) {
+  .home .langsw { margin: 0 0 10px; }
+  .proof b { font-size: 20px; }
+  .proof span { font-size: 12px; }
+  .sbcircle { width: 96px; height: 96px; box-shadow: 0 0 0 8px var(--brand2), 0 8px 20px rgba(13, 92, 76, .3); }
+  .startbig { margin-top: 14px; }
+}
+@media (max-width: 419px) {
+  .row.ear { gap: 4px; }
+  .row.ear > .pill { padding: 8px 6px; font-size: 15px; }
+  .row.ear > .pill .ic { display: none; }
+  .row.ear > .langpick { padding-left: 10px; padding-right: 28px; background-position: right 8px center; }
+}
+/* small phones: the first-visit mic hint gives its room to the start button */
+@media (max-width: 519px) { .miccheck[data-miccheck="idle"] { display: none; } }
+/* short phones: the Start button and its label stay above the dock */
+@media (max-width: 899px) and (max-height: 820px) {
+  .tagline { font-size: clamp(22px, 6.4vw, 28px); margin-bottom: 8px; }
+  .hero .gname { font-size: 18px; }
+  .hero { padding: 12px 14px; }
+  .proof { margin-top: 8px; padding: 6px 0; }
+  .sbcircle { width: 76px; height: 76px; box-shadow: 0 0 0 6px var(--brand2), 0 6px 16px rgba(13, 92, 76, .3); }
+  .startbig { margin: 10px 0 2px; gap: 6px; font-size: 19px; }
+}
+@media (max-height: 820px) {
+  .home .booksage { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .proof span { font-size: 12px; }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .sbcircle { width: 96px; height: 96px; }
+  .startbig { margin: 12px 0 2px; gap: 6px; }
+}
+@media (max-width: 899px) { :lang(ml) .dock .vstate { font-size: 14px; line-height: 1.3; } }

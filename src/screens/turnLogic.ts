@@ -1,4 +1,4 @@
-import type { Lang, TurnValues } from '../ledger';
+import type { Expected, Lang, TurnValues } from '../ledger';
 import { PURPOSES, chooseAlternative, hasCmd, knownWord, matchName, normalise, parseLoanRequest, parseNumber, parseUtterance, phon, tokenize, transliterate, type Field, type Parsed } from '../parser';
 import { MAX_MISSES } from '../app/auto';
 import { t, inr, type LabelKey } from '../i18n';
@@ -98,7 +98,7 @@ export function suspectOf(field: Field, heard: number, exp: Partial<Record<Field
 
 /** How long after a save a correction word still goes back to the member just saved. */
 export const FIX_MS = 10000;
-const PREV = /ఇంతకు ముందు|ముందు వాళ్ళ|intaku mundu|पिछल|pichl|\bprevious\b|\blast one\b/i;
+const PREV = /ఇంతకు ముందు|ముందు వాళ్ళ|ముందుది|ముందు దాని|intaku mundu|\bmundudi\b|\bmundu daani\b|पिछल|pichl|\bprevious\b|\blast one\b|\bundo\b|\blast entry\b/i;
 const UNDO = /కాదు|తప్పు|సరిచేయ|नहीं|नही|गलत|सुधार|\b(kaadu|kadu|kaadandi|tappu|wrong|no|nahi|nahin|galat|sudharo|sudhaar)\b|\bcorrect (it|that)\b|\bsari ?cheyy?i?\b/i;
 // the seven added languages: their "wrong" words anywhere, and a bare "no" as a whole word
 const UNDO_MORE = /ভুল|ঠিক নয়|ঠিক না|चूक|बरोबर नाही|ખોટું|ખોટુ|બરાબર નથી|ଭୁଲ|ଠିକ୍ ନୁହେଁ|தவறு|சரியில்லை|ತಪ್ಪು|ಸರಿಯಿಲ್ಲ|തെറ്റ്|ശരിയല്ല|(?:^|\s)(?:না|नाही|ના|ନା|ନାହିଁ|இல்லை|ಇಲ್ಲ|ഇല്ല)(?=[\s,.!?।]|$)/;
@@ -130,10 +130,21 @@ const SKIP = /తర్వాత (చూద్దాం|చేద్దాం)|�
 const LATER = /^\s*(later|do it later)\s*[.!]?\s*$/i;
 /** "tarvata chuddam", "baad mein", "skip": leave this member for later, as the Skip button does. */
 export const saysSkip = (text: string) => SKIP.test(text) || LATER.test(text);
+const LOAN_WORD = /అప్పు|లోన్|कर्ज|क़र्ज़|क़र्ज|लोन|\b(appu|loan|karza|karz|karj|qarz|qarza)\b/i;
+const WHOLE = /మొత్తం|పూర్తిగా|తీర్చ|पूरा|पूरी|चुका दिया|\b(motham|mottham|moththam|purthiga|poorthiga|teerch\w*|tirch\w*|poora|pura|puri|full|whole|entire|close|closed|clear|cleared|settle|settled|chuka diya)\b/i;
+const NOT_CLOSE = /కావాలి|ఇవ్వండి|चाहिए|दे दो|नहीं|లేదు|\b(kavali|kaavali|chahiye|want|need|give|new|not|nahi|ledu|didn.?t)\b/i;
+/**
+ * "appu motham kattesindi", "poora loan chuka diya", "close her loan": she pays off the whole loan today.
+ * Only a loan word with a whole or close word, and no request or not; the amount is what the books say she owes, read back first.
+ */
+export const closesLoan = (text: string) => LOAN_WORD.test(text) && WHOLE.test(text) && !NOT_CLOSE.test(text);
+
 /** "malli cheppu", "phir se bolo", "dobara", "repeat": say the last question or read-back again. A no is never a repeat. */
 export const saysRepeat = (text: string, p: Parsed) => !saysNo(text) && (p.cmds.includes('repeat') || /दोबारा|\bdobara\b/i.test(text));
 
-const NOTHING = /ఏమీ (కట్టలేదు|ఇవ్వలేదు|లేదు)|కట్టలేదు|कुछ नहीं|नहीं दिया|\b(kattaledu|kuch nahi?n?|nahi?n? diya|(paid|gave) nothing|did ?n.?t pay|not paid)\b|^\s*nothing\s*$/i;
+const NOTHING = /ఏమీ (కట్టలేదు|ఇవ్వలేదు|లేదు)|కట్టలేదు|कुछ नहीं|नहीं दिया|\b(kattaledu|kuch nahi?n?|nahi?n? diya|(paid|gave) nothing|did ?n.?t pay|not paid)\b|^\s*nothing( (this|today|this month|for now))?\s*$/i;
+// "emi kattaledu" (paid nothing): the Telugu "emi" (anything) is not the English EMI
+const NOTHING_EMI = /(?:^|\s)(?:emi|emee|yemi|ఏమీ|ఏమి) (?:kattaledu|ivvaledu|ledu|కట్టలేదు|ఇవ్వలేదు|లేదు)(?=\s|$)/i;
 const NONE_WORD = /^(లేదు|ledu|ledhu|nahi|nahin|नहीं|नही|కట్టలేదు|kattaledu|nil|নেই|নাই|नाही|નથી|ନାହିଁ|இல்லை|ಇಲ್ಲ|ഇല്ല)$/i;
 const FILLER = /^(ఈ|ee|is|this|month|इस|और|aur|and|కూడా|kuda|kooda|bhi|भी)$/i;
 const ALL_FIELDS: Field[] = ['savings', 'instalment', 'interest', 'fine'];
@@ -147,6 +158,7 @@ export function noneOf(text: string): Partial<Record<Field, number>> | null {
   const words = text.toLowerCase().replace(/[,.;:!?।]/g, ' ').split(/\s+/).filter(Boolean);
   const toks = tokenize(text);
   if (toks.some((k) => k.t === 'num' || k.t === 'mult' || (k.t === 'field' && k.f === 'loan'))) return null;
+  if (NOTHING_EMI.test(text)) return Object.fromEntries(ALL_FIELDS.map((f) => [f, 0]));
   if (!toks.some((k) => k.t === 'field')) return NOTHING.test(text) ? Object.fromEntries(ALL_FIELDS.map((f) => [f, 0])) : null;
   const out: Partial<Record<Field, number>> = {};
   for (let i = 0; i < words.length; i++) {
@@ -254,6 +266,53 @@ export function bigOf(field: Field, heard: number, exp: Partial<Record<Field, nu
   const due = Number(exp[field]) || 0;
   if (due > 0) return field === 'savings' || field === 'fine' ? heard >= 5 * due : heard > 10 * due;
   return heard > 10 * Math.max(Number(exp.savings) || 0, 100);
+}
+
+/** A line the roll call leaves for the first turn to say before her name ("12 present"), so the two are one sentence. */
+export const turnLead: { t: Record<Lang, string> | null } = { t: null };
+
+const WAIT = /\b(wait|hold on|aagu|aapu|aagandi|ruko|ruk jao)\b|ఆగు|ఆగండి|ఆపు|रुको|रुक जाओ/giu;
+/** "aagu", "wait" or "ruko" inside a sentence: the words without it, and whether it was there. */
+export function withoutWait(text: string): { text: string; wait: boolean } {
+  const rest = text.replace(WAIT, ' ').replace(/\s+/g, ' ').trim();
+  return { text: rest, wait: rest !== text.replace(/\s+/g, ' ').trim() };
+}
+
+/** A sound-alike amount kept from two guesses ("70, not 90"), said in the read-back instead of asked on its own. */
+export interface Alike { field: Field | null; a: number; b: number }
+
+const FOLD: { f: keyof TurnValues; pf: Exclude<Field, 'loan'>; ex: keyof Expected }[] = [
+  { f: 'savings', pf: 'savings', ex: 'savings' }, { f: 'principal', pf: 'instalment', ex: 'instalment' },
+  { f: 'interest', pf: 'interest', ex: 'interest' }, { f: 'fine', pf: 'fine', ex: 'fine' },
+];
+
+/**
+ * Every doubt about a turn, folded into its one read-back so a plain yes accepts all of it: an amount that looks like
+ * the due with a zero lost or added, an amount far above the due, a sound-alike number, and more instalment than she
+ * owes (cut to what she owes, 0 with no loan). Returns the values to read back and save, the lines said before the
+ * read-back, and the far-above fields the read-back has now put to her.
+ */
+export function foldDoubts(v: TurnValues, exp: Expected, owed: number, alike?: Alike | null): { v: TurnValues; notes: Record<Lang, string>[]; big: (keyof TurnValues)[] } {
+  const out = { ...v };
+  const notes: Record<Lang, string>[] = [];
+  const big: (keyof TurnValues)[] = [];
+  if (out.principal > owed) {
+    notes.push(owed > 0 ? everyLang((l) => ui('noteOwed', l, { owed: inr(owed) })) : everyLang((l) => ui('noteNoLoan', l)));
+    out.principal = owed;
+  }
+  const due = exp as unknown as Partial<Record<Field, number>>;
+  for (const c of FOLD) {
+    const heard = out[c.f];
+    if (alike && alike.field === c.pf && alike.a === heard) {
+      notes.push(everyLang((l) => ui('noteAlike', l, { field: t(LABEL[c.pf], l), a: inr(alike.a), b: inr(alike.b) })));
+      continue;
+    }
+    const slip = suspectOf(c.pf, heard, due) !== null;
+    const far = bigOf(c.pf, heard, due);
+    if (far) big.push(c.f);
+    if (slip || far) notes.push(everyLang((l) => ui('noteUsual', l, { field: t(LABEL[c.pf], l), heard: inr(heard), due: inr(exp[c.ex]) })));
+  }
+  return { v: out, notes, big };
 }
 
 /** "Savings ₹2,00,000? Usually ₹100. Say yes to keep it", and after a no "OK. How much savings?", with the field in each language. */
@@ -535,4 +594,51 @@ export function heardRule(raw: Parsed, used: Parsed, none: boolean): HeardRule {
   if (Object.keys(raw.fields).length) return 'ruleWords';
   if (Object.keys(used.fields).length) return 'ruleDue';
   return used.cmds.length ? 'ruleCmd' : 'ruleNothing';
+}
+
+// "as due", "as usual", "full", "maamuluga", "jitna banta": the member paid what she owes this month
+const DUE_WORDS = ['as due', 'due', 'dues', 'as usual', 'usual', 'full', 'fully', 'in full', 'same as usual', 'regular', 'all paid', 'paid', 'paid up', 'gave', 'given',
+  'maamulu', 'maamule', 'maamuluga', 'mamulu', 'mamule', 'mamuluga', 'ravalsinantha', 'ravalsinanta', 'raavalsinantha', 'raavalsinanta', 'purthiga', 'poortiga', 'kattaru', 'kattesaru', 'icharu', 'ichaaru', 'ichesaru',
+  'మామూలు', 'మామూలే', 'మామూలుగా', 'రావాల్సినంత', 'రావలసినంత', 'పూర్తిగా', 'కట్టారు', 'కట్టేశారు', 'ఇచ్చారు', 'ఇచ్చేశారు',
+  'jitna banta', 'banta', 'bantaa', 'poora', 'pura', 'poore', 'pure', 'hamesha ki tarah', 'hamesha jaisa', 'roz ki tarah', 'de diya', 'de diye', 'diya', 'diye', 'jama', 'jama kiya', 'jama kar diya',
+  'जितना बनता', 'बनता', 'पूरा', 'पूरे', 'हमेशा की तरह', 'दे दिया', 'दे दिए', 'दिया', 'दिए', 'जमा'];
+const DUE_SET = new Set(DUE_WORDS.map((w) => normalise(w)));
+const NOT_PAID = /\b(not|didnt|didn t|no|nahi|nahin|na|ledu|ledhu|kattaledu|ivvaledu|baaki|baki|kaadu|kadu)\b|నహీ|లేదు|కాదు|నహి|नहीं|नही|बाकी|बाक़ी/i;
+// "all except Padma" names who did not pay: the normal turn handles it
+const EXCEPT_WORD = /\b(except|excluding|without|tappa|tappaa|chhodkar|chodkar|chhodke|sivay|sivaay)\b|తప్ప|छोड़कर|छोड़के|सिवाय|सिवा/i;
+const MANY_ALL = new Set(['all', 'everyone', 'everybody', 'andaru', 'andaruu', 'అందరూ', 'అందరు', 'sab', 'सब', 'sabhi', 'सभी', 'saare', 'सारे'].map((w) => normalise(w)));
+
+/**
+ * "Anjamma, Rani and Fathima are all as due": two or more members who paid exactly what is due, said in one sentence
+ * with no amount. Returns the names heard (in the order said), or null when the sentence is not that. A word that is
+ * one of two close names is never guessed: the sentence is left to the normal turn.
+ */
+export function manyDue(text: string, names: string[]): string[] | null {
+  if (NOT_PAID.test(text) || EXCEPT_WORD.test(text)) return null;
+  const toks = tokenize(text);
+  if (toks.some((k) => k.t === 'num' || k.t === 'mult' || k.t === 'field')) return null;
+  const words = normalise(text).split(' ').filter((w) => w && w !== ',');
+  let due = false;
+  const free: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const three = words.slice(i, i + 3).join(' '), two = words.slice(i, i + 2).join(' ');
+    if (DUE_SET.has(three)) { due = true; i += 2; continue; }
+    if (DUE_SET.has(two)) { due = true; i += 1; continue; }
+    if (DUE_SET.has(words[i]) || hasCmd(words[i], 'yes')) { due = true; continue; }
+    free.push(words[i]);
+  }
+  if (!due) return null;
+  const out: string[] = [];
+  for (let i = 0; i < free.length; i++) {
+    if (MANY_ALL.has(free[i]) || knownWord(free[i])) continue;
+    // a two-word name ("Mary Fathima") before each word alone
+    const pair = i + 1 < free.length ? names.find((n) => normalise(n) === free[i] + ' ' + free[i + 1]) : undefined;
+    if (pair) { if (!out.includes(pair)) out.push(pair); i++; continue; }
+    const exact = names.find((n) => normalise(n) === free[i]);
+    if (exact) { if (!out.includes(exact)) out.push(exact); continue; }
+    const r = matchName(free[i], names);
+    if (r.ambiguous) return null;
+    if (r.best && !out.includes(r.best)) out.push(r.best);
+  }
+  return out.length >= 2 ? out : null;
 }

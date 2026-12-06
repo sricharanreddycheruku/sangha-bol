@@ -7,7 +7,7 @@ import { replay, type Entry, type Group, type Lang } from './ledger';
 import { daysSinceClose, groupAnswer, groupSay } from './groupAsk';
 import { balanceOf, monthSummary } from './features/summary';
 import { fs } from './features/strings';
-import { sarvamUp } from './sarvam';
+import { sarvamUp, setAiVia } from './sarvam';
 
 export const MONEY = ['savings', 'instalment', 'interest', 'fine'] as const;
 export const INTENT_CMDS = ['next', 'back', 'undo', 'repeat', 'skip', 'yes', 'no', 'done'] as const;
@@ -149,7 +149,7 @@ export function clearIntentCache() { cache.clear(); downAt = 0; }
  * Asks the server what a sentence means. Always resolves: no server, no key, a slow or broken reply all
  * give none, and the screen keeps its rule-only behaviour. The same sentence on the same screen is asked once.
  */
-export async function askIntent(text: string, c: IntentContext, ms = 4000): Promise<Intent> {
+export async function askIntent(text: string, c: IntentContext, ms = 6000): Promise<Intent> {
   const heard = text.trim().slice(0, 400);
   if (!heard || !sarvamUp('parse') || Date.now() - downAt < COOL_MS) return NONE();
   const k = [c.lang, c.screen, c.member ?? '', heard.toLowerCase()].join('|');
@@ -165,6 +165,7 @@ export async function askIntent(text: string, c: IntentContext, ms = 4000): Prom
     if (!r.ok) throw new Error('http ' + r.status);
     const j = await r.json();
     const out = checkIntent(j, c.members);
+    setAiVia(j?.via);
     if (j?.off !== true) {
       if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
       cache.set(k, out);

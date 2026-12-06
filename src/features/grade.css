@@ -1,0 +1,4 @@
+.gradecard .gradeline { margin: 4px 0 }
+.gradeletter { font-size: 1.6rem }
+.gradefactors { list-style: none; padding: 0; margin: 4px 0 8px }
+.gradefactors li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0 }

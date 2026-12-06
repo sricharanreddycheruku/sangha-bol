@@ -13,6 +13,11 @@ describe('About screen numbers', () => {
     const total = Object.values(corpusFiles).reduce((n: number, list) => n + list.length, 0);
     expect(ABOUT_FACTS.corpus).toBe(total);
   });
+  it('the live check on About runs every evalStep-th phrase of each corpus file', () => {
+    const slice = Object.values(corpusFiles).reduce((n: number, list) => n + Math.ceil(list.length / ABOUT_FACTS.evalStep), 0);
+    expect(Number.isInteger(ABOUT_FACTS.evalStep) && ABOUT_FACTS.evalStep > 1).toBe(true);
+    expect(slice).toBeGreaterThan(100);
+  });
   it('held-out 2 size is the number of phrases in tests/heldout2', () => {
     expect(Object.values(held2)[0]).toHaveLength(ABOUT_FACTS.heldout2.total);
   });

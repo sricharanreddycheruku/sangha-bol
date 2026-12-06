@@ -1,0 +1,33 @@
+.getwispr a { text-decoration: none; }
+#printdoc { display: none; }
+@page { size: A4; margin: 14mm 14mm 18mm; @bottom-right { content: counter(page) ' / ' counter(pages); font-size: 8pt; } }
+@media print {
+  body[data-print='doc'] > *:not(#printdoc) { display: none !important; }
+  body[data-print='doc'] #printdoc { display: block; }
+  body[data-print='doc'] { background: #fff; color: #000; }
+  .psheet { font: 10.5pt/1.45 'Noto Sans', 'Noto Sans Telugu', system-ui, sans-serif; color: #000; }
+  .psheet h1 { font-size: 17pt; margin: 0 0 6pt; }
+  .psheet h2 { font-size: 12pt; margin: 12pt 0 4pt; break-after: avoid; }
+  .ps-meta { display: flex; flex-wrap: wrap; gap: 4pt 22pt; margin: 0 0 10pt; padding-bottom: 6pt; border-bottom: 1.5pt solid #000; }
+  .ps-meta div { display: flex; gap: 6pt; }
+  .ps-meta dt { font-weight: 700; }
+  .ps-meta dt::after { content: ':'; }
+  .ps-meta dd { margin: 0; }
+  .ps-note { border: 1pt solid #000; padding: 4pt 6pt; margin: 0 0 8pt; font-weight: 600; }
+  .ps-table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; }
+  .ps-table th, .ps-table td { border: 0.6pt solid #555; padding: 3pt 5pt; text-align: right; vertical-align: top; }
+  .ps-table th { background: #e8e8e8; font-size: 9pt; }
+  .ps-table th:nth-child(1), .ps-table td:nth-child(1) { text-align: left; }
+  .ps-table tfoot th { background: #f2f2f2; font-size: 10.5pt; }
+  .ps-lokos .ps-table th:nth-child(2), .ps-minutes .ps-table th:nth-child(2), .ps-bank .ps-table th:nth-child(2), .ps-lokos .ps-table td:nth-child(2), .ps-minutes .ps-table td:nth-child(2), .ps-bank .ps-table td:nth-child(2) { text-align: left; }
+  .ps-lokos .ps-table td:nth-child(3), .ps-minutes .ps-table td:nth-child(3) { text-align: left; }
+  .ps-table thead { display: table-header-group; }
+  .ps-table tfoot { display: table-row-group; }
+  .ps-table tr, .ps-text p { break-inside: avoid; }
+  .ps-text p { margin: 2pt 0; }
+  .ps-sign { display: flex; gap: 18pt; margin-top: 46pt; break-inside: avoid; }
+  .ps-sign div { flex: 1; text-align: center; }
+  .ps-sign span { display: block; border-bottom: 0.8pt solid #000; height: 28pt; }
+  .ps-foot { margin-top: 14pt; font-size: 9pt; border-top: 0.6pt solid #888; padding-top: 3pt; break-inside: avoid; }
+  .ps-foot code { font-weight: 700; font-size: 11pt; letter-spacing: 0.5pt; }
+}

@@ -3,6 +3,8 @@
 import { expectedFor, replay, type Entry, type Group, type TurnValues } from '../ledger';
 import { WA, waLink } from '../reports/minutes';
 import { fs, say } from './strings';
+import { more } from './moreStrings';
+import { upiLink } from './upi';
 
 export interface Reminder { memberId: string; name: string; kind: 'absent' | 'short'; amount: number; text: string; url: string }
 
@@ -29,20 +31,22 @@ export function reminders(g: Group, log: Entry[], meetingId: string, lang: strin
   const M = meetings.find((m) => m.id === meetingId);
   if (!M) return [];
   const out: Reminder[] = [];
+  // with a UPI ID set, the amount due comes with a pay link
+  const pay = (text: string, amount: number) => { const u = upiLink(g, amount); return u ? `${text} ${more('upiPay', lang)} ${u}` : text; };
   for (const m of g.members) {
     const att = M.attendance[m.id];
     const t = M.turns[m.id];
     if (att === 'absent' && !t) {
       const x = expectedFor(g, members[m.id]);
       const amount = x.savings + x.instalment;
-      if (amount > 0) out.push(mk(m.id, m.name, 'absent', amount, say(fs.remindAbsent(g.name, m.name, M.date, amount), lang), phones[m.id]));
+      if (amount > 0) out.push(mk(m.id, m.name, 'absent', amount, pay(say(fs.remindAbsent(g.name, m.name, M.date, amount), lang), amount), phones[m.id]));
     } else if (att === 'present' && t) {
       const v = t.values as unknown as TurnValues;
       const e = (t.values.expected ?? null) as { savings: number; instalment: number; interest: number; fine: number } | null;
       if (!e) continue;
       const want = { savings: e.savings, principal: e.instalment, interest: e.interest, fine: e.fine };
       const short = FIELDS.reduce((s, f) => s + Math.max(0, want[f] - v[f]), 0);
-      if (short > 0) out.push(mk(m.id, m.name, 'short', short, say(fs.remindShort(g.name, m.name, M.date, short), lang), phones[m.id]));
+      if (short > 0) out.push(mk(m.id, m.name, 'short', short, pay(say(fs.remindShort(g.name, m.name, M.date, short), lang), short), phones[m.id]));
     }
   }
   return out;

@@ -62,5 +62,9 @@ export function amountWords(n: number, lang: Lang): string {
 /** Replace every number in a sentence with its words ("1,250" -> words); English text is returned as it is. */
 export function spoken(text: string, lang: Lang): string {
   if (lang !== 'te' && lang !== 'hi') return text;
-  return text.replace(/\d+(?:,\d+)*/g, (m) => amountWords(Number(m.replace(/,/g, '')), lang));
+  // "₹960" is said "960 rupees" in words, so the voice never reads the sign in another language
+  const rupees = lang === 'te' ? ' రూపాయలు' : ' रुपये';
+  return text
+    .replace(/₹\s?(\d+(?:,\d+)*)/g, (_, m: string) => amountWords(Number(m.replace(/,/g, '')), lang) + rupees)
+    .replace(/\d+(?:,\d+)*/g, (m) => amountWords(Number(m.replace(/,/g, '')), lang));
 }

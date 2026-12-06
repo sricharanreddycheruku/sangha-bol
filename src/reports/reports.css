@@ -42,10 +42,10 @@
 .trial .mcard { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: var(--card); border: 2px solid var(--line); font-weight: 700; }
 .trial .mcard.ok { border-color: var(--green); background: var(--green2); }
 .trial .rp-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--green2); color: var(--green); font-size: 12px; font-style: normal; font-weight: 700; vertical-align: middle; }
-.trial .tgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+.trial .tgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 8px 0; }
 .trial .tt { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 6px 4px; text-align: center; min-width: 0; }
 .trial .tt b { display: block; font-size: 20px; }
-.trial .tt span { display: block; font-size: 12px; line-height: 1.2; color: var(--muted, inherit); overflow-wrap: anywhere; }
+.trial .tt span { display: block; font-size: 12px; line-height: 1.2; color: var(--muted, inherit); overflow-wrap: break-word; }
 .rp .rp-srow { border-bottom: 1px solid var(--line); padding: 8px 0 4px; }
 .rp .rp-srow:last-child { border-bottom: 0; }
 .rp .rp-srow .rp-prow { padding: 2px 0; }

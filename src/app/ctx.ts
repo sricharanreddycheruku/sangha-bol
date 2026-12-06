@@ -35,13 +35,14 @@ export interface Ctx {
   setMode(m: Mode): void; go(s: Screen): void;
   /**
    * Saves one entry. Resolves only after the write succeeded; when it fails a visible note is shown and the promise rejects, so the code after `await` never runs.
-   * Pass `next` to save the session position in the same transaction.
+   * Pass `next` to save the session position in the same transaction. `still` is asked again with the books as they are
+   * when the save's turn in the queue comes; false rejects without saving (a second tap on the same line).
    */
-  append(b: Omit<Entry, 'hash' | 'prevHash' | 'seq' | 'id' | 'time'>, next?: Session | null): Promise<Entry>;
+  append(b: Omit<Entry, 'hash' | 'prevHash' | 'seq' | 'id' | 'time'>, next?: Session | null, still?: (log: Entry[]) => boolean): Promise<Entry>;
   /** onResult also gets the milliseconds from mic start to the final result */
   listen(onResult: (alts: string[], listenMs: number) => void, onFail?: () => void): void;
   listening: boolean; talkRef: React.MutableRefObject<(() => void) | null>;
-  speakT(x: Texts, onStart?: () => void): void; session: Session | null; setSession(s: Session | null): void;
+  speakT(x: Texts | Texts[], onStart?: () => void): void; session: Session | null; setSession(s: Session | null): void;
   interim: string;
   /** the recording has ended and the words are on their way; missed: the last listen heard nothing */
   sending?: boolean; missed?: boolean;

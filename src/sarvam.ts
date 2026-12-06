@@ -1,5 +1,6 @@
 import type { Lang } from './ledger';
 import { LOCALE, withPacks } from './lang';
+import { setWisprCaps } from './wispr';
 import { chooseAlternative, hasCmd, hasUnsafeAmount, matchName, normalise, parseLoanRequest, parseUtterance, paymentMember, type Field } from './parser';
 
 // Optional Sarvam voice through our own server (/api/*). Everything here fails soft: any error means
@@ -11,7 +12,7 @@ export type AiField = typeof AI_FIELDS[number];
 const MAX_AMOUNT = 200000;
 const COOL_MS = 60000;
 
-let caps: { sarvam: boolean; voices: string[]; parse: boolean } | null = null;
+let caps: { sarvam: boolean; voices: string[]; parse: boolean; stt?: 'sarvam' | 'gemini' | null; tts?: 'gemini'; ttsCache?: boolean } | null = null;
 let capsWait: Promise<void> | null = null;
 const capsListeners = new Set<() => void>();
 const down: Record<'tts' | 'stt' | 'parse', number> = { tts: 0, stt: 0, parse: 0 };
@@ -32,45 +33,85 @@ export function loadCaps(): Promise<void> {
   capsWait = (async () => {
     try {
       const j = await fetchJson('/api/caps', {}, 3000);
-      caps = { sarvam: j?.sarvam === true, voices: Array.isArray(j?.voices) ? j.voices.filter((v: unknown) => typeof v === 'string') : [], parse: j?.parse === undefined ? j?.sarvam === true : j?.parse === 'gemini' || j?.parse === 'sarvam' };
+      setWisprCaps(j?.wispr === true);
+      caps = { sarvam: j?.sarvam === true, voices: Array.isArray(j?.voices) ? j.voices.filter((v: unknown) => typeof v === 'string') : [], parse: j?.parse === undefined ? j?.sarvam === true : j?.parse === 'gemini' || j?.parse === 'sarvam', stt: j?.stt === 'sarvam' || j?.stt === 'gemini' ? j.stt : j?.sarvam === true ? 'sarvam' : null, ...(j?.tts === 'gemini' ? { tts: 'gemini' as const } : {}), ...(j?.ttsCache === true ? { ttsCache: true } : {}) };
     } catch { caps = { sarvam: false, voices: [], parse: false }; }
     capsListeners.forEach((f) => f());
   })();
   return capsWait;
 }
 export const capsKnown = () => caps !== null;
+// which model read the last sentence the rules could not (shown in the timing strip)
+let aiVia: 'sarvam' | 'gemini' | null = null;
+export const lastAiVia = () => aiVia;
+export function setAiVia(v: unknown) { aiVia = v === 'sarvam' || v === 'gemini' ? v : null; }
+/** Which server engine hears the recorded take. */
+export const sttVia = (): 'sarvam' | 'gemini' => (caps?.stt === 'gemini' ? 'gemini' : 'sarvam');
 export const sarvamVoices = () => caps?.voices ?? [];
 /** Call back once the server has answered; returns the way to stop listening. */
 export function onCaps(cb: () => void): () => void { capsListeners.add(cb); return () => { capsListeners.delete(cb); }; }
 
-/** True when the server has a key for this part and it has not failed in the last minute. */
+// parts the server refused outright (no credit, bad key, service off): not tried again this session
+const off = new Set<keyof typeof down>();
+/** True when the server has a key for this part, has not refused it, and it has not failed in the last minute. */
 export function sarvamUp(part: keyof typeof down): boolean {
-  return !!(part === 'parse' ? caps?.parse : caps?.sarvam) && Date.now() - down[part] > COOL_MS;
+  return !off.has(part) && !!(part === 'parse' ? caps?.parse : part === 'stt' ? caps?.stt ?? caps?.sarvam : caps?.sarvam || caps?.tts === 'gemini') && Date.now() - down[part] > COOL_MS;
 }
-export function markDown(part: keyof typeof down) { down[part] = Date.now(); }
+/** A failed call: a refusal (401-403, 503 or "voice service off") turns Sarvam off for the session, anything else waits a minute. */
+export function markDown(part: keyof typeof down, err?: unknown) {
+  down[part] = Date.now();
+  if (!/http 40[123]\b|http 503\b|voice service off/.test(String((err as Error)?.message ?? err ?? ''))) return;
+  // Gemini still hears when Sarvam's voice is refused, so only a refused Sarvam-only listen turns listening off
+  if (part === 'parse') off.add('parse'); else { if (part === 'tts' || caps?.tts !== 'gemini') off.add('tts'); if (part === 'stt' || caps?.stt !== 'gemini') off.add('stt'); }
+  capsListeners.forEach((f) => f());
+}
+
+/**
+ * While the server voice rests, a line the server has already spoken can still come from its cache.
+ * A line it does not have is remembered, so it is asked for once.
+ */
+export function serverCached(text: string, lang: Lang): boolean {
+  return !!caps?.ttsCache && !notCached.has(`${lang}|${text}`);
+}
 
 /** For tests: forget what the server said. */
-export function resetSarvam(c: { sarvam: boolean; voices: string[]; parse?: boolean } | null = null) {
-  caps = c ? { ...c, parse: c.parse ?? c.sarvam } : null; capsWait = c ? Promise.resolve() : null; down.tts = down.stt = down.parse = 0; ttsCache.clear(); clips = null;
+export function resetSarvam(c: { sarvam: boolean; voices: string[]; parse?: boolean; stt?: 'sarvam' | 'gemini' | null; tts?: 'gemini'; ttsCache?: boolean } | null = null) {
+  caps = c ? { ...c, parse: c.parse ?? c.sarvam } : null; capsWait = c ? Promise.resolve() : null; down.tts = down.stt = down.parse = 0; off.clear(); ttsCache.clear(); ttsPending.clear(); notCached.clear(); clips = null;
 }
 
 // ---- read-back audio ----
 
 const ttsCache = new Map<string, Blob>();
+const ttsPending = new Map<string, Promise<Blob>>();
 const TTS_CACHE_MAX = 80;
+const notCached = new Set<string>();
 
-/** Sarvam speech for one text, kept in memory so repeated prompts start at once. */
-export async function fetchTts(text: string, lang: Lang, voice: string, ms = 6000): Promise<Blob> {
+/** Server speech (Sarvam, or Gemini when Sarvam is off) for one text, kept in memory so repeated prompts start at once. */
+export async function fetchTts(text: string, lang: Lang, voice: string, ms = 7000): Promise<Blob> {
   const k = `${lang}|${voice}|${text}`;
   const hit = ttsCache.get(k);
   if (hit) return hit;
+  // a line already being fetched ahead of time is shared, not asked for twice
+  const going = ttsPending.get(k);
+  if (going) return going;
+  const p = fetchTtsNow(k, text, lang, voice, ms, !sarvamUp('tts'));
+  ttsPending.set(k, p);
+  p.then(() => ttsPending.delete(k), () => ttsPending.delete(k));
+  return p;
+}
+
+/** True when this line's server speech is already on the phone, so it plays at once. */
+export const ttsReady = (text: string, lang: Lang, voice: string) => ttsCache.has(`${lang}|${voice}|${text}`);
+
+async function fetchTtsNow(k: string, text: string, lang: Lang, voice: string, ms: number, cached: boolean): Promise<Blob> {
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), ms);
   try {
     const r = await fetch('/api/tts', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
-      body: JSON.stringify({ text, lang, voice }),
+      body: JSON.stringify(cached ? { text, lang, voice, cached } : { text, lang, voice }),
     });
+    if (cached && !r.ok) { notCached.add(`${lang}|${text}`); throw new Error('not cached'); }
     if (!r.ok) throw new Error('http ' + r.status);
     const b = await r.blob();
     if (!b.size) throw new Error('empty');
@@ -124,7 +165,7 @@ function toBase64(buf: ArrayBuffer): string {
 }
 
 /** Sends recorded speech to Sarvam in the app's language and returns the words heard. */
-export async function transcribe(audio: Blob, lang: Lang, ms = 15000): Promise<string> {
+export async function transcribe(audio: Blob, lang: Lang, ms = 22000): Promise<string> {
   const body = JSON.stringify({ lang, mime: audio.type || 'audio/webm', audio: toBase64(await audio.arrayBuffer()), keyterms });
   const j = await fetchJson('/api/stt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, ms);
   return typeof j?.transcript === 'string' ? j.transcript.trim() : '';
@@ -173,7 +214,7 @@ export function checkAi(obj: unknown, members: string[], mode?: AiMode): AiResul
   const o = obj as Record<string, unknown>;
   const out: AiResult = { member: null, values: {} };
   for (const [k, v] of Object.entries(o)) {
-    if (v === null || v === undefined) continue;
+    if (v === null || v === undefined || k === 'via') continue;
     if (k === 'values' && typeof v === 'object' && !Array.isArray(v)) {
       for (const [f, n] of Object.entries(v as Record<string, unknown>)) {
         if (n === null || n === undefined) continue;
@@ -207,7 +248,7 @@ export function checkAi(obj: unknown, members: string[], mode?: AiMode): AiResul
 }
 
 /** Every amount the words contain, as digits or as number words the rules can read. */
-function amountsIn(text: string): Set<number> {
+export function amountsIn(text: string): Set<number> {
   const got = new Set<number>((normalise(text).match(/\d+/g) ?? []).map(Number));
   const p = parseUtterance(text);
   p.loose.forEach((n) => got.add(n));
@@ -328,7 +369,7 @@ export function aiSentence(r: AiResult, mode: AiMode = 'turn', stage?: 'confirm'
  * Returns a sentence for the normal parse path, or null. Nothing is saved here: the screen
  * still reads it back and waits for yes.
  */
-export async function aiRescue(alts: string[], lang: Lang, members: string[], c: AiContext = { mode: 'turn' }, ms = 4000): Promise<string | null> {
+export async function aiRescue(alts: string[], lang: Lang, members: string[], c: AiContext = { mode: 'turn' }, ms = 6000): Promise<string | null> {
   if (!sarvamUp('parse')) return null;
   const heard = alts[0] ?? '';
   if (!heard.trim()) return null;
@@ -344,7 +385,7 @@ export async function aiRescue(alts: string[], lang: Lang, members: string[], c:
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Soft-Errors': '1' },
       body: JSON.stringify({ text: heard.slice(0, 400), lang, fields: AI_FIELDS, members, mode: c.mode, shown: c.shown, due: c.due, member: c.member, stage: c.stage }),
     }, Math.min(ms, 4000));
-    if (j?.error) { if (j.error !== 'unreadable') markDown('parse'); return null; }
+    if (j?.error) { if (j.error !== 'unreadable') markDown('parse', j.error); return null; }
     const r = checkAi(j, members, c.mode);
     if (!r) return null;
     const safe = guardAi(r, heard, members, c.member, c.mode);
@@ -355,9 +396,10 @@ export async function aiRescue(alts: string[], lang: Lang, members: string[], c:
       if (named.ambiguous || (r.member !== safe.member && !echoedCurrent) || (named.best && !safe.member)) return null;
     }
     const s = aiSentence(safe, c.mode, c.stage);
+    if (s) setAiVia(j?.via);
     return s || null;
-  } catch {
-    markDown('parse');
+  } catch (e) {
+    markDown('parse', e);
     return null;
   }
 }

@@ -42,7 +42,7 @@ describe('static server', () => {
     if (!/^http\/1.1 200/.test(head)) return; // no build in this checkout
     expect(head).toContain('x-content-type-options: nosniff');
     expect(head).toContain('referrer-policy: no-referrer');
-    expect(head).toContain('x-frame-options: deny');
+    expect(head).toContain('x-frame-options: sameorigin');
     expect(head).toContain("content-security-policy: default-src 'self'");
     expect(head).toContain("script-src 'self'");
     expect(head).toContain("object-src 'none'");

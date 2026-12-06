@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { makeApi } from './api.mjs';
 import { makeSync } from './sync.mjs';
+import { makePhone } from './phone.mjs';
 
 // keys for local runs can sit in .env next to this file; real environment variables win
 if (!process.env.NO_ENV_FILE) { try { process.loadEnvFile(fileURLToPath(new URL('.env', import.meta.url))); } catch {} }
@@ -19,10 +20,10 @@ const DEFAULT_MAX_BODY = 4 * 1024 * 1024;
 export const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
-  'X-Frame-Options': 'DENY',
+  'X-Frame-Options': 'SAMEORIGIN',
   'Permissions-Policy': 'camera=(), geolocation=()',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; "
-    + "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'" + (process.env.WISPR_API_KEY ? ' wss://platform-api.wisprflow.ai' : '') + "; "
+    + "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
 };
 
 const TYPES = {
@@ -79,6 +80,7 @@ export function makeHandler(opts = {}) {
   const now = opts.now ?? Date.now;
   const api = opts.api ?? makeApi(opts.apiOpts);
   const sync = opts.sync ?? makeSync(opts.syncOpts);
+  const phone = opts.phone ?? makePhone(opts.phoneOpts);
   const hits = new Map();
   const gzCache = new Map();
   let buildAssets;
@@ -161,6 +163,7 @@ export function makeHandler(opts = {}) {
         });
       }
       if (await sync(req, res, path)) return;
+      if (await phone(req, res, path)) return;
       if (await api(req, res, path)) return;
       sendJson(res, 404, { error: 'not found' });
       return;
@@ -237,6 +240,9 @@ try {
 if (isMain) {
   const requested = process.env.PORT;
   const port = requested === '0' ? 0 : Number(requested) || 8080;
-  const server = makeServer();
+  // spoken read-backs are kept under data/ (gitignored) so repeated prompts do not call the voice service again
+  const apiOpts = { ttsCacheMax: 300, ttsCacheDir: process.env.TTS_CACHE_DIR || fileURLToPath(new URL('./data/tts-cache', import.meta.url)) };
+  // STATIC_ROOT serves another build folder (used to test a build without touching dist/)
+  const server = makeServer({ root: process.env.STATIC_ROOT || undefined, apiOpts });
   server.listen(port, '0.0.0.0', () => console.log(`Sangha Bol is running on port ${server.address().port}`));
 }

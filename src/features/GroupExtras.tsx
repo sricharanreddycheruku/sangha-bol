@@ -1,17 +1,20 @@
 import type { Group, Lang, MemberDef } from '../ledger';
 import { ui } from '../app/uiStrings';
+import { more } from './moreStrings';
+import { validUpi } from './upi';
 
-export interface Extras { phones: Record<string, string>; bankDue: { date: string; amount: number } | null; leaders?: string[] }
+export interface Extras { phones: Record<string, string>; bankDue: { date: string; amount: number } | null; leaders?: string[]; upi?: string }
 
 /** The optional contact fields of a group, with empty values for books saved before they existed. */
-export const extrasOf = (g: Pick<Group, 'phones' | 'bankDue' | 'leaders'>): Extras => ({ phones: { ...(g.phones ?? {}) }, bankDue: g.bankDue ?? null, ...(g.leaders?.length ? { leaders: [...g.leaders] } : {}) });
+export const extrasOf = (g: Pick<Group, 'phones' | 'bankDue' | 'leaders' | 'upi'>): Extras => ({ phones: { ...(g.phones ?? {}) }, bankDue: g.bankDue ?? null, ...(g.leaders?.length ? { leaders: [...g.leaders] } : {}), ...(g.upi ? { upi: g.upi } : {}) });
 
 /** Drops empty phones and an incomplete bank due, so the saved group only holds what was filled in. */
-export function cleanExtras(x: Extras): Partial<Pick<Group, 'phones' | 'bankDue' | 'leaders'>> {
+export function cleanExtras(x: Extras): Partial<Pick<Group, 'phones' | 'bankDue' | 'leaders' | 'upi'>> {
   const phones = Object.fromEntries(Object.entries(x.phones).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
-  const out: Partial<Pick<Group, 'phones' | 'bankDue' | 'leaders'>> = {};
+  const out: Partial<Pick<Group, 'phones' | 'bankDue' | 'leaders' | 'upi'>> = {};
   if (x.leaders?.length) out.leaders = [...x.leaders];
   if (Object.keys(phones).length) out.phones = phones;
+  if (x.upi && validUpi(x.upi)) out.upi = x.upi.trim();
   if (x.bankDue && x.bankDue.date && x.bankDue.amount > 0) out.bankDue = x.bankDue;
   return out;
 }
@@ -29,6 +32,9 @@ export function GroupExtras({ members, value, onChange, lang }: { members: Membe
         <label className="xfield"><span>{ui('bankAmt', lang)}</span>
           <input inputMode="numeric" className="field" value={due.amount || ''} onChange={(e) => setDue({ amount: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></label>
       </div>
+      <label className="xfield"><span>{more('upiLbl', lang)}</span>
+        <input className="field" inputMode="email" autoComplete="off" placeholder="name@bank" aria-invalid={!!value.upi && !validUpi(value.upi)} value={value.upi ?? ''}
+          onChange={(e) => onChange({ ...value, upi: e.target.value })} /></label>
       <div className="xfield"><span>{ui('leadersLbl', lang)}</span>
         <div className="row wrap" role="group" aria-label={ui('leadersLbl', lang)}>{members.map((m) => {
           const on = !!value.leaders?.includes(m.id);

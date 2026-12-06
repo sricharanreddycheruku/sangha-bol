@@ -46,13 +46,13 @@ for (let i = 0; i < log.length && !bad; i++) {
   ids.add(e.id); prev = e.hash;
 }
 if (!bad) {
-  const { lang: _l, phones: _p, bankDue: _b, leaders: _r, ...setup } = group;
+  const { lang: _l, phones: _p, bankDue: _b, leaders: _r, upi: _u, quorum: _q, ...setup } = group;
   const digest = sha256(canonical(setup));
   const s = log.find((e) => e.type === 'start' && typeof e.values.groupHash === 'string' && e.values.groupHash !== digest);
   if (s) bad = `group setup (names, opening balances, rate or fine) changed after the meeting of ${s.values.date}`;
 }
 for (const c of codes) {
-  const e = log.find((x) => (x.type === 'turn' || x.type === 'close' || (x.type === 'loan' && x.values.decision === 'given')) && clean(code(x.hash)) === clean(c));
+  const e = log.find((x) => (x.type === 'turn' || x.type === 'close' || x.type === 'exit' || (x.type === 'loan' && x.values.decision === 'given')) && clean(code(x.hash)) === clean(c));
   console.log(e ? `${c}: ${e.type === 'close' ? 'seal of the meeting of ' + dates[e.meetingId] : where(e)}` : `${c}: not in this backup`);
 }
 console.log(bad ? 'CHANGED: ' + bad : `OK: ${log.length} entries, chain and group setup intact`);

@@ -102,14 +102,15 @@ describe('voices', () => {
     voices('en-IN', 'hi_IN');
     expect(voiceLangs()).toEqual(['hi', 'en']);
   });
-  it('falls back from Telugu to Hindi, then English', () => {
+  it('never swaps the language by itself: another one only when chosen', () => {
     voices('te-IN', 'hi-IN', 'en-US');
     expect(voiceLang('te')).toBe('te');
     voices('hi-IN', 'en-US');
-    expect(voiceLang('te')).toBe('hi');
+    expect(voiceLang('te')).toBeNull();
+    expect(voiceLang('te', 'hi')).toBe('hi');
     voices('en-US');
-    expect(voiceLang('te')).toBe('en');
-    expect(voiceLang('hi')).toBe('en');
+    expect(voiceLang('te')).toBeNull();
+    expect(voiceLang('hi')).toBeNull();
   });
   it('voices not loaded yet: keep the chosen language but do not claim a voice exists', () => {
     voices();
@@ -552,6 +553,14 @@ describe('voice choice', () => {
     const list = [v('Microsoft Heera', 'te-IN'), v('Microsoft Shruti Online (Natural) - Telugu (India)', 'te-IN'), v('Google తెలుగు', 'te-IN')];
     expect(pickVoice(list, 'te')?.name).toContain('Natural');
     expect(pickVoice([list[0], list[2]], 'te')?.name).toBe('Google తెలుగు');
+  });
+  it('picks Edge online Telugu voices over the local ones', () => {
+    const edge = [v('Microsoft Heera - English (India)', 'en-IN'), v('Microsoft Chitra - Telugu (India)', 'te-IN'),
+      v('Microsoft Mohan Online (Natural) - Telugu (India)', 'te-IN'), v('Microsoft Shruti Online (Natural) - Telugu (India)', 'te-IN')];
+    expect(pickVoice(edge, 'te')?.name).toBe('Microsoft Mohan Online (Natural) - Telugu (India)');
+    expect(pickVoice([edge[0], edge[1], edge[3]], 'te')?.name).toBe('Microsoft Shruti Online (Natural) - Telugu (India)');
+    expect(pickVoice([v('Microsoft Shruti Online (Natural) - Telugu (India)', 'te_IN'), edge[1]], 'te')?.name).toContain('Shruti');
+    expect(pickVoice(edge, 'en')?.name).toBe('Microsoft Heera - English (India)');
   });
   it('falls back to a local voice, then the same language in another country', () => {
     expect(pickVoice([v('Local', 'te-IN'), v('Other', 'te-US')], 'te')?.name).toBe('Local');

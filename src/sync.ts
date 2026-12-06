@@ -320,11 +320,12 @@ export async function joinFromCode(code: string, lang?: Lang, groupCode = '', ex
     books = await parseBackup(JSON.stringify(j.backup));
   } catch { return false; }
   // carry on where the meeting is: the first member not yet marked, else the first without a turn
-  const open = replay(books.group, books.log).meetings.find((m) => !m.locked);
+  const r = replay(books.group, books.log);
+  const open = r.meetings.find((m) => !m.locked);
   let session: Session | null = null;
   if (open) {
     const ms = books.group.members;
-    const un = ms.findIndex((m) => !open.attendance[m.id]);
+    const un = ms.findIndex((m) => !open.attendance[m.id] && !r.members[m.id]?.exited);
     const present = ms.filter((m) => open.attendance[m.id] === 'present');
     const next = present.findIndex((m) => !open.turns[m.id]);
     session = un >= 0 ? { meetingId: open.id, step: 'rollcall', index: un }

@@ -75,7 +75,7 @@ try {
       check(await page.locator('.readback').count() === 0, `${lang}: cancelling by typing ignores the aborted take's final yes`);
       check(await page.locator('.heard').count() === 0, `${lang}: rejecting the draft clears its old heard words`);
       await page.locator('.dock button.primary').click(); await page.locator('.readback').first().waitFor();
-      await page.locator('.dock button.no').click();
+      await page.locator('.dock [data-more]').click(); await page.locator('.dock button.no').click();
       await page.screenshot({ path: join(out, `${lang}-typed-takeover.png`) });
       const heard = async (text) => {
         await until(page, () => !!window.testRecognizer);

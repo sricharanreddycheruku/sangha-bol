@@ -78,15 +78,28 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'field', key: 'interest', words: ['వడ్డీ', 'వడ్డి', 'vaddi', 'బడ్డీ', 'బడ్డి', 'baddi', 'baddee', 'byaaj', 'byaj', 'ब्याज', 'interest'] },
   { kind: 'field', key: 'loan', words: ['అప్పు', 'appu', 'karz', 'karza', 'कर्ज़', 'कर्ज', 'loan', 'లోన్', 'రుణం', 'runam'] },
   { kind: 'field', key: 'fine', words: ['జరిమానా', 'jarimana', 'jurmana', 'जुर्माना', 'fine', 'పెనాల్టీ', 'penalty'] },
-  { kind: 'cmd', key: 'yes', words: ['సరే', 'సయి', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా', 'all as due', 'as due', 'అన్నీ', 'అన్ని', 'anni', 'annii'] },
-  { kind: 'cmd', key: 'no', words: ['కాదు', 'కాదండి', 'kaadu', 'kadu', 'kaadandi', 'nahi', 'nahin', 'नहीं', 'नही', 'galat', 'गलत', 'no'] },
-  { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'వచ్చింది', 'వచ్చిందండి', 'vachindi', 'vacchindi', 'vachindandi', 'హాజరు', 'హాజరున్నాను', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
+  { kind: 'cmd', key: 'yes', words: ['సరే', 'సయి', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా', 'all as due', 'as due', 'అన్నీ', 'అన్ని', 'anni', 'annii',
+    // "that is right, write it": the read-back is agreed
+    'సరిగ్గా ఉంది', 'సరిగానే ఉంది', 'sariga undi', 'sarigga undi', 'sariganey undi', 'రాసుకోండి', 'రాయండి', 'raasukondi', 'rasukondi', 'raayandi', 'rayandi',
+    'likh lo', 'likh lijiye', 'लिख लो', 'लिख लीजिए', 'लिख लीजिये', 'save karo', 'save kar do', 'सेव करो', 'सेव कर दो', 'save it', 'save that', 'write it', 'write it down',
+    'రైట్', 'perfect', 'exactly', 'aunu', 'haanji', 'हाँजी', 'ओके', 'bilkul', 'बिल्कुल'] },
+  { kind: 'cmd', key: 'no', words: ['కాదు', 'కాదండి', 'kaadu', 'kadu', 'kaadandi', 'nahi', 'nahin', 'नहीं', 'नही', 'galat', 'गलत', 'no',
+    // "change that to 150", "badal do", "maarchandi": the amount read back is to be replaced
+    'not that', 'change it', 'change that', 'change it to', 'change that to', 'make it', 'make that', 'badlo', 'badal do', 'बदलो', 'बदल दो', 'badal dijiye', 'बदल दीजिए',
+    'maarchu', 'marchu', 'maarchandi', 'marchandi', 'మార్చు', 'మార్చండి', 'adi kaadu', 'అది కాదు', 'vo nahi', 'वो नहीं',
+    // "correct it", "sari cheyyandi", "gadbad hai": the line read back is wrong
+    'correct it', 'correct that', 'sari cheyyandi', 'sari cheyyi', 'సరిచేయండి', 'సరి చేయండి', 'गड़बड़', 'gadbad', 'nah', 'mistake', 'undo', 'wrong', 'incorrect'] },
+  { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'వచ్చింది', 'వచ్చిందండి', 'vachindi', 'vacchindi', 'vachindandi', 'హాజరు', 'హాజరున్నాను', 'వచ్చానండి', 'vachanandi', 'आई है', 'aayi hai', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
   { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'aayi nahi', 'aaya nahi', 'aaye nahi', 'आई नहीं', 'आया नहीं', 'आए नहीं', 'आयी नहीं', 'raale', 'raaledu', 'raledu', 'raadu',
     // "nahi aa payi" (could not come), "nahi aayegi" (will not come)
-    'nahi aa payi', 'nahi aa paayi', 'aa nahi payi', 'aa nahi paayi', 'nahi aayegi', 'nahi aayengi', 'aayegi nahi', 'नहीं आ पाई', 'नहीं आ पायी', 'नहीं आएगी', 'नहीं आयेगी', 'raaledandi', 'raledandi', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
-  { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ ఒకసారి చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'dobara boliye', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'inkosari cheppandi', 'ఇంకోసారి చెప్పండి', 'फिर से', 'phir se bolo', 'say that again', 'once again', 'once more', 'say again', 'repeat'] },
+    'nahi aa payi', 'nahi aa paayi', 'aa nahi payi', 'aa nahi paayi', 'nahi aayegi', 'nahi aayengi', 'aayegi nahi', 'नहीं आ पाई', 'नहीं आ पायी', 'नहीं आएगी', 'नहीं आयेगी', 'raaledandi', 'raledandi', 'సెలవు', 'సెలవులో', 'selavu', 'selavulo', 'छुट्टी', 'chutti', 'chhutti', 'on leave', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
+  { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ ఒకసారి చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'dobara boliye', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'inkosari cheppandi', 'ఇంకోసారి చెప్పండి', 'फिर से', 'phir se bolo', 'say that again', 'once again', 'once more', 'say again', 'repeat',
+    'ఇంకోసారి', 'ఇంకొకసారి', 'inkosari', 'inkokasari', 'malli okasari', 'మళ్ళీ ఒకసారి', 'phir bolo', 'फिर बोलो', 'fir se', 'fir se bolo', 'dobara', 'दोबारा', 'come again', 'pardon',
+    'వినపడలేదు', 'vinapadaledu', 'सुनाई नहीं दिया', 'sunai nahi diya', "didn't hear", 'didn t hear', 'did not hear',
+    // the same "one more time" family the meaning list below knows
+    'మరోసారి', 'మరొకసారి', 'marosari', 'marokasari'] },
   { kind: 'cmd', key: 'next', words: ['తర్వాతి', 'tarvati', 'tarvaati', 'తర్వాత', 'తరువాత', 'tarvata', 'taruvata', 'తరువాతి', 'agla', 'अगला', 'నెక్స్ట్', 'next'] },
-  { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'aagandi', 'ఆగండి', 'hold on', 'wait', 'pause', 'stop'] },
+  { kind: 'cmd', key: 'pause', words: ['ఆగు', 'ఆపు', 'aagu', 'aapu', 'ruko', 'रुको', 'ruk jao', 'रुक जाओ', 'aagandi', 'ఆగండి', 'hold on', 'wait', 'pause', 'stop', 'रुकिए', 'rukiye', 'one minute', 'just a minute', 'ek minute', 'एक मिनट'] },
   { kind: 'cmd', key: 'balance', words: ['naa balance entha', 'నా బ్యాలెన్స్ ఎంత',
     // "Lakshmi appu inka entha undi": a question about what she owes, never a new loan
     'అప్పు ఇంకా ఎంత', 'అప్పు ఎంత ఉంది', 'అప్పు ఎంత బాకీ', 'ఇంకా ఎంత బాకీ', 'బాకీ ఎంత', 'బాకీ ఇంకా ఎంత', 'appu inka entha', 'appu entha undi', 'baki entha', 'baaki entha',
@@ -406,6 +419,8 @@ function withinOneEdit(a: string, b: string): boolean {
 const DECLINED_LOAN = /(?:^| )(?:(?:never|not|don t|doesn t|didn t|dont|doesnt|didnt) (?:need|want)(?! to(?: |$))|(?:avasaram|avasyaram) (?:ledu|ledhu)|(?:akkarledu|akkarledhu)|అవసరం లేదు|అక్కర్లేదు|అక్కరలేదు|(?:nahi|nahin) (?:chahiye|chahie)|(?:chahiye|chahie) (?:nahi|nahin)|(?:नहीं|नही) चाहिए|चाहिए (?:नहीं|नही))(?= |$)/;
 
 const POLITE_DO = new Set(['kijiye', 'kijie', 'keejiye', 'कीजिए', 'कीजिये', 'कीजिऐ', 'చేయండి', 'చెయ్యండి', 'cheyandi', 'cheyyandi', 'చేయి', 'చెయ్యి', 'cheyi', 'cheyyi']);
+// "ok wait", "theek hai, ruko": a wait said with a yes holds the read-back
+const WAITS = /\b(wait|ruko|rukiye|ruk jao|hold on|aagu|aagandi|aapu|aapandi)\b|रुको|रुकिए|रुक जाओ|ఆగు|ఆగండి|ఆపు|ఆపండి/i;
 export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
   // "she is not here", "did not come" mean absent; "present" or "here" alone must not survive them
   const normalized = normalise(text);
@@ -473,8 +488,12 @@ export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
   const postpones = out.some((k) => k.t === 'cmd' && k.c === 'nextmonth');
   const refuses = out.some((k) => k.t === 'cmd' && k.c === 'refuse');
   // "not 100, 200": a "not" right before an amount says that amount is wrong
-  const tokens = out.map((k, i): Tok => (k.t === 'word' && k.w === 'not' && (out[i + 1]?.t === 'num' || out[i + 1]?.t === 'mult') ? { t: 'cmd', c: 'no', en: true } : k));
-  if (!postpones && !refuses) return tokens;
+  const notNum = out.map((k, i): Tok => (k.t === 'word' && k.w === 'not' && (out[i + 1]?.t === 'num' || out[i + 1]?.t === 'mult') ? { t: 'cmd', c: 'no', en: true } : k));
+  // "not correct", "not ok": a not before a yes word is a no
+  const tokens = notNum.map((k, i): Tok => { const n = notNum[i + 1]; return k.t === 'word' && k.w === 'not' && n?.t === 'cmd' && n.c === 'yes' ? { t: 'cmd', c: 'no', en: true } : k; });
+  // "avunu kaadu kaadu", "theek hai ruko", "ok wait": a no, a wait, a repeat or a refusal outweighs a yes in the same sentence
+  const stops = tokens.some((k) => k.t === 'cmd' && (k.c === 'no' || k.c === 'pause' || k.c === 'repeat'));
+  if (!postpones && !refuses && !stops && !WAITS.test(text)) return tokens;
   return tokens.filter((k) => k.t !== 'cmd' || (k.c !== 'yes' && !(postpones && !refuses && k.c === 'given')));
 }
 
@@ -603,9 +622,34 @@ const DENIED_PAYMENT = /(?:^| )(?:did not pay|didn t pay|didnt pay|not paid|hasn
  */
 // a paying verb: kattanu, kattesa, paid, jama, chukaya, bhar diya, vapas
 // "vanda takkuva", "sau kam karo", "50 more": a change to an amount, not the amount itself
-const RELATIVE = /(?:^| )(?:takkuva|thakkuva|తక్కువ|ekkuva|yekkuva|ఎక్కువ|kam|कम|zyada|jyada|ziyada|ज़्यादा|ज्यादा|less|more|extra)(?= |$)/;
+const RELATIVE = /(?:^| )(?:takkuva|thakkuva|తక్కువ|ekkuva|yekkuva|ఎక్కువ|kam|कम|zyada|jyada|ziyada|ज़्यादा|ज्यादा|less|more|extra|ఎక్స్ట్రా|ఎక్స్‌ట్రా|అదనంగా|అదనపు|adanamga|adanapu|अतिरिक्त|atirikt|एक्स्ट्रा)(?= |$)/;
 const PAID = /(?:^| )(?:katt\S*|కట్ట\S*|కట్టే\S*|paid|repaid|pay|paying|returned|jama|जमा|chuka\S*|चुका\S*|bhara|bhar|भरा|भर|lautaya|लौटा\S*|wapas|vapas|वापस)(?= |$)/;
-export function parseUtterance(text: string, asked?: Field): Parsed {
+// part payments: "500 of the 1000", "500 out of 1000", "1000 lo 500", "1000 mein se 500" say what she paid out of what was due;
+// only the smaller amount, the one paid, is kept. When the first is not the larger, both stay and the read-back asks.
+const PART_OF = /(\d+) (?:out of|of)(?: the)? (\d+)/g;
+const PART_IN = /(\d+) (?:lo|లో|loo|mein se|me se|में से|मे से|mein|में) (\d+)/g;
+// "hazaar mein se paanch sau", "five hundred out of one thousand", "rendu velalo veyyi": amounts said in words
+// on both sides of the joining word become digits first, so the rules above apply to them as well
+const PART_JOIN = /^(?:out of|of the|of|lo|లో|loo|mein se|me se|में से|मे से)$/;
+const numWords = (ws: string[]) => (ws.length && ws.every((w) => parseNumber(w) !== null) ? parseNumber(ws.join(' ')) : null);
+function partDigits(text: string): string {
+  const ws = text.split(/\s+/).flatMap((w) => (/..(lo|లో)$/.test(w) && parseNumber(w.slice(0, -2)) !== null ? [w.slice(0, -2), 'lo'] : [w]));
+  for (let i = 1; i < ws.length - 1; i++) {
+    const span = PART_JOIN.test(ws[i] + ' ' + ws[i + 1]) ? 2 : PART_JOIN.test(ws[i]) ? 1 : 0;
+    if (!span) continue;
+    let a = 0, b = 0, an: number | null = null, bn: number | null = null;
+    for (let k = 1; k <= Math.min(4, i); k++) { const n = numWords(ws.slice(i - k, i)); if (n !== null) { a = k; an = n; } }
+    for (let k = 1; k <= Math.min(4, ws.length - i - span); k++) { const n = numWords(ws.slice(i + span, i + span + k)); if (n !== null) { b = k; bn = n; } }
+    if (!a || !b) continue;
+    return [...ws.slice(0, i - a), String(an), ...ws.slice(i, i + span), String(bn), ...ws.slice(i + span + b)].join(' ');
+  }
+  return text;
+}
+export const partPaid = (text: string) => partDigits(text)
+  .replace(PART_OF, (s, a, b) => (Number(a) < Number(b) ? a : s))
+  .replace(PART_IN, (s, a, b) => (Number(b) < Number(a) ? b : s));
+export function parseUtterance(text0: string, asked?: Field): Parsed {
+  const text = partPaid(text0);
   if (NUMERIC_RANGE.test(text)) {
     return { fields: {}, corrections: [], loose: [], cmds: [], words: [], doubt: ['amount-range'] };
   }
@@ -784,7 +828,7 @@ const MEANS: Partial<Record<Cmd, { words?: string[]; meeting?: string[]; who?: s
     words: ['clos', 'mugi', 'khatam', 'khatm', 'samapt', 'finish', 'kloj', 'kloz'],
     meeting: ['end', 'ended', 'band', 'bandh', 'over', 'done', 'aipoy', 'ayipoy', 'aipoi', 'ayipoi'],
   },
-  yes: { words: ['sare', 'avun', 'alage', 'alaage', 'ok', 'okay', 'yes', 'yeah', 'yep', 'sure$', 'correct$', 'right$', 'sahi$', 'bilkul', 'avnu$', 'sari$', 'karekt', 'haan', 'haa', 'ha', 'thik', 'theek'] },
+  yes: { words: ['sare', 'avun', 'alage', 'alaage', 'ok', 'okay', 'yes', 'yeah', 'yep', 'sure$', 'correct$', 'correcte$', 'right$', 'sahi$', 'bilkul', 'avnu$', 'sari$', 'karekt', 'haan', 'haa', 'ha', 'thik', 'theek'] },
   no: { words: ['kaadand', 'kaadamm', 'tappu', 'tappand', 'no', 'nope', 'wrong', 'incorrect', 'galat', 'galti', 'kaadu$', 'kaadhu$', 'nahi', 'nahin'] },
   next: { words: ['tarvat', 'taruvat', 'next', 'agla', 'agli', 'aage'] },
   repeat: { words: ['repeat', 'inkosar', 'inkokasar', 'marokasar', 'marosar', 'dobar', 'dubar', 'again', 'malli$', 'phir', 'fir'] },
@@ -816,6 +860,8 @@ export function hasCmd(text: string, c: Cmd): boolean {
   const decided = cmds.some((k) => k.t === 'cmd' && DECISIONS.has(k.c));
   // "vachindi ledu": a came word with a not-came word is never present
   if (c === 'present' && cmds.some((k) => k.t === 'cmd' && k.c === 'absent')) return false;
+  // "ok wait", "sare aagandi", "haan, phir se": a wait or a repeat beside a yes is never a yes
+  if (c === 'yes' && (WAITS.test(text) || cmds.some((k) => k.t === 'cmd' && (k.c === 'pause' || k.c === 'repeat' || k.c === 'no')))) return false;
   const found = cmds.some((k) => k.t === 'cmd' && k.c === c) || (!decided && meansCmd(text, c));
   return found && ((c !== 'yes' && c !== 'given') || !hasUnsafeAmount(parseUtterance(text)));
 }

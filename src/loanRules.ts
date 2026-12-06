@@ -5,9 +5,16 @@ import type { Lang } from './ledger';
 import type { Texts } from './lang';
 export type LoanWarn = 'overSavings' | 'openLoan' | 'cashShort';
 
-/** Members who must be present before a loan can be approved: two thirds of the group (14 members: 10). */
-export const quorumNeeded = (members: number) => Math.ceil((members * 2) / 3);
-export const hasQuorum = (present: number, members: number) => members > 0 && present >= quorumNeeded(members);
+/**
+ * Members who must be present before a loan can be approved. Each group sets its own rule; unset is two thirds
+ * (14 members: 10). pct is the group's percent, e.g. 50 for half, 75 for three quarters.
+ */
+export const quorumNeeded = (members: number, pct?: number) =>
+  pct === undefined ? Math.ceil((members * 2) / 3) : Math.max(1, Math.ceil((members * pct) / 100 - 1e-9));
+export const hasQuorum = (present: number, members: number, pct?: number) => members > 0 && present >= quorumNeeded(members, pct);
+
+/** Quorum choices offered in setup: undefined is the two-thirds default. */
+export const QUORUM_CHOICES: (number | undefined)[] = [50, 60, undefined, 75, 100];
 
 /** A loan to a leader needs this many other members, not leaders, to say yes by name. */
 export const APPROVERS = 2;
@@ -49,8 +56,8 @@ export const loanSay = {
     }
     return { te: te.join(' '), hi: hi.join(' '), en: en.join(' ') };
   },
-  noQuorum: (present: number, members: number): Texts => {
-    const need = quorumNeeded(members);
+  noQuorum: (present: number, members: number, pct?: number): Texts => {
+    const need = quorumNeeded(members, pct);
     return {
       te: `${members} మందిలో ${present} మందే ఉన్నారు. అప్పు ఇవ్వాలంటే కనీసం ${need} మంది ఉండాలి.`,
       hi: `${members} में से सिर्फ़ ${present} हाज़िर हैं। कर्ज़ देने के लिए कम से कम ${need} चाहिए।`,

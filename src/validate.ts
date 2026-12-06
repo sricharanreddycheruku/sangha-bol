@@ -14,6 +14,9 @@ export function goodGroup(g: unknown): g is Group {
   // optional contact details: phones by member id, and the next bank instalment
   if (g.phones !== undefined && (!isObj(g.phones) || !Object.values(g.phones).every(str))) return false;
   if (g.bankDue != null && (!isObj(g.bankDue) || !str(g.bankDue.date) || !money(g.bankDue.amount))) return false;
+  if (g.upi !== undefined && !str(g.upi)) return false;
+  // loan quorum as a percent of members; unset means two thirds
+  if (g.quorum !== undefined && (!num(g.quorum) || (g.quorum as number) <= 0 || (g.quorum as number) > 100)) return false;
   const ids = new Set<string>();
   return g.members.every((m) => {
     if (!isObj(m) || !str(m.id) || !str(m.name) || !str(m.code) || ids.has(m.id)) return false;
@@ -22,7 +25,7 @@ export function goodGroup(g: unknown): g is Group {
   });
 }
 
-export const ENTRY_TYPES = ['start', 'attendance', 'turn', 'loan', 'close'];
+export const ENTRY_TYPES = ['start', 'attendance', 'turn', 'loan', 'close', 'exit'];
 
 /** Numbers in an entry must be usable: money not negative, a loan with an amount and at least a month. */
 export function goodValues(e: Entry, ids: Set<string>): boolean {
@@ -31,7 +34,10 @@ export function goodValues(e: Entry, ids: Set<string>): boolean {
   if (e.type === 'turn') return ['savings', 'principal', 'interest', 'fine'].every((k) => money(v[k])) && (v.applied === undefined || money(v.applied));
   if (e.type === 'loan') return loanOk(Number(v.amount), Number(v.months)) && typeof v.amount === 'number' && typeof v.months === 'number'
     && (v.rate === undefined || (typeof v.rate === 'number' && v.rate >= 0 && v.rate < 1));
-  if (e.type === 'attendance') return v.status === 'present' || v.status === 'absent' || v.status === 'unmarked';
+  if (e.type === 'attendance') return (v.status === 'present' || v.status === 'absent' || v.status === 'unmarked')
+    && (v.event === undefined || (v.status === 'present' && (v.event === 'late' || v.event === 'left')));
+  if (e.type === 'exit') return e.member !== null && money(v.savings) && money(v.loan) && num(v.payout) && v.payout === (v.savings as number) - (v.loan as number);
+  if (e.type === 'close') return v.bank === undefined || money(v.bank);
   if (e.type === 'start') return str(v.date);
   return true;
 }

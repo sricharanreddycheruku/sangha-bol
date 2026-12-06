@@ -54,4 +54,10 @@ describe('resume an open meeting', () => {
   it('a later step with names still unmarked goes back to the roll call', () => {
     expect(resumeAt(g, view([start, ...mark(['m1'])]), s('turns', 0))).toEqual({ screen: 'rollcall', session: s('rollcall', 1) });
   });
+  it('a member who left the group is never called again', () => {
+    const left = { m4: { exited: true } };
+    expect(resumeAt(g, view([start, ...mark(['m1', 'm2', 'm3'])]), null, left)).toEqual({ screen: 'rollcall', session: s('rollcall', 4) });
+    const rest = all.filter((x) => x !== 'm4');
+    expect(resumeAt(g, view([start, ...mark(rest)]), s('turns', 0), left).screen).toBe('turn');
+  });
 });

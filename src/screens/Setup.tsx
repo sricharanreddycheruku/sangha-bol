@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { LANGS, LANG_NAMES } from '../lang';
 import type { Group, Lang } from '../ledger';
 import { chooseAlternative, hasCmd, parseNumber } from '../parser';
 import { speak } from '../speech';
@@ -12,6 +11,7 @@ import { Icon } from '../app/icons';
 import { rt } from '../reports/strings';
 import { str } from './strings';
 import { GroupExtras, cleanExtras, type Extras } from '../features/GroupExtras';
+import { QuorumPick } from './QuorumPick';
 
 export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim'>; listen: Ctx['listen']; canCancel: boolean; onCancel(): void; onDone(g: Group): void; replacing?: boolean }) {
   const [lang, setLang] = useState<Lang>(p.lang);
@@ -22,6 +22,8 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
   const [savings, setSavings] = useState(100);
   const [rate, setRate] = useState(0.01);
   const [rateInput, setRateInput] = useState(fmtPct(0.01));
+  // the group's own loan quorum, percent of members; unset keeps two thirds
+  const [quorum, setQuorum] = useState<number | undefined>(undefined);
   const [confirm, setConfirm] = useState(false);
   const [extras, setExtras] = useState<Extras>({ phones: {}, bankDue: null });
   const [bad, setBad] = useState(false);
@@ -84,11 +86,6 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
       <div className="pane">
         {p.canCancel && <button className="back" aria-label={t('cancel', lang)} onClick={p.onCancel}><Icon name="back" size={18} /> {t('cancel', lang)}</button>}
         <h1>{t('newGroup', lang)}</h1>
-        <div className="row langsw">
-          <select className="langpick" aria-label={t('language', lang)} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-            {LANGS.map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}
-          </select>
-        </div>
         <LangByEar lang={lang} onPick={setLang} />
         <label htmlFor="gname">{t('groupName', lang)}</label>
         <input id="gname" className="field" aria-label={t('groupName', lang)} value={name} onChange={(e) => setName(e.target.value)} />
@@ -113,7 +110,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
               ))}
             </div>
             <button type="button" className="mini"
-              onClick={() => talk('savings')}><Icon name="mic" size={16} /> <span className="sr-only">{t('talk', lang)}: {t('savings', lang)}, </span>{quoted('savingsAmt', lang)}</button>
+              onClick={() => talk('savings')}><span className="sr-only">{t('talk', lang)}: {t('savings', lang)}, </span>{quoted('savingsAmt', lang)}</button>
           </div>
           <div className="card">
             <label className="lbl setuplbl" htmlFor="ratenum"><span>% {t('rate', lang)}</span><b className="setupcur">{fmtPct(rate)}%</b></label>
@@ -133,9 +130,10 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
               ))}
             </div>
             <button type="button" className="mini"
-              onClick={() => talk('rate')}><Icon name="mic" size={16} /> <span className="sr-only">{t('talk', lang)}: {t('rate', lang)}, </span>{quoted('rate', lang)}</button>
+              onClick={() => talk('rate')}><span className="sr-only">{t('talk', lang)}: {t('rate', lang)}, </span>{quoted('rate', lang)}</button>
           </div>
         </div>
+        <QuorumPick value={quorum} onChange={setQuorum} lang={lang} />
         <p className="muted">{str('setupMore', lang)}</p>
         {bad && <div ref={warnRef} tabIndex={-1} className="note bad" role="alert">{str('setupBad', lang)}</div>}
         {confirm && <div ref={warnRef} tabIndex={-1} className="note warn" role="alert">{str('replaceWarn', lang)}</div>}
@@ -174,7 +172,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
       })()}
       <Dock ctx={{ ...p.dock, lang }} two onTalk={() => talk('name')} hint={ready ? undefined : str('setupNeed', lang)}>
         <button className="primary yes" disabled={!ready} aria-label={confirm ? str('replaceYes', lang) : t('done', lang)} onClick={() => {
-          const g: Group = { name: name.trim(), lang, savingsAmount: savings, rate, absenceFine: 0, members, ...cleanExtras(extras) };
+          const g: Group = { name: name.trim(), lang, savingsAmount: savings, rate, absenceFine: 0, members, ...cleanExtras(extras), ...(quorum !== undefined ? { quorum } : {}) };
           if (!setupOk(g)) { setBad(true); return; }
           setBad(false);
           if (p.replacing && !confirm) { setConfirm(true); return; }

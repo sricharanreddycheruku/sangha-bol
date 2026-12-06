@@ -189,6 +189,7 @@ const S = {
   noLoans: { te: 'ఇంకా అప్పులు లేవు', hi: 'अभी कोई कर्ज़ नहीं', en: 'No loans yet' },
   help: { te: 'సహాయం', hi: 'मदद', en: 'Help' },
   micSarvam: { te: 'మైక్: సర్వం', hi: 'माइक: सर्वम', en: 'Mic: Sarvam' },
+  micGemini: { te: 'మైక్: జెమిని', hi: 'माइक: जेमिनी', en: 'Mic: Gemini' },
   micBrowser: { te: 'మైక్: బ్రౌజర్', hi: 'माइक: ब्राउज़र', en: 'Mic: browser' },
   aiTag: { te: 'AI సహాయం, ఒప్పుకున్నారు', hi: 'AI मदद, पक्का किया', en: 'AI helped, confirmed' },
   loanLeft: { te: 'మిగిలిన అప్పు: ₹{from} → ₹{to}', hi: 'बाकी कर्ज़: ₹{from} → ₹{to}', en: 'Loan left: ₹{from} → ₹{to}' },
@@ -231,6 +232,8 @@ const S = {
   // "who is left?": members not done yet in this step
   leftList: { te: 'ఇంకా {n} మంది మిగిలారు: {names}', hi: 'अभी {n} बाकी हैं: {names}', en: '{n} left: {names}' },
   leftNone: { te: 'ఎవరూ మిగల్లేదు', hi: 'कोई बाकी नहीं है', en: 'No one is left' },
+  readMany: { te: 'అందరూ రావాల్సినంత: {list}. మొత్తం ₹{total}. {n} మందివీ సేవ్ చేయనా? అవును అనండి.', hi: 'सब जितना बनता है: {list}। कुल ₹{total}। सभी {n} सेव करें? हाँ बोलिए।', en: 'All as due: {list}. Total ₹{total}. Save all {n}? Say yes.' },
+  savedMany: { te: '{n} మందివి సేవ్ అయ్యాయి: {names}.', hi: '{n} सेव हो गए: {names}।', en: '{n} saved: {names}.' },
   readShort: { te: 'అన్నీ రావాల్సినంత, {name} గారు, {amounts}. సరేనా?', hi: 'सब जितना बनता है, {name} जी, {amounts}। ठीक है?', en: 'All as due, {name}, {amounts}. Correct?' },
   // a no to that question: the same field is asked again
   bigNo: { te: 'సరే. {field} ఎంత?', hi: 'ठीक है। {field} कितना?', en: 'OK. How much {field}?' },

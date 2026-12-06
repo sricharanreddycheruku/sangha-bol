@@ -964,5 +964,137 @@
 "l": "rom",
 "say": "file pampandi",
 "cmd": "sendfile"
+},
+{
+"l": "te",
+"say": "సరిగ్గా ఉంది",
+"cmd": "yes"
+},
+{
+"l": "te",
+"say": "రాసుకోండి",
+"cmd": "yes"
+},
+{
+"l": "rom",
+"say": "sariga undi",
+"cmd": "yes"
+},
+{
+"l": "rom",
+"say": "raasukondi",
+"cmd": "yes"
+},
+{
+"l": "hi",
+"say": "likh lo",
+"cmd": "yes"
+},
+{
+"l": "hi",
+"say": "save karo",
+"cmd": "yes"
+},
+{
+"l": "hi",
+"say": "haan sahi hai",
+"cmd": "yes"
+},
+{
+"l": "en",
+"say": "save it",
+"cmd": "yes"
+},
+{
+"l": "en",
+"say": "yes write it",
+"cmd": "yes"
+},
+{
+"l": "en",
+"say": "save the savings 100",
+"not": [
+"yes"
+]
+},
+{
+"l": "te",
+"say": "మార్చండి",
+"cmd": "no"
+},
+{
+"l": "rom",
+"say": "maarchandi",
+"cmd": "no"
+},
+{
+"l": "rom",
+"say": "adi kaadu",
+"cmd": "no"
+},
+{
+"l": "hi",
+"say": "badal do",
+"cmd": "no"
+},
+{
+"l": "hi",
+"say": "vo nahi",
+"cmd": "no"
+},
+{
+"l": "en",
+"say": "not that",
+"cmd": "no"
+},
+{
+"l": "en",
+"say": "change it",
+"cmd": "no"
+},
+{
+"l": "en",
+"say": "change that to 150",
+"cmd": "no"
+},
+{
+"l": "te",
+"say": "ఇంకోసారి చెప్పండి",
+"cmd": "repeat"
+},
+{
+"l": "rom",
+"say": "inkosari",
+"cmd": "repeat"
+},
+{
+"l": "rom",
+"say": "malli okasari",
+"cmd": "repeat"
+},
+{
+"l": "hi",
+"say": "phir bolo",
+"cmd": "repeat"
+},
+{
+"l": "hi",
+"say": "दोबारा",
+"cmd": "repeat"
+},
+{
+"l": "hi",
+"say": "fir se bolo",
+"cmd": "repeat"
+},
+{
+"l": "en",
+"say": "come again",
+"cmd": "repeat"
+},
+{
+"l": "en",
+"say": "pardon",
+"cmd": "repeat"
 }
 ]

@@ -20,19 +20,19 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 
 | Check | Result | Label | Source |
 |---|---|---|---|
-| All tests | 1,232 tests in 75 files (re-run 2 Dec 2026) | Measured | `npx vitest run` |
+| All tests | 1,426 tests in 92 files (re-run 6 Dec 2026) | Measured | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 28 rescued (Run 4, 30 Nov); 51 it got right: 0 changed | Measured (typed text) | `tests/ai_live/`, section "AI backup (live)" |
-| Phrase corpus (parser on typed text) | 785 of 785 understood (100.0%) | Measured (typed text) | `tests/corpus.test.ts` |
+| Phrase corpus (parser on typed text) | 1821 of 1821 understood (100.0%) | Measured (typed text) | `tests/corpus.test.ts` |
 | Voice under noise, synthetic (64 phrases, te hi en bn ta) | 54 of 64 clean (84%), 55 of 64 at 10 dB SNR (86%) | Measured (synthetic voices) | [VOICE_NOISE.md](VOICE_NOISE.md) |
 | Tamper tests | 9 (all caught) | Measured | `tests/receipts.test.ts`, block "tamper tests" |
 | Receipt tests | 6 (plus 2 loan receipt tests) | Measured | `tests/receipts.test.ts` |
 | Money logic tests | 8 (plus 2 meeting-replay tests) | Measured | `tests/ledger.test.ts` |
 | Audio test, synthetic voices (160 clips) | first run 123 of 160 right (76.9%), 4.4% wrong; after fixes tuned on it 155 of 160 (96.9%), 0 wrong | Measured (synthetic voices) | "Audio test (synthetic voices)" below |
 | Full meeting by voice, synthetic (3 runs: Telugu clean, Telugu noisy, Hindi) | 43 of 43 spoken lines handled right, totals correct | Measured (synthetic voices) | "Full meeting by voice (synthetic)" below |
-| Silent errors, seeded damage (simulation) | one guess: no read-back saves 132 of 648 damaged payment lines wrong unheard; gated read-back 0, with 197 read-backs against 351 for read-all | Measured (simulation); listener catching a read-back: Design (not measured) | "Silent errors" below, `tests/silent.test.ts` |
+| Silent errors, seeded damage (simulation) | one guess: no read-back saves 146 of 720 damaged payment lines wrong unheard; gated read-back 0, with 221 read-backs against 404 for read-all | Measured (simulation); listener catching a read-back: Design (not measured) | "Silent errors" below, `tests/silent.test.ts` |
 | Round 1 voice steps (parser and ledger, Telugu phrasing) | all 9 steps pass | Measured | `tests/r1_acceptance.test.ts` |
 | Speech on real voices | NOT VERIFIED YET | Pilot target (not yet run) | see table below |
-| Telugu coverage (number words, money words, spoken forms, code-mixed) | 462 of 462 Telugu corpus phrases | Measured (typed text) | "Telugu coverage" below, `tests/telugu_coverage.test.ts` |
+| Telugu coverage (number words, money words, spoken forms, code-mixed) | 850 of 850 Telugu corpus phrases | Measured (typed text) | "Telugu coverage" below, `tests/telugu_coverage.test.ts` |
 
 ## Phrase corpus
 
@@ -45,15 +45,15 @@ the score drops under 95%. Every miss is printed.
 | Set | Phrases | Understood |
 |---|---|---|
 | numbers (words and digits, Telugu, Hindi, English) | 175 | 175 |
-| turns (savings, instalment, interest, corrections) | 134 | 134 |
-| commands (start, present, absent, pause, yes, close and so on) | 183 | 183 |
+| turns (savings, instalment, interest, corrections) | 146 | 146 |
+| commands (start, present, absent, pause, yes, close and so on) | 209 | 209 |
 | loans (amount, purpose, months, rate) | 116 | 116 |
 | names (spoken name to member, sound-alikes) | 49 | 49 |
 | noisy variants (numbers 44, turns 31, commands 16, loans 11, names 26) | 128 | 128 |
-| **Total** | **785** | **785 (100.0%)** |
+| **Total** | **1821** | **1821 (100.0%)** |
 
-By language of the phrase: Telugu script 307 of 307, Telugu in English letters
-140 of 140, Hindi 131 of 131, English 109 of 109, mixed 12 of 12, names 75 of 75.
+By language of the phrase: Telugu script 313 of 313, Telugu in English letters
+151 of 151, Hindi 149 of 149, English 123 of 123, mixed 12 of 12, names 75 of 75.
 
 What this means and what it does not:
 
@@ -74,11 +74,11 @@ right; the held-out sets below are the fairer number. Checked by `tests/telugu_c
 
 | Kind of Telugu | Phrases | Pass | Pass rate |
 |---|---|---|---|
-| Number words (no digits) | 137 | 137 | 100.0% |
-| Money words (podupu, vaayida, vaddi, appu, jarimana, asalu, kisthi) | 127 | 127 | 100.0% |
-| Spoken and older forms (-ayyi, -badi, nooru, paatika, -ondalu) | 25 | 25 | 100.0% |
-| Code-mixed with English words | 50 | 50 | 100.0% |
-| All Telugu phrases (script, romanised, mixed) | 462 | 462 | 100.0% |
+| Number words (no digits) | 175 | 175 | 100.0% |
+| Money words (podupu, vaayida, vaddi, appu, jarimana, asalu, kisthi) | 214 | 214 | 100.0% |
+| Spoken and older forms (-ayyi, -badi, nooru, paatika, -ondalu) | 31 | 31 | 100.0% |
+| Code-mixed with English words | 73 | 73 | 100.0% |
+| All Telugu phrases (script, romanised, mixed) | 850 | 850 | 100.0% |
 
 Dialect is not tagged in the corpus, so this table does not claim coverage of any one region's speech.
 Design (not measured): the spoken and older forms row is the closest proxy.
@@ -93,7 +93,7 @@ overlaps what the parser was built on. We keep it as dev and regression data. Th
 honest accuracy numbers are in "Held-out set 2" below. The first-run score of this
 set (75.3% on the test half) is kept here as history.
 
-The 785-phrase corpus above was written next to the parser, so a high score there
+The 1821-phrase corpus above was written next to the parser, so a high score there
 proves little. To check for that, a second set was written first, before any parser
 fix in this round, and kept separate so the corpus number keeps its meaning.
 
@@ -202,7 +202,7 @@ counts them so the About screen cannot drift:
 
 | File | Tests | What they do |
 |---|---|---|
-| `tests/receipts.test.ts` | 9 | amount edited after the meeting; edit to a later entry; edit with the whole chain re-hashed (chain valid, member code gone); deleted turn; last entries cut off; two entries swapped; turn moved to another meeting; forged entry slipped in; changed time stamp, link or close entry |
+| `tests/receipts.test.ts` | 22 | amount edited after the meeting; edit to a later entry; edit with the whole chain re-hashed (chain valid, member code gone); deleted turn; last entries cut off; two entries swapped; turn moved to another meeting; forged entry slipped in; changed time stamp, link or close entry |
 
 What the chain covers: every saved entry, and the group setup (members, opening
 balances, rate) for meetings that carry a group fingerprint, which is every meeting
@@ -215,8 +215,8 @@ Two more groups of tests also attack the record but are not counted above:
 
 | File | Tests | What they do |
 |---|---|---|
-| `tests/ledger.test.ts` | 2 | hand-edited entry and removed entry break the chain |
-| `tests/reports.test.ts` | 2 | backup with a changed amount, and with a removed entry, is refused on restore |
+| `tests/ledger.test.ts` | 17 | hand-edited entry and removed entry break the chain |
+| `tests/reports.test.ts` | 19 | backup with a changed amount, and with a removed entry, is refused on restore |
 
 6 receipt tests in `tests/receipts.test.ts` cover the receipt code itself: format and stability, typed-back
 forms (any case, spaces, no dash, O for 0), one code per paying member, a good
@@ -257,25 +257,30 @@ suspect line, the savings register, a leader's loan held until two other names, 
 vote, a spoken objection counted and saved, and the tour line. 2 Dec 2026: 28 of 28 checks pass in each language.
 On real phones: NOT VERIFIED YET.
 
+Headless browser check `tests/e2e/aob.mjs` (Chromium, muted, English, AI answers faked with routes): an AI tidy line
+that adds an unsaid 500 is refused and the notes stay as said, a no drops the draft, two typed notes are read back
+as two lines, a spoken yes adds both, and after the lock they are on the close entry, in the minutes and in two CSV
+rows. 5 Dec 2026: 10 of 10 checks pass.
+
 ## Other tests
 
 Label: Measured.
 
-`npx vitest run` on 2 Dec 2026: 1,232 tests in 75 files. The files below, plus apicap 3, auto 6, back 7, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, deploy-server 3, errorboundary 2, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, i18nPacks 39, intent 7, intentAi 16, intentServer 8, languages 154, ledger 17, loanintent 4, loanRules 7, meetingcard 4, member-statement 2, nextweek 6, r1_acceptance 11, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 52, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 4, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11 and turnlogic 100.
+`npx vitest run` on 6 Dec 2026: 1,426 tests in 92 files. The files below, plus aob 8, apicap 10, apistt 4, apitts 21, auto 6, back 8, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, corpus_meeting 3, deploy-server 3, device 3, errorboundary 2, events 19, events_backup 3, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, i18nPacks 40, intent 7, intentAi 16, intentServer 8, judgeflow 5, languages 154, ledger 17, loanintent 4, loanRules 7, manydue 28, meetingcard 4, member-statement 2, moreFeatures 25, nextweek 6, phone 9, phoneturn 3, printdocs 7, r1_acceptance 11, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 61, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 8, sttroute 3, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11, turnlogic 104, voicelang 14, wispr 4 and wisprapi 5.
 
 | File | Tests | Covers |
 |---|---|---|
 | `tests/parser.test.ts` | 150 | numbers, joined number words, turns, corrections, commands, loans, member names |
 | `tests/hints.test.ts` | 27 | every example phrase shown in the app, in all three languages |
-| `tests/speech.test.ts` | 115 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
+| `tests/speech.test.ts` | 116 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
 | `tests/speechtest.test.ts` | 14 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
-| `tests/about.test.ts` | 6 | the numbers on the About screen match the corpus, the held-out 2 file, the tamper block and the 95% floor |
+| `tests/about.test.ts` | 7 | the numbers on the About screen match the corpus, the held-out 2 file, the tamper block and the 95% floor |
 | `tests/server.test.mjs` | 10 | bad URL gets 400, `/healthz` answers ok, cross-site `/api` calls refused, byte ranges |
 | `tests/api.test.mjs` | 42 | Sarvam proxy with a fake Sarvam: `/api/caps` on and off, the key only in the upstream header and never in a response, te/hi/en to te-IN/hi-IN/en-IN, size limit 413, per-address limit 429, timeout 504, AI answer checks (unknown field, bad number, unknown member), screen context in the prompt, intent, roll-call and loan answers, Sarvam chat first and Gemini as the backup, each key only in its own upstream header |
-| `tests/sarvam.test.ts` | 36 | browser fallback when Sarvam fails or is off, voice choice, recorded clips, English letters for Telugu or Hindi flagged, AI backup kept only for numbers and names really said, read-back corrections the parser misses, roll-call and loan sentences |
+| `tests/sarvam.test.ts` | 37 | browser fallback when Sarvam fails or is off, voice choice, recorded clips, English letters for Telugu or Hindi flagged, AI backup kept only for numbers and names really said, read-back corrections the parser misses, roll-call and loan sentences |
 | `tests/amounts_all.test.ts` | 4 | 1,480 amounts from Rs 1 to Rs 1,00,000 (all up to 1,000, then every 211th) said as Telugu, Hindi and English words and as screen digits parse back to the same number; 0 misses. The app agrees with itself; this is not real speech |
 | `tests/help.test.ts` | 21 | every phrase the spoken help says works in its own step (te, hi, en, six screens); "slower" and "help" words; no corpus phrase taken for them; speed steps down |
-| `tests/verify_backup.test.mjs` | 4 | `scripts/verify-backup.mjs` on intact, edited (names member, date and field), cut and setup-changed backups, and leaders set after the books began |
+| `tests/verify_backup.test.mjs` | 5 | `scripts/verify-backup.mjs` on intact, edited (names member, date and field), cut and setup-changed backups, and leaders set after the books began |
 | `tests/corpus.test.ts` | 2 | the corpus above |
 | `tests/heldout.test.ts` | 2 | the held-out set below, dev half and test half |
 
@@ -288,7 +293,7 @@ Question: when the recognizer mishears, how often does a wrong amount or name ge
 hearing it, and does reading back only the risky lines keep that near zero with fewer read-backs?
 
 How (`tests/silent/harness.ts`, `tests/silent.test.ts`, tables printed by `npx vite-node scripts/silent-eval.ts`):
-- Phrases: the corpus payment lines without corrections (109) and the name lines with one right answer (43).
+- Phrases: the corpus payment lines without corrections (121) and the name lines with one right answer (43).
 - Damage per word of each recognizer guess, three noise levels (10%, 20%, 35% of words): Telugu, Hindi and
   English number words swapped for sound-alikes (డెబ్బై/తొంభై, yabhai/aravai, sattar/satrah, seventy/seventeen),
   digits with a zero lost or added (70/700), words dropped; names heard as another member's name or cut short.
@@ -305,17 +310,17 @@ Payments, one recognizer guess (Android Chrome often returns only one). Threshol
 
 | Noise | Utterances | Asked again | Saved wrong | No read-back: silent | Read all: read-backs | Gated: read-backs | Gated: silent |
 |---|---|---|---|---|---|---|---|
-| low | 216 | 34.7% | 17.1% | 37 (17.1%) | 141 | 72 | 0 (0.0%) |
-| mid | 216 | 46.3% | 18.1% | 39 (18.1%) | 116 | 58 | 0 (0.0%) |
-| high | 216 | 56.5% | 25.9% | 56 (25.9%) | 94 | 67 | 0 (0.0%) |
-| all | 648 | 45.8% | 20.4% | 132 (20.4%) | 351 | 197 | 0 (0.0%) |
+| low | 240 | 32.1% | 16.7% | 40 (16.7%) | 163 | 79 | 0 (0.0%) |
+| mid | 240 | 44.6% | 17.5% | 42 (17.5%) | 133 | 65 | 0 (0.0%) |
+| high | 240 | 55.0% | 26.7% | 64 (26.7%) | 108 | 77 | 0 (0.0%) |
+| all | 720 | 43.9% | 20.3% | 146 (20.3%) | 404 | 221 | 0 (0.0%) |
 
 Payments, five guesses. Threshold 0.85. Any disagreement between guesses makes the app ask, so no wrong
 line was saved at all; the cost is asking again much more often:
 
 | Noise | Utterances | Asked again | Saved wrong | No read-back: silent | Read all: read-backs | Gated: read-backs | Gated: silent |
 |---|---|---|---|---|---|---|---|
-| all | 648 | 83.0% | 0.0% | 0 (0.0%) | 110 | 0 | 0 (0.0%) |
+| all | 720 | 83.1% | 0.0% | 0 (0.0%) | 122 | 0 | 0 (0.0%) |
 
 Names. With one guess the tuned threshold is 0: a name heard as another member's exact name carries no
 risk signal, so the only safe choice is to say the name in every read-back (the app does). With five
@@ -482,14 +487,14 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 1,232 tests
+    npx vitest run                         # all 1,426 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain
     npx tsc --noEmit                       # type check
     npm run build                          # production build
 
-The corpus line looks like `corpus accuracy 785/785 = 100.0%`, followed by the
+The corpus line looks like `corpus accuracy 1821/1821 = 100.0%`, followed by the
 count per set and per language.
 
 Real-user results go in [USER_TEST.md](USER_TEST.md). It is empty until someone

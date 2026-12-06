@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { aloud } from '../app/prefs';
-import { chooseAlternative, hasCmd } from '../parser';
+import { chooseAlternative, hasCmd, matchName } from '../parser';
 import { t, say, quoted } from '../i18n';
 import type { Ctx } from '../app/ctx';
-import { speechIn, type TakeLevel } from '../speech';
-import type { Lang } from '../ledger';
+import { speechIn, warmVoice, type TakeLevel } from '../speech';
+import { activeMembers, type Lang } from '../ledger';
 import { LANGS, pickText, type Texts } from '../lang';
 import { Dock, buzz, showAboveDock } from '../app/ui';
 import { Icon } from '../app/icons';
@@ -15,12 +15,13 @@ import { str, strT } from './strings';
 import StopSpeak from './StopSpeak';
 import './loan.css';
 import { AI_TEXT } from '../sarvam';
-import { saysNo, dropsAsk, dropsPick, missCount, focusLost, plainCmd, shortSaid, leftLine } from './turnLogic';
+import { saysNo, dropsAsk, dropsPick, missCount, focusLost, plainCmd, shortSaid, leftLine, turnLead, withoutWait } from './turnLogic';
 
 const joinT = (a: Texts, b: Texts): Record<Lang, string> => Object.fromEntries(LANGS.map((l) => [l, pickText(a, l) + ' ' + pickText(b, l)])) as Record<Lang, string>;
 import { groupSay, overdueList } from '../groupAsk';
 import { overdueAtStart, overdueSpoken } from '../features/summary';
 import { ui } from '../app/uiStrings';
+import { consentLine } from '../features/moreStrings';
 
 // meetings whose overdue instalments were already said at the first name
 const overdueSaid = new Set<string>();
@@ -31,7 +32,10 @@ const plainNo = (b: ReturnType<typeof chooseAlternative>) =>
 
 export default function RollCall({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
-  const idx = ctx.session?.step === 'rollcall' ? ctx.session.index : 0;
+  // members who left the group are never called or marked; the place on the list skips them
+  const active = activeMembers(group, ctx.members);
+  let idx = ctx.session?.step === 'rollcall' ? ctx.session.index : 0;
+  while (idx < group.members.length - 1 && ctx.members[group.members[idx].id]?.exited) idx++;
   const m = group.members[idx];
   // unrecognised answers for this name; hands-free stops at the second so a noisy room does not loop
   const misses = useRef(0);
@@ -42,13 +46,13 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   const [review, setReview] = useState(false);
   // two guesses that disagree on present / absent: the secretary picks
   const [pick, setPick] = useState<string[]>([]);
-  const unmarked = group.members.filter((x) => !meeting!.attendance[x.id]);
+  const unmarked = active.filter((x) => !meeting!.attendance[x.id] && !ctx.members[x.id]?.exited);
   // the review lists only the members who were unmarked when it opened; they stay listed after a choice
   const reviewIds = useRef<string[] | null>(null);
   if (review && !reviewIds.current) reviewIds.current = unmarked.map((x) => x.id);
   // after a bulk mark: every member with a present / absent toggle until the secretary goes on to turns;
   // coming back to a roll call where everyone is marked opens on this list too
-  const [summary, setSummary] = useState(() => group.members.length > 0 && unmarked.length === 0);
+  const [summary, setSummary] = useState(() => active.length > 0 && unmarked.length === 0);
   // a name in a bulk sentence that could not be settled, with the sentence and the picks so far
   // one: the name came in a single answer ("Mary absent"), not a whole-group sentence
   const [ask, setAsk] = useState<{ heard: string; close: string[]; text: string; chosen: Record<string, string>; one?: boolean } | null>(null);
@@ -118,10 +122,13 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       // with the money behind each name where those words exist; other languages keep the names and months
       if (od.length) pre = aloud({ ...groupSay.overdue(od), ...overdueSpoken(overdueAtStart(group, ctx.log)) });
       // the group's first meeting on this phone: the members hear once where their voices go
-      if (meeting!.consent) { const od2 = pre; pre = Object.fromEntries(LANGS.map((l) => [l, ui('consentSay', l).replace(/[.।]$/, '') + (od2 ? '. ' + pickText(od2, l) : '')])) as Texts; }
+      if (meeting!.consent) { const od2 = pre; pre = Object.fromEntries(LANGS.map((l) => [l, consentLine(l) + (od2 ? ' ' + pickText(od2, l) : '')])) as Texts; }
     }
+    // what came before and the name are two lines, so each member's name line is always the same words
     const nm = say.rollName(m.name);
-    ctx.speakT(pre ? Object.fromEntries(LANGS.map((l) => [l, pickText(pre!, l) + '. ' + pickText(nm, l)])) as Texts : nm);
+    ctx.speakT(pre ? [pre, nm] : nm);
+    // the next two names are fetched while this one is said, so each name starts without a wait
+    void warmVoice(group.members.slice(idx + 1, idx + 3).filter((x) => !ctx.members[x.id]?.exited).map((x) => say.rollName(x.name)), lang);
   }, [idx]);
   // leaving the roll call closes the mic and stops its speech, so words said on the next screen mark no one
   useEffect(() => () => { ctx.stopMic(); window.speechSynthesis?.cancel(); }, []);
@@ -133,33 +140,38 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     last.current = keep;
     // members already marked by name ("Mary absent") are not called again
     let n = idx + 1;
-    const done = (id: string) => !!meeting!.attendance[id] || also.includes(id);
+    const done = (id: string) => !!meeting!.attendance[id] || also.includes(id) || !!ctx.members[id]?.exited;
     while (n < group.members.length && done(group.members[n].id)) n++;
-    const left = group.members.filter((x) => !(x.id === m.id && status) && !done(x.id));
+    const left = active.filter((x) => !(x.id === m.id && status) && !done(x.id));
     const next = { meetingId: meeting!.id, step: n < group.members.length || left.length ? 'rollcall' as const : 'turns' as const, index: n < group.members.length ? n : left.length ? idx : 0 };
     if (status) {
       try { await ctx.append({ meetingId: meeting!.id, type: 'attendance', member: m.id, values: { status }, alternatives: aiSaid.current ? [aiSaid.current] : [], chosenText: '', mode: ctx.mode, corrects: null }, next); }
       catch { markOnce.reset(); lead.current = null; return false; } // the save-failed banner explains; the secretary can try again
     } else ctx.setSession(next);
     if (n >= group.members.length) {
-      if (left.length) { ctx.stopAuto(); ctx.talkRef.current = null; setReview(true); ctx.speakT(strT('rollReview')); }
-      else ctx.go('turn');
+      // the last name's mark is still said: before the review question, or before the first turn
+      const ld = lead.current; lead.current = null;
+      if (left.length) { ctx.stopAuto(); ctx.talkRef.current = null; setReview(true); ctx.speakT(ld ? joinT(ld, strT('rollReview')) : strT('rollReview')); }
+      else { if (ld) { const t = turnLead.t ? joinT(ld, turnLead.t) : ld; turnLead.t = Object.fromEntries(LANGS.map((l) => [l, pickText(t, l)])) as Record<Lang, string>; } ctx.go('turn'); }
     }
     return true;
   };
   const mark = (...args: Parameters<typeof markCurrent>) => write(async () => { await markCurrent(...args); });
   // a tapped answer settles this name, so a question left from a miss on it goes too
-  const tapMark = (st: Status) => { if (retry) setNote(''); mark(st); };
+  // every mark is said back before the next name ("Saraswati present"), whether it came by voice or tap
+  const said = (st: Status) => { const k = st === 'present' ? 'rollSaidPresent' : 'rollSaidAbsent'; lead.current = strT(k, { names: m!.name }); setNote(str(k, lang, { names: m!.name })); };
+  const tapMark = (st: Status) => { if (retry) setNote(''); said(st); mark(st); };
   const att = meeting!.attendance;
   const lineFor = (a: Record<string, Status>) => {
-    const out = group.members.filter((x) => a[x.id] === 'absent').map((x) => x.name);
-    const v = { p: group.members.filter((x) => a[x.id] === 'present').length, a: out.length, names: out.join(', ') };
+    const out = active.filter((x) => a[x.id] === 'absent').map((x) => x.name);
+    const v = { p: active.filter((x) => a[x.id] === 'present').length, a: out.length, names: out.join(', ') };
     // nobody came: twelve names read out would say nothing more than the count
     if (!out.length) return strT('rollLineAll', v);
     return v.p ? strT(out.length === 1 ? 'rollLineOne' : 'rollLineNames', v) : strT('rollLine', v);
   };
   // marks everyone the sentence names; only members whose mark changes get a new entry
-  const applyBulk = async (b: Bulk, text: string, chosen: Record<string, string>, how: 'voice' | 'keypad' = ctx.mode) => write(async () => {
+  // hold: "aagu" or "wait" was said with the marks, so the list stays up instead of going on to the turns
+  const applyBulk = async (b: Bulk, text: string, chosen: Record<string, string>, how: 'voice' | 'keypad' = ctx.mode, hold = false) => write(async () => {
     if (b.ask) { setAsk({ ...b.ask, text, chosen }); ctx.stopAuto(); ctx.speakT(strT('whichOne')); return; }
     setAsk(null); setPick([]); setSteer(false); setRetry(false); misses.current = 0;
     const marks: [string, Status][] = [...b.present.map((id): [string, Status] => [id, 'present']), ...b.absent.map((id): [string, Status] => [id, 'absent'])];
@@ -171,13 +183,21 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     } catch { bulkRetry.current = { key, prior }; return; } // Keep the original marks through a retry.
     bulkRetry.current = null;
     const next: Record<string, Status> = { ...att, ...Object.fromEntries(marks) };
+    // a plain "all present" by voice goes straight on to the first turn, with the count said before her name;
+    // a sentence with absentees or names in it is read back on the list first and waits for a yes, so an
+    // "except" the phone missed never takes the meeting on with no one marked absent
+    const all = active.map((x) => x.name);
+    const named = b.absent.length ? [] : [...new Set(text.split(/[\s,.!?।]+/).map((w) => (w ? matchName(w, all).best : null)).filter((x): x is string => !!x))];
+    if (text && how === 'voice' && !hold && !summary && !review && !b.absent.length && !named.length && active.every((x) => next[x.id])) { turnLead.t = lineFor(next); go(); return; }
     setSummary(true);
+    // the names heard with "all came" are said as present, so a missed "except" is plain to hear before the yes
+    const heardAs = named.length ? strT('rollSaidPresent', { names: named.join(', ') }) : null;
     // everyone marked: hands-free stays on and a "yes" goes on to the turns
-    if (group.members.every((x) => next[x.id])) ctx.speakT(joinT(lineFor(next), strT('rollGo')));
+    if (active.every((x) => next[x.id])) ctx.speakT(joinT(heardAs ? joinT(heardAs, lineFor(next)) : lineFor(next), strT('rollGo')));
     else { ctx.stopAuto(); ctx.speakT(lineFor(next)); }
   });
   const bulkOf = (alts: string[], named: boolean) => {
-    const found = alts.map((a) => ({ a, b: parseBulkRoll(a, group.members, { named }) })).filter((x): x is { a: string; b: Bulk } => !!x.b);
+    const found = alts.map((a) => ({ a, b: parseBulkRoll(a, active, { named }) })).filter((x): x is { a: string; b: Bulk } => !!x.b);
     if (!found.length) return null;
     // guesses that disagree on who is present are never settled by the phone
     const same = (x: Bulk, y: Bulk) => JSON.stringify([x.present, x.absent, !!x.ask]) === JSON.stringify([y.present, y.absent, !!y.ask]);
@@ -185,10 +205,11 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     return { text: found[0].a, b: found[0].b };
   };
   const onBulk = (alts: string[], named: boolean) => {
-    const r = bulkOf(alts, named);
+    const hold = alts.some((a) => withoutWait(a).wait);
+    const r = bulkOf(alts.map((a) => withoutWait(a).text), named);
     if (!r) return false;
     if ('clash' in r) { setPick([...new Set(r.clash)].slice(0, 3)); ctx.speakT(strT('whichOne')); return true; }
-    applyBulk(r.b, r.text, {});
+    applyBulk(r.b, r.text, {}, ctx.mode, hold);
     return true;
   };
   // "Mary absent" while another name is on screen: the named members are marked; the roll call
@@ -203,10 +224,10 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     try {
       for (const [id, st] of marks) if (id !== m.id && att[id] !== st) await setOne(id, st, ctx.mode);
     } catch { return; } // the save-failed banner explains; the secretary can try again
-    const nameList = (st: Status) => group.members.filter((x) => marks.some(([id, s]) => id === x.id && s === st)).map((x) => x.name).join(', ');
+    const nameList = (st: Status) => active.filter((x) => marks.some(([id, s]) => id === x.id && s === st)).map((x) => x.name).join(', ');
     const line = (l: Lang) => [nameList('absent') && str('rollSaidAbsent', l, { names: nameList('absent') }), nameList('present') && str('rollSaidPresent', l, { names: nameList('present') })].filter(Boolean).join('. ');
     // a sentence that named most of the group: the names it missed are listed, to mark by voice or tap
-    const left = group.members.filter((x) => !att[x.id] && !marks.some(([id]) => id === x.id)).map((x) => x.name);
+    const left = active.filter((x) => !att[x.id] && !marks.some(([id]) => id === x.id)).map((x) => x.name);
     const full = (l: Lang) => [line(l), left.length && left.length < marks.length ? str('rollNotHeard', l, { names: left.join(', ') }) : ''].filter(Boolean).join('. ');
     const said = Object.fromEntries(LANGS.map((l) => [l, full(l)])) as Texts;
     const cur = marks.find(([id]) => id === m.id);
@@ -217,8 +238,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     }
     bulkRetry.current = null;
     setNote(pickText(said, lang));
-    const nm = say.rollName(m.name);
-    ctx.speakT({ te: said.te + '. ' + nm.te, hi: said.hi + '. ' + nm.hi, en: said.en + '. ' + nm.en });
+    ctx.speakT([said, say.rollName(m.name)]);
   });
   // each member's mark before these marks; only members whose mark changes
   const before = (marks: [string, Status][]) => ({ prev: marks.filter(([id, st]) => att[id] !== st).map(([id]): [string, Status | undefined] => [id, att[id]]), idx });
@@ -236,8 +256,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     const back = strT('rollUndone');
     if (l.idx !== idx) { lead.current = back; ctx.setSession({ meetingId: meeting!.id, step: 'rollcall', index: l.idx }); return; }
     markOnce.reset(); misses.current = 0;
-    const nm = say.rollName(group.members[l.idx].name);
-    ctx.speakT({ te: back.te + '. ' + nm.te, hi: back.hi + '. ' + nm.hi, en: back.en + '. ' + nm.en });
+    ctx.speakT([back, say.rollName(group.members[l.idx].name)]);
   });
   const tryAi = (alts: string[]) => {
     const id = m.id;
@@ -265,14 +284,16 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     const heard = chooseAlternative(alts, {});
     if (speechIn.echoOf(heard.text, plainCmd(heard.text, heard.parsed))) { setTimeout(() => ctx.talkRef.current?.(), 0); return; }
     setNote(''); setSoft('ok'); setRetry(false); setSteer(false);
+    // "aagu" or "wait" alone: speech and mic stop, nothing is marked
+    if (!withoutWait(heard.text).text) { window.speechSynthesis?.cancel(); ctx.stopMic(); ctx.stopAuto(); setNote(str('paused', lang)); return; }
     // anything understood starts the miss count again
     const prior = misses.current; misses.current = 0;
     const ok = aiOk.current; aiOk.current = false;
     aiSaid.current = ok ? alts[0] : '';
-    const aiMarks = ctx.fromAi(alts) && !ok ? namedRoll(alts[0], group.members) : null;
+    const aiMarks = ctx.fromAi(alts) && !ok ? namedRoll(alts[0], active) : null;
     if (aiMarks) {
       aiPend.current = alts[0];
-      const list = (ids: string[]) => group.members.filter((x) => ids.includes(x.id)).map((x) => x.name).join(', ');
+      const list = (ids: string[]) => active.filter((x) => ids.includes(x.id)).map((x) => x.name).join(', ');
       const line = (l: Lang) => [aiMarks.absent.length ? str('rollSaidAbsent', l, { names: list(aiMarks.absent) }) : '', aiMarks.present.length ? str('rollSaidPresent', l, { names: list(aiMarks.present) }) : ''].filter(Boolean).join('. ');
       const q = (l: Lang) => AI_TEXT.rollCheck[l].replace('{line}', line(l));
       setNote(q(lang)); ctx.speakT(Object.fromEntries(LANGS.map((l) => [l, q(l)])) as Texts);
@@ -287,15 +308,15 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     // "kaadu" to "which one is right?" over two close names: the question goes, no mark is made or undone
     if (ask) {
       const b = chooseAlternative(alts, {});
-      if (dropsAsk(b.text, b.parsed) && !namedRoll(b.text, group.members)) { setAsk(null); setNote(str('askWhoNo', lang)); ctx.speakT(strT('askWhoNo')); return; }
+      if (dropsAsk(b.text, b.parsed) && !namedRoll(b.text, active)) { setAsk(null); setNote(str('askWhoNo', lang)); ctx.speakT(strT('askWhoNo')); return; }
     }
     // "kaadu" to "which one is right?" over guesses that disagree: the question goes, no mark is made or undone
     if (pick.length) {
       const b = chooseAlternative(alts, {});
-      if (dropsPick(b.text, b.parsed, pick) && !namedRoll(b.text, group.members)) {
+      if (dropsPick(b.text, b.parsed, pick) && !namedRoll(b.text, active)) {
         setPick([]); setNote(str('pickNo', lang));
-        const q = strT('pickNo'), nm = say.rollName(m.name);
-        ctx.speakT(summary || review ? q : { te: q.te + '. ' + nm.te, hi: q.hi + '. ' + nm.hi, en: q.en + '. ' + nm.en }); return;
+        const q = strT('pickNo');
+        ctx.speakT(summary || review ? q : [q, say.rollName(m.name)]); return;
       }
     }
     // "inka evaru migilaru": the names not marked yet, said and shown
@@ -304,7 +325,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     if (summary || review) {
       const best = chooseAlternative(alts, {});
       // "theek hai", "sare": a yes that names no member goes on, before "hai" is read as a came word
-      const marks = namedRoll(best.text, group.members);
+      const marks = namedRoll(best.text, active);
       const goOn = (best.parsed.cmds.includes('next') || best.parsed.cmds.includes('yes')) && !saysNo(best.text);
       if (goOn && !marks?.present.length && !marks?.absent.length) {
         if (unmarked.length) ctx.speakT(strT('rollNeed', { n: unmarked.length })); else go();
@@ -322,16 +343,16 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     if (best.ambiguous === 'attendance' || best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     const a = best.text;
     setPick([]);
-    const named = namedRoll(a, group.members);
+    const named = namedRoll(a, active);
     if (named) { applyNamed(named, a, {}); return; }
     const one = () => ({ prev: [[m.id, att[m.id]]] as [string, Status | undefined][], idx });
-    if (hasCmd(a, 'present')) mark('present', one());
-    else if (hasCmd(a, 'absent')) { lead.current = strT('rollSaidAbsent', { names: m.name }); setNote(str('rollSaidAbsent', lang, { names: m.name })); mark('absent', one()); }
+    if (hasCmd(a, 'present')) { said('present'); mark('present', one()); }
+    else if (hasCmd(a, 'absent')) { said('absent'); mark('absent', one()); }
     else if (plainNo(best) && last.current) undo();
     else if (hasCmd(a, 'repeat')) ctx.speakT(say.rollName(m.name));
     else if (hasCmd(a, 'next')) mark(null);
     // "avunu" to "Lakshmi garu?" means she is here
-    else if (hasCmd(a, 'yes')) mark('present', one());
+    else if (hasCmd(a, 'yes')) { said('present'); mark('present', one()); }
     else if (tryAi(alts)) return;
     else miss(prior, a);
   };
@@ -346,9 +367,9 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     last.current = null; aiSaid.current = '';
     if (!summary && !review && id === m.id) mark(st); else write(async () => { await setOne(id, st); }).catch(() => {});
   };
-  const names = group.members.filter((x) => x.id !== m.id).map((x) => x.name);
+  const names = active.filter((x) => x.id !== m.id).map((x) => x.name);
   const chips = (
-    <div className="namechips">{group.members.map((x) => {
+    <div className="namechips">{active.map((x) => {
       const a = att[x.id];
       return <button key={x.id} disabled={busy} className={'nchip ' + (a ?? 'un') + (!summary && !review && x.id === m.id ? ' cur' : '')} aria-pressed={a === 'present'}
         onClick={() => toggle(x.id)}><b>{a === 'present' ? <Icon name="check" size={16} /> : a === 'absent' ? <Icon name="x" size={16} /> : '?'}</b><span>{x.name}</span></button>;
@@ -356,8 +377,8 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
   );
   const counts = (
     <div className="counts">
-      <span className="c-p"><Icon name="check" size={14} /> {group.members.filter((x) => att[x.id] === 'present').length}</span>
-      <span className="c-a"><Icon name="x" size={14} /> {group.members.filter((x) => att[x.id] === 'absent').length}</span>
+      <span className="c-p"><Icon name="check" size={14} /> {active.filter((x) => att[x.id] === 'present').length}</span>
+      <span className="c-a"><Icon name="x" size={14} /> {active.filter((x) => att[x.id] === 'absent').length}</span>
       <span className="c-u">? {unmarked.length}</span>
     </div>
   );
@@ -378,7 +399,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
       <section className="screen" ref={sumRef}>
         <div className="readback" role="status">{unmarked.length ? str('rollReview', lang) : lineFor(att)[lang]} <StopSpeak lang={lang} /></div>
         {pickBox}
-        {ask && <AskName a={ask} lang={lang} onPick={(n) => { const c = { ...ask.chosen, [ask.heard]: n }; const b = parseBulkRoll(ask.text, group.members, { named: true, chosen: c }); if (b) applyBulk(b, ask.text, c); }} />}
+        {ask && <AskName a={ask} lang={lang} onPick={(n) => { const c = { ...ask.chosen, [ask.heard]: n }; const b = parseBulkRoll(ask.text, active, { named: true, chosen: c }); if (b) applyBulk(b, ask.text, c); }} />}
         {note && <div className="note" role="status">{note}</div>}
         {quietNote}
         <div className="sidehead"><span>{str('rollTap', lang)}</span>{counts}</div>
@@ -393,13 +414,14 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     <section className="screen two">
       <div className="pane">
         {/* most months everyone comes: one tap, then only the absentees need a mark */}
-        {Object.keys(att).length === 0 && <button className="primary" data-allpresent style={{ width: '100%', fontSize: '1.3em', padding: '0.8em' }} disabled={busy} onClick={() => applyBulk({ present: group.members.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}><Icon name="check" /> {str('rollAll', lang)} ({group.members.length})</button>}
+        {Object.keys(att).length === 0 && <button className="primary" data-allpresent style={{ width: '100%', fontSize: '1.3em', padding: '0.8em' }} disabled={busy} onClick={() => applyBulk({ present: active.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}><Icon name="check" /> {str('rollAll', lang)} ({active.length})</button>}
         <div className="who">
-          <div className="whotop">{t('rollcall', lang)} · {idx + 1}/{group.members.length}</div>
+          <div className="whotop">{t('rollcall', lang)} · {active.indexOf(m) + 1}/{active.length}</div>
           <div className="bigname" ref={nameRef} tabIndex={-1}>{m.name}{lang === 'te' ? ' గారు?' : lang === 'hi' ? ' जी?' : '?'}</div>
         </div>
         {showConsent && (
-          <div ref={consentRef} className="note consent" role="note"><b>{ui('consentTitle', lang)}</b><div>{ui('consentSay', lang)}</div></div>
+          <div ref={consentRef} className="note consent" role="note"><b>{ui('consentTitle', lang)}</b><div>{consentLine(lang)}</div>
+            <details><summary>{ui('consentMore', lang)}</summary>{ui('consentSay', lang)}</details></div>
         )}
         {!Object.keys(meeting!.attendance).length && overdue.length > 0 && (
           <div className="note warn overdue" role="status"><b>{ui('overdueTitle', lang)}</b>
@@ -408,8 +430,8 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         {pickBox}
         {ask && <AskName a={ask} lang={lang} onPick={(n) => {
           const c = { ...ask.chosen, [ask.heard]: n };
-          if (ask.one) { const b = namedRoll(ask.text, group.members, c); if (b) applyNamed(b, ask.text, c); return; }
-          const b = parseBulkRoll(ask.text, group.members, { chosen: c }); if (b) applyBulk(b, ask.text, c);
+          if (ask.one) { const b = namedRoll(ask.text, active, c); if (b) applyNamed(b, ask.text, c); return; }
+          const b = parseBulkRoll(ask.text, active, { chosen: c }); if (b) applyBulk(b, ask.text, c);
         }} />}
         {note && <div className="readback" role="status">{note}</div>}
         {quietNote}
@@ -428,7 +450,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
         {chips}
       </aside>
       <Dock ctx={ctx} two onTalk={talk} hint={hint} examples={examples(lang, 'rollcall', undefined, names)}>
-        <button className="primary" disabled={busy} onClick={() => applyBulk({ present: group.members.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}><Icon name="check" /> {str('rollAll', lang)}</button>
+        <button className="primary" disabled={busy} onClick={() => applyBulk({ present: active.map((x) => x.id), absent: [], ask: null }, '', {}, 'keypad')}><Icon name="check" /> {str('rollAll', lang)}</button>
       </Dock>
     </section>
   );

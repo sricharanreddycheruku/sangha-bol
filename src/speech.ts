@@ -2,7 +2,8 @@ import type { Lang } from './ledger';
 import { LANGS, LOCALE, isoOf, pickText, type Texts } from './lang';
 import { spoken } from './speechtest/numwords';
 import { hasCmd, tokenize } from './parser';
-import { capsKnown, clipFor, fetchTts, getVoiceChoice, hasClips, loadCaps, loadClips, markDown, onCaps, sarvamUp, sarvamVoices,
+import { wisprDown, wisprUp } from './wispr';
+import { capsKnown, clipFor, fetchTts, ttsReady, sttVia, serverCached, getVoiceChoice, hasClips, loadCaps, loadClips, markDown, onCaps, sarvamUp, sarvamVoices,
   setVoiceChoice, transcribe, wrongScript, VOICE_LABELS, type VoicePath } from './sarvam';
 
 export { getVoiceChoice, setVoiceChoice };
@@ -171,10 +172,25 @@ const recSupported = () => typeof MediaRecorder !== 'undefined' && !!navigator.m
   && typeof (window as any).AudioContext !== 'undefined';
 const REC_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4'];
 
-/** Which recogniser the next listen uses. */
-export function micPath(): 'sarvam' | 'browser' {
-  return !simulated && sarvamUp('stt') && recSupported() ? 'sarvam' : 'browser';
+// with Gemini as the server's listener, Hindi and English stay on the browser's own recogniser, which hears them
+// well and costs no quota; the other eight languages go to Gemini first. Sarvam hears all ten.
+const webSpeech = () => typeof window !== 'undefined' && !!((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition);
+/** Which recogniser the next listen in this language uses. */
+export function micPath(lang?: Lang): 'sarvam' | 'wispr' | 'browser' {
+  if (simulated || !recSupported()) return 'browser';
+  const server = sarvamUp('stt') && !(sttVia() === 'gemini' && (lang === 'hi' || lang === 'en') && webSpeech());
+  return server ? 'sarvam' : wisprUp() ? 'wispr' : 'browser';
 }
+
+// the words of the last take, shown on screen so a mishearing is plain to see, until the next take or the next member
+let heardText = '';
+const heardSubs = new Set<() => void>();
+export const lastHeard = () => heardText;
+export function onHeard(cb: () => void): () => void { heardSubs.add(cb); return () => { heardSubs.delete(cb); }; }
+const setHeard = (t: string) => { if (t === heardText) return; heardText = t; heardSubs.forEach((f) => f()); };
+export const clearHeard = () => setHeard('');
+// counts every outside stop of the phone's speech (the mic opened, the stop button), so lines queued after it are dropped
+let hushed = 0;
 
 /** Length of the mic tones, and the wait after the open tone before the mic is used, so the tone is never recorded. */
 // the mic level for the bar beside the mic: rms on the recorder path; the browser recogniser only says when sound
@@ -240,7 +256,7 @@ const noticeSeen = () => { if (noticeMem) return true; try { return localStorage
  * or the browser's own recogniser sends it to its speech service.
  */
 export function noticeDue(): boolean {
-  return !quietPage() && !simulated && (micPath() === 'sarvam' || (typeof window !== 'undefined' && speechIn.supported)) && !noticeSeen();
+  return !quietPage() && !simulated && (micPath() !== 'browser' || (typeof window !== 'undefined' && speechIn.supported)) && !noticeSeen();
 }
 /** Call back when the notice may have changed (first take sent, server answer arrived); returns the way to stop. */
 export function onNotice(cb: () => void): () => void {
@@ -290,6 +306,7 @@ class SpeechIn {
 
   start(lang: Lang, l: Listener) {
     this.stop();
+    hushed++;
     window.speechSynthesis?.cancel();
     // never opens while the app is in the background: the take ends at once, with nothing heard
     if (pageHidden()) { queueMicrotask(() => l.onEnd()); return; }
@@ -298,17 +315,21 @@ class SpeechIn {
     this.openedAt = mono();
     if (this.forcedError) { this.failLater(this.forcedError); return; }
     if (simulated) return;
-    if (micPath() === 'sarvam') { this.record(lang, l); return; }
+    const path = micPath(lang);
+    if (path !== 'browser') { this.record(lang, l, path); return; }
     this.startBrowser(lang, l);
   }
 
   /** Records with the mic, ends after a pause, and sends the audio to Sarvam in the app's language. */
-  private record(lang: Lang, l: Listener) {
+  private record(lang: Lang, l: Listener, path: 'sarvam' | 'wispr' = 'sarvam') {
     let stream: MediaStream | null = null, ctx: AudioContext | null = null, mr: MediaRecorder | null = null;
     let tick = 0;
     let sending = false;
     let level: TakeLevel = 'ok';
     const tell = (l2: Listener) => { if (level !== 'ok') l2.onQuiet?.(level); };
+    // the line this take follows: an answer made mostly of its words is the phone hearing itself
+    const after = lastSpoke;
+    lastSpoke = null;
     const release = () => {
       clearInterval(tick);
       try { if (mr && mr.state !== 'inactive') mr.stop(); } catch { /* already stopped */ }
@@ -344,17 +365,20 @@ class SpeechIn {
         this.clear(0);
         const blob = new Blob(chunks, { type: mr?.mimeType || type || 'audio/webm' });
         noticeDone();
-        transcribe(blob, lang).then((text) => {
+        (path === 'wispr' ? import('./wisprStream').then((m) => m.wisprTranscribe(blob, lang)) : transcribe(blob, lang)).then((text) => {
           if (this.rec !== token) return;
           const l2 = this.l; this.cleanup();
           if (!l2) return;
           tell(l2);
-          if (text) l2.onResult([text]); else l2.onError('no-speech');
+          this.echo = after && text ? { words: after.words, gap: -1, at: mono() } : null;
+          if (text) { setHeard(text); l2.onResult([text]); } else l2.onError('no-speech');
           l2.onEnd();
-        }, () => {
+        }, (e) => {
           if (this.rec !== token) return;
-          // the next listen uses the browser recogniser for a minute
-          markDown('stt');
+          // the next listen uses the browser recogniser: for a minute, or for the session if the server refused
+          if (path === 'wispr') wisprDown(e); else markDown('stt', e);
+          // a busy or failed server (a 429 on the free tier) hands this take to the browser recogniser without a word
+          if (this.supported && this.l) { const l2 = this.l; this.clear(0); this.rec = null; this.startBrowser(lang, l2); return; }
           this.fail('other');
         });
       };
@@ -501,7 +525,7 @@ class SpeechIn {
       if (!l2) return;
       this.echo = after && finals.length ? { words: after.words, gap, at: mono() } : null;
       if (latinUnheard(finals, lang)) l2.onError('unsupported');
-      else if (finals.length) l2.onResult(finals); else l2.onError('no-speech');
+      else if (finals.length) { setHeard(finals[0]); l2.onResult(finals); } else l2.onError('no-speech');
       l2.onEnd();
     };
     r.onend = () => {
@@ -529,7 +553,9 @@ class SpeechIn {
     this.stop();
     this.echo = null;
     if (!l) return false;
-    l.onResult(text.split('|').map((s) => s.trim()).filter(Boolean));
+    const alts = text.split('|').map((s) => s.trim()).filter(Boolean);
+    setHeard(alts[0] ?? '');
+    l.onResult(alts);
     l.onEnd();
     return true;
   }
@@ -592,10 +618,15 @@ export function voiceLangs(): Lang[] {
   return LANGS.filter((l) => hasLocale(voices, l));
 }
 
-/** The language a voice will really speak: the chosen one, else Hindi, else English. */
-export function voiceLang(lang: Lang): Lang {
+/**
+ * The language the phone voice speaks: always the chosen one. Another language is used only when the
+ * secretary picked it for this phone (the no-voice banner), and that choice is passed in as useLang.
+ * null: the voice list has loaded and has no voice for it, so nothing is said and the screen carries the words.
+ */
+export function voiceLang(lang: Lang, useLang?: Lang): Lang | null {
+  const want = useLang ?? lang;
   const voices = window.speechSynthesis?.getVoices() ?? [];
-  return ([lang, 'hi', 'en'] as Lang[]).find((l) => hasLocale(voices, l)) ?? lang;
+  return !voices.length || hasLocale(voices, want) ? want : null;
 }
 
 /** A little slower than normal speech, so a member can follow numbers, but not so slow that it drags. */
@@ -638,7 +669,7 @@ function bindSynth() {
   const synth = window.speechSynthesis;
   if (realCancel || typeof SpeechSynthesis === 'undefined' || !(synth instanceof SpeechSynthesis)) return;
   realCancel = synth.cancel.bind(synth);
-  synth.cancel = () => { audioDone?.(); stopAudio(); realCancel!(); };
+  synth.cancel = () => { hushed++; audioDone?.(); stopAudio(); realCancel!(); };
   const proto = Object.getPrototypeOf(synth);
   for (const k of ['speaking', 'pending'] as const) {
     const get = Object.getOwnPropertyDescriptor(proto, k)?.get;
@@ -656,7 +687,7 @@ export function speechIdle(): boolean {
 export function voicePath(lang: Lang, text?: string): VoicePath {
   const c = getVoiceChoice(lang);
   if (c?.startsWith('browser:')) return 'browser';
-  if (c !== 'clips' && sarvamUp('tts')) return 'sarvam';
+  if (c !== 'clips' && (sarvamUp('tts') || (text !== undefined && serverCached(text, lang)))) return 'sarvam';
   if (hasClips(lang) && (text === undefined || clipFor(text, lang))) return 'clips';
   return 'browser';
 }
@@ -671,13 +702,34 @@ export function listVoices(lang: Lang): { id: string; label: string }[] {
   return out;
 }
 
+const serverVoice = (lang: Lang) => {
+  const choice = getVoiceChoice(lang);
+  return choice?.startsWith('sarvam:') ? choice.slice(7) : sarvamVoices()[0] ?? 'priya';
+};
+
+/** Fetches the server voice for lines about to be said, one after another, so they start at once later. Never blocks or fails. */
+export function warmVoice(list: Texts[], lang: Lang): Promise<void> {
+  if (voicePath(lang) !== 'sarvam') return Promise.resolve();
+  const voice = serverVoice(lang);
+  // the first failure (busy, refused) stops the rest and rests the server voice, so warming never adds to a rate limit
+  return list.reduce<Promise<void>>((p, x) => p.then(async () => { if (sarvamUp('tts')) await fetchTts(spoken(pickText(x, lang), lang), lang, voice).then(() => {}, (e) => markDown('tts', e)); }), Promise.resolve());
+}
+
+/**
+ * Longest wait for server speech that is not on the phone yet, when the phone has its own voice for the language.
+ * A line the server has cached comes well inside it; a line the model must still speak (3 to 5 s) is said by the
+ * phone's voice instead, and the server's audio is kept for the next time.
+ */
+export const FIRST_AUDIO_MS = 1200;
+const slow = () => new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), FIRST_AUDIO_MS));
+
 /** Plays Sarvam or recorded audio; calls back with false when it cannot, so the browser voice takes over. */
 function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: number, onStart: (() => void) | undefined, done: (ok: boolean) => void) {
-  const choice = getVoiceChoice(lang);
-  const voice = choice?.startsWith('sarvam:') ? choice.slice(7) : sarvamVoices()[0] ?? 'priya';
+  const voice = serverVoice(lang);
   audioBusy = true;
-  const src: Promise<string | Blob> = path === 'sarvam'
-    ? fetchTts(text, lang, voice)
+  const live = path === 'sarvam' ? fetchTts(text, lang, voice) : null;
+  const src: Promise<string | Blob> = live
+    ? (!ttsReady(text, lang, voice) && hasLocale(window.speechSynthesis?.getVoices() ?? [], lang) ? Promise.race([live, slow()]) : live)
     : Promise.resolve(clipFor(text, lang) ?? Promise.reject(new Error('no clip')));
   let settled = false;
   const finish = (ok: boolean) => { if (settled || seq !== utterSeq) return; settled = true; audioBusy = false; audioDone = null; done(ok); };
@@ -695,15 +747,23 @@ function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: numb
     // a clip that never reports its end still lets the meeting go on
     setTimeout(() => { if (!settled && seq === utterSeq) { stopAudio(); finish(true); } }, 30000);
     a.play().catch(() => finish(false));
-  }, () => { if (settled || seq !== utterSeq) return; if (path === 'sarvam') markDown('tts'); finish(false); });
+  }, (e) => { if (settled || seq !== utterSeq) return; if (path === 'sarvam' && !['not cached', 'slow'].includes((e as Error)?.message)) markDown('tts', e); finish(false); });
 }
 
 /**
  * Speak in the chosen language: Sarvam voice when the server has one, else a recorded clip of a fixed prompt,
- * else the phone's voice, falling back to Hindi or English. Amounts are said as words. Returns the language used.
+ * else the phone's voice in that language (another language only if useLang, the secretary's choice, says so).
+ * Amounts are said as words. Returns the language used, or null when nothing could be said in it.
  * onEnd runs once when this utterance finishes, or right away if there is nothing to speak with; an utterance replaced by a later one never calls it.
  */
-export function speak(texts: Texts, lang: Lang, useLang?: Lang, onStart?: () => void, onEnd?: () => void): Lang | null {
+export function speak(texts: Texts | Texts[], lang: Lang, useLang?: Lang, onStart?: () => void, onEnd?: () => void): Lang | null {
+  // several lines are said one after another, each its own utterance, so each can come from the voice cache
+  if (Array.isArray(texts)) {
+    const [first, ...rest] = texts;
+    // a stop in between (the mic opened, the stop button) drops the lines still to come, so none is said over an answer
+    const h = hushed;
+    return rest.length ? speak(first, lang, useLang, onStart, () => { if (h === hushed) speak(rest, lang, useLang, undefined, onEnd); else onEnd?.(); }) : speak(first, lang, useLang, onStart, onEnd);
+  }
   bindSynth();
   const synth = window.speechSynthesis;
   const seq = ++utterSeq;
@@ -723,8 +783,9 @@ function browserSpeak(texts: Texts, lang: Lang, useLang: Lang | undefined, onSta
   const synth = window.speechSynthesis;
   if (!synth) { if (end) setTimeout(end, 0); return null; }
   const voices = synth.getVoices();
-  const use = useLang ?? voiceLang(lang);
+  const use = voiceLang(lang, useLang);
   (realCancel ?? (() => synth.cancel()))();
+  if (!use) { if (end) setTimeout(end, 0); return null; }
   const text = spoken(pickText(texts, use), use);
   const u = new SpeechSynthesisUtterance(text);
   u.lang = webLocale(use);

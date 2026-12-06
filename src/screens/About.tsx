@@ -2,6 +2,7 @@ import type { Ctx } from '../app/ctx';
 import { str } from './strings';
 import { Icon } from '../app/icons';
 import { ABOUT } from './aboutText';
+import { EvalStrip } from '../features/EvalStrip';
 
 /** Plain account of where the data lives, what leaves the phone and what has not been checked. */
 export default function About({ ctx, onBack }: { ctx: Ctx; onBack(): void }) {
@@ -18,6 +19,7 @@ export default function About({ ctx, onBack }: { ctx: Ctx; onBack(): void }) {
             : s.body.map((b) => <p key={b}>{b}</p>)}
         </div>
       ))}
+      <EvalStrip lang={ctx.lang} />
     </section>
   );
 }

@@ -1135,5 +1135,105 @@
    "savings": 100,
    "instalment": 1000
   }
+ },
+ {
+  "l": "en",
+  "say": "instalment 500 out of 1000",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "en",
+  "say": "she paid 500 of the 1000 instalment",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "hi",
+  "say": "kist 1000 mein se 500",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "hi",
+  "say": "किस्त 1000 में से 500",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "rom",
+  "say": "vaayida 1000 lo 500",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "te",
+  "say": "వాయిదా 1000 లో 500",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "hi",
+  "say": "kist 500 hi diya baaki agle mahine",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "l": "en",
+  "say": "not that, savings 150",
+  "fields": {
+   "savings": 150
+  },
+  "cmds": [
+   "no"
+  ]
+ },
+ {
+  "l": "hi",
+  "say": "badal do bachat 150",
+  "fields": {
+   "savings": 150
+  },
+  "cmds": [
+   "no"
+  ]
+ },
+ {
+  "l": "rom",
+  "say": "adi kaadu podupu 150",
+  "fields": {
+   "savings": 150
+  },
+  "cmds": [
+   "no"
+  ]
+ },
+ {
+  "l": "en",
+  "say": "savings 100 instalment 1000 save it",
+  "fields": {
+   "savings": 100,
+   "instalment": 1000
+  },
+  "cmds": [
+   "yes"
+  ]
+ },
+ {
+  "l": "rom",
+  "say": "podupu vanda raasukondi",
+  "fields": {
+   "savings": 100
+  },
+  "cmds": [
+   "yes"
+  ]
  }
 ]

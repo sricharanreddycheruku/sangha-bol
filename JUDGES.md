@@ -60,8 +60,19 @@ fills everything as due and reads it back; a second `sare` saves it.
 ## What needs keys
 
 Nothing above. Optional server keys: `SARVAM_API_KEY` (Sarvam speech in and voice out) and
-`GEMINI_API_KEY` (server text fallback when the rules parser misses). Without them the browser's speech
-recognition, the rules parser, the keypad and the typed box run the full meeting.
+`GEMINI_API_KEY` (server text fallback when the rules parser misses, and Gemini voice for the read-back when
+quota allows; the free tier is small, so most lines then use the phone's voice or lines cached by
+`node scripts/warm-voice.mjs`). Without them the browser's speech recognition, the rules parser, the keypad
+and the typed box run the full meeting.
+
+## New for the finale
+
+- **Any other business** on Close: say or type notes, hear them read back, say yes; they reach the minutes and
+  the CSV. An AI tidy line that adds an amount or name not said is refused. Measured: `tests/e2e/aob.mjs`.
+- **Indicative group grade** and **early default warning** (two or more instalments in a row missed or short)
+  on Close and Reports. Design, from the books; not an official rating.
+- **Server voice**: Gemini speech with model fallback and a disk cache, used when quota allows. Design;
+  the fallback is Measured in unit tests (`tests/apitts.test.mjs`).
 
 ## Honest limits
 

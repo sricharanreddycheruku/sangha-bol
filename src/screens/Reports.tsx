@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { cashView, type Expected, type Lang, type MeetingView, type TurnValues } from '../ledger';
+import { cashView, inMeeting, type Expected, type Lang, type MeetingView, type TurnValues } from '../ledger';
 import type { Ctx } from '../app/ctx';
 import { Icon } from '../app/icons';
 import { verifyBooks } from '../chain';
@@ -17,10 +17,15 @@ import TrialCard from '../reports/TrialCard';
 import { str } from './strings';
 import { BankReadinessCard } from '../features/BankReadinessCard';
 import { BankView } from '../features/BankView';
+import { GradeCard } from '../features/GradeCard';
 import { fs, say } from '../features/strings';
 import { localDate } from '../app/prefs';
 import { ui } from '../app/uiStrings';
 import { savingsRegister } from '../reports/register';
+import { printDoc } from '../features/PrintSheet';
+import { ps } from '../features/printStrings';
+import { lokosDoc, minutesDoc } from '../reports/printDocs';
+import { lokosCSV } from '../reports/lokos';
 
 const LANGS: [Lang, string][] = [['te', 'తెలుగు'], ['hi', 'हिंदी'], ['en', 'English']];
 
@@ -76,6 +81,12 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const duePrincipal = activeLoans.reduce((s, r) => s + Math.min(r.instalment, r.balance), 0);
   const dueInterest = activeLoans.reduce((s, r) => s + r.interestDue, 0);
 
+  const saveLokos = () => {
+    if (!M) return;
+    const no = meetings.findIndex((x) => x.id === M.id) + 1;
+    const f = new File([lokosCSV(group, M, no, chainOk, M.locked ? sealCode(log, M.id) : '')], `${group.name.replace(/\s+/g, '_')}_${M.date}_lokos.csv`, { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); URL.revokeObjectURL(a.href);
+  };
   const share = async () => {
     if (!M) return;
     const r = await shareText(`${group.name} ${M.date}`, text);
@@ -145,7 +156,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
           )}
           <CountedNote M={M} lang={lang} />
           <div className="rp-tgrid">
-            <div className="card"><div className="lbl">{t('presentCount', lang)}</div><div className="num sm">{M.totals.present}/{group.members.length}</div></div>
+            <div className="card"><div className="lbl">{t('presentCount', lang)}</div><div className="num sm">{M.totals.present}/{inMeeting(group, M).length}</div></div>
             <div className="card"><div className="lbl">{t('savings', lang)}</div><div className="num sm">₹{inr(M.totals.savings)}</div></div>
             <div className="card"><div className="lbl">{t('principal', lang)}</div><div className="num sm">₹{inr(M.totals.principal)}</div></div>
             <div className="card"><div className="lbl">% {t('interest', lang)}</div><div className="num sm">₹{inr(M.totals.interest)}</div></div>
@@ -252,6 +263,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         {health.atRisk.length === 0 ? <div className="muted">{rt('nobody', lang)}</div>
           : health.atRisk.map((r) => <div key={r.memberId}><b>{r.name}</b> · {r.missed} {rt('missedN', lang)}</div>)}
       </div>
+      <GradeCard group={group} log={log} lang={lang} />
       <BankReadinessCard group={group} log={log} chainOk={chainOk} lang={lang} date={localDate()}
         onSpeak={(x) => ctx.speakT({ te: x, hi: x, en: x })} />
 
@@ -296,9 +308,14 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
             <div className="minutes rp-text">{text}</div>
           </div>
           <div className="row">
-            <button className="secondary" aria-label={rt('print', lang)} onClick={() => window.print()}><Icon name="print" /> {rt('print', lang)}</button>
+            <button className="secondary" aria-label={rt('print', lang)} onClick={() => printDoc(minutesDoc(group, log, M, mlang, chainOk), mlang)}><Icon name="print" /> {rt('print', lang)}</button>
             <button className="secondary" aria-label={rt('share', lang)} onClick={share}><Icon name="share" /> {rt('share', lang)}</button>
           </div>
+          <div className="row wrap">
+            <button className="secondary" onClick={() => printDoc(lokosDoc(group, log, M, mlang), mlang)}><Icon name="print" /> {ps('lokosSheet', lang)}</button>
+            <button className="secondary" onClick={saveLokos}><Icon name="download" /> {ps('csvBtn', lang)}</button>
+          </div>
+          <p className="muted">{ps('lokosNote', lang)}</p>
           {note && <div className="note" role="status">{note}</div>}
           <TrialCard ctx={ctx} meetingId={M.id} />
         </>

@@ -8,9 +8,12 @@ import { Empty } from '../app/ui';
 import { Icon } from '../app/icons';
 import { receiptCode } from '../reports/receipts';
 import { loanBook } from '../reports/loans';
+import { printDoc } from '../features/PrintSheet';
+import { passbookDoc } from '../reports/printDocs';
 import { memberStatement } from '../reports/member-statement.mjs';
 import { rt } from '../reports/strings';
 import { str } from './strings';
+import { ev } from '../features/eventStrings';
 import { receiptLine, waLink, openWa } from '../reports/minutes';
 
 /** One member: savings total, loan left, next due and every meeting's entries. */
@@ -40,9 +43,9 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
     const lines: unknown[][] = [
       ['group', group.name], ['member', m.name], ['sample_data', group.sample ? 'yes' : 'no'],
       ['opening_savings', statement.openingSavings], ['opening_loan', statement.openingLoan], [],
-      ['date', 'activity', 'savings', 'principal_recorded', 'principal_applied', 'interest', 'fine', 'loan_given', 'months', 'instalment', 'savings_balance', 'loan_balance', 'receipt_code', 'corrects_receipt_code', 'meeting_closed'],
+      ['date', 'activity', 'savings', 'principal_recorded', 'principal_applied', 'interest', 'fine', 'loan_given', 'months', 'instalment', 'savings_balance', 'loan_balance', 'receipt_code', 'corrects_receipt_code', 'meeting_closed', 'exit_payout'],
       ...statement.rows.map((r) => [r.date, r.kind, r.savings, r.principalRecorded, r.principalApplied, r.interest, r.fine, r.loanGiven, r.months || '', r.instalment || '',
-        r.savingsBalance, r.loanBalance, receiptCode(r.entry), r.replacedEntry ? receiptCode(r.replacedEntry) : '', r.closed ? 'yes' : 'no']),
+        r.savingsBalance, r.loanBalance, receiptCode(r.entry), r.replacedEntry ? receiptCode(r.replacedEntry) : '', r.closed ? 'yes' : 'no', r.kind === 'exit' ? r.payout ?? 0 : '']),
       [], ['closing_savings', statement.closingSavings], ['closing_loan', statement.closingLoan],
       ['ledger_head', statement.sourceHead ?? ''], ['ledger_entries', statement.entryCount],
     ];
@@ -87,7 +90,9 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
       <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>{str('loanGiven', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
     const refused = x.loans.filter((e) => e.member === m.id && e.values.decision === 'refused').map((e) => (
       <tr key={e.id} className="loanrow"><td>{x.date}</td><td colSpan={4}>{str('loanRefusedRow', lang, { amt: inr(Number(e.values.amount)), months: Number(e.values.months) })}</td><td><code>{receiptCode(e)}</code>{e.values.via === 'ai' && <span className="tag tg-ai" title={str('aiTag', lang)}>AI</span>}</td></tr>));
-    return [...mine.filter((e) => replaced.has(e.id)).map((e) => row(e, true)), ...(x.turns[m.id] ? [row(x.turns[m.id], false)] : []), ...loans, ...refused];
+    const exit = x.exits?.[m.id];
+    const left = exit === undefined ? [] : [<tr key={'exit' + x.id} className="loanrow"><td>{x.date}</td><td colSpan={5}>{ev('exitTag', lang)} · ₹{inr(exit)}</td></tr>];
+    return [...mine.filter((e) => replaced.has(e.id)).map((e) => row(e, true)), ...(x.turns[m.id] ? [row(x.turns[m.id], false)] : []), ...loans, ...refused, ...left];
   });
 
   return (
@@ -139,7 +144,7 @@ export default function Passbook({ ctx, meetings, id, chainOk = true, onBack, on
         <button className="secondary" aria-label={rt('listenBalance', lang)} onClick={read}>
           <Icon name="speaker" /> {rt('listenBalance', lang)}
         </button>
-        <button type="button" className="mini" aria-label={rt('printPassbook', lang)} onClick={() => window.print()}>
+        <button type="button" className="mini" aria-label={rt('printPassbook', lang)} onClick={() => { const d = passbookDoc(group, log, m.id, lang); if (d) printDoc(d, lang); else window.print(); }}>
           <Icon name="print" /> {rt('printPassbook', lang)}
         </button>
         {statement && (

@@ -68,3 +68,21 @@ describe('locale mapping', () => {
     for (const l of LANGS.filter((x) => x !== 'od')) expect(isoOf(l)).toBe(l);
   });
 });
+
+describe('main controls carry English under the screen language', () => {
+  it('Start, Yes save, Type and Close show both words in te and hi, one in en', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { createElement } = await import('react');
+    const { Bi } = await import('../src/app/Bi');
+    const { t } = await import('../src/i18n');
+    const labels = [(l: 'te' | 'hi' | 'en') => t('start', l), (l: 'te' | 'hi' | 'en') => str('saveYes', l), (l: 'te' | 'hi' | 'en') => str('typeOpen', l), (l: 'te' | 'hi' | 'en') => t('lock', l)];
+    for (const f of labels) {
+      for (const l of ['te', 'hi'] as const) {
+        const h = renderToStaticMarkup(createElement(Bi, { text: f(l), en: f('en'), lang: l }));
+        expect(h).toContain(f(l));
+        expect(h).toContain(`<small lang="en">${f('en')}</small>`);
+      }
+      expect(renderToStaticMarkup(createElement(Bi, { text: f('en'), en: f('en'), lang: 'en' }))).toBe(f('en').replace(/'/g, '&#x27;'));
+    }
+  });
+});

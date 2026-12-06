@@ -171,3 +171,24 @@ describe('nobody came and a plain yes on the roll call', () => {
     });
   }
 });
+
+describe('a member named with her own status keeps it in an except sentence', () => {
+  const cases: [string, string[]][] = [
+    ['Padma vachindi, Lakshmi kakunda andaru vachharu', ['Lakshmi']],
+    ['పద్మ వచ్చింది, లక్ష్మి కాకుండా అందరూ వచ్చారు', ['Lakshmi']],
+    ['all present except Lakshmi, Padma also present', ['Lakshmi']],
+    ['Padma present, all others present except Rani', ['Rani']],
+    ['पद्मा आई, लक्ष्मी को छोड़कर सब आए', ['Lakshmi']],
+    ['padma aayi, lakshmi ko chhodkar sab aaye', ['Lakshmi']],
+    ['Padma raaledu, Lakshmi kakunda andaru vachharu', ['Lakshmi', 'Padma']],
+    ['all present except Lakshmi and Padma', ['Lakshmi', 'Padma']],
+    ['everyone except Lakshmi, Padma and Rani is present', ['Lakshmi', 'Padma', 'Rani']],
+  ];
+  for (const [s, gone] of cases) {
+    it(s, () => {
+      const b = run(s)!;
+      expect(nameOf(b.absent).sort()).toEqual([...gone].sort());
+      expect(b.present).toHaveLength(members.length - gone.length);
+    });
+  }
+});

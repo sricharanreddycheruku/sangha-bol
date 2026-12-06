@@ -166,7 +166,9 @@ const say = async (t) => {
   await settle();
   return true;
 };
-const tap = async (sel) => { const b = page.locator(sel).first(); if (!(await b.count())) return false; await b.click().catch(() => {}); await settle(); return true; };
+// No sits behind More on a turn's panel
+const tap = async (sel) => { if (sel === '.dock button.no' && !(await page.locator(sel).count())) await page.locator('.dock [data-more]').first().click().catch(() => {});
+  const b = page.locator(sel).first(); if (!(await b.count())) return false; await b.click().catch(() => {}); await settle(); return true; };
 const meetingTurns = (log, meetingId) => {
   const last = {};
   for (const e of log) if (e.type === 'turn' && e.meetingId === meetingId && e.member) last[e.member] = e;

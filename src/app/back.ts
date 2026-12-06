@@ -37,10 +37,11 @@ const STEP_SCREEN: Record<Session['step'], Screen> = { rollcall: 'rollcall', tur
  * meeting; without one the place comes from the books: the first unmarked name, else the first present member
  * with no turn saved, else the loans.
  */
-export function resumeAt(g: Group, m: MeetingView, s: Session | null | undefined): { screen: Screen; session: Session } {
+export function resumeAt(g: Group, m: MeetingView, s: Session | null | undefined, members: Record<string, { exited?: boolean }> = {}): { screen: Screen; session: Session } {
   const at = (step: Session['step'], index: number): Session => ({ meetingId: m.id, step, index });
   const queue = g.members.filter((x) => m.attendance[x.id] === 'present');
-  const unmarked = g.members.findIndex((x) => !m.attendance[x.id]);
+  // a member who left the group is never called
+  const unmarked = g.members.findIndex((x) => !m.attendance[x.id] && !members[x.id]?.exited);
   if (s && s.meetingId === m.id) {
     const n = s.step === 'rollcall' ? g.members.length : s.step === 'turns' ? queue.length : 1;
     const idx = Math.max(0, Math.min(s.index, n - 1));

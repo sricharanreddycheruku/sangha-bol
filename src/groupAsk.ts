@@ -10,10 +10,12 @@ export type GroupAsk = 'unpaid' | 'collected' | 'overdue';
 const BASE: Record<GroupAsk, string[]> = {
   unpaid: ['evaru ivvaledu', 'evaru ivvaledhu', 'evaru kattaledu', 'inka evaru', 'ఎవరు ఇవ్వలేదు', 'ఎవరు కట్టలేదు', 'ఇంకా ఎవరు',
     'kisne nahi diya', 'kisne nahin diya', 'kaun baaki hai', 'kaun reh gaya', 'किसने नहीं दिया', 'कौन बाकी है', 'कौन रह गया', 'कौन रह गई',
-    'who has not paid', "who hasn't paid", 'who is left', 'who is still left'],
+    'who has not paid', "who hasn't paid", 'who is left', 'who is still left',
+    "who didn't pay", 'who did not pay', 'who still owes', 'kis kis ne nahi diya', 'किस किस ने नहीं दिया'],
   collected: ['ee nela entha vachindi', 'eeroju entha vachindi', 'entha vachindi', 'motham entha', 'ఈ నెల ఎంత వచ్చింది', 'ఈ రోజు ఎంత వచ్చింది', 'ఎంత వచ్చింది', 'మొత్తం ఎంత',
     'aaj kitna aaya', 'kitna aaya', 'kul kitna', 'kitna jama hua', 'आज कितना आया', 'कितना आया', 'कुल कितना', 'कितना जमा हुआ',
-    'how much today', 'how much collected', 'how much came', 'total so far'],
+    'how much today', 'how much collected', 'how much came', 'total so far',
+    'how much did we collect', 'collected so far', 'total collected', 'kitna collection', 'collection hua', 'entha collect'],
   overdue: ['vaayida baaki', 'evari vaayida baaki', 'baaki unnavaru', 'ఎవరి వాయిదా బాకీ', 'వాయిదా బాకీ', 'బాకీ ఉన్నవారు',
     'kist baaki', 'kiski kist baaki', 'किसकी किस्त बाकी', 'किस्त बाकी', 'who is overdue', 'overdue', 'missed instalment'],
 };

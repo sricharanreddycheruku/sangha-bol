@@ -67,3 +67,49 @@ describe('delayed read-back playback', () => {
     expect(s.revoke).toHaveBeenCalledWith(s.made[0].src); expect(s.speechIdle()).toBe(true);
   });
 });
+
+describe('queued lines and the server cache', () => {
+  it('says queued lines one after another and ends once after the last', async () => {
+    const s = await setup(); vi.stubGlobal('fetch', vi.fn(async () => reply()));
+    const ended = vi.fn();
+    s.speak([texts('Lakshmi present'), texts('Padma?')], 'en', undefined, undefined, ended);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.made).toHaveLength(1);
+    s.made[0].onended?.(); await vi.advanceTimersByTimeAsync(0);
+    expect(s.made).toHaveLength(2); expect(ended).not.toHaveBeenCalled();
+    s.made[1].onended?.(); await vi.advanceTimersByTimeAsync(0);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+  it('while the server voice rests, plays a cached line and asks once for one it does not have', async () => {
+    const s = await setup();
+    s.sarvam.resetSarvam({ sarvam: false, voices: [], ttsCache: true });
+    const bodies: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: RequestInit) => { const b = JSON.parse(String(init.body)); bodies.push(b); return b.text === 'Padma?' ? reply() : { ok: false, status: 404 } as Response; }));
+    s.speak(texts('Padma?'), 'en'); await vi.advanceTimersByTimeAsync(0);
+    expect(s.made).toHaveLength(1); expect(bodies[0]).toMatchObject({ text: 'Padma?', cached: true });
+    s.speak(texts('Rani?'), 'en'); await vi.advanceTimersByTimeAsync(0);
+    expect(s.synth.speak).toHaveBeenCalledTimes(1);
+    s.speak(texts('Rani?'), 'en'); await vi.advanceTimersByTimeAsync(0);
+    expect(bodies).toHaveLength(2); expect(s.synth.speak).toHaveBeenCalledTimes(2);
+    expect(s.sarvam.serverCached('Padma?', 'en')).toBe(true);
+  });
+  it('without a server cache the resting voice goes straight to the phone', async () => {
+    const s = await setup();
+    s.sarvam.resetSarvam({ sarvam: false, voices: [] });
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
+    s.speak(texts('Padma?'), 'en'); await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).not.toHaveBeenCalled(); expect(s.synth.speak).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('warming the server voice', () => {
+  it('fetches the coming lines one at a time and stops at the first busy answer', async () => {
+    const { warmVoice, sarvam } = await setup();
+    vi.useRealTimers();
+    const fetch = vi.fn(async () => (fetch.mock.calls.length === 2 ? { ok: false, status: 429 } as Response : reply()));
+    vi.stubGlobal('fetch', fetch);
+    await warmVoice([texts('one'), texts('two'), texts('three')], 'en');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(sarvam.sarvamUp('tts')).toBe(false);
+  });
+});

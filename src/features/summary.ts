@@ -1,6 +1,6 @@
 // E5 spoken month summary at close and E8 next-meeting due per member, E18 "my balance", E19 overdue list.
 // Every amount comes from the ledger; nothing here asks a model.
-import { expectedFor, replay, type Entry, type Group } from '../ledger';
+import { activeMembers, expectedFor, inMeeting, owedOf, replay, type Entry, type Group, type MeetingView, type MemberState } from '../ledger';
 import { loanWalk } from '../reports/loans';
 import { matchName } from '../parser';
 import { fs, say, type Texts } from './strings';
@@ -18,7 +18,7 @@ export function monthSummary(g: Group, log: Entry[], meetingId: string): MonthSu
   const counted = close && typeof close.values.counted === 'number' ? close.values.counted : null;
   const given = M.loans.filter((e) => e.values.decision === 'given');
   return {
-    present: M.totals.present, members: g.members.length, saved: M.totals.savings,
+    present: M.totals.present, members: inMeeting(g, M).length, saved: M.totals.savings,
     loans: given.length, loanTotal: M.totals.loansGiven,
     cash: counted === null ? 'uncounted' : counted === M.totals.cash ? 'match' : 'off',
   };
@@ -74,3 +74,15 @@ export function overdueAtStart(g: Group, log: Entry[]): Overdue[] {
 
 export const overdueSpoken = (rows: Overdue[]): Texts => (rows.length ? fs.overdue(rows) : fs.overdueNone);
 export { say };
+
+/** The four numbers on Home: members, savings held, loans still out, and the cash of the open (else the last) meeting. */
+export function homeTiles(g: Group, members: Record<string, MemberState>, meetings: MeetingView[]) {
+  const st = g.members.map((m) => members[m.id]).filter(Boolean);
+  const M = meetings.find((m) => !m.locked) ?? meetings[meetings.length - 1];
+  return {
+    members: activeMembers(g, members).length,
+    pool: st.reduce((a, m) => a + m.savingsTotal, 0),
+    loans: st.reduce((a, m) => a + owedOf(m), 0),
+    cash: M?.totals.cash ?? 0,
+  };
+}
