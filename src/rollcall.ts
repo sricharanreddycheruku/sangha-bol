@@ -204,6 +204,15 @@ const LEFT_RE = /వెళ్ళిపోయింది|వెళ్లిప�
 const NOT_EVENT = /ఎవరు|ఎవరూ|రాలేదు|లేదు|कौन|कोई|नहीं|बाकी|बाक़ी|సంఘం|గ్రూప్|समूह|ग्रुप|\b(who|whos|kaun|kon|evaru|evvaru|nobody|noone|koi|not|nahi|nahin|didnt|ledu|raaledu|still|baaki|baki|migil\w*|remaining|group|sangham|sangh|samooh)\b|\b(is|are) left\b/i;
 const EVENT_FILLER = /\b(just|abhi|ippude|ippudu|now|late|lateg?a|late ?ga|early|meeting|nunchi|se|from|ki|ko|garu|gaaru|ji|amma|akka|didi|she|her|has|had|to|the|is|was|home|ghar|intiki)\b|ఇప్పుడే|ఇప్పుడు|అభి|अभी|लेट|घर|ఇంటికి|గారు|అక్క|అమ్మ|जी|दीदी/gi;
 
+// "how much loan left", "Padma balance left", "kitna loan baaki": a question about money, not a leaving. A bare money word
+// asks by itself; a loan or savings word counts only beside a question word ("Padma took loan and left" is a leaving).
+const ASKS = /ఎంత|कितना|कितनी|कितने|\b(what|whats|how much|how many|entha|enta|kitna|kitni|kitne)\b/i;
+const MONEY_WORD = /ఎంత|कितना|कितनी|कितने|బ్యాలెన్స్|बैलेंस|बाकी|\b(how much|how many|entha|enta|kitna|kitni|kitne|balance|amount|owe|owes|owed|pending|baaki|bakaya)\b/i;
+const LOAN_WORD = /అప్పు|పొదుపు|लोन|कर्ज|बचत|\b(loan|loans|savings|saving|appu|udhaar|pothupu)\b/i;
+// "what does Padma have left", "whats left": asks what remains; "left her savings": what she left behind
+const REMAINS = /\bwhat(?:s| is| are)? left\b|\bwhat(?: \w+){0,4} (?:have|has) left\b|\b(?:her|his|the|my) (?:loan|loans|savings|saving)\b/i;
+const MONEY_Q = { test: (n: string) => MONEY_WORD.test(n) || REMAINS.test(n) || (LOAN_WORD.test(n) && ASKS.test(n)) };
+
 export type Arrival = { kind: 'late' | 'left'; name: string } | { kind: 'ask'; event: 'late' | 'left'; names: string[] } | null;
 
 /**
@@ -216,6 +225,7 @@ export function parseArrival(text: string, names: string[]): Arrival {
   if (/\d/.test(n) || NOT_EVENT.test(n)) return null;
   const left = LEFT_RE.test(n), late = !left && LATE_RE.test(n);
   if (!left && !late) return null;
+  if (left && MONEY_Q.test(n)) return null;
   const event = left ? 'left' : 'late';
   const rest = n.replace(left ? LEFT_RE : LATE_RE, ' ').replace(EVENT_FILLER, ' ').replace(/\s+/g, ' ').trim();
   if (!rest) return null;

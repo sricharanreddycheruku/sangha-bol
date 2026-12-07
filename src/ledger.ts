@@ -203,6 +203,7 @@ export function replay(g: Group, log: Entry[]) {
   const byId = new Map(log.map((e) => [e.id, e]));
   // principal each turn really took off the loan, so a correction gives back exactly that
   const applied = new Map<string, number>();
+  const atExit = new Map<string, Entry>();
   const meetings: MeetingView[] = [];
   const mv = (id: string) => meetings.find((x) => x.id === id)!;
 
@@ -229,6 +230,15 @@ export function replay(g: Group, log: Entry[]) {
       (M.exits ??= {})[e.member] = exitSettlement(members[e.member]).payout;
       members[e.member] = { savingsTotal: 0, loanOutstanding: 0, instalment: 0, exited: true };
     }
+    // she has left the group: her balances stay at zero and a later turn, loan or correction for her is not applied, so the
+    // meeting keeps her turn as it was at exit. A correction that would have replaced it puts the original back.
+    if (e.member && members[e.member].exited && (e.type === 'turn' || e.type === 'loan')) {
+      const old = e.corrects ? byId.get(e.corrects) : undefined;
+      // the last turn applied before exit, which may itself be a correction of an earlier one
+      const kept = old && applied.has(old.id) ? atExit.get(old.meetingId + e.member) : undefined;
+      if (e.type === 'turn' && kept) { const OM = mv(old!.meetingId); if (OM) OM.turns[e.member] = kept; }
+      continue;
+    }
     if (e.type === 'turn' && e.member) {
       let st = members[e.member];
       if (e.corrects) {
@@ -237,6 +247,7 @@ export function replay(g: Group, log: Entry[]) {
       }
       const tv = e.values as unknown as TurnValues;
       applied.set(e.id, Math.min(appliedOf(tv), owedOf(st)));
+      atExit.set(e.meetingId + e.member, e);
       members[e.member] = commitTurn(st, tv);
       if (eff.has(e.id)) M.turns[e.member] = e;
     }
