@@ -61,4 +61,10 @@ describe('numbers, terms and purposes agree across te, hi and en', () => {
   it('a verb before "for" is not taken as the purpose', () => {
     expect(parseLoanRequest('Lakshmi needs 10000 for 10 months')).toEqual({ amount: 10000, purpose: '', months: 10 });
   });
+  it('a year and a half as one Telugu word is 18 months', () => {
+    expect(parseMonths('ఏడాదిన్నర')).toBe(18);
+    expect(parseMonths('పది వేలు ఏడాదిన్నర')).toBe(18);
+    expect(parseMonths('डेढ़ साल')).toBe(18);
+    expect(parseLoanSentence('లక్ష్మి కి పది వేలు ఏడాదిన్నర', ['Lakshmi']).months).toBe(18);
+  });
 });

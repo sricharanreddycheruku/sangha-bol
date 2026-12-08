@@ -469,6 +469,10 @@ export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
     if (JOINED_YEARS[w]) { out.push({ t: 'num', v: JOINED_YEARS[w] }, { t: 'cmd', c: 'year' }); continue; }
     // After a stated amount, "Bhavani di" says whose money it is. Keep the
     // possessive name even when its sound is close to a Hindi number.
+    // "ఏడాదిన్నర" = a year and a half; before the sound match, which would hear it as "పదిన్నర" (10.5)
+    const yearHalf = HALF_ENDS.find((e) => w.length > e.length + 1 && w.endsWith(e));
+    const yearWord = yearHalf ? L.single.get(w.slice(0, -yearHalf.length)) : undefined;
+    if (yearWord?.kind === 'cmd' && yearWord.key === 'year') { out.push({ t: 'num', v: 1.5 }, toTok(yearWord)); continue; }
     const syn = lookup(w);
     const followsAmount = last?.t === 'num' || last?.t === 'mult';
     const possessiveName = syn && isAmount(syn) && followsAmount && POSSESSIVE_TAIL.has(words[i + 1]) && !numberWord(w);

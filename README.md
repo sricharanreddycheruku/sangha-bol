@@ -225,7 +225,7 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | One core flow, end to end | Meeting to read-back to locked record to minutes, cash to deposit or withdraw, CSV for the bookkeeper, and a receipt code each member can check later. |
 | A real problem | SHG books are written by one person and the rest must trust them; only 15% of SHGs keep good records (MicroSave 2018, 2006 data). Sources in [docs/FACTS.md](docs/FACTS.md). |
 | Starts with one command and no keys | `docker compose up`, open http://localhost:8080. No keys, no accounts. Sarvam and Gemini keys are optional; without them the browser voice, rules parser, and keypad run the full meeting. |
-| Own code | Over 14,000 lines of TypeScript in `src/` (17,476 lines across 119 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, `phone.mjs`, and `tests/` (1,517 tests in 96 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
+| Own code | Over 14,000 lines of TypeScript in `src/` (17,480 lines across 119 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, `phone.mjs`, and `tests/` (1,518 tests in 96 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
 | A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
 
 ### How Sangha Bol compares
@@ -440,7 +440,7 @@ What is not built: no direct bank or LokOS API push (export is LokOS-ready CSV).
 npm test
 ```
 
-Vitest runs **1,517 tests in 96 files** (re-run 8 Dec 2026):
+Vitest runs **1,518 tests in 96 files** (re-run 8 Dec 2026):
 - `tests/corpus.test.ts`: **1821 of 1821** phrases understood (**100.0%**, 95% gate).
 - `tests/heldout2.test.ts`: **124 of 125** (**99.2%**) current score on the frozen held-out set (`112/125` = `89.6%` blind first run; see [docs/EVAL.md](docs/EVAL.md)).
 - `tests/receipts.test.ts`: `9` tamper tests and `6` receipt tests (plus `1` tamper-wording test and `2` loan receipt tests).

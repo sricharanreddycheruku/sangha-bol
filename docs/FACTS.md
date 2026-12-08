@@ -61,7 +61,7 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 1,517 tests in 96 files | `npx vitest run`, 8 Dec 2026 |
+| 1,518 tests in 96 files | `npx vitest run`, 8 Dec 2026 |
 | 16,139 lines of TypeScript in 108 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 5 Dec 2026 |
 | Reply after a lone yes or no: about 2.55 s to about 1.25 s (headless, simulated speech) | `docs/EVAL.md`, "Speed and taps", 30 Nov 2026 |
 | AI backup on 30 typed sentences the parser missed: 28 rescued, 0 of 51 parser hits changed (Sarvam chat first, Gemini backup; parser alone 12 of 30) | `tests/ai_live/results.txt`, run of 30 Nov 2026; parser-only half re-run 30 Nov after the last parser changes, unchanged |
