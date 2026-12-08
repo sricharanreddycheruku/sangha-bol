@@ -6,7 +6,7 @@ import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, sourceOf
 import { chooseAlternative, correctAtConfirm, hasCmd, isLoanRequest, matchName, type Field, type Parsed } from '../parser';
 import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, sameAsDue, bigOf, foldDoubts, movesOn, toLast, saysUndo, saysNo, saysPrevious, saysSkip, saysRepeat, dropsAsk, dropsPick, amountChoice, soundAlike, heardRule, type HeardRule, noneOf, plainCmd, lastSaveKept, savedLineOf, saveAge, missCount, missReply, leftLine, turnRisk, SURE_RISK, allAsDue, shortReadBack, manyDue, focusLost, closesLoan, withAlias, loadAliases, rememberAlias, turnLead, type Applied, type Fix, type LastSave, type Alike } from './turnLogic';
 import StopSpeak from './StopSpeak';
-import { speechIn, type TakeLevel } from '../speech';
+import { clearHeard, speechIn, type TakeLevel } from '../speech';
 import { t, say, inr, quoted, turnHint, shortfalls, type LabelKey } from '../i18n';
 import { params, useDev, type Ctx, type Texts } from '../app/ctx';
 import { Bi, Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
@@ -125,7 +125,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   curId.current = m?.id;
   const [whoAsk, setWhoAsk] = useState<{ names: string[]; alts: string[]; said: string } | null>(null);
   // "Padma vachindi" or "Rani velipoyindi" read back, waiting for a yes before the attendance line is written
-  const [evAsk, setEvAsk] = useState<{ kind: 'late' | 'left'; id: string; name: string; alts: string[]; text: string } | null>(null);
+  const [evAsk, setEvAsk] = useState<{ kind: 'late' | 'left'; id: string; name: string; alts: string[]; text: string; prev: Texts | null } | null>(null);
   // "Will remember: 'Ranamma' = Ramanamma" after a name was picked for a word that matched no one for sure
   const [learnt, setLearnt] = useState('');
   const learntNew = useRef(false);
@@ -295,7 +295,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (evAsk) {
       setEvAsk(null);
       if (hasCmd(best.text, 'yes') && !saysNo(best.text)) { void saveEvent(evAsk); return; }
-      if (saysNo(best.text) && !Object.keys(p.fields).length && !p.loose.length) { setReadBack(null); speak(say.rollName(m.name)); return; }
+      if (saysNo(best.text) && !Object.keys(p.fields).length && !p.loose.length) { setReadBack(evAsk.prev); speak(evAsk.prev ?? say.rollName(m.name)); return; }
     }
     // "Padma vachindi", "Rani had to leave": a name and an event only, read back and saved after a yes
     const arr = !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length
@@ -305,7 +305,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (arr && am && (arr.kind === 'left' || meeting!.attendance[am.id] !== 'present')) {
       if (arr.kind === 'left' && (meeting!.attendance[am.id] !== 'present' || meeting!.left?.[am.id])) { const tx = evT('leftNotHere', { name: am.name }); setReadBack(tx); speak(tx); return; }
       const tx = evT(arr.kind === 'late' ? 'lateAsk' : 'leftAsk', { name: am.name });
-      setEvAsk({ kind: arr.kind, id: am.id, name: am.name, alts: a, text: best.text }); setReadBack(tx); speak(tx); return;
+      setEvAsk({ kind: arr.kind, id: am.id, name: am.name, alts: a, text: best.text, prev: readBackT }); setReadBack(tx); speak(tx); return;
     }
     // which engine read this sentence: the rules, or the AI backup whose answer came back as a plain sentence
     const via = ctx.fromAi(a) ? lastAiVia() : 'rules';
@@ -384,12 +384,13 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     // "Padma savings 100, instalment 500": the member named first takes the sentence; two close names are never guessed
     const said = p.words.join(' ');
     if (said && !skipName && (Object.keys(p.fields).length || p.loose.length || p.corrections.length || !p.cmds.length)) {
-      const away = group.members.filter((x) => meeting!.attendance[x.id] === 'absent').map((x) => x.name);
+      const away = group.members.filter((x) => meeting!.attendance[x.id] !== 'present' && !members[x.id]?.exited).map((x) => x.name);
+      const gone = group.members.filter((x) => members[x.id]?.exited).map((x) => x.name);
       // a word the secretary has matched to a member before on this phone finds her straight away
-      const r = namedIn(withAlias(said, group.members, loadAliases(group.name)), queue.map((x) => x.name), away);
+      const r = namedIn(withAlias(said, group.members, loadAliases(group.name)), queue.map((x) => x.name), away, gone);
       if (r?.kind === 'ask') { setWhoAsk({ names: r.names, alts: a, said }); speak(strT('whichOne')); return; }
-      // a member marked absent is never given the amounts, and they do not go to the member on screen either
-      if (r?.kind === 'absent') { const v = { name: r.name }; setNotice(str('absentToday', lang, v)); speak(strT('absentToday', v)); return; }
+      // a member who is not here is never given the amounts, and they do not go to the member on screen either
+      if (r?.kind === 'absent' || r?.kind === 'gone') { notHere(r.name, a, best.text); return; }
       const hit = r ? queue.find((x) => x.name === r.name) : undefined;
       if (hit && hit !== m) { carry.current = { id: hit.id, alts: a }; goTo(queue.indexOf(hit)); return; }
     }
@@ -464,11 +465,18 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
 
   onResultRef.current = onResult;
 
+  // a member marked absent: said, and a yes marks her present as a late arrival; one who left the group is only said
+  const notHere = (name: string, a: string[], text: string) => {
+    const x = group.members.find((y) => y.name === name)!;
+    if (members[x.id]?.exited) { const tx = evT('goneAsk', { name }); setNotice(pickText(tx, lang)); speak(tx); return; }
+    const tx = evT('absentAsk', { name });
+    setEvAsk({ kind: 'late', id: x.id, name, alts: a, text, prev: readBackT }); setReadBack(tx); speak(tx);
+  };
   const sumOf = (v: TurnValues) => v.savings + v.principal + v.interest + v.fine;
   const startMany = (names: string[], a: string[], text: string) => {
     const picked = names.map((n) => group.members.find((x) => x.name === n)!).filter(Boolean);
-    const away = picked.find((x) => meeting!.attendance[x.id] !== 'present');
-    if (away) { const v = { name: away.name }; setNotice(str('absentToday', lang, v)); speak(strT('absentToday', v)); return; }
+    const away = picked.find((x) => meeting!.attendance[x.id] !== 'present' || members[x.id]?.exited);
+    if (away) { notHere(away.name, a, text); return; }
     const items = picked.filter((x) => !meeting!.turns[x.id]).map((x) => {
       const b = withoutTodayLoans(members[x.id], meeting!.loans, x.id);
       const e = expectedFor(group, b);
@@ -566,7 +574,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     const tx = evT(x.kind === 'late' ? 'lateDone' : 'leftDone', { name: x.name, time });
     setNotice(pickText(tx, lang)); buzz();
     if (nextS?.step === 'loans') { speak(tx); ctx.go('loan'); return; }
-    if (x.kind !== 'late') setReadBack(null);
+    // the question is answered: what was on screen before it comes back
+    setReadBack(x.prev);
     speak(tx);
   };
   const goTo = (i: number) => ctx.setSession({ meetingId: meeting!.id, step: 'turns', index: i });
@@ -617,7 +626,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   const refuse = () => {
     const v = { name: m.name };
     bigOk.current = {};
-    setHeard({}); setSaid(new Set()); setTyped(new Set()); setTracked(false); setStage('idle'); setReadBack(null); setChosen(''); setAlts([]); setKpField(null); setKpVal(''); setSoft('ok'); setPick([]); setTie(null); setLooseAsk(null); setNotice(str('sayAgainNo', lang, v)); speak(strT('sayAgainNo', v));
+    clearHeard(); setHeard({}); setSaid(new Set()); setTyped(new Set()); setTracked(false); setStage('idle'); setReadBack(null); setChosen(''); setAlts([]); setKpField(null); setKpVal(''); setSoft('ok'); setPick([]); setTie(null); setLooseAsk(null); setNotice(str('sayAgainNo', lang, v)); speak(strT('sayAgainNo', v));
   };
   // the saved turn on screen is opened for a correction; the new entry will point to the old one
   const openFix = () => {
@@ -720,14 +729,14 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
         {evAsk && (
           <div className="choice" role="group" aria-label={ev(evAsk.kind === 'late' ? 'lateAsk' : 'leftAsk', lang, { name: evAsk.name })}>
             <button className="pill on" onClick={() => { const x = evAsk; setEvAsk(null); void saveEvent(x); }}><Icon name="check" size={16} /> {t('yes', lang)}</button>
-            <button className="pill" onClick={() => { setEvAsk(null); setReadBack(null); }}><Icon name="x" size={16} /> {t('no', lang)}</button>
+            <button className="pill" onClick={() => { setEvAsk(null); setReadBack(evAsk.prev); }}><Icon name="x" size={16} /> {t('no', lang)}</button>
           </div>
         )}
         {whoAsk && (
           <div role="group" aria-label={str('whichOne', lang)}>
             <div className="readback">{str('whichOne', lang)}</div>
             <div className="choice">{whoAsk.names.map((n) => <button key={n} className="pill" onClick={() => { const hit = queue.find((x) => x.name === n); setWhoAsk(null);
-              if (!hit) { const v = { name: n }; setNotice(str('absentToday', lang, v)); speak(strT('absentToday', v)); return; }
+              if (!hit) { notHere(n, whoAsk.alts, whoAsk.said); return; }
               const w = rememberAlias(group.name, whoAsk.said, group.members, hit.id);
               learntNew.current = !!w; setLearnt(w ? str('nameLearnt', lang, { word: w, name: hit.name }) : '');
               if (hit === m) { nameOk.current = true; onResult(whoAsk.alts); } else { carry.current = { id: hit.id, alts: whoAsk.alts }; goTo(queue.indexOf(hit)); } }}>{n}</button>)}</div>
@@ -784,7 +793,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
         </div>
       </aside>
       <Dock ctx={ctx} two phase={stage === 'confirm' ? 'confirm' : stage === 'saved' || showDone ? 'saved' : undefined} onTalk={() => { setPaused(false); setRetry(false); ctx.listen(onResult, fail); }} hint={steer && kpField ? <span className="dwarn" role="alert"><Icon name="keyboard" size={16} /> {str('useKeypad', lang)}</span> : retry && !notice ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {str('tryAgain', lang)}</span>
-        : stage === 'saved' || showDone ? quoted('next', lang) : over && notice ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {notice}</span> : turnHint(lang, exp)}
+        : stage === 'saved' || showDone ? quoted('next', lang) : stage === 'confirm' && !over ? quoted('yes', lang) : over && notice ? <span className="dwarn" role="alert"><Icon name="alert" size={16} /> {notice}</span> : turnHint(lang, exp)}
         examples={examples(lang, step, exp, queue.filter((x) => x !== m).map((x) => x.name))}
         more={stage === 'confirm' ? <button className="no tbtn" onClick={refuse} aria-label={t('no', lang)}><Icon name="x" size={16} /> {t('no', lang)}</button> : null}>
         {stage === 'confirm' && <>

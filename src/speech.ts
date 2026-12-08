@@ -24,6 +24,8 @@ export interface Listener {
   onQuiet?(level: 'quiet' | 'noisy'): void;
   /** The recording has stopped and is being turned into words. */
   onSending?(): void;
+  /** Audio is really being captured now; the listening indicator waits for this. */
+  onOpen?(): void;
 }
 
 export type TakeLevel = 'ok' | 'quiet' | 'noisy';
@@ -115,11 +117,30 @@ const spokeEnded = (texts: string[]) => { lastSpoke = { words: texts.flatMap(wor
 const IDLE_CAP_MS = 8000;
 const HARD_MAX_MS = 30000;
 const RESULT_WAIT_MS = 5000;
+/** The recorder's own wait for the words: the audio goes to a server, which may need a second provider. */
+const REC_RESULT_WAIT_MS = 8000;
+/** Quiet after speech made of several separate bursts: a slow speaker pausing between answers. */
+export const REC_SILENCE_BURSTS_MS = 1400;
 /** Quiet after the last words before the session ends; long enough for a slow speaker to pause between fields. */
 export const SILENCE_MS = 1600;
 /** Quiet after a final "yes" or "no" alone: nothing more follows such a reply, so it is sent sooner. */
 export const QUICK_SILENCE_MS = 1000;
 const quickReply = (t: string) => t.split(/\s+/).length <= 3 && (hasCmd(t, 'yes') || hasCmd(t, 'no'));
+/** Quiet after a final that is one complete attendance answer ("present", "Lakshmi absent"). */
+export const ANSWER_SILENCE_MS = 700;
+/** Quiet after a final with several answers: the next member's answer may still follow. */
+export const ANSWERS_SILENCE_MS = 1100;
+/** Quiet after any other final: the recogniser has settled the words, only a continuation is awaited. */
+export const FINAL_SILENCE_MS = 1300;
+const answerCount = (t: string) => tokenize(t).filter((k) => k.t === 'cmd' && (k.c === 'present' || k.c === 'absent')).length;
+/** How long to wait after a settled final before ending the take. */
+export function finalSilence(text: string): number {
+  if (quickReply(text)) return QUICK_SILENCE_MS - 200;
+  const n = answerCount(text);
+  if (n === 1) return ANSWER_SILENCE_MS;
+  if (n > 1) return ANSWERS_SILENCE_MS;
+  return FINAL_SILENCE_MS;
+}
 
 /** Latin results in a row with no number, field or command word before Telugu or Hindi is judged not heard. */
 export const LATIN_MISS_LIMIT = 3;
@@ -154,7 +175,9 @@ export function dropMic() {
 }
 function parkMic(s: MediaStream) {
   dropMic();
-  parked = { s, t: setTimeout(dropMic, MIC_LINGER_MS) as unknown as number };
+  // releasing a mic while the app is speaking can switch the phone's audio route and clip the voice: it waits
+  const lapse = () => { if (audioBusy || !speechIdle()) { if (parked) parked.t = setTimeout(lapse, 1000) as unknown as number; return; } dropMic(); };
+  parked = { s, t: setTimeout(lapse, MIC_LINGER_MS) as unknown as number };
 }
 function takeMic(): MediaStream | null {
   const p = parked;
@@ -314,7 +337,7 @@ class SpeechIn {
     this.echo = null;
     this.openedAt = mono();
     if (this.forcedError) { this.failLater(this.forcedError); return; }
-    if (simulated) return;
+    if (simulated) { l.onOpen?.(); return; }
     const path = micPath(lang);
     if (path !== 'browser') { this.record(lang, l, path); return; }
     this.startBrowser(lang, l);
@@ -389,7 +412,7 @@ class SpeechIn {
       ctx.createMediaStreamSource(s).connect(an);
       const buf = new Float32Array(an.fftSize);
       let started = mono();
-      let floor = 0, heard = false, loudAt = 0, peak = 0;
+      let floor = 0, heard = false, loudAt = 0, peak = 0, bursts = 0, lastOver = 0, wasOver = false;
       const levels: number[] = [];
       // the levels of the first 300 ms, and one over-the-line check per tick after them
       let early: number[] | null = [];
@@ -398,7 +421,7 @@ class SpeechIn {
         if (this.rec !== token || sending) return;
         level = quietTake(floor, peak, roomLevel(levels)); sending = true;
         // no answer from the recogniser in time: the take fails and the screen offers a retry
-        this.timers[0] = window.setTimeout(() => { if (this.rec === token) this.fail('other'); }, RESULT_WAIT_MS);
+        this.timers[0] = window.setTimeout(() => { if (this.rec === token) this.fail('other'); }, REC_RESULT_WAIT_MS);
         this.l?.onInterim?.(''); this.l?.onSending?.();
         if (this.rec !== token) return;
         clearInterval(tick);
@@ -410,10 +433,12 @@ class SpeechIn {
       const rec = mr;
       const begin = () => {
         if (this.rec !== token) return;
-        started = mono();
+        // the open tone plays alongside the recording; level checks begin once it is over
+        started = mono() + (this.opened ? TONE_GAP_MS : 0);
         const clock = meter.currentTime;
         this.now = () => { if (sending) return true; if (!heard) return false; finish(); return true; };
         try { rec.start(250); } catch (e) { recover(e); return; }
+        this.l?.onOpen?.();
         tick = window.setInterval(() => {
           an.getFloatTimeDomainData(buf);
           let sum = 0;
@@ -421,6 +446,7 @@ class SpeechIn {
           const rms = Math.sqrt(sum / buf.length);
           micLevel(rms);
           const now = mono();
+          if (now < started) return;
           // the first 300 ms give the room's noise level: their quietest moment, capped, so a voice that starts at the
           // tap is not taken for the room; that voice is then checked against the line like any later sound
           if (now - started < 300) { early?.push(rms); return; }
@@ -428,7 +454,11 @@ class SpeechIn {
             peak = Math.max(peak, v);
             const over = v > speechLevel(floor);
             loud.push(over);
-            if (over) loudAt = now;
+            // a soft word ending still counts as speech, so a take is not cut inside a sentence
+            if (over || v > Math.max(0.008, floor * 1.6)) loudAt = now;
+            if (over && !wasOver && now - lastOver > 250) bursts++;
+            wasOver = over;
+            if (over) lastOver = now;
             // one loud moment is a tap or a knock; speech holds for about 250 ms
             if (!heard && voiced(loud)) heard = true;
             if (heard && over) this.l?.onInterim?.('…');
@@ -440,7 +470,7 @@ class SpeechIn {
           }
           levels.push(rms);
           check(rms);
-          if (heard && now - loudAt > REC_SILENCE_MS) finish();
+          if (heard && now - loudAt > (bursts >= 2 ? REC_SILENCE_BURSTS_MS : REC_SILENCE_MS)) finish();
           // some sound came in but never crossed the speech line, or the level meter's clock stood still for over a
           // second (it started late, as after a phone call, or never ran) so it may have missed the voice: send it
           // anyway, the recogniser decides
@@ -454,9 +484,8 @@ class SpeechIn {
           else if (now - started > REC_MAX_MS) finish();
         }, 100);
       };
-      // the recording starts once the open tone has ended
       this.opened = tone('open'); micBuzz('open');
-      if (this.opened) window.setTimeout(begin, TONE_GAP_MS); else begin();
+      begin();
     }).catch(recover);
   }
 
@@ -504,11 +533,11 @@ class SpeechIn {
       }
       const now = sofar.join(' ').trim();
       if (now && !words && after) gap = mono() - after.at;
-      if (now) words = true;
+      if (now) { words = true; opened(); }
       this.l?.onInterim?.(now);
       doneNow = done; partial = done.length < ev.results.length; lastAt = mono();
       finals = joinFinals([...before, ...done]);
-      silence(!partial && finals.length && quickReply(finals[0]) ? QUICK_SILENCE_MS : SILENCE_MS);
+      silence(!partial && finals.length ? finalSilence(finals[0]) : SILENCE_MS);
     };
     r.onerror = (ev: any) => {
       if (this.rec !== r) return;
@@ -541,10 +570,15 @@ class SpeechIn {
     capTimer = () => { this.clear(0); this.timers[0] = window.setTimeout(end, Math.max(0, Math.min(IDLE_CAP_MS, HARD_MAX_MS - (mono() - started)))); };
     capTimer();
     this.rec = r;
-    const go = () => { if (this.rec !== r) return; try { r.start(); } catch { this.fail('other'); } };
-    // the recogniser starts once the open tone has ended, so it never hears the tone
+    // the indicator shows when the browser says it is listening; a browser without the event counts from the start call
+    let open = false;
+    const opened = () => { if (open || this.rec !== r) return; open = true; this.clear(3); this.l?.onOpen?.(); };
+    const noEvent = !('onaudiostart' in r);
+    r.onaudiostart = opened;
+    // capture starts at once; the short open tone plays alongside it
+    try { r.start(); } catch { this.fail('other'); return; }
     this.opened = !ownBeeps() && tone('open'); micBuzz('open');
-    if (this.opened) window.setTimeout(go, TONE_GAP_MS); else go();
+    if (noEvent) opened(); else this.timers[3] = window.setTimeout(opened, 2500);
   }
 
   /** Feed typed text as if heard; "a | b" gives two alternatives. */
@@ -762,6 +796,8 @@ export function speak(texts: Texts | Texts[], lang: Lang, useLang?: Lang, onStar
     const [first, ...rest] = texts;
     // a stop in between (the mic opened, the stop button) drops the lines still to come, so none is said over an answer
     const h = hushed;
+    // the later lines are fetched now, while the first is played, so no gap opens between them
+    if (sarvamUp('tts')) for (const t of rest) { const o = spoken(pickText(t, lang), lang); if (voicePath(lang, o) === 'sarvam') fetchTts(o, lang, serverVoice(lang)).catch(() => {}); }
     return rest.length ? speak(first, lang, useLang, onStart, () => { if (h === hushed) speak(rest, lang, useLang, undefined, onEnd); else onEnd?.(); }) : speak(first, lang, useLang, onStart, onEnd);
   }
   bindSynth();
@@ -770,7 +806,7 @@ export function speak(texts: Texts | Texts[], lang: Lang, useLang?: Lang, onStar
   const own = spoken(pickText(texts, lang), lang);
   const end = onEnd ? () => { if (seq === utterSeq) { spokeEnded([own, texts.te, texts.hi, texts.en]); onEnd(); } } : undefined;
   stopAudio();
-  (realCancel ?? (() => synth?.cancel()))();
+  if (synth && !speechIdle()) (realCancel ?? (() => synth.cancel()))();
   const path = voicePath(lang, own);
   if (path !== 'browser') {
     playAudio(own, lang, path, seq, onStart, (ok) => { if (ok) end?.(); else browserSpeak(texts, lang, useLang, onStart, end, seq); });
@@ -779,22 +815,43 @@ export function speak(texts: Texts | Texts[], lang: Lang, useLang?: Lang, onStar
   return browserSpeak(texts, lang, useLang, onStart, end, seq);
 }
 
+const PIECE_MAX = 160;
+/** A long text cut at sentence ends into pieces of about PIECE_MAX characters; a short one stays whole. */
+export function sentencePieces(text: string): string[] {
+  if (text.length <= PIECE_MAX) return [text];
+  const out: string[] = [];
+  let cur = '';
+  for (const sent of text.match(/[^.!?।]+[.!?।]*\s*/g) ?? [text]) {
+    if (cur && cur.length + sent.length > PIECE_MAX) { out.push(cur.trim()); cur = ''; }
+    cur += sent;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
 function browserSpeak(texts: Texts, lang: Lang, useLang: Lang | undefined, onStart: (() => void) | undefined, end: (() => void) | undefined, seq: number): Lang | null {
   const synth = window.speechSynthesis;
   if (!synth) { if (end) setTimeout(end, 0); return null; }
   const voices = synth.getVoices();
   const use = voiceLang(lang, useLang);
-  (realCancel ?? (() => synth.cancel()))();
+  if (!speechIdle()) (realCancel ?? (() => synth.cancel()))();
   if (!use) { if (end) setTimeout(end, 0); return null; }
   const text = spoken(pickText(texts, use), use);
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = webLocale(use);
+  // Chrome stops a long utterance after about 15 s, so a long text goes as sentence-sized pieces and only the last one reports the end
+  const parts = sentencePieces(text);
   const choice = getVoiceChoice(use);
   const v = (choice?.startsWith('browser:') ? voices.find((x) => 'browser:' + x.voiceURI === choice) : undefined) ?? pickVoice(voices, use);
-  if (v) u.voice = v;
-  u.rate = getRate();
-  u.pitch = 1.05;
-  if (onStart) u.onstart = onStart;
+  const make = (t: string) => {
+    const x = new SpeechSynthesisUtterance(t);
+    x.lang = webLocale(use);
+    if (v) x.voice = v;
+    x.rate = getRate();
+    x.pitch = 1.05;
+    return x;
+  };
+  const us = parts.map(make);
+  const u = us[us.length - 1];
+  if (onStart) us[0].onstart = onStart;
   if (end) {
     // some phones never report the end (voice list not loaded yet): after a time estimated from the text,
     // keep checking while the phone still says it is speaking, and end once by 20 s at the latest
@@ -809,7 +866,7 @@ function browserSpeak(texts: Texts, lang: Lang, useLang: Lang | undefined, onSta
     };
     setTimeout(check, Math.min(600 + 90 * text.length, 20000));
   }
-  synth.speak(u);
+  for (const x of us) synth.speak(x);
   return use;
 }
 

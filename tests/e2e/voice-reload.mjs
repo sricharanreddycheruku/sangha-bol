@@ -33,7 +33,7 @@ const freePort = () => new Promise((res, rej) => {
 });
 const port = Number(process.env.PORT) || await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'sangha-voice-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs', 'phone.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
 delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
@@ -148,7 +148,8 @@ const run = async (browser, lang) => {
   // big-amount question open, reload
   const bigWho = s.name;
   await say(w.big); s = await look(page);
-  const bigOpen = s.pills >= 2;
+  // the big amount is asked in the read-back: "Savings 50,000? Usually 100 ... Correct?"
+  const bigOpen = s.confirm && /50,000/.test(s.readback);
   await reload(); s = await look(page);
   check(bigOpen && s.name === bigWho && !s.confirm && s.pills === 0 && (await entries(page)).filter((e) => e.type === 'turn').length === 4,
     `${lang}: reload with the big-amount question open: nothing saved, back on ${bigWho}`);
@@ -381,10 +382,10 @@ const away = async (browser, lang) => {
   s = await look(page);
   await say(w.big);
   t = await trip('vis', w.yes, true);
-  check(t.open && t.back.pills >= 2 && !t.back.confirm && (await count('turn')) === 1 && t.back.name === s.name && !t.back.live,
+  check(t.open && t.back.confirm && /50,000/.test(t.back.readback) && (await count('turn')) === 1 && t.back.name === s.name && !t.back.live,
     `${lang}: big-amount question, mic open, app hidden: question stays, nothing answered`);
   await say(w.yes);
-  check((await look(page)).confirm, `${lang}: "${w.yes}" after coming back answers the question`);
+  check((await count('turn')) === 2 && (await entries(page)).filter((e) => e.type === 'turn').at(-1).values.savings === 50000, `${lang}: "${w.yes}" after coming back answers the question`);
   for (let i = 0; i < 40; i++) { if ((await look(page)).scr !== 'turn') break; await say(w.yes); }
   // Loan: decision speaking, read-back with the mic open, switch question with the mic open
   await say(w.loan); s = await look(page);

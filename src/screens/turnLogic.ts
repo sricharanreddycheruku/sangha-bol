@@ -1,5 +1,5 @@
 import type { Expected, Lang, TurnValues } from '../ledger';
-import { PURPOSES, chooseAlternative, hasCmd, knownWord, matchName, normalise, parseLoanRequest, parseNumber, parseUtterance, phon, tokenize, transliterate, type Field, type Parsed } from '../parser';
+import { PURPOSES, chooseAlternative, harmlessYes, hasCmd, knownWord, matchName, normalise, parseLoanRequest, parseNumber, parseUtterance, phon, tokenize, transliterate, type Field, type Parsed } from '../parser';
 import { MAX_MISSES } from '../app/auto';
 import { t, inr, type LabelKey } from '../i18n';
 import { str, strT } from './strings';
@@ -47,11 +47,12 @@ export const overpayOf = (principal: number, owed: number) => Math.max(0, princi
 
 /**
  * The member a turn sentence names. Absent members are matched too, so "Lakshmi 150" on someone
- * else's turn is never given to the member on screen when Lakshmi is away today.
+ * else's turn is never given to the member on screen when Lakshmi is away today. Members who left the group
+ * (gone) are matched for the same reason.
  */
-export function namedIn(said: string, present: string[], absent: string[]):
-  { kind: 'ask'; names: string[] } | { kind: 'absent' | 'present'; name: string } | null {
-  const all = [...present, ...absent];
+export function namedIn(said: string, present: string[], absent: string[], gone: string[] = []):
+  { kind: 'ask'; names: string[] } | { kind: 'absent' | 'present' | 'gone'; name: string } | null {
+  const all = [...present, ...absent, ...gone];
   // a short word ("आज", today) is too little to move to another member unless it is a whole name word
   const key = (w: string) => phon(/[a-z]/.test(w) ? w : transliterate(w));
   const parts = new Set(all.flatMap((n) => normalise(n).split(' ').map(key)));
@@ -60,8 +61,12 @@ export function namedIn(said: string, present: string[], absent: string[]):
   const r = matchName(strong, all);
   if (r.ambiguous) return { kind: 'ask', names: r.close };
   if (!r.best) return null;
-  return { kind: absent.includes(r.best) ? 'absent' : 'present', name: r.best };
+  return { kind: gone.includes(r.best) ? 'gone' : absent.includes(r.best) ? 'absent' : 'present', name: r.best };
 }
+
+/** Where a member is today: here, marked absent, gone home early, or out of the group. */
+export const awayKind = (M: { attendance: Record<string, string>; left?: Record<string, string> }, id: string, exited: boolean): 'here' | 'absent' | 'left' | 'gone' =>
+  exited ? 'gone' : M.attendance[id] !== 'present' ? 'absent' : M.left?.[id] ? 'left' : 'here';
 
 /** The field that has an amount due when it is the only one, else undefined. */
 export function onlyDue(exp: Partial<Record<Field, number>>): Field | undefined {
@@ -105,7 +110,7 @@ const UNDO_MORE = /ভুল|ঠিক নয়|ঠিক না|चूक|ब�
 /** "previous", "intaku mundudi", "pichla": the member before this one. */
 export const saysPrevious = (text: string) => PREV.test(text);
 /** "kaadu", "tappu", "wrong", "correct it" and the like: something just said or saved is wrong. */
-export const saysUndo = (text: string) => UNDO.test(text) || UNDO_MORE.test(text);
+export const saysUndo = (text: string) => !harmlessYes(text) && (UNDO.test(text) || UNDO_MORE.test(text));
 /** Only a yes, no, wrong or other command word, no amount: such a short answer is dropped as an echo only by time. */
 export const plainCmd = (text: string, p: Parsed) =>
   !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length && (p.cmds.length > 0 || saysNo(text) || saysUndo(text));
@@ -137,7 +142,9 @@ const NOT_CLOSE = /కావాలి|ఇవ్వండి|चाहिए|द�
  * "appu motham kattesindi", "poora loan chuka diya", "close her loan": she pays off the whole loan today.
  * Only a loan word with a whole or close word, and no request or not; the amount is what the books say she owes, read back first.
  */
-export const closesLoan = (text: string) => LOAN_WORD.test(text) && WHOLE.test(text) && !NOT_CLOSE.test(text);
+// "full loan instalment paid", "appu kisti motham kattindi": the whole instalment, not the whole loan
+const INSTALMENT_WORD = /వాయిదా|కిస్తీ|किस्त|क़िस्त|\b(kisti|kishti|kist|kisth|instalment|instalments|installment|installments|emi|vayida|vaayidha|vaida)\b/i;
+export const closesLoan = (text: string) => LOAN_WORD.test(text) && WHOLE.test(text) && !NOT_CLOSE.test(text) && !INSTALMENT_WORD.test(text);
 
 /** "malli cheppu", "phir se bolo", "dobara", "repeat": say the last question or read-back again. A no is never a repeat. */
 export const saysRepeat = (text: string, p: Parsed) => !saysNo(text) && (p.cmds.includes('repeat') || /दोबारा|\bdobara\b/i.test(text));

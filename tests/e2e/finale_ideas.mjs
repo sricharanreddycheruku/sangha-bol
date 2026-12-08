@@ -22,7 +22,7 @@ const check = (ok, what) => { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (
 
 const port = Number(process.env.PORT) || 18604;
 const dir = mkdtempSync(join(tmpdir(), 'sangha-ideas-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs', 'phone.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
 delete env.SARVAM_API_KEY;
@@ -122,28 +122,29 @@ const run = async (browser, lang) => {
   await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(400);
   await shot('private');
 
-  // two guesses that differ in one amount: one short question, the amount said picks it
+  // two guesses that differ in one amount: the first is read back with the other named in it, so one yes settles it
+  // and saying the other amount takes that one instead
   await page.evaluate(() => { window.__said = []; });
   await say('savings 40 | savings 140');
   s = await said();
-  const q = await page.textContent('[role="group"] .readback').catch(() => '');
-  check(s.text.endsWith('?') && q.includes(w.choice), `${lang}: shows "${q}" and asks "${s.text}"`);
+  const q = (await page.textContent('section.turn .readback').catch(() => '')) ?? '';
+  check(s.text.endsWith('?') && /40/.test(q) && /140/.test(q) && q.includes(w.sav), `${lang}: reads back "${q.trim().slice(0, 80)}" and asks "${s.text.slice(0, 80)}"`);
+  check(!(await page.$('[role="group"] .choice')), `${lang}: no extra question with buttons for one differing amount`);
   await shot('choice');
-  // what she sees: the question must sit above the fixed dock, not under it
+  // what she sees: the read-back must sit above the fixed dock, not under it
   await page.screenshot({ path: join(out, `choice-view-${lang}-360.png`) });
   await dockClear('360 choice');
-  const pills = await page.$$eval('[role="group"] .choice .pill', (b) => b.map((x) => x.textContent.trim()));
-  check(pills.length === 2 && pills.every((x) => x.includes(w.sav) && x.includes('₹')), `${lang}: choice buttons read ${pills.join(' / ')}`);
   await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(400);
   await page.screenshot({ path: join(out, `choice-view-${lang}-1366.png`) });
   await dockClear('1366 choice');
   await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(400);
-  const box2 = await page.locator('[role="group"] .readback').boundingBox();
+  const box2 = await page.locator('section.turn .readback').first().boundingBox();
   const dockTop = await page.evaluate(() => Math.min(...[...document.querySelectorAll('.dock, form.sim')].map((e) => e.getBoundingClientRect().top), 9999));
-  check(!!box2 && box2.y + box2.height <= dockTop, `${lang}: the question is above the dock (${Math.round(box2?.y ?? -1)} + ${Math.round(box2?.height ?? 0)} vs ${Math.round(dockTop)})`);
+  check(!!box2 && box2.y + box2.height <= dockTop, `${lang}: the read-back is above the dock (${Math.round(box2?.y ?? -1)} + ${Math.round(box2?.height ?? 0)} vs ${Math.round(dockTop)})`);
   await say(w.n140);
   const shown = await page.textContent('section.turn').catch(() => '');
-  check(/140/.test(shown) && !(await page.$('[role="group"] .choice')), `${lang}: "${w.n140}" picks 140 and reads it back`);
+  const rb140 = (await page.textContent('section.turn .readback').catch(() => '')) ?? '';
+  check(/140/.test(shown) && !/(^|\D)40(\D|$)/.test(rb140.replace(/140/g, '')), `${lang}: "${w.n140}" picks 140 and reads it back (${rb140.trim().slice(0, 60)})`);
   await say(w.yes);
   const log = await readLog(page);
   const turn = log.filter((e) => e.type === 'turn').at(-1);

@@ -17,13 +17,31 @@ export const VOICES = ['priya', 'ishita', 'kavya', 'neha', 'ritu', 'kavitha'];
 export const FIELDS = ['savings', 'instalment', 'interest', 'fine'];
 const MAX_AMOUNT = 200000;
 const LIMITS = { tts: 4096, stt: 3 * 1024 * 1024, parse: 16384, notes: 16384 };
-const TIMEOUT = { tts: 10000, ttsFirst: 2500, geminiTts: 6000, stt: 20000, sttFirst: 6000, parse: 5000, firstWithFallback: 1500 };
+const TIMEOUT = { tts: 10000, ttsFirst: 2500, geminiTts: 6000, stt: 12000, sttSolo: 20000, sttHedge: 2200, parse: 4000, parseHedge: 900 };
 // tried in this order; each model has its own small daily quota on the free tier
 export const GEMINI_TTS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview'];
 const GEMINI_VOICE = 'Kore';
-/** Cache key and file name (without extension) of a line spoken by Gemini; scripts/warm-voice.mjs fills the same files. */
-export const geminiCacheKey = (locale, text) => `gemini:${GEMINI_VOICE}|${locale}|${text}`;
-export const cacheName = (k) => createHash('sha256').update(k).digest('hex').slice(0, 32);
+/**
+ * Cache key and file name (without extension) of a line spoken by Gemini; scripts/warm-voice.mjs fills the same files.
+ * Version 2: clips made before it could have the old spoken instruction in them and are never served again.
+ */
+export const CACHE_VERSION = 'v2';
+export const geminiCacheKey = (locale, text) => `gemini:${CACHE_VERSION}:${GEMINI_VOICE}|${locale}|${text}`;
+export const cacheName = (k) => CACHE_VERSION + '-' + createHash('sha256').update(k).digest('hex').slice(0, 32);
+// the languages Gemini speech accepts as languageCode; the others are told apart from the text itself
+const GEMINI_LANGS = new Set(['te-IN', 'hi-IN', 'en-IN', 'ta-IN', 'mr-IN']);
+
+/** Seconds of speech in a WAV buffer, or 0 when it is not a plain PCM WAV. */
+export function wavSeconds(buf) {
+  if (buf.length < 44 || buf.subarray(0, 4).toString() !== 'RIFF') return 0;
+  const rate = buf.readUInt32LE(28);
+  return rate ? (buf.length - 44) / rate : 0;
+}
+/**
+ * True when a spoken line is far longer than its text could take, as when the model read something besides the text.
+ * About 6 characters a second in the Indian scripts and 10 in English, plus a second and a half of slack.
+ */
+export const speechTooLong = (seconds, text, locale) => seconds > 1.5 + (locale === 'en-IN' ? 0.1 : 0.17) * text.length;
 
 /** Least thinking each model accepts: 2.5 takes a token budget, 3.x a level (3.8 and 4 have no "minimal"). */
 export function thinkingFor(model) {
@@ -108,6 +126,32 @@ async function withinParseBudget(run, ms) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Runs a; when a has not answered after ms, or fails, b starts too. The first answer that passes good wins and the other is
+ * aborted. When none passes, the last answer given is returned, or the last error thrown when neither answered.
+ */
+function hedge(runA, runB, ms, good = (v) => v != null) {
+  return new Promise((resolve, reject) => {
+    const abort = [new AbortController(), new AbortController()];
+    let left = 2, timer, started = false, finished = false, last, answered = false, error;
+    const end = (fn, v) => { finished = true; clearTimeout(timer); fn(v); };
+    const lost = (i, e, v) => {
+      if (finished) return;
+      if (e === undefined) { last = v; answered = true; } else error = e;
+      if (i === 0) startB();
+      if (--left === 0) answered ? end(resolve, last) : end(reject, error);
+    };
+    const run = (i, fn) => fn(abort[i].signal).then((v) => {
+      if (finished) return;
+      if (!good(v)) { lost(i, undefined, v); return; }
+      abort[1 - i].abort(); end(resolve, v);
+    }, (e) => lost(i, e ?? new Error('failed')));
+    const startB = () => { if (started || finished) return; started = true; clearTimeout(timer); run(1, runB); };
+    timer = setTimeout(startB, ms);
+    run(0, runA);
+  });
 }
 
 function readBody(req, limit) {
@@ -295,7 +339,8 @@ export function makeApi(opts = {}) {
   const DISK_MAX = 2000;
   const spokenCache = new Map();
   let diskFiles = -1;
-  if (cacheDir && cacheMax) readdir(cacheDir).then((f) => { if (diskFiles < 0) diskFiles = f.length; }, () => { /* no cache yet */ });
+  const mine = (f) => f.filter((n) => n.startsWith(CACHE_VERSION + '-'));
+  if (cacheDir && cacheMax) readdir(cacheDir).then((f) => { if (diskFiles < 0) diskFiles = mine(f).length; }, () => { /* no cache yet */ });
   const cacheFile = (k, ext) => join(cacheDir, cacheName(k) + '.' + ext);
   const cacheGet = async (k) => {
     if (!cacheMax) return null;
@@ -313,7 +358,7 @@ export function makeApi(opts = {}) {
     if (spokenCache.size > cacheMax) spokenCache.delete(spokenCache.keys().next().value);
     if (!disk || !cacheDir) return;
     (async () => {
-      if (diskFiles < 0) { await mkdir(cacheDir, { recursive: true }); diskFiles = (await readdir(cacheDir)).length; }
+      if (diskFiles < 0) { await mkdir(cacheDir, { recursive: true }); diskFiles = mine(await readdir(cacheDir)).length; }
       if (diskFiles >= DISK_MAX) return;
       await writeFile(cacheFile(k, got.type === 'audio/wav' ? 'wav' : 'mp3'), got.audio);
       diskFiles++;
@@ -406,7 +451,7 @@ export function makeApi(opts = {}) {
   const intent = makeIntent({ key, geminiKey: gemKey, fetch: doFetch, chatModel, gemModel, thinking: thinkingFor(gemModel), spend: () => !capped() && ++used > 0 });
   const NAMES = { 'te-IN': 'Telugu', 'hi-IN': 'Hindi', 'en-IN': 'Indian English', 'bn-IN': 'Bengali', 'mr-IN': 'Marathi', 'ta-IN': 'Tamil', 'kn-IN': 'Kannada', 'od-IN': 'Odia', 'ml-IN': 'Malayalam', 'gu-IN': 'Gujarati' };
   // Gemini hears the recorded take: the meeting language, the members' names and digits for amounts
-  const geminiHear = async (audio, mime, locale, terms) => {
+  const geminiHear = async (audio, mime, locale, terms, signal) => {
     const name = NAMES[locale];
     const prompt = `Transcribe this ${name} speech from a women's self-help group meeting exactly as spoken. `
       + (locale === 'en-IN' ? 'Write it in English letters. ' : `Write ${name} words in ${name} script and English words in English letters. `)
@@ -420,7 +465,7 @@ export function makeApi(opts = {}) {
           contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: /^audio\/(webm|ogg|mp4|mpeg|wav|aac)$/.test(mime) ? mime : 'audio/webm', data: audio } }] }],
           generationConfig: { temperature: 0, maxOutputTokens: 200, thinkingConfig: thinkingFor(gemModel) },
         }),
-        signal: AbortSignal.timeout(TIMEOUT.stt),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT.stt)]) : AbortSignal.timeout(TIMEOUT.stt),
       });
     } catch (e) {
       throw new HttpError(504, e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'timeout' : 'upstream unreachable');
@@ -429,17 +474,20 @@ export function makeApi(opts = {}) {
     if (!r.ok) throw new HttpError(502, 'upstream error');
     let j;
     try { j = await r.json(); } catch { throw new HttpError(502, 'upstream error'); }
-    return (j?.candidates?.[0]?.content?.parts ?? []).map((x) => (typeof x?.text === 'string' ? x.text : '')).join('').replace(/\s+/g, ' ').trim().slice(0, 400);
+    const said = (j?.candidates?.[0]?.content?.parts ?? []).map((x) => (typeof x?.text === 'string' ? x.text : '')).join('').replace(/\s+/g, ' ').trim().slice(0, 400);
+    // a model that found no speech may say so in words: that is no transcript
+    return /^[(\[]?\s*(no speech|silence|inaudible|no audio)\b[^a-z]*[)\]]?$/i.test(said) ? '' : said;
   };
-  // Gemini speech: the text is already in the meeting language's script, so it is read in that language
-  const geminiSpeakWith = async (model, text, locale) => {
+  // Gemini speech: only the text is sent, so there is nothing in the request that could be spoken; the language goes in speechConfig
+  const geminiSpeakWith = async (model, text, locale, withLang = true) => {
     gemSpoken++;
+    const speechConfig = { ...(withLang && GEMINI_LANGS.has(locale) ? { languageCode: locale } : {}), voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE } } };
     try {
       return await doFetch(`${GEMINI}/${model}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gemKey },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: `Read aloud in ${NAMES[locale]}, warmly and clearly: ${text}` }] }],
-          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE } } } },
+          contents: [{ parts: [{ text }] }],
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig },
         }),
         signal: AbortSignal.timeout(TIMEOUT.geminiTts),
       });
@@ -450,8 +498,10 @@ export function makeApi(opts = {}) {
   // a spent daily quota moves on to the next model; a per-minute limit with a short retry delay is waited out once
   const geminiSpeak = async (text, locale) => {
     for (const model of ttsModels()) {
-      for (let waited = false; ;) {
-        const r = await geminiSpeakWith(model, text, locale);
+      for (let waited = false, withLang = true, longs = 0; ;) {
+        const r = await geminiSpeakWith(model, text, locale, withLang);
+        // a model that refuses languageCode still speaks the text on its own
+        if (r.status === 400 && withLang && GEMINI_LANGS.has(locale)) { withLang = false; continue; }
         if (r.status === 401 || r.status === 403) { gemTtsRefused = true; throw new HttpError(503, 'voice service off'); }
         if (r.status === 404) { ttsRest.set(model, now() + untilPacificMidnight(now())); break; }
         if (r.status === 429) {
@@ -468,9 +518,11 @@ export function makeApi(opts = {}) {
         if (!part) throw new HttpError(502, 'no audio');
         const raw = Buffer.from(part.data, 'base64');
         const mime = String(part.mimeType ?? part.mime_type ?? '');
-        if (/wav/i.test(mime) || raw.subarray(0, 4).toString() === 'RIFF') return { type: 'audio/wav', audio: raw };
         if (/mpeg|mp3/i.test(mime)) return { type: 'audio/mpeg', audio: raw };
-        return { type: 'audio/wav', audio: pcmToWav(raw, Number(/rate=(\d+)/.exec(mime)?.[1]) || 24000) };
+        const wav = /wav/i.test(mime) || raw.subarray(0, 4).toString() === 'RIFF' ? raw : pcmToWav(raw, Number(/rate=(\d+)/.exec(mime)?.[1]) || 24000);
+        // far longer than the text needs: the model said something else; asked once more, then the phone's own voice takes over
+        if (speechTooLong(wavSeconds(wav), text, locale)) { if (longs++ < 1) continue; throw new HttpError(502, 'bad audio'); }
+        return { type: 'audio/wav', audio: wav };
       }
     }
     throw new HttpError(503, 'voice service off');
@@ -542,14 +594,14 @@ export function makeApi(opts = {}) {
       form.append('language_code', language);
       const terms = Array.isArray(b.keyterms) ? b.keyterms.filter((t) => typeof t === 'string' && t.trim() && t.length <= 64).slice(0, 50) : [];
       if (terms.length) form.append('keyterms', JSON.stringify(terms));
-      if (key && !capped()) {
-        try {
-          const j = await upstream('/speech-to-text', { method: 'POST', body: form }, AbortSignal.timeout(gemKey ? TIMEOUT.sttFirst : TIMEOUT.stt));
-          send(res, 200, { transcript: typeof j?.transcript === 'string' ? j.transcript : '' });
-          return;
-        } catch (e) { if (!gemKey) throw e; }
-      }
-      const transcript = await geminiHear(b.audio, mime.split(';')[0], language, terms);
+      const sarvamHear = async (signal) => {
+        const j = await upstream('/speech-to-text', { method: 'POST', body: form }, AbortSignal.any([signal, AbortSignal.timeout(gemKey ? TIMEOUT.stt : TIMEOUT.sttSolo)]));
+        return typeof j?.transcript === 'string' ? j.transcript : '';
+      };
+      const gemHear = (signal) => geminiHear(b.audio, mime.split(';')[0], language, terms, signal);
+      const sarvamOn = key && !capped();
+      // Sarvam first; Gemini joins when Sarvam is slow or fails, and the first answer wins, so a slow call never adds up
+      const transcript = sarvamOn ? (gemKey ? await hedge(sarvamHear, gemHear, TIMEOUT.sttHedge, (v) => typeof v === 'string') : await sarvamHear(new AbortController().signal)) : await gemHear();
       send(res, 200, { transcript });
     },
     // any other business: Gemini tidies the secretary's notes into short minute lines; money is never part of this
@@ -590,15 +642,15 @@ export function makeApi(opts = {}) {
       // via says which model read the sentence, for the timing strip on the read-back
       let via = 'gemini';
       const got = await withinParseBudget(async (signal) => {
+        const gem = async (s) => checked(await gemini(prompt, text, AbortSignal.any([signal, s])));
         if (key && !capped()) {
-          try {
-            const result = gemKey
-              ? await withinParseBudget((short) => sarvamChat(AbortSignal.any([signal, short])), TIMEOUT.firstWithFallback)
-              : await sarvamChat(signal);
-            if (result || !gemKey) { via = 'sarvam'; return result; }
-          } catch (e) {
-            if (!gemKey || signal.aborted) throw e;
-          }
+          // Sarvam first; Gemini joins when Sarvam has not answered in a moment or could not read it, and the first reading wins
+          if (!gemKey) { via = 'sarvam'; return sarvamChat(signal); }
+          const first = (s) => sarvamChat(AbortSignal.any([signal, s])).then((v) => v && { v, via: 'sarvam' });
+          const second = (s) => gem(s).then((v) => v && { v, via: 'gemini' });
+          const r = await hedge(first, second, TIMEOUT.parseHedge);
+          if (r) via = r.via;
+          return r?.v ?? null;
         }
         via = 'gemini';
         return checked(await gemini(prompt, text, signal));

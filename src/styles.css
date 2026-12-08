@@ -218,7 +218,7 @@ label.check input { width: 24px; height: 24px; flex: none; accent-color: var(--b
 }
 
 /* typed box: under the dock; opened from "Type", always shown with the demo tools on */
-.sim { position: fixed; bottom: 0; left: 0; right: 0; z-index: 31; margin: 0 auto; max-width: 520px; min-height: var(--simh); display: flex; flex-wrap: wrap; align-content: center; gap: 6px; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); background: var(--surface2); border-top: 1px solid var(--line); }
+.sim { position: fixed; bottom: 0; left: 0; right: 0; z-index: 31; margin: 0 auto; max-width: 520px; display: flex; flex-wrap: wrap; align-content: center; gap: 6px; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); background: var(--surface2); border-top: 1px solid var(--line); }
 .app:not(:has(.dock)) .sim { border-radius: 18px 18px 0 0; box-shadow: var(--sh2); }
 .sim input { flex: 1; min-width: 0; padding: 8px 12px; font-size: 17px; border: 1.5px solid var(--line2); border-radius: 12px; background: var(--card); min-height: var(--tap); }
 .sim input::placeholder { color: #6b756f; opacity: 1; }
@@ -608,7 +608,7 @@ main > .syncchip { position: relative; width: fit-content; margin: 8px 0; }
 
 @media print {
   html, body { background: #fff; }
-  .topstick, .now, .navrow, .sampleban, .banner, .dock, .sim, .innav, .pbnav, .noprint { display: none !important; }
+  .topstick, .now, .navrow, .sampleban, .banner, .dock, .sim, .innav, .pbnav, .tabbar, .noprint { display: none !important; }
   .printonly { display: block !important; margin-top: 12px; padding-top: 8px; border-top: 1px solid #888; font-size: 11pt; }
   .app, main { max-width: none; padding: 0; margin: 0; }
   .app:has(.dock) main { padding-bottom: 0; }

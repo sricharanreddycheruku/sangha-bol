@@ -165,7 +165,7 @@ function toBase64(buf: ArrayBuffer): string {
 }
 
 /** Sends recorded speech to Sarvam in the app's language and returns the words heard. */
-export async function transcribe(audio: Blob, lang: Lang, ms = 22000): Promise<string> {
+export async function transcribe(audio: Blob, lang: Lang, ms = 12000): Promise<string> {
   const body = JSON.stringify({ lang, mime: audio.type || 'audio/webm', audio: toBase64(await audio.arrayBuffer()), keyterms });
   const j = await fetchJson('/api/stt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }, ms);
   return typeof j?.transcript === 'string' ? j.transcript.trim() : '';
@@ -384,7 +384,7 @@ export async function aiRescue(alts: string[], lang: Lang, members: string[], c:
     const j = await fetchJson('/api/parse', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Soft-Errors': '1' },
       body: JSON.stringify({ text: heard.slice(0, 400), lang, fields: AI_FIELDS, members, mode: c.mode, shown: c.shown, due: c.due, member: c.member, stage: c.stage }),
-    }, Math.min(ms, 4000));
+    }, Math.min(ms, 3500));
     if (j?.error) { if (j.error !== 'unreadable') markDown('parse', j.error); return null; }
     const r = checkAi(j, members, c.mode);
     if (!r) return null;

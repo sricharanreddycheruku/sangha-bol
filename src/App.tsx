@@ -242,7 +242,7 @@ function Main() {
     // the mic never stays open while the phone speaks
     if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); }
     // a short pause first, so the end of the phone's own speech is not heard as an answer
-    const used = speak(x, lang, hasVoice(lang) ? undefined : voiceFb ?? undefined, onStart, () => { setTimeout(() => autoRef.current(), 400); });
+    const used = speak(x, lang, hasVoice(lang) ? undefined : voiceFb ?? undefined, onStart, () => { setTimeout(() => autoRef.current(), 300); });
     if (!used && !voiceFb && voiceState(lang) === 'no') addBanner('novoice');
   }, [lang, voiceFb]);
 
@@ -304,7 +304,7 @@ function Main() {
     if (!isAuto) tapped(a);
     // browser speech needs the network: go straight to the keypad when there is none
     if (!SIM && !navigator.onLine && !demoRef.current && !typing.current) { onSpeechError('network'); return; }
-    setListening(true); setInterim(''); setSending(false); setMissed(false); setPaused(false);
+    setInterim(''); setSending(false); setMissed(false); setPaused(false);
     takeRef.current = 'ok'; setTake('ok');
     const t0 = performance.now();
     let done = false;
@@ -348,6 +348,8 @@ function Main() {
       },
       onEnd: () => { a.live = false; setListening(false); setInterim(''); setSending(false); },
       onSending: () => setSending(true),
+      // the indicator shows only once audio is really being captured
+      onOpen: () => setListening(true),
       onQuiet: (lv) => { takeRef.current = lv; setTake(lv); },
       onInterim: (text) => {
         setInterim(text);

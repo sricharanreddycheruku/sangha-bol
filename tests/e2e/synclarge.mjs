@@ -13,7 +13,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 const out = resolve(process.env.OUT || mkdtempSync(join(tmpdir(), 'large-sync-shots-'))); mkdirSync(out, { recursive: true });
 const dir = mkdtempSync(join(tmpdir(), 'large-sync-server-'));
 if (!resolve(dir).startsWith(resolve(tmpdir()) + sep)) throw new Error('unexpected temporary directory');
-for (const file of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, file), join(dir, file));
+for (const file of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs', 'phone.mjs']) copyFileSync(join(repo, file), join(dir, file));
 cpSync(join(repo, 'dist'), join(dir, 'dist'), { recursive: true });
 const port = process.env.PORT || '8090', base = `http://127.0.0.1:${port}/`;
 const env = { ...process.env, PORT: port, SYNC_DIR: join(dir, 'data') }; delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1"; delete env.GEMINI_API_KEY;
@@ -59,7 +59,7 @@ try {
   const link = await owner.locator('input.synclink').inputValue(), code = await owner.locator('input.groupcode').inputValue();
   const peerContext = await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' });
   const peer = await peerContext.newPage(); peer.on('pageerror', (e) => errors.push(e.message)); peer.on('dialog', (d) => d.accept(d.type() === 'prompt' ? code : undefined));
-  const joinAt = Date.now(); await peer.goto(link + '&sim&lang=en'); await peer.locator('[data-start]').waitFor({ timeout: 60000 });
+  const joinAt = Date.now(); await peer.goto(link.replace('#', '?sim&lang=en#')); await peer.locator('[data-start]').waitFor({ timeout: 60000 });
   console.log(`MEASURE large join: ${Date.now() - joinAt} ms in desktop Chromium`);
   const received = await books(peer);
   check(received.log.length === 3120 && verifyBackup(received) && JSON.stringify(received.log) === JSON.stringify(log), 'peer received the complete large log with the same verified hash chain');

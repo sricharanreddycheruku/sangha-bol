@@ -56,8 +56,9 @@ describe('/api/tts with Gemini speech', () => {
     const sent = JSON.parse(init.body);
     expect(sent.generationConfig.responseModalities).toEqual(['AUDIO']);
     expect(sent.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Kore');
-    expect(sent.contents[0].parts[0].text).toMatch(/Telugu/);
-    expect(sent.contents[0].parts[0].text).toContain('లక్ష్మి గారు?');
+    // only the line itself is sent, so nothing but the line can be spoken; the language goes in speechConfig
+    expect(sent.contents[0].parts).toEqual([{ text: 'లక్ష్మి గారు?' }]);
+    expect(sent.generationConfig.speechConfig.languageCode).toBe('te-IN');
     expect(await caps(base)).toMatchObject({ sarvam: false, tts: 'gemini' });
   });
   it('passes WAV from Gemini through unchanged', async () => {

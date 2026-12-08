@@ -27,9 +27,9 @@ const freePort = () => new Promise((res, rej) => {
   const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); });
   s.on('error', rej);
 });
-const port = await freePort();
+const port = Number(process.env.PORT) || await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'sangha-e2e-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs', 'phone.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port) };
 delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
@@ -46,7 +46,12 @@ const fresh = async () => {
 };
 const type = async (page, text) => {
   const box = page.locator('form.sim input');
-  if (!(await box.isVisible())) await page.locator('.dock .tbtn').last().click();
+  if (!(await box.isVisible())) {
+    // on a phone the type button sits in the More menu, after the examples and before Wispr Flow
+    const more = page.locator('.dock [data-more]:visible');
+    if (await more.count() && (await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+    await page.locator('.dock .tbtn:visible:not(.flowb):not([data-more]):not(.stopbtn)').last().click();
+  }
   await box.fill(text);
   await box.press('Enter');
   await page.waitForTimeout(300);
@@ -77,7 +82,9 @@ try {
   await own.waitForTimeout(800);
   await type(own, 'start meeting');
   await type(own, 'all present');
-  await own.locator('button', { hasText: /Go to turns/ }).first().click();
+  // "all present" now moves straight on to the turns; older builds asked for a tap first
+  const goTurns = own.locator('button:visible', { hasText: /Go to turns/ }).first();
+  if (await goTurns.count()) await goTurns.click();
   await own.waitForTimeout(500);
   await type(own, 'savings 100');
   const read = own.locator('.readback', { hasText: /100/ });

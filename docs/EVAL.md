@@ -20,7 +20,7 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 
 | Check | Result | Label | Source |
 |---|---|---|---|
-| All tests | 1,426 tests in 92 files (re-run 6 Dec 2026) | Measured | `npx vitest run` |
+| All tests | 1,517 tests in 96 files (re-run 8 Dec 2026) | Measured | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 28 rescued (Run 4, 30 Nov); 51 it got right: 0 changed | Measured (typed text) | `tests/ai_live/`, section "AI backup (live)" |
 | Phrase corpus (parser on typed text) | 1821 of 1821 understood (100.0%) | Measured (typed text) | `tests/corpus.test.ts` |
 | Voice under noise, synthetic (64 phrases, te hi en bn ta) | 54 of 64 clean (84%), 55 of 64 at 10 dB SNR (86%) | Measured (synthetic voices) | [VOICE_NOISE.md](VOICE_NOISE.md) |
@@ -266,13 +266,13 @@ rows. 5 Dec 2026: 10 of 10 checks pass.
 
 Label: Measured.
 
-`npx vitest run` on 6 Dec 2026: 1,426 tests in 92 files. The files below, plus aob 8, apicap 10, apistt 4, apitts 21, auto 6, back 8, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, corpus_meeting 3, deploy-server 3, device 3, errorboundary 2, events 19, events_backup 3, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, i18nPacks 40, intent 7, intentAi 16, intentServer 8, judgeflow 5, languages 154, ledger 17, loanintent 4, loanRules 7, manydue 28, meetingcard 4, member-statement 2, moreFeatures 25, nextweek 6, phone 9, phoneturn 3, printdocs 7, r1_acceptance 11, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 61, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 8, sttroute 3, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11, turnlogic 104, voicelang 14, wispr 4 and wisprapi 5.
+`npx vitest run` on 8 Dec 2026: 1,517 tests in 96 files. The files below, plus aob 8, apicap 10, apispeed 10, apistt 4, apitts 21, auto 6, back 8, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, corpus_meeting 3, deploy-server 3, device 3, edgecases 8, errorboundary 2, events 19, events_backup 3, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, i18nPacks 40, intent 7, intentAi 16, intentServer 8, judgeflow 5, languages 154, ledger 17, loanintent 4, loanRules 7, loanterm 12, manydue 28, meetingcard 4, member-statement 2, moreFeatures 25, nextweek 6, phone 9, phoneturn 3, printdocs 7, r1_acceptance 11, r6fixes 59, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 61, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 8, sttroute 3, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11, turnlogic 104, voicelang 14, wispr 4 and wisprapi 5.
 
 | File | Tests | Covers |
 |---|---|---|
 | `tests/parser.test.ts` | 150 | numbers, joined number words, turns, corrections, commands, loans, member names |
 | `tests/hints.test.ts` | 27 | every example phrase shown in the app, in all three languages |
-| `tests/speech.test.ts` | 116 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
+| `tests/speech.test.ts` | 118 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
 | `tests/speechtest.test.ts` | 14 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
 | `tests/about.test.ts` | 7 | the numbers on the About screen match the corpus, the held-out 2 file, the tamper block and the 95% floor |
 | `tests/server.test.mjs` | 10 | bad URL gets 400, `/healthz` answers ok, cross-site `/api` calls refused, byte ranges |
@@ -487,7 +487,7 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 1,426 tests
+    npx vitest run                         # all 1,517 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain

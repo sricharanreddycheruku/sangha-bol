@@ -43,7 +43,9 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
       const due = Math.min(c.inst, c.bal);
       const t = M.turns[m.id];
       const v = t ? (t.values as unknown as TurnValues) : null;
-      if (due > 0 && M.locked) {
+      // she left in this meeting and was settled by payout: her loan was cleared from her savings, not missed
+      const left = M.exits !== undefined && m.id in M.exits;
+      if (due > 0 && M.locked && !(left && !v)) {
         dueAll += due; gotAll += Math.min(v?.principal ?? 0, due);
         if (!(v && v.principal > 0)) r.missed++;
         const short = ((t?.values as { flags?: string[] } | undefined)?.flags ?? []).includes('instalment_short');
@@ -55,6 +57,7 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
         c.bal -= applied; r.paid += applied; r.interestPaid += v.interest;
         if (v.principal > 0) r.since++;
       }
+      if (left) c.bal = 0;
     }
     for (const e of M.loans) {
       if (e.values.decision !== 'given' || !e.member) continue;

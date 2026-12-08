@@ -303,7 +303,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, phase, more, children }
   const vs = mic !== 'ready' ? mic : phase ?? 'ready';
   const vsKey: Record<typeof vs, UiKey> = { ready: 'vsReady', listening: 'vsListening', sending: 'vsChecking', missed: 'vsMissed', confirm: 'vsConfirm', saved: 'vsSaved' };
   const talk = voice && (
-    <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={() => { if (!ctx.listening) onTalk?.(); else if (!speechIn.fresh && !speechIn.done()) ctx.stopMic(); }}
+    <button className={'talk' + (ctx.listening ? ' live' : '')} onClick={() => { if (!ctx.listening) { if (!speechIn.listening) onTalk?.(); } else if (!speechIn.fresh && !speechIn.done()) ctx.stopMic(); }}
       aria-label={ctx.listening ? str('micDone', lang) : ctx.missed ? str('missHint', lang) : t('talk', lang) + (hint ? ' ' + textOf(hint) : '')}>
       <span className="mic" aria-hidden="true"><Icon name="mic" size={30} /></span>
     </button>
@@ -350,6 +350,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, phase, more, children }
               {ctx.listening || ctx.sending ? ctx.interim && <em className="interim">{ctx.interim}</em>
                 : ctx.missed ? <span className="dwarn" role="alert">{str('missHint', lang)}</span> : ctx.paused ? <span className="dpaused"><Icon name="pause" size={16} /> {t('micPaused', lang)}</span> : hint && <span className="dsay">{hint}</span>}
             </div>
+            {(ctx.listening || ctx.sending) && <button className="tbtn stopbtn" data-testid="mic-stop" aria-label={t('micStop', lang)} onClick={ctx.pauseMic ?? ctx.stopMic}><Icon name="stop" size={16} /> {t('micStop', lang)}</button>}
           </div>
         )}
         {(children || compact) && (

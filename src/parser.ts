@@ -137,6 +137,7 @@ export const PURPOSES: Record<string, string> = {
   vyavasayam: 'farming', వ్యవసాయం: 'farming', kheti: 'farming', farming: 'farming', farm: 'farming',
   avula: 'cow', ఆవుల: 'cow', cow: 'cow', cows: 'cow', गाय: 'cow',
   पढ़ाई: 'education', पढाई: 'education', शिक्षा: 'education', इलाज: 'medical', शादी: 'wedding', दुकान: 'business', व्यापार: 'business',
+  स्कूल: 'education', फीस: 'education', फ़ीस: 'education', స్కూల్: 'education', స్కూలు: 'education', ఫీజు: 'education', fees: 'education', fee: 'education',
   दवाई: 'medical', दवा: 'medical', dawai: 'medical', खेती: 'farming', भैंस: 'buffalo', भैंसें: 'buffalo', भैंसों: 'buffalo', बकरियों: 'goats',
 };
 
@@ -595,6 +596,30 @@ function guardAmounts(toks: Tok[]): { toks: Tok[]; doubt: string[] } {
  * comes before any money word, each number belongs to the money word after it.
  * Put the word first so the rest of the parser sees "savings 100 instalment 1000".
  */
+/**
+ * "appu 20000 lo 12 nelalaki", "loan 20000 mein 12 mahinon": the number right before a months word is the term of the
+ * loan, not an amount. Only in a loan sentence that already named an amount before it, so "appu 500 nela" keeps 500.
+ */
+function dropLoanTerm(toks: Tok[]): Tok[] {
+  if (!toks.some((k) => k.t === 'field' && k.f === 'loan')) return toks;
+  const out = [...toks];
+  for (let i = out.length - 1; i > 0; i--) {
+    const k = out[i];
+    if (k.t !== 'cmd' || (k.c !== 'months' && k.c !== 'year')) continue;
+    let j = i - 1;
+    while (j >= 0 && (out[j].t === 'num' || out[j].t === 'mult')) j--;
+    if (j === i - 1) continue;
+    // "loan 20000 12 months", "padi vela padi nelalu": in one run of numbers, what follows the last hundred or thousand is the term
+    let b = i - 1;
+    while (b > j && !((out[b] as { v: number }).v >= 100)) b--;
+    const from = b > j && b < i - 1 ? b + 1 : j + 1;
+    if (from === j + 1 && !out.slice(0, j + 1).some((x) => x.t === 'num' || x.t === 'mult')) continue;
+    out.splice(from, i - from + 1);
+    i = from;
+  }
+  return out;
+}
+
 function fieldFirst(toks: Tok[]): Tok[] {
   const first = toks.find((k) => k.t !== 'sep' && k.t !== 'word');
   if (!first || (first.t !== 'num' && first.t !== 'mult')) return toks;
@@ -627,7 +652,9 @@ const PAID = /(?:^| )(?:katt\S*|కట్ట\S*|కట్టే\S*|paid|repaid|p
 // part payments: "500 of the 1000", "500 out of 1000", "1000 lo 500", "1000 mein se 500" say what she paid out of what was due;
 // only the smaller amount, the one paid, is kept. When the first is not the larger, both stay and the read-back asks.
 const PART_OF = /(\d+) (?:out of|of)(?: the)? (\d+)/g;
-const PART_IN = /(\d+) (?:lo|లో|loo|mein se|me se|में से|मे से|mein|में) (\d+)/g;
+// "appu 20000 lo 12 nelalu": a number before a months word is the loan's term, never a part paid
+const TERM_AFTER = '(?!\\d| (?:nela\\S*|nelal\\S*|నెల\\S*|masa\\S*|మాస\\S*|month\\S*|mahin\\S*|महीन\\S*|saal|sal|साल|year\\S*|samvatsar\\S*|సంవత్సర\\S*)(?= |$))';
+const PART_IN = new RegExp('(\\d+) (?:lo|లో|loo|mein se|me se|में से|मे से|mein|में) (\\d+)' + TERM_AFTER, 'g');
 // "hazaar mein se paanch sau", "five hundred out of one thousand", "rendu velalo veyyi": amounts said in words
 // on both sides of the joining word become digits first, so the rules above apply to them as well
 const PART_JOIN = /^(?:out of|of the|of|lo|లో|loo|mein se|me se|में से|मे से)$/;
@@ -681,7 +708,7 @@ export function parseUtterance(text0: string, asked?: Field): Parsed {
   if (RELATIVE.test(withUnit) && g.toks.some((k) => k.t === 'num' || k.t === 'mult')) {
     return { fields: {}, corrections: [], loose: [], cmds: [], words: [], doubt: [...g.doubt, 'relative'] };
   }
-  const toks = fieldFirst(g.toks);
+  const toks = dropLoanTerm(fieldFirst(g.toks));
   const res: Parsed = { fields: {}, corrections: [], loose: [], cmds: [], words: [], doubt: g.doubt };
   let field: Field | null = null;
   let run: Tok[] = [];
@@ -854,7 +881,19 @@ function meansCmd(text: string, c: Cmd): boolean {
 }
 
 /** True if the text contains this command (any language, script or close variant). */
+// "no change", "marpu ledu", "koi baat nahi", "parvaledu": a no-word that agrees. It is a yes only on its own, at the end or
+// beside yes words; anything else after it ("no change savings 200", "no problem fix it") is read as usual.
+const HARMLESS_NO = /\b(?:no (?:change|changes|problem)|(?:sare |sari )?marpu ledu|maarpu ledu|badl?aa?v nahi[n]?|koi baat nahi[n]?|parvaa?ledu|paravaa?ledu)\b|कोई बदलाव नहीं|बदलाव नहीं|कोई बात नहीं|మార్పు లేదు|పర్వాలేదు/gi;
+export function harmlessYes(text: string): boolean {
+  if (!text.match(HARMLESS_NO)) return false;
+  const rest = text.replace(HARMLESS_NO, ' ').replace(/[.,!?।]/g, ' ').trim();
+  if (!rest) return true;
+  const toks = tokenize(rest).filter((k) => k.t !== 'sep');
+  return toks.length > 0 && toks.every((k) => k.t === 'cmd' && k.c === 'yes');
+}
+
 export function hasCmd(text: string, c: Cmd): boolean {
+  if (harmlessYes(text)) return c === 'yes';
   const cmds = tokenize(text).filter((k) => k.t === 'cmd');
   // a decision the word list heard (yes, no, refuse, next month, give) is never overruled by meaning
   const decided = cmds.some((k) => k.t === 'cmd' && DECISIONS.has(k.c));
@@ -1018,7 +1057,8 @@ export function parseLoanRequest(text: string): { amount: number | null; purpose
     }
     const after = words.join(' ');
     // English puts it after "for", Telugu and Hindi before "kosam" and "liye"
-    purpose = /(?:^| )for(?= |$)/.test(normalise(text)) ? after || before : before || after;
+    // "needs 10000 for 10 months": nothing after "for", and the word before it is not a purpose
+    purpose = /(?:^| )for(?= |$)/.test(normalise(text)) ? after : before || after;
   }
   // "for a year" with no number in front of it
   if (!terms.size && toks.some((k, i) => k.t === 'cmd' && k.c === 'year' && !rejectsPreviousNumber(toks, i + 1))) terms.add(12);
@@ -1059,7 +1099,9 @@ export function parseMonths(text: string): number | null {
   for (let i = 0; i < toks.length; i++) {
     if (isCorrectionToken(toks[i])) replacement = i + 1;
   }
-  const terms = new Set<number>();
+  // a number with "months" or "years" after it is the term; next to one, a bare hundred or more is the amount said
+  // again, so "padi vela padi nelalu" is 10 months, not 10010, while "10, 12 months" still asks
+  const terms = new Set<number>(), bare = new Set<number>();
   for (let i = replacement; i < toks.length; i++) {
     const tok = toks[i];
     if (tok.t === 'cmd' && tok.c === 'year') { terms.add(12); continue; }
@@ -1067,9 +1109,14 @@ export function parseMonths(text: string): number | null {
     const run: Tok[] = [];
     while (i < toks.length && (toks[i].t === 'num' || toks[i].t === 'mult')) run.push(toks[i++]);
     const unit = toks[i];
-    terms.add(sumNumber(run) * (unit?.t === 'cmd' && unit.c === 'year' ? 12 : 1));
-    if (unit?.t !== 'cmd' || (unit.c !== 'year' && unit.c !== 'months')) i--;
+    if (unit?.t === 'cmd' && (unit.c === 'year' || unit.c === 'months')) {
+      let b = run.length - 1;
+      while (b >= 0 && !((run[b] as { v: number }).v >= 100)) b--;
+      terms.add(sumNumber(b >= 0 && b < run.length - 1 ? run.slice(b + 1) : run) * (unit.c === 'year' ? 12 : 1));
+    } else { bare.add(sumNumber(run)); i--; }
   }
+  const unit = terms.size > 0;
+  bare.forEach((v) => { if (!unit || v < 100) terms.add(v); });
   const [months] = terms;
   return terms.size === 1 && Number.isSafeInteger(months) && months > 0 ? months : null;
 }

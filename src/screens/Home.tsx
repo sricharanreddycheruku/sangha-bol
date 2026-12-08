@@ -47,20 +47,24 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   const present = meeting ? group.members.filter((m) => meeting.attendance[m.id] === 'present') : [];
   const onResult = (alts: string[]) => {
     const mc = micCheckOf(alts, lang);
-    if (mc) { setMic(mc); if (mc.latin) { ctx.speakT(Object.fromEntries(LANGS.map((l) => [l, ui('micLatin', l, { heard: mc.heard })])) as Texts); return; } }
+    // words in the wrong script still count when they are clear ("start meeting" in a Telugu room); the warning stays on
+    // screen and is said only when nothing in them was understood
+    if (mc) setMic(mc);
+    const latinSay = mc?.latin ? Object.fromEntries(LANGS.map((l) => [l, ui('micLatin', l, { heard: mc.heard })])) as Texts : null;
     const a = alts.join(' ');
     if (privFor.current) {
       const who = privFor.current; privFor.current = null;
       const ans = privacyAnswer(alts[0] ?? '');
       const tx = ans === 'yes' ? privateBalanceText(group, ctx.log, who) : ans === 'no' ? privacyDeclined() : null;
-      if (tx) { setAnswer(pickText(tx, lang)); ctx.speakT(tx); if (ans === 'yes') ctx.openPassbook(who); return; }
+      if (tx) { setAnswer(pickText(tx, lang)); ctx.speakT(tx); ctx.openPassbook(who); return; }
     }
     const offered = !!miss;
     setMiss(''); setAnswer('');
     // "ee nela entha vachindi" and the like: answered from the books, nothing is saved
     const q = groupAsk(alts[0] ?? '');
     if (q) { const tx = groupAnswer(q, group, ctx.log, meeting?.id); setAnswer(pickText(tx, lang)); ctx.speakT(q === 'overdue' ? aloud(tx) : tx); return; }
-    const asked = meeting && alts.find((x) => loanFor(x, present.map((m) => m.name)));
+    // every member's name, so a member marked absent is named on the loan screen instead of a present one who sounds alike
+    const asked = meeting && alts.find((x) => loanFor(x, group.members.map((m) => m.name)));
     if (asked) ctx.openLoan(asked);
     // after "Start the meeting?" a plain yes starts it
     else if (hasCmd(a, 'start') || (offered && hasCmd(a, 'yes'))) onStart();
@@ -74,12 +78,15 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
         ctx.speakT({ te: t('whichOne', 'te') + ' ' + q.te, hi: t('whichOne', 'hi') + ' ' + q.hi, en: t('whichOne', 'en') + ' ' + q.en });
       } else {
         const b = r.best ? myBalance(group, ctx.log, r.best) : null;
+        // "Saraswathi passbook" asks for the page, not for a balance said to the room: open it on screen, read nothing out
+        if (b?.kind === 'ok' && hasCmd(a, 'passbook') && !hasCmd(a, 'balance')) { ctx.openPassbook(b.balance.memberId); return; }
         if (b?.kind === 'ok' && !privateOn()) { privFor.current = b.balance.memberId; const ask = privacyAsk(); setAnswer(pickText(ask, lang)); ctx.speakT(ask); return; }
         if (b?.kind === 'ok') { setAnswer(pickText(b.text, lang)); ctx.speakT(aloud(b.text)); }
         ctx.openPassbook(b?.kind === 'ok' ? b.balance.memberId : null);
       }
     }
     // never just "not understood": say what was heard and offer the likely step as a tap
+    else if (latinSay) ctx.speakT(latinSay);
     else if (!ctx.understand(alts[0] ?? '', { screen: 'home' }, onIntent)) { setMiss(str('homeMean', lang, { said: alts[0] ?? '' })); ctx.speakT(say.meanStart()); }
   };
   // what the server made of words the rules could not read; answers come from the books, never from the model

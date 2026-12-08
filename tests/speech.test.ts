@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSarvam } from '../src/sarvam';
-import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, QUICK_SILENCE_MS, quietTake, NOISY_FLOOR, roomLevel, tone, TONE_GAP_MS, setSimulated, noticeDue, voiced, isEcho, ECHO_MS, VOICED_MS, dropMic, latinUnheard, LATIN_MISS_LIMIT, levelBars, onMicLevel, NOISY_FLOOR as LOUD, micBuzz } from '../src/speech';
+import { pickVoice, joinFinals, voiceLang, voiceLangs, hasVoice, voiceState, onVoicesChanged, speechIn, speak, speechIdle, SILENCE_MS, QUICK_SILENCE_MS, quietTake, NOISY_FLOOR, roomLevel, tone, TONE_GAP_MS, finalSilence, ANSWER_SILENCE_MS, ANSWERS_SILENCE_MS, FINAL_SILENCE_MS, sentencePieces, setSimulated, noticeDue, voiced, isEcho, ECHO_MS, VOICED_MS, dropMic, latinUnheard, LATIN_MISS_LIMIT, levelBars, onMicLevel, NOISY_FLOOR as LOUD, micBuzz } from '../src/speech';
 import { afterEach as afterEachMic } from 'vitest';
 afterEachMic(() => dropMic());
 import { hasCmd } from '../src/parser';
@@ -649,22 +649,44 @@ describe('mic tones', () => {
     expect(played).toHaveLength(2);
   });
 
-  it('the recogniser starts only after the open tone, so it never hears it', () => {
+  it('the recogniser starts at once, with the open tone alongside, so no first words are lost', () => {
     setup();
     speechIn.start('te', { onResult() {}, onError() {}, onEnd() {} });
-    expect(rec.start).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(TONE_GAP_MS);
     expect(rec.start).toHaveBeenCalledTimes(1);
+    expect(played.map((p) => p.hz)).toEqual([880]);
   });
 
-  it('a listen stopped before it starts never starts the recogniser', () => {
+  it('the listening signal comes at the browser audio start, or at once when the browser has no such event', () => {
     setup();
-    speechIn.start('te', { onResult() {}, onError() {}, onEnd() {} });
-    const r = rec;
+    const onOpen = vi.fn();
+    speechIn.start('te', { onResult() {}, onError() {}, onEnd() {}, onOpen });
+    expect(onOpen).toHaveBeenCalledTimes(1);
     speechIn.stop();
-    vi.advanceTimersByTime(TONE_GAP_MS);
-    expect(r.start).not.toHaveBeenCalled();
-    expect(played.map((p) => p.hz)).toEqual([880, 520]);
+    class Evented { stop = vi.fn(); abort = vi.fn(); start = vi.fn(); onaudiostart: any = null; constructor() { rec = this; } }
+    vi.stubGlobal('window', { webkitSpeechRecognition: Evented, setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), speechSynthesis: synth(false) });
+    const late = vi.fn();
+    speechIn.start('te', { onResult() {}, onError() {}, onEnd() {}, onOpen: late });
+    expect(late).not.toHaveBeenCalled();
+    rec.onaudiostart();
+    rec.onaudiostart();
+    expect(late).toHaveBeenCalledTimes(1);
+  });
+
+  it('a complete attendance answer ends sooner than a long one, and a part-heard one waits the full time', () => {
+    expect(finalSilence('Lakshmi present')).toBe(ANSWER_SILENCE_MS);
+    expect(finalSilence('Lakshmi present Padma absent')).toBe(ANSWERS_SILENCE_MS);
+    expect(finalSilence('savings hundred')).toBe(FINAL_SILENCE_MS);
+    expect(ANSWER_SILENCE_MS).toBeLessThan(ANSWERS_SILENCE_MS);
+    expect(ANSWERS_SILENCE_MS).toBeLessThan(SILENCE_MS);
+  });
+
+  it('a long text goes as sentence pieces, a short one whole', () => {
+    expect(sentencePieces('Padma garu?')).toEqual(['Padma garu?']);
+    const long = Array.from({ length: 12 }, (_, i) => `This is sentence number ${i} of the long reading.`).join(' ');
+    const pieces = sentencePieces(long);
+    expect(pieces.length).toBeGreaterThan(2);
+    expect(pieces.join(' ')).toBe(long);
+    expect(pieces.every((x) => x.length <= 200)).toBe(true);
   });
 
   it('silent in the sample meeting and with typed speech', () => {
@@ -779,12 +801,14 @@ describe('voice notice and the recorder path', () => {
     setup();
     expect(noticeDue()).toBe(true);
     const onResult = vi.fn();
-    speechIn.start('te', { onResult, onError() {}, onEnd() {} });
-    await vi.advanceTimersByTimeAsync(TONE_GAP_MS - 10);
-    // the mic is open but the recording waits for the open tone to end
+    const onOpen = vi.fn();
+    speechIn.start('te', { onResult, onError() {}, onEnd() {}, onOpen });
+    expect(onOpen).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10);
+    // the listening signal comes only once the recorder is really running
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    // the recording starts at once, with the open tone playing alongside
     expect(tones()).toEqual([880]);
-    expect(mr.started).toBe(0);
-    await vi.advanceTimersByTimeAsync(20);
     expect(mr.started).toBe(1);
     expect(noticeDue()).toBe(true);
     await vi.advanceTimersByTimeAsync(400);

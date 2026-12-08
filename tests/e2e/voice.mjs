@@ -35,7 +35,7 @@ const freePort = () => new Promise((res, rej) => {
 });
 const port = Number(process.env.PORT) || await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'sangha-voice-'));
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs', 'phone.mjs']) copyFileSync(join(repo, f), join(dir, f));
 symlinkSync(dist, join(dir, 'dist'));
 const env = { ...process.env, PORT: String(port), SYNC_DIR: join(dir, 'data') };
 delete env.SARVAM_API_KEY; env.NO_ENV_FILE = "1";
@@ -206,7 +206,7 @@ const look = (page) => page.evaluate(() => {
     retry: !!q('.dwarn'), fixing: !!q('.note[role=status]') && !!q('.pane svg path[d^="M4 20h4L19"]'), kp: q('.kpval')?.textContent ?? '',
     chips: [...document.querySelectorAll('.nchip')].map((x) => (x.classList.contains('present') ? '✓' : x.classList.contains('absent') ? '✕' : '?') + x.textContent).join(' '),
     tags: [...document.querySelectorAll('.chip')].map((x) => (x.querySelector('.ci')?.textContent ?? '') + '=' + (x.querySelector('.tag svg') ? 'typed' : x.querySelector('.tag')?.textContent ?? '')).join(','),
-    cards: [...document.querySelectorAll('.card .num')].map((x) => x.textContent).join(' ') };
+    cards: [...document.querySelectorAll('.card .num')].map((x) => x.textContent).join(' '), rb: q('.readback')?.textContent ?? '' };
 });
 
 const picks = async (browser, lang) => {
@@ -219,6 +219,8 @@ const picks = async (browser, lang) => {
   const say = async (t) => { await page.fill(box, t); await page.press(box, 'Enter'); await page.waitForTimeout(700);
     await page.waitForFunction(() => !document.querySelector('.note[style*="position: fixed"]'), null, { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(150); };
   const tap = async (sel, ms = 300) => { await page.click(sel); await page.waitForTimeout(ms); };
+  // at phone width the no button sits under the More menu
+  const tapNo = async (ms) => { if (!(await page.locator('.dock button.no').isVisible())) await page.click('.dock [data-more]'); await tap('.dock button.no', ms); };
   await page.goto(base + '?sim&lang=' + lang);
   await page.waitForSelector(box);
   await page.waitForTimeout(800);
@@ -237,7 +239,8 @@ const picks = async (browser, lang) => {
       rollPick = true;
     } else if (s.scr === 'roll' && s.name === 'Lakshmi' && !rollRetry) {
       // a miss shows the words heard with the question (or a bare "try again"); a tapped answer clears both
-      const missNote = () => page.locator('.pane .note[role=status], .pane .readback[role=status]').count();
+      // the read-back of the saved answer may stay; the words heard must not
+      const missNote = () => page.locator('.pane .note[role=status], .pane .readback[role=status]', { hasText: 'blah' }).count();
       await say('blah blah'); const a = await look(page); const na = await missNote();
       await tap('.row.answer button.yes', 500); const b = await look(page); const nb = await missNote();
       check((a.retry || na > 0) && b.name !== 'Lakshmi' && !b.retry && nb === 0, `${lang}: roll "try again" goes with a tapped answer (miss: retry ${a.retry}, notes ${na}; after tap: ${b.name}, retry ${b.retry}, notes ${nb})`);
@@ -258,7 +261,7 @@ const picks = async (browser, lang) => {
   for (const k of ['5', '0', '✓']) await page.click(k === '✓' ? '.kpwrap button.ok' : `.kpwrap button:has-text("${k}")`);
   await page.waitForTimeout(300);
   await say(W.yes); const t1 = await look(page);
-  await tap('.dock button.no');
+  await tapNo();
   await say(W.sav); const t2 = await look(page);
   check(t1.confirm && t2.confirm && !/=typed/.test(t2.tags.split(',')[0]), `${lang}: savings said after a no is tagged heard (tags "${t2.tags}")`);
   const first = t2.name;
@@ -266,10 +269,11 @@ const picks = async (browser, lang) => {
   // a none sentence right after a save is for the member on screen, not a correction of the one before
   await say(W.none); const n1 = await look(page);
   check(second !== first && n1.name === second && n1.confirm, `${lang}: "${W.none}" right after ${first}'s save stays on ${second}`);
-  await tap('.dock button.no', 400);
+  await tapNo(400);
   await say(W.amtPick); const p1 = await look(page);
   await say(W.no); const p2 = await look(page);
-  check(p1.pills >= 2 && p2.pills === 0 && p2.name === second && !p2.retry && !p2.fixing, `${lang}: turn amount pick + "${W.no}" drops only the question`);
+  // guesses that differ in one amount: the first is read back and the other is named in it
+  check(p1.confirm && /5,000/.test(p1.rb) && !p2.confirm && p2.name === second && !p2.retry && !p2.fixing, `${lang}: turn amount pick + "${W.no}" drops only the question (read-back "${p1.rb}"; after: confirm ${p2.confirm}, retry ${p2.retry}, fixing ${p2.fixing})`);
   // a half-typed amount does not follow to the next member
   await tap('.hbtn.mode');
   await tap('.kpwrap button:has-text("7")', 200); const k1 = await look(page);

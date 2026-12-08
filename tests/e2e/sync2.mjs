@@ -22,7 +22,7 @@ const out = resolve(process.env.OUT || mkdtempSync(join(tmpdir(), 'sync-shots-')
 mkdirSync(out, { recursive: true });
 const dir = mkdtempSync(join(tmpdir(), 'sangha-sync-'));
 if (!resolve(dir).startsWith(resolve(tmpdir()) + sep)) throw new Error('unexpected temporary directory');
-for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs']) copyFileSync(join(repo, f), join(dir, f));
+for (const f of ['server.mjs', 'api.mjs', 'sync.mjs', 'intent.mjs', 'phone.mjs']) copyFileSync(join(repo, f), join(dir, f));
 cpSync(dist, join(dir, 'dist'), { recursive: true });
 const port = Number(process.env.PORT || 8090);
 const base = `http://127.0.0.1:${port}/`;
@@ -137,7 +137,8 @@ try {
   check(/^\d{6}$/.test(code) && !link.includes('code='), 'six-digit group code is separate from the link');
   await shot(phone, 'sync-1-code-360');
   await type(phone, 'start meeting'); await type(phone, 'all present');
-  await phone.getByRole('button', { name: /Go to turns/ }).click();
+  // all present goes straight to the first member's turn
+  await phone.locator('.bigname').waitFor();
   check(await waitFor(async () => phone.locator('.syncchip.synced').isVisible()), 'phone synced the meeting');
   await phone.waitForTimeout(2200);
 
@@ -189,8 +190,9 @@ try {
   await shot(phone, 'sync-review-notice-360');
   for (const p of [phone, laptop]) await p.getByRole('button', { name: 'I checked the records', exact: true }).click();
   for (const p of [phone, laptop]) await p.locator('.stepper button', { hasText: 'Close' }).click();
-  const totalPhone = await phone.locator('.totals').innerText(), totalLaptop = await laptop.locator('.totals').innerText();
-  check(totalPhone === totalLaptop && /1,000/.test(totalPhone), 'both screens show savings 1,000 and identical meeting totals');
+  // the close screen can render before the merged entries reach it
+  const sameTotals = async () => { const a = await phone.locator('.totals').innerText(), b = await laptop.locator('.totals').innerText(); return a === b && /1,000/.test(a); };
+  check(await waitFor(sameTotals), 'both screens show savings 1,000 and identical meeting totals');
   for (const p of [phone, laptop]) await p.locator('.cashbox .showbook').click();
   check(await phone.locator('.cashbox .num').innerText() === await laptop.locator('.cashbox .num').innerText(), 'both screens show identical closing cash');
   await shot(phone, 'sync-5-same-totals-360'); await shot(laptop, 'sync-6-same-totals');
@@ -266,7 +268,7 @@ try {
   const localPage = await device(360, 800);
   await localPage.goto(base + '?sim&lang=en'); await localPage.locator('[data-start]').waitFor();
   await type(localPage, 'start meeting'); await type(localPage, 'all present');
-  await localPage.getByRole('button', { name: /Go to turns/ }).click();
+  await localPage.locator('.bigname').waitFor();
   const joining = await localPage.context().newPage(); pages.push(joining); joining.errs = []; joining.alerts = [];
   joining.on('pageerror', (e) => joining.errs.push(e.message));
   joining.on('dialog', (d) => { if (d.type() === 'alert') joining.alerts.push(d.message()); return d.accept(d.type() === 'prompt' ? code : undefined); });
