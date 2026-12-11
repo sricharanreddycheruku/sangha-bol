@@ -13,6 +13,17 @@ Real voices go through the browser's speech service first (Chrome, te-IN),
 and we have not measured that part on real voices ("Audio test (synthetic voices)"
 below uses synthetic voices). No real SHG member has used the app yet.
 
+Kinds of evidence, kept apart and never added together:
+
+| Kind | What it is | Examples here |
+|---|---|---|
+| Typed text | Phrases written by the team, fed to the parser as if heard | Phrase corpus, held-out sets, Telugu coverage |
+| Simulation | Code-made meetings or seeded damage, no audio | Random meetings (fuzz), silent errors |
+| Synthetic speech | Lines spoken by a speech engine, heard by the app | Audio test, voice under noise, offline voice pack, read-back round trip |
+| Real recorded speech, not ours | Public recordings of real people reading text | Offline voice pack on Google FLEURS |
+| Headless browser | The built app driven in Chromium with no screen | Full meeting, offline, privacy, judge path |
+| Real users, real phones | SHG members on their own phones | NOT VERIFIED YET |
+
 ## Summary
 
 Labels: **Measured** = a test or script here gives the number; **Design (not measured)** = how it is built, not
@@ -20,7 +31,7 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 
 | Check | Result | Label | Source |
 |---|---|---|---|
-| All tests | 1,541 tests in 101 files (re-run 11 Dec 2026) | Measured | `npx vitest run` |
+| All tests | 1,583 tests in 105 files (re-run 12 Dec 2026) | Measured | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 28 rescued (Run 4, 30 Nov); 51 it got right: 0 changed | Measured (typed text) | `tests/ai_live/`, section "AI backup (live)" |
 | Phrase corpus (parser on typed text) | 1821 of 1821 understood (100.0%) | Measured (typed text) | `tests/corpus.test.ts` |
 | Voice under noise, synthetic (64 phrases, te hi en bn ta) | 54 of 64 clean (84%), 55 of 64 at 10 dB SNR (86%) | Measured (synthetic voices) | [VOICE_NOISE.md](VOICE_NOISE.md) |
@@ -31,6 +42,13 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 | Full meeting by voice, synthetic (3 runs: Telugu clean, Telugu noisy, Hindi) | 43 of 43 spoken lines handled right, totals correct | Measured (synthetic voices) | "Full meeting by voice (synthetic)" below |
 | Silent errors, seeded damage (simulation) | one guess: no read-back saves 148 of 720 damaged payment lines wrong unheard; gated read-back 0, with 223 read-backs against 406 for read-all | Measured (simulation); listener catching a read-back: Design (not measured) | "Silent errors" below, `tests/silent.test.ts` |
 | Round 1 voice steps (parser and ledger, Telugu phrasing) | all 9 steps pass | Measured | `tests/r1_acceptance.test.ts` |
+| Offline voice pack on public recordings (Google FLEURS test, 30 clips per language, one untuned run) | Telugu 24.5% word errors (7.0% letters), Hindi 11.5% (4.1%) | Measured (real recorded speech, read news, not meeting talk) | "Offline voice pack on public recordings" below, `scripts/pack-wer.mjs` |
+| Money rules under random meetings, large run | 100,000 random meetings over 20,000 groups, 0 rule broken | Measured (simulation) | `FUZZ_N=20000 npx vitest run tests/fuzz.test.ts` |
+| Requests leaving the app during a full sample meeting (no keys) | 109 requests, all to the app's own server, 0 elsewhere | Measured (headless) | `tests/e2e/privacy.mjs` |
+| Telugu dialects (223 regional phrases, typed) | held-back 30%: 79.1% before the regional word list, 97.0% after; dev 77.6% to 97.4% | Measured (typed text) | "Telugu dialects" below, `tests/dialect.test.ts` |
+| Offline read-back voices heard back by the offline pack (15 read-back phrases each) | te 39, mr 34, gu 33, kn 33, ta 28 of 45 amounts | Measured (synthetic speech) | "Offline read-back voice" below, `tests/piper_roundtrip.test.ts` |
+| Lighthouse mobile, local build, median of 3 | Performance 94, Accessibility 96, Best Practices 100, SEO 100 | Measured (headless) | "Phone speed and Safari engine" below |
+| Safari engine (headless WebKit) | judge path 194 of 194 checks; full meeting te and en 16 of 16 each | Measured (headless, not a real iPhone) | `BROWSER=webkit` with `tests/e2e/judgeflow.mjs`, `full_meeting.mjs` |
 | Speech on real voices | NOT VERIFIED YET | Pilot target (not yet run) | see table below |
 | Telugu coverage (number words, money words, spoken forms, code-mixed) | 850 of 850 Telugu corpus phrases | Measured (typed text) | "Telugu coverage" below, `tests/telugu_coverage.test.ts` |
 
@@ -211,6 +229,26 @@ in two by the recogniser joined back, "der se aayi" as late, sick or gone to tow
 "aa gayi" as present, "pichhe"/"venakki" as the previous member, and "isko chhodo" as skip.
 Typed text only; real-phone accuracy is NOT VERIFIED YET.
 
+## Telugu dialects
+
+Label: Measured (typed text by one writer, not recorded speech).
+
+223 Telugu phrases, each tagged with a region: Telangana, Rayalaseema, Coastal Andhra, North Andhra, Hyderabadi
+mix and English-mixed. A fixed seed (20261211) split them into a dev set of 156 (`tests/dialect/te_dialects.json`)
+and a held-back set of 67 (`tests/dialect/te_dialects_heldout.json`). Regional words were added in
+`src/lang/te_regional.ts` from dev misses only. Once during the work the held-back misses were printed before the
+fixes, so the held-back score is close to blind but not fully blind; most fixed words also occur in dev.
+
+| Set | First run | After the regional word list |
+|---|---|---|
+| Dev (156) | 77.6% | 97.4% |
+| Held-back (67) | 79.1% | 97.0% |
+
+By region, both sets together after the fix: Telangana 26 of 30, Rayalaseema 26 of 26, Coastal Andhra 24 of 24,
+North Andhra 22 of 22, Hyderabadi mix 23 of 23, English-mixed 31 of 31 (before: 23, 13, 23, 20, 11 and 31).
+`tests/dialect.test.ts` keeps both sets at 90% or more; the phrase corpus and held-out sets 2 to 5 scored the same
+as before.
+
 ## Tamper and receipt checks
 
 Label: Measured.
@@ -260,7 +298,8 @@ adds 19 tests on the loan book, group health, minutes, sharing (WhatsApp link in
 payments, corrections of corrections, loans given and refused) and checks every time: the chain verifies, replay gives
 the same result twice, each meeting's totals equal the sum of the entries that count, cash follows the deposit rule,
 savings equal opening plus paid, a loan stays between 0 and what was lent, share-out adds up to the income, and one
-hand-edited amount breaks the chain.
+hand-edited amount breaks the chain. `FUZZ_N` sets the number of groups: `FUZZ_N=20000` ran 100,000 meetings over
+20,000 groups on 12 Dec 2026 with no rule broken, half the groups on flat interest and half on reducing balance (about 6 minutes on a laptop; the default run takes 3 s).
 
 Finale checks (2 Dec 2026, unit tests): `tests/repayable.test.ts` checks the total repayable said before a loan vote
 (monthly interest on the reducing balance, the same rule as the dues); `tests/reconcile.test.ts` checks that a cash
@@ -285,7 +324,7 @@ rows. 5 Dec 2026: 10 of 10 checks pass.
 
 Label: Measured.
 
-`npx vitest run` on 11 Dec 2026: 1,541 tests in 101 files. The files below, plus aob 8, apicap 10, apispeed 10, apistt 4, apitts 21, auto 6, back 8, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, corpus_meeting 3, deploy-server 3, device 3, edgecases 9, errorboundary 2, events 19, events_backup 3, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, heldout5 1, i18nPacks 40, intent 7, intentAi 16, intentServer 8, judgeflow 5, languages 154, ledger 17, loanintent 4, loanRules 7, loanterm 12, manydue 28, meetingcard 4, member-statement 2, moreFeatures 26, ondevice 6, groups 6, packoffline 2, voicepack 6, nextweek 6, phone 9, phoneturn 3, printdocs 7, r1_acceptance 11, r6fixes 59, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 61, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 8, sttroute 3, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11, turnlogic 104, voicelang 14, wispr 4 and wisprapi 5.
+`npx vitest run` on 12 Dec 2026: 1,583 tests in 105 files. The files below, plus aob 8, assetlinks 2, apicap 10, apispeed 10, apistt 4, apitts 21, auto 6, back 8, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, dialect 3, corpus_meeting 3, deploy-server 3, device 3, edgecases 9, errorboundary 2, events 19, events_backup 3, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, heldout5 1, i18nPacks 40, interest 13, intent 7, intentAi 16, intentServer 8, judgeflow 5, languages 154, ledger 17, loanintent 4, loanRules 7, loanterm 12, manydue 28, meetingcard 4, member-statement 2, moreFeatures 26, ondevice 6, groups 6, packoffline 2, voicepack 6, nextweek 6, offlinevoice 24, phone 9, phoneturn 3, printdocs 7, r1_acceptance 11, r6fixes 59, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 61, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 8, sttroute 3, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11, turnlogic 104, voicelang 14, wispr 4 and wisprapi 5.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -486,6 +525,78 @@ network is cut, a member's line spoken into a fake mic is heard on the phone in 
 headless Chromium, read back, and confirmed; no request leaves the page. Speed on a low-cost phone: NOT VERIFIED YET.
 Real voices, phone mics, a noisy room: NOT VERIFIED YET.
 
+## Offline voice pack on public recordings
+
+Label: Measured (real recorded speech, but read news sentences, not meeting speech).
+
+Google FLEURS test set (CC BY 4.0), Telugu and Hindi, the first 30 clips by id in each, heard by the same pack
+code in Node (`node scripts/pack-wer.mjs <packDir> <fleursDir> <out.json>`). One run on 11 Dec 2026, nothing tuned.
+Text made lowercase, punctuation removed, spaces collapsed; digits in the reference text stay digits.
+
+| Language | Clips | Words | Word errors | Letter errors | Median time per clip (laptop CPU) |
+|---|---|---|---|---|---|
+| Telugu | 30 | 485 | 24.5% | 7.0% | 5.2 s (clips about 10 s) |
+| Hindi | 30 | 740 | 11.5% | 4.1% | 4.4 s (clips about 10 s) |
+
+These are long open-topic sentences, harder than the short money lines of a meeting, and every line the app
+saves is still read back and waits for yes. Whether these FLEURS clips were in the model's training data: NOT
+VERIFIED YET. Speed on a phone: NOT VERIFIED YET.
+
+## Offline read-back voice (synthetic)
+
+Label: Measured (synthetic: the app's own voice heard by the app's own offline pack, not by people).
+
+The Telugu read-back voice (Piper `te_IN-padmavathi-medium`, CC BY 4.0) said 5 real read-backs built by the app
+(`say.readBack` with amounts as words, as on the phone); each line was made 3 times, since the voice varies a
+little each time, and heard by the offline pack (IndicConformer te). `tests/piper_roundtrip.test.ts` with
+`VOICEPACK_DIR`, 11 Dec 2026, Node on this laptop.
+
+| Check | Result |
+|---|---|
+| Amount phrases heard exactly ("పొదుపు రెండు వేల ఐదు వందలు" and so on) | **41 of 45** (91%); all 4 misses were the instalment phrase ("వాయిదా వెయ్యి", "వాయిదా రెండు వేలు") |
+| Letters right over the whole line | 97.3% |
+| Speed | 142 s of speech made in 17 s (Node, one thread) |
+
+Headless browser check (`tests/e2e/offlinevoice.mjs`, real download from Hugging Face, 82 MB in about 10 s): the
+phone has no voice of its own and the network is cut; a typed Telugu turn is read back by the offline voice, made
+in the worker and played to the end in about 10 s for the whole read-back, then "yes" moves to the next member; the
+phone voice is not used and no request leaves the page. Speed on a low-cost phone and how members find the voice:
+NOT VERIFIED YET.
+
+### More languages (12 Dec 2026)
+
+Gujarati, Kannada, Marathi and Tamil got Piper voices under an open licence (CC BY-SA 4.0, Google crowd-sourced
+speech, OpenSLR 78, 79, 64 and 65). Each language said 5 read-backs 3 times and the offline pack heard them back
+(`VOICEPACK_DIR=<dir> npx vitest run tests/piper_roundtrip.test.ts`, one run on its own on this laptop):
+
+| Language | Amounts heard exactly | Speech made |
+|---|---|---|
+| Telugu | 39 of 45 (87%; 41 of 45 in the 11 Dec run) | 141 s in 12 s |
+| Marathi | 34 of 45 (76%) | 121 s in 11 s |
+| Gujarati | 33 of 45 (73%) | 114 s in 13 s |
+| Kannada | 33 of 45 (73%) | 130 s in 11 s |
+| Tamil | 28 of 45 (62%; 31 of 45 in an earlier run) | 141 s in 12 s |
+
+The voice varies a little each time, so scores move by a few amounts between runs. Some Tamil and Kannada misses
+are our parser, not the voice: compound numbers such as "இரண்டாயிரத்து ஐநூறு" (2,500) and "ಸಾವಿರದ" are not yet
+in the word lists. Headless check in Tamil (`tests/e2e/offlinevoice.mjs <url> ta`): 9 of 9 PASS, 96 MB voice
+ready in 14.5 s, read-back of 2,500 played with the phone voice unused and no request leaving the page. Bengali
+has an open voice but scored under 60% with a female speaker, so it is not offered; Hindi, Malayalam and Odia
+have no voice under an open licence.
+
+## Phone speed and Safari engine
+
+Label: Measured (headless on this laptop, not a real phone).
+
+Lighthouse 13.8, mobile preset, local production build, 3 runs (12 Dec 2026), median: Performance 94 (runs 77,
+99, 94 on a shared CPU), Accessibility 96, Best Practices 100, SEO 100; first paint 0.76 s, largest paint 0.76 s,
+total blocking 204 ms, layout shift 0, interactive 3.0 s, first load 342 KiB. The two accessibility items it
+flagged (a language code for Odia and a button label that did not match its text) are fixed since.
+
+Playwright WebKit 2227 (the engine behind Safari), headless: `BROWSER=webkit node tests/e2e/judgeflow.mjs` 194 of
+194 checks in te, hi and en; `full_meeting.mjs` 16 of 16 in te and in en. Speech is simulated, so a real iPhone's
+mic and voice: NOT VERIFIED YET.
+
 ## NOT VERIFIED YET
 
 Label: Pilot target (not yet run).
@@ -495,9 +606,10 @@ Label: Pilot target (not yet run).
 | Real SHG members finish a meeting unaided | NOT VERIFIED YET. No member has used it. | Watch 2 or 3 members or a village-organisation leader near Ongole; note where they get stuck |
 | Telugu speech recognition accuracy on real phones and noise (online, and the offline voice pack) | NOT VERIFIED YET. The pack is checked on synthetic voices only | The speech test below, on real phones, in a quiet room and a noisy one |
 | Latency on low-end phones | NOT VERIFIED YET. The app shows Listening, Understanding and Speaking times, measured on the device. In our headless e2e runs the speech is simulated, so those numbers are not real-phone times. | Read the strip, and the `listen_ms` and `understand_ms` columns of the speech-test CSV, on a low-cost Android |
-| iPhone and Safari | NOT VERIFIED YET. Chrome or Edge is the target. | Try the same path on an iPhone |
+| iPhone and Safari | NOT VERIFIED YET on a real iPhone. Headless WebKit (Safari's engine) passes the judge path and a full meeting with simulated speech. | Try the same path on an iPhone |
+| Android app (APK) on a real phone | NOT VERIFIED YET. Built and signed (`apksigner verify` passes); not installed on a device. Full screen needs `/.well-known/assetlinks.json` on the live site. | Install the APK on an Android phone and open a meeting |
 | Sarvam voice (Bulbul read-back, Saaras recognition, AI backup) on real speakers | NOT VERIFIED YET. Live keys checked 30 Nov with synthetic Bulbul voices: 22/22 phrases recognised (`scripts/voice-roundtrip.mjs`), not human speakers. | Run the speech test on a phone with the server key set |
-| Telugu voice for the read-back on common phones | NOT VERIFIED YET. Many phones have none; the app falls back to Hindi or English and prints the numbers. | List the phones tried and whether a Telugu voice was present |
+| Telugu voice for the read-back on common phones | NOT VERIFIED YET. Many phones have none; with the offline read-back voice downloaded the app speaks Telugu anyway, otherwise it falls back to Hindi or English and prints the numbers. | List the phones tried and whether a Telugu voice was present |
 | Live two-device sync on real phones | NOT VERIFIED YET. Checked only in headless two-browser tests on localhost. | Run a meeting across a real phone and a second phone or laptop on mobile networks |
 | Gemini AI backup live run | Measured 30 Nov (Run 4): 20 of 30 misses rescued, none made worse, typed text. | Same on real speech |
 
@@ -529,7 +641,7 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 1,541 tests
+    npx vitest run                         # all 1,583 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain

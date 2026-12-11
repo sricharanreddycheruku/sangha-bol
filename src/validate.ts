@@ -17,6 +17,8 @@ export function goodGroup(g: unknown): g is Group {
   if (g.upi !== undefined && !str(g.upi)) return false;
   // loan quorum as a percent of members; unset means two thirds
   if (g.quorum !== undefined && (!num(g.quorum) || (g.quorum as number) <= 0 || (g.quorum as number) > 100)) return false;
+  // interest method: only 'flat' is ever stored; unset is reducing balance
+  if (g.interest !== undefined && g.interest !== 'flat') return false;
   const ids = new Set<string>();
   return g.members.every((m) => {
     if (!isObj(m) || !str(m.id) || !str(m.name) || !str(m.code) || ids.has(m.id)) return false;

@@ -150,7 +150,7 @@ export function Shell(p: {
           {(p.onBack || p.onFwd) && <button className="secondary" disabled={!p.onBack} aria-label={str('back', p.lang)} onClick={p.onBack}><Icon name="back" size={18} /> {str('back', p.lang)}</button>}
           <b className="navstep">{str('stepOf', p.lang, { n: step + 1 })}</b>
           {p.onLang && <select className="langsel" value={p.lang} aria-label={t('language', p.lang)} onChange={(e) => p.onLang!(e.target.value as Lang)}>
-            {LANGS.map((l) => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}
+            {LANGS.map((l) => <option key={l} value={l} lang={l === 'od' ? 'or' : l}>{LANG_NAMES[l]}</option>)}
           </select>}
           {(p.onBack || p.onFwd) && <button className="secondary" disabled={!p.onFwd} aria-label={str('fwd', p.lang)} onClick={p.onFwd}>{str('fwd', p.lang)} <Icon name="fwd" size={18} /></button>}
         </nav>
@@ -210,7 +210,7 @@ export function LangByEar({ lang, onPick }: { lang: Lang; onPick(l: Lang): void 
     ))}
       <select className={'langpick' + (other ? ' on' : '')} aria-label={ui('langMore', lang)} title={ui('langMore', lang)} value={other ? lang : ''} onChange={(e) => { if (e.target.value) onPick(e.target.value as Lang); }}>
         {!other && <option value="">+{LANGS.length - EAR.length}</option>}
-        {LANGS.filter((l) => !EAR.includes(l)).map((l) => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}
+        {LANGS.filter((l) => !EAR.includes(l)).map((l) => <option key={l} value={l} lang={l === 'od' ? 'or' : l}>{LANG_NAMES[l]}</option>)}
       </select>
     </div>
   );

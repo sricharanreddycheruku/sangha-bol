@@ -13,6 +13,7 @@ import { SyncPanel } from '../app/SyncPanel';
 import { Icon } from '../app/icons';
 import { GroupExtras, cleanExtras, extrasOf } from '../features/GroupExtras';
 import { QuorumPick } from './QuorumPick';
+import { InterestPick } from './InterestPick';
 import { ui } from '../app/uiStrings';
 import { GetWispr } from '../features/GetWispr';
 import { OfflineVoice } from '../features/OfflineVoice';
@@ -30,6 +31,9 @@ export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTam
   const [extras, setExtras] = useState(() => extrasOf(group));
   const [extrasMsg, setExtrasMsg] = useState('');
   const [quorum, setQuorum] = useState(group.quorum);
+  const [interest, setInterest] = useState(group.interest);
+  // the method is in the setup fingerprint of every meeting start, so it is fixed once a meeting has begun
+  const started = ctx.log.some((e) => e.type === 'start');
   const dev = useDev();
   const [voice, setVoice] = useState(getVoiceChoice(lang) ?? 'auto');
   // the card mounts each time Settings opens, so a speed changed by voice ("slower") shows here
@@ -53,9 +57,11 @@ export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTam
         <div className="card">
           <GroupExtras members={group.members} value={extras} onChange={(v) => { setExtras(v); setExtrasMsg(''); }} lang={lang} />
           <QuorumPick id="quorum-edit" value={quorum} onChange={(q) => { setQuorum(q); setExtrasMsg(''); }} lang={lang} />
+          <InterestPick value={started ? group.interest : interest} onChange={(v) => { setInterest(v); setExtrasMsg(''); }} lang={lang} locked={started} />
           <button className="mini" onClick={async () => {
-            const { phones: _p, bankDue: _b, leaders: _l, upi: _u, quorum: _q, ...rest } = group;
-            await onGroup({ ...rest, ...cleanExtras(extras), ...(quorum !== undefined ? { quorum } : {}) });
+            const { phones: _p, bankDue: _b, leaders: _l, upi: _u, quorum: _q, interest: _i, ...rest } = group;
+            const method = started ? group.interest : interest;
+            await onGroup({ ...rest, ...cleanExtras(extras), ...(quorum !== undefined ? { quorum } : {}), ...(method ? { interest: method } : {}) });
             setExtrasMsg(ui('extrasSaved', lang));
           }}>{t('save', lang)}</button>
           {extrasMsg && <div className="note" role="status">{extrasMsg}</div>}

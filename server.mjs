@@ -87,10 +87,11 @@ export function makeHandler(opts = {}) {
   let buildAssets;
 
   // the service worker gets the build's hashed files, including the lazily loaded screens
-  // the speech runtime (.wasm, 15 MB) is kept with the offline voice pack, only on phones that download it
+  // the speech runtime (.wasm, 15 MB) and the read-back voice's sound rules (.data, 18 MB) are kept with the offline
+  // voice pack, only on phones that download it
   const listAssets = () => (buildAssets ??= readdir(assetsRoot, { withFileTypes: true })
     .catch(() => [])
-    .then((entries) => entries.filter((e) => e.isFile() && !e.name.endsWith('.wasm')).map((e) => '/assets/' + encodeURIComponent(e.name)).sort()));
+    .then((entries) => entries.filter((e) => e.isFile() && !/\.(wasm|data)$/.test(e.name)).map((e) => '/assets/' + encodeURIComponent(e.name)).sort()));
 
   const apiLimited = (ip) => {
     const t = now();

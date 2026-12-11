@@ -82,7 +82,8 @@ function safeShape(value) {
 
 function goodGroup(g) {
   if (!isObj(g) || !str(g.name) || !['te', 'hi', 'en'].includes(g.lang)
-    || !['savingsAmount', 'absenceFine'].every((k) => money(g[k])) || !rate(g.rate) || !Array.isArray(g.members) || g.members.length > 200) return false;
+    || !['savingsAmount', 'absenceFine'].every((k) => money(g[k])) || !rate(g.rate) || !Array.isArray(g.members) || g.members.length > 200
+    || (g.interest !== undefined && g.interest !== 'flat')) return false;
   const ids = new Set();
   return g.members.every((m) => {
     if (!isObj(m) || !safeId(m.id) || ids.has(m.id) || !str(m.name) || !str(m.code)

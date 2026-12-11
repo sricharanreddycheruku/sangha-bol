@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.sanghabol.twa",
+      "sha256_cert_fingerprints": ["22:FD:DF:A0:FF:4C:9B:F4:E7:2A:3D:B2:41:97:19:21:6C:23:50:FF:0F:8B:88:C9:8A:93:CF:3A:D6:C9:BD:CA"]
+    }
+  }
+]

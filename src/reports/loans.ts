@@ -1,4 +1,4 @@
-import { appliedOf, loanOk, loanRate, replay, round10, type Entry, type Group, type TurnValues } from '../ledger';
+import { appliedOf, isFlat, loanOk, loanRate, replay, round10, type Entry, type Group, type TurnValues } from '../ledger';
 
 /** One member's loan position, built by walking the meetings in order. */
 export interface LoanRow {
@@ -28,9 +28,10 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
   const lateRun: Record<string, number> = {};
   const { meetings } = replay(g, log);
   const rows = new Map<string, LoanRow & { since: number }>();
-  const cur: Record<string, { bal: number; inst: number; rate: number }> = {};
+  // amt: the full amount of the current loan, which a flat group charges interest on
+  const cur: Record<string, { bal: number; inst: number; rate: number; amt: number }> = {};
   for (const m of g.members) {
-    cur[m.id] = { bal: m.openingLoan, inst: m.instalment, rate: g.rate };
+    cur[m.id] = { bal: m.openingLoan, inst: m.instalment, rate: g.rate, amt: m.openingLoan };
     rows.set(m.id, {
       memberId: m.id, name: m.name, principal: m.openingLoan,
       months: m.instalment > 0 ? Math.ceil(m.openingLoan / m.instalment) : 0,
@@ -64,7 +65,7 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
       const c = cur[e.member], r = rows.get(e.member)!;
       const amount = Number(e.values.amount), months = Number(e.values.months);
       if (!loanOk(amount, months)) continue;
-      c.bal += amount; c.inst = round10(amount / months); c.rate = loanRate(e.values) ?? g.rate;
+      c.bal += amount; c.inst = round10(amount / months); c.rate = loanRate(e.values) ?? g.rate; c.amt = Math.max(0, c.bal);
       r.principal += amount; r.months = months; r.since = 0;
     }
   }
@@ -73,7 +74,7 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
     const c = cur[m.id], r = rows.get(m.id)!;
     if (r.principal === 0) continue;
     r.balance = c.bal; r.instalment = c.inst;
-    r.interestDue = Math.round(c.bal * c.rate);
+    r.interestDue = Math.round((isFlat(g) && c.bal > 0 ? Math.max(c.bal, c.amt) : c.bal) * c.rate);
     if (c.bal <= 0) r.status = r.months > 0 && r.since < r.months ? 'closedEarly' : 'closed';
     const { since: _s, ...row } = r;
     out.push(row);

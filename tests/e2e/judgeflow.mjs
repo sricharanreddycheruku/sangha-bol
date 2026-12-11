@@ -1,6 +1,6 @@
 // Browser check of the judge's first minute and of every screen's layout. Not part of `npx vitest run`.
 // Run against a served build:  node tests/e2e/judgeflow.mjs http://localhost:8080
-// Env: PLAYWRIGHT_CORE, CHROME (as the other e2e scripts), OUT (folder for screenshots), LANGS (default "te hi en").
+// Env: PLAYWRIGHT_CORE, CHROME (as the other e2e scripts), BROWSER=webkit (Playwright WebKit instead of Chromium), OUT (folder for screenshots), LANGS (default "te hi en").
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
@@ -14,7 +14,7 @@ const chrome = process.env.CHROME || join(homedir(), '.cache/ms-playwright/chrom
 const out = process.env.OUT || join(tmpdir(), 'sangha-judgeflow');
 mkdirSync(out, { recursive: true });
 const LANGS = (process.env.LANGS || 'te hi en').split(/\s+/).filter(Boolean);
-const { chromium } = createRequire(import.meta.url)(pwPath);
+const { chromium, webkit } = createRequire(import.meta.url)(pwPath);
 
 let failed = 0;
 const check = (name, ok, why = '') => { console.log(ok ? `PASS ${name}` : `FAIL ${name}: ${why}`); if (!ok) failed++; return ok; };
@@ -67,7 +67,7 @@ const W = {
   gu: { all: 'બધા આવ્યા', yes: 'હા', off: 'બચત સો વ્યાજ સિત્તેર', latin: '' },
 };
 
-const browser = await chromium.launch({ executablePath: chrome, args: ['--headless', '--mute-audio'] });
+const browser = process.env.BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: chrome, args: ['--headless', '--mute-audio'] });
 const errs = [];
 const open = async (w, h, locale = 'en-US') => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block', locale });

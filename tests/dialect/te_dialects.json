@@ -1,0 +1,1320 @@
+[
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు ఐదు వందలు గట్ల కట్టిన",
+  "fields": {
+   "savings": 500
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "నేను ఇయ్యాల పొదుపు వంద కట్టిన",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "ఇయ్యాల ఇరవై ఐదు పైసలు కాదు వడ్డీ ఇరవై ఐదు రూపాయలు ఇచ్చిన",
+  "fields": {
+   "interest": 25
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు రెండొందలు వాయిదా వెయ్యి కట్టిన",
+  "fields": {
+   "savings": 200,
+   "instalment": 1000
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "వడ్డీ యాభై పైసలు గట్ల ఇచ్చిన",
+  "fields": {
+   "interest": 50
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "నేను పొదుపు నూర్లు రెండు కట్టిన",
+  "fields": {
+   "savings": 200
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా మూడొందలు వడ్డీ ముప్పై కట్టిన",
+  "fields": {
+   "instalment": 300,
+   "interest": 30
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "జరిమానా యాభై కట్టిన",
+  "fields": {
+   "fine": 50
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "ఇయ్యాల పొదుపు యాభై ఇచ్చిన",
+  "fields": {
+   "savings": 50
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు వంద వడ్డీ యాభై వాయిదా ఐదొందలు ఇయ్యాల కట్టిన",
+  "fields": {
+   "savings": 100,
+   "interest": 50,
+   "instalment": 500
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు నూట యాభై గిట్ల కట్టిన",
+  "fields": {
+   "savings": 150
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "కిస్తు ఏడొందలు ఇచ్చిన",
+  "fields": {
+   "instalment": 700
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "వడ్డీ నలభై పైసలు ఇయ్యాల కట్టిన",
+  "fields": {
+   "interest": 40
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా రెండు వేలు కట్టిన",
+  "fields": {
+   "instalment": 2000
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఔను నిజమే",
+  "cmd": "yes"
+ },
+ {
+  "region": "Telangana",
+  "kind": "cmd",
+  "l": "te",
+  "say": "గట్ల కాదు",
+  "cmd": "no"
+ },
+ {
+  "region": "Telangana",
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఆమె ఇయ్యాల రాలే",
+  "cmd": "absent"
+ },
+ {
+  "region": "Telangana",
+  "kind": "cmd",
+  "l": "te",
+  "say": "నేను వచ్చిన",
+  "cmd": "present"
+ },
+ {
+  "region": "Telangana",
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఉన్న",
+  "cmd": "present"
+ },
+ {
+  "region": "Telangana",
+  "kind": "correction",
+  "l": "te",
+  "say": "వంద కాదు రెండు వందలు గట్ల",
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "region": "Telangana",
+  "kind": "correction",
+  "l": "te",
+  "say": "ఐదొందలు కాదు ఆరొందలు",
+  "corrections": [
+   {
+    "from": 500,
+    "to": 600
+   }
+  ]
+ },
+ {
+  "region": "Telangana",
+  "kind": "loan",
+  "l": "te",
+  "say": "నాకు పది వేలు అప్పు కావాలె మేకల కోసం",
+  "amount": 10000,
+  "purpose": "goats"
+ },
+ {
+  "region": "Telangana",
+  "kind": "loan",
+  "l": "te",
+  "say": "నాకు ఇరవై వేలు కావాలె గేదెల కోసం",
+  "amount": 20000,
+  "purpose": "buffalo"
+ },
+ {
+  "region": "Telangana",
+  "kind": "loan",
+  "l": "te",
+  "say": "నాకు ఇరవై ఐదు వేలు కావాలె పెండ్లి కోసం",
+  "amount": 25000,
+  "purpose": "wedding"
+ },
+ {
+  "region": "Telangana",
+  "kind": "months",
+  "l": "te",
+  "say": "ఆరు నెలల్లో కట్టిన",
+  "months": 6
+ },
+ {
+  "region": "Telangana",
+  "kind": "months",
+  "l": "te",
+  "say": "పది నెలలు",
+  "months": 10
+ },
+ {
+  "region": "Telangana",
+  "kind": "months",
+  "l": "te",
+  "say": "పన్నెండు నెలలల్ల",
+  "months": 12
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "నేను పొదుపు వంద కట్టినా",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా ఎయ్యి ఇచ్చినా",
+  "fields": {
+   "instalment": 1000
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "వడ్డీ యాభై ఇచ్చినా",
+  "fields": {
+   "interest": 50
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు రెండు నూర్లు వాయిదా ఐదు నూర్లు కట్టినా",
+  "fields": {
+   "savings": 200,
+   "instalment": 500
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా మూడు నూర్లు ఇచ్చినా",
+  "fields": {
+   "instalment": 300
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు తొంబై ఇచ్చినా",
+  "fields": {
+   "savings": 90
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "జరిమానా ఇరవై కట్టినా",
+  "fields": {
+   "fine": 20
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు నూటయాభై ఇచ్చినా",
+  "fields": {
+   "savings": 150
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా నాలుగు నూర్లు కట్టినా",
+  "fields": {
+   "instalment": 400
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు రెండు ఎయ్యిలు కట్టినా",
+  "fields": {
+   "savings": 2000
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "cmd",
+  "l": "te",
+  "say": "అవునయ్యా సరే",
+  "cmd": "yes"
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "cmd",
+  "l": "te",
+  "say": "కాదయ్యా కాదు",
+  "cmd": "no"
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "cmd",
+  "l": "te",
+  "say": "కాదు తప్పు",
+  "cmd": "no"
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఆమె రాలేదు",
+  "cmd": "absent"
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "cmd",
+  "l": "te",
+  "say": "వాళ్లు ఊరికి పోయినారు రాలేదు",
+  "cmd": "absent"
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "cmd",
+  "l": "te",
+  "say": "వచ్చినా",
+  "cmd": "present"
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "correction",
+  "l": "te",
+  "say": "వంద కాదు రెండు నూర్లు",
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "loan",
+  "l": "te",
+  "say": "నాకు పది ఎయ్యిలు అప్పు కావాల మేకల కోసం",
+  "amount": 10000,
+  "purpose": "goats"
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "loan",
+  "l": "te",
+  "say": "పదిహేను ఎయ్యిలు కావాల వ్యాపారం కోసం",
+  "amount": 15000,
+  "purpose": "business"
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "months",
+  "l": "te",
+  "say": "పది నెలలకు కడతా",
+  "months": 10
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "months",
+  "l": "te",
+  "say": "ఎనిమిది నెలలు",
+  "months": 8
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు ఐదు వందలు కట్టానండి",
+  "fields": {
+   "savings": 500
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా వెయ్యి రూపాయలు కట్టాను",
+  "fields": {
+   "instalment": 1000
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు రెండు వందలు వాయిదా అయిదు వందలు కట్టానండి",
+  "fields": {
+   "savings": 200,
+   "instalment": 500
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "వడ్డీ ఇరవై అయిదు రూపాయలు కట్టాను",
+  "fields": {
+   "interest": 25
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు నూరు వడ్డీ నలభై వాయిదా అయిదు వందలు ఇచ్చాను",
+  "fields": {
+   "savings": 100,
+   "interest": 40,
+   "instalment": 500
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు నూట ఏభై కట్టాను",
+  "fields": {
+   "savings": 150
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా రెండు వేల అయిదు వందలు కట్టానండి",
+  "fields": {
+   "instalment": 2500
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు డెబ్బై అయిదు రూపాయలు ఇచ్చాను",
+  "fields": {
+   "savings": 75
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "వడ్డి అరవై కట్టానండి",
+  "fields": {
+   "interest": 60
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు పాతిక రూపాయలు కట్టాను",
+  "fields": {
+   "savings": 25
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "అవునండి సరే",
+  "cmd": "yes"
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "అవునండి రాయండి",
+  "cmd": "yes"
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "కాదండి",
+  "cmd": "no"
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "కాదండి తప్పు",
+  "cmd": "no"
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "వచ్చానండి",
+  "cmd": "present"
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "loan",
+  "l": "te",
+  "say": "నాకు ఇరవై వేలు అప్పు కావాలి పంట పొలం కోసం",
+  "amount": 20000,
+  "purpose": "farming"
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "loan",
+  "l": "te",
+  "say": "నాకు అయిదు వేలు అప్పు కావాలండి పిల్లల చదువు కోసం",
+  "amount": 5000,
+  "purpose": "education"
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "loan",
+  "l": "te",
+  "say": "పదిహేను వేలు అప్పు కావాలండి వైద్యం కోసం",
+  "amount": 15000,
+  "purpose": "medical"
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "months",
+  "l": "te",
+  "say": "పది నెలల్లో కడతానండి",
+  "months": 10
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "months",
+  "l": "te",
+  "say": "ఆరు నెలలు",
+  "months": 6
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు ఐదు వందలు కట్టేనండి",
+  "fields": {
+   "savings": 500
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "నేను పొదుపు వంద ఇచ్చేను",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "వడ్డీ ఏభై ఇచ్చేనండి",
+  "fields": {
+   "interest": 50
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "వడ్డీ పాతిక కట్టేను",
+  "fields": {
+   "interest": 25
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా నాలుగొందలు ఇచ్చేను",
+  "fields": {
+   "instalment": 400
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు పన్నెండు వందలు ఇచ్చేను",
+  "fields": {
+   "savings": 1200
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "అవునండి అంతే",
+  "cmd": "yes"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "అవును రాసుకోండి",
+  "cmd": "yes"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "కాదండి కాదు",
+  "cmd": "no"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "అదేటి కాదు",
+  "cmd": "no"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఈయాళ రాలేదండి",
+  "cmd": "absent"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "వచ్చేనండి",
+  "cmd": "present"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "loan",
+  "l": "te",
+  "say": "నాకు పది వేలు అప్పు కావాలండి మేకల కోసం",
+  "amount": 10000,
+  "purpose": "goats"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "loan",
+  "l": "te",
+  "say": "నాకు పదిహేను వేలు కావాలండి చేపల వ్యాపారం కోసం",
+  "amount": 15000,
+  "purpose": "business"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "loan",
+  "l": "te",
+  "say": "ఇరవై వేలు అప్పు కావాలండి ఆసుపత్రి ఖర్చుకు",
+  "amount": 20000,
+  "purpose": "medical"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "months",
+  "l": "te",
+  "say": "ఎనిమిది నెలల్లో కడతానండి",
+  "months": 8
+ },
+ {
+  "region": "North Andhra",
+  "kind": "months",
+  "l": "te",
+  "say": "పన్నెండు నెలలు",
+  "months": 12
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "కిస్తీ ఐదు సౌ ఇచ్చిన",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "సూద్ యాభై ఇచ్చిన",
+  "fields": {
+   "interest": 50
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "బచత్ సౌ కట్టిన",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "కిస్తీ వెయ్యి సూద్ ముప్పై కట్టిన",
+  "fields": {
+   "instalment": 1000,
+   "interest": 30
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "జుర్మానా పచాస్ కట్టిన",
+  "fields": {
+   "fine": 50
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు దో సౌ కిస్తీ పాంచ్ సౌ",
+  "fields": {
+   "savings": 200,
+   "instalment": 500
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "సూద్ పచీస్ ఇచ్చిన",
+  "fields": {
+   "interest": 25
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "కిస్తీ తీన్ సౌ కట్టిన",
+  "fields": {
+   "instalment": 300
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "కిస్తీ ఏక్ హజార్ ఇచ్చిన",
+  "fields": {
+   "instalment": 1000
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "బచత్ పాంచ్ సౌ సూద్ దస్ కట్టిన",
+  "fields": {
+   "savings": 500,
+   "interest": 10
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "rom",
+  "say": "kisti paanch sau diya",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "cmd",
+  "l": "te",
+  "say": "హా జీ",
+  "cmd": "yes"
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "cmd",
+  "l": "te",
+  "say": "నహీ",
+  "cmd": "no"
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "cmd",
+  "l": "te",
+  "say": "హాజిర్ హూ",
+  "cmd": "present"
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఆమె నహీ ఆయీ",
+  "cmd": "absent"
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "cmd",
+  "l": "te",
+  "say": "ఇయ్యాల ఛుట్టీ మే హై",
+  "cmd": "absent"
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "cmd",
+  "l": "rom",
+  "say": "haan ji",
+  "cmd": "yes"
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "cmd",
+  "l": "rom",
+  "say": "nahi galat hai",
+  "cmd": "no"
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "months",
+  "l": "te",
+  "say": "ఛే మహీనే",
+  "months": 6
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "mixed",
+  "say": "instalment వెయ్యి interest యాభై",
+  "fields": {
+   "instalment": 1000,
+   "interest": 50
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "mixed",
+  "say": "savings hundred ఇచ్చాను",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "mixed",
+  "say": "EMI ఐదు వందలు paid",
+  "fields": {
+   "instalment": 500
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "mixed",
+  "say": "instalment two thousand కట్టిన",
+  "fields": {
+   "instalment": 2000
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "mixed",
+  "say": "savings ఐదు వందలు interest యాభై instalment వెయ్యి",
+  "fields": {
+   "savings": 500,
+   "interest": 50,
+   "instalment": 1000
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "mixed",
+  "say": "fine యాభై paid చేశాను",
+  "fields": {
+   "fine": 50
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "savings aidu vandalu",
+  "fields": {
+   "savings": 500
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "savings rendu vandalu fine iravai",
+  "fields": {
+   "savings": 200,
+   "fine": 20
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "interest paathika instalment moodu vandalu",
+  "fields": {
+   "interest": 25,
+   "instalment": 300
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "savings nooru kattanu",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "podupu nooru kattanu",
+  "fields": {
+   "savings": 100
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "vaddi yabhai ichhanu",
+  "fields": {
+   "interest": 50
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "kisthi veyyi pottu rendu vandalu",
+  "fields": {
+   "instalment": 1000,
+   "savings": 200
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "jarimana iravai kattina",
+  "fields": {
+   "fine": 20
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "cmd",
+  "l": "mixed",
+  "say": "yes ఓకే",
+  "cmd": "yes"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "cmd",
+  "l": "mixed",
+  "say": "correct అవును",
+  "cmd": "yes"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "cmd",
+  "l": "mixed",
+  "say": "wrong కాదండి",
+  "cmd": "no"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "cmd",
+  "l": "mixed",
+  "say": "present ఉన్నాను",
+  "cmd": "present"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "cmd",
+  "l": "rom",
+  "say": "raaledu",
+  "cmd": "absent"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "correction",
+  "l": "mixed",
+  "say": "savings వంద కాదు no two hundred",
+  "corrections": [
+   {
+    "from": 100,
+    "to": 200
+   }
+  ]
+ },
+ {
+  "region": "English-mixed",
+  "kind": "loan",
+  "l": "mixed",
+  "say": "నాకు twenty thousand అప్పు కావాలి business కోసం",
+  "amount": 20000,
+  "purpose": "business"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "loan",
+  "l": "rom",
+  "say": "naaku padi velu appu kavali mekala kosam",
+  "amount": 10000,
+  "purpose": "goats"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "loan",
+  "l": "rom",
+  "say": "naaku iravai velu loan kavali pillala chaduvu kosam",
+  "amount": 20000,
+  "purpose": "education"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "loan",
+  "l": "mixed",
+  "say": "loan fifteen thousand కావాలి medical కోసం",
+  "amount": 15000,
+  "purpose": "medical"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "months",
+  "l": "mixed",
+  "say": "ten months లో కడతా",
+  "months": 10
+ },
+ {
+  "region": "English-mixed",
+  "kind": "months",
+  "l": "rom",
+  "say": "aaru nelalu",
+  "months": 6
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు తొంబై గట్ల కట్టిన",
+  "fields": {
+   "savings": 90
+  }
+ },
+ {
+  "region": "Telangana",
+  "kind": "turn",
+  "l": "te",
+  "say": "సూద్ డెబ్బై ఇయ్యాల ఇచ్చిన",
+  "fields": {
+   "interest": 70
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు ఆరు నూర్లు కట్టినా",
+  "fields": {
+   "savings": 600
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా రెండు ఎయ్యిలు ఇచ్చినా",
+  "fields": {
+   "instalment": 2000
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "వడ్డీ ఎనభై కట్టినా",
+  "fields": {
+   "interest": 80
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు ఏడు నూర్లు ఇచ్చినా",
+  "fields": {
+   "savings": 700
+  }
+ },
+ {
+  "region": "Rayalaseema",
+  "kind": "turn",
+  "l": "te",
+  "say": "జరిమానా యాభై ఇచ్చినా",
+  "fields": {
+   "fine": 50
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు ఆరు వందలు ఇచ్చానండి",
+  "fields": {
+   "savings": 600
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "వడ్డీ ఎనభై రూపాయలు కట్టానండి",
+  "fields": {
+   "interest": 80
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు ముప్పై రూపాయలు ఇచ్చాను",
+  "fields": {
+   "savings": 30
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు ఏడొందలు కట్టేనండి",
+  "fields": {
+   "savings": 700
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "వాయిదా మూడొందలు ఇచ్చేను",
+  "fields": {
+   "instalment": 300
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "జరిమానా ఏభై కట్టేనండి",
+  "fields": {
+   "fine": 50
+  }
+ },
+ {
+  "region": "North Andhra",
+  "kind": "turn",
+  "l": "te",
+  "say": "పొదుపు తొమ్మిదొందలు ఇచ్చేను",
+  "fields": {
+   "savings": 900
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "కిస్తీ ఛే సౌ ఇచ్చిన",
+  "fields": {
+   "instalment": 600
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "te",
+  "say": "బచత్ తీన్ సౌ ఇచ్చిన",
+  "fields": {
+   "savings": 300
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "rom",
+  "say": "kisti hazaar diya",
+  "fields": {
+   "instalment": 1000
+  }
+ },
+ {
+  "region": "Hyderabadi",
+  "kind": "turn",
+  "l": "rom",
+  "say": "jurmana bees diya",
+  "fields": {
+   "fine": 20
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "mixed",
+  "say": "savings మూడు వందలు paid",
+  "fields": {
+   "savings": 300
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "mixed",
+  "say": "instalment ఎనిమిది వందలు కట్టాను",
+  "fields": {
+   "instalment": 800
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "savings moodu vandalu",
+  "fields": {
+   "savings": 300
+  }
+ },
+ {
+  "region": "English-mixed",
+  "kind": "turn",
+  "l": "rom",
+  "say": "instalment enimidi vandalu",
+  "fields": {
+   "instalment": 800
+  }
+ },
+ {
+  "region": "Coastal Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "అవునండి సరిగ్గా ఉంది",
+  "cmd": "yes"
+ },
+ {
+  "region": "North Andhra",
+  "kind": "cmd",
+  "l": "te",
+  "say": "సరేనండి",
+  "cmd": "yes"
+ },
+ {
+  "region": "Telangana",
+  "kind": "cmd",
+  "l": "te",
+  "say": "సరి చేయండి",
+  "cmd": "no"
+ },
+ {
+  "region": "English-mixed",
+  "kind": "cmd",
+  "l": "mixed",
+  "say": "she is absent today",
+  "cmd": "absent"
+ }
+]

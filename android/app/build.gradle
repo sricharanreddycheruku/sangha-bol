@@ -1,0 +1,37 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.sanghabol.twa'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.sanghabol.twa'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            // keystore location and passwords come from the environment, never from the repo
+            storeFile file(System.getenv('SANGHA_KEYSTORE') ?: 'missing.jks')
+            storePassword System.getenv('SANGHA_STOREPASS')
+            keyAlias 'sanghabol'
+            keyPassword System.getenv('SANGHA_STOREPASS')
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

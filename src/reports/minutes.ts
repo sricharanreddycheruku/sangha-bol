@@ -1,4 +1,4 @@
-import { absentUnpaid, cashView, countGap, inMeeting, loanRate, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
+import { absentUnpaid, cashView, countGap, inMeeting, isFlat, loanRate, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
 import { inr, purposeName, t } from '../i18n';
 import { isExtra } from '../lang';
 import { rt } from './strings';
@@ -6,6 +6,7 @@ import { ui } from '../app/uiStrings';
 import { receiptCode } from './receipts';
 import { vs } from '../features/voiceStrings';
 import { ev, hhmm } from '../features/eventStrings';
+import { gs } from '../features/groupStrings';
 
 const dash = '-';
 
@@ -30,7 +31,7 @@ function minutesBody(g: Group, M: MeetingView, lang: Lang, chainOk: boolean): st
   const loan = (e: (typeof given)[number]) => {
     const amount = n(Number(e.values.amount)), months = Number(e.values.months), purpose = purposeName(String(e.values.purpose ?? ''), lang);
     const ob = Number(e.values.objections) || 0;
-    const p = (purpose ? ` (${purpose})` : '') + (ob ? `, ${ui('objectMin', lang, { n: ob })}` : '');
+    const p = (isFlat(g) ? `, ${gs('flatTag', lang)}` : '') + (purpose ? ` (${purpose})` : '') + (ob ? `, ${ui('objectMin', lang, { n: ob })}` : '');
     const rate = Number(((loanRate(e.values) ?? g.rate) * 100).toFixed(2));
     if (lang === 'te') return `${name(e.member)}: ${amount}, ${months} నెలలు, నెలకు ${rate}% వడ్డీ${p}`;
     if (lang === 'hi') return `${name(e.member)}: ${amount}, ${months} महीने, ${rate}% प्रति माह ब्याज${p}`;

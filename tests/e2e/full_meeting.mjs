@@ -3,7 +3,7 @@
 // The browser recogniser and phone voice are faked (no ?sim box), so every phrase goes through the same path as
 // real speech: the app opens the recogniser, window.__hear(text) gives it one final result. The mic is tapped only
 // when no recogniser is open. Each check prints PASS or FAIL; MEETING_OK <lang> is printed last when all pass.
-// Env: PLAYWRIGHT_CORE, CHROME; OUT for screenshots (default: a temp folder).
+// Env: PLAYWRIGHT_CORE, CHROME, BROWSER=webkit (Playwright WebKit instead of Chromium); OUT for screenshots (default: a temp folder).
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
@@ -19,7 +19,7 @@ const pwPath = process.env.PLAYWRIGHT_CORE || '/home/sricharan_eddy/sangha-bol-b
 const chrome = process.env.CHROME || join(homedir(), '.cache/ms-playwright/chromium-1254/chrome-linux64/chrome');
 const out = process.env.OUT || join(tmpdir(), 'sangha-full-meeting', lang);
 mkdirSync(out, { recursive: true });
-const { chromium } = createRequire(import.meta.url)(pwPath);
+const { chromium, webkit } = createRequire(import.meta.url)(pwPath);
 
 let failed = 0;
 const check = (name, ok, why = '') => { console.log(ok ? `PASS ${name}` : `FAIL ${name}: ${why}`); if (!ok) failed++; return ok; };
@@ -89,7 +89,7 @@ const fakeSpeech = () => {
   window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; this.lang = ''; this.rate = 1; this.pitch = 1; this.voice = null; } };
 };
 
-const browser = await chromium.launch({ executablePath: chrome, args: ['--headless', '--mute-audio'] });
+const browser = process.env.BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: chrome, args: ['--headless', '--mute-audio'] });
 const errs = [];
 const open = async () => {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, serviceWorkers: 'block' });

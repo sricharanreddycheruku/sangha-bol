@@ -132,7 +132,7 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
           </div>
         )}
         {/* the three numbers come from src/about.ts, which tests/about.test.ts checks against the real test files */}
-        <button className="proof" data-proof aria-label={str('about', lang)} onClick={() => ctx.go('about')}>
+        <button className="proof" data-proof title={str('about', lang)} onClick={() => ctx.go('about')}>
           <span><b>{ABOUT_FACTS.corpus}</b>{ui('proofPhrases', lang)}</span>
           <span><b>{ABOUT_FACTS.tamperTests}</b>{ui('proofTamper', lang)}</span>
           <span><b>{LANGS.length}</b>{ui('proofLangs', lang)}</span>

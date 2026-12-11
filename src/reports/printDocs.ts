@@ -1,4 +1,4 @@
-import { replay, type Entry, type Group, type Lang, type MeetingView } from '../ledger';
+import { isFlat, replay, type Entry, type Group, type Lang, type MeetingView } from '../ledger';
 import { inr, t, type LabelKey } from '../i18n';
 import { bi, ps, type PKey } from '../features/printStrings';
 import { ev } from '../features/eventStrings';
@@ -9,6 +9,8 @@ import { minutes } from './minutes';
 import { lokosRows } from './lokos';
 import { receiptCode, sealCode } from './receipts';
 import { memberStatement } from './member-statement.mjs';
+import { gs } from '../features/groupStrings';
+import { fmtPct } from '../app/setup';
 
 export type Block =
   | { type: 'table'; head: string[]; rows: string[][]; foot?: string[] }
@@ -89,7 +91,7 @@ export function bankDoc(g: Group, log: Entry[], chainOk: boolean, lang: Lang, da
   const f = bankFacts(g, log, chainOk, date);
   const s = (k: 'savings' | 'loan') => f.rows.reduce((a, r) => a + r[k], 0);
   return {
-    kind: 'bank', title: P('bankSheet', lang), meta: [[P('group', lang), g.name], [P('date', lang), date], [L('members', lang), String(f.members)]],
+    kind: 'bank', title: P('bankSheet', lang), meta: [[P('group', lang), g.name], [P('date', lang), date], [L('members', lang), String(f.members)], ...(isFlat(g) ? [[gs('intMethod', lang), `${gs('intFlat', lang)}, ${fmtPct(g.rate)}%`] as [string, string]] : [])],
     blocks: [
       { type: 'table', head: ['#', P('member', lang), L('savings', lang), L('loanLeft', lang), say(fs.bv.missed, lang)], rows: f.rows.map((r, i) => [String(i + 1), r.name, n(r.savings), n(r.loan), r.missed ? String(r.missed) : '-']), foot: ['', P('total', lang), n(s('savings')), n(s('loan')), ''] },
       { type: 'table', head: [P('date', lang), L('present', lang), L('savings', lang), say(fs.bv.collected, lang)], rows: f.last.map((m) => [m.date + (m.locked ? '' : ' ...'), `${m.present}/${m.size}`, n(m.savings), n(m.collected)]) },

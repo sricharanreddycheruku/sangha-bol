@@ -19,6 +19,8 @@ async function randomBooks(seed: number, meetings: number) {
   const size = 3 + int(10);
   const g: Group = {
     name: 'Fuzz ' + seed, lang: 'te', savingsAmount: [50, 100, 200][int(3)], rate: [0.01, 0.015, 0.02][int(3)], absenceFine: [0, 10, 20][int(3)],
+    // every other seed is a flat-interest group; picked without a draw so the reducing groups stay as they were
+    ...(seed % 2 ? { interest: 'flat' as const } : {}),
     members: Array.from({ length: size }, (_, i) => {
       const loan = r() < 0.4 ? (1 + int(20)) * 1000 : 0;
       return { id: 'm' + i, name: 'Member ' + i, code: 'M' + i, openingSavings: int(50) * 100, openingLoan: loan, instalment: loan ? Math.max(100, loan / 10) : 0 };
@@ -63,11 +65,13 @@ async function randomBooks(seed: number, meetings: number) {
   return { g, log };
 }
 
-const SEEDS = Array.from({ length: 100 }, (_, i) => 1000 + i * 7919);
+// FUZZ_N=20000 runs that many random groups (5 meetings each); the default stays at 100
+const GROUPS = Number(process.env.FUZZ_N) || 100;
+const SEEDS = Array.from({ length: GROUPS }, (_, i) => 1000 + i * 7919);
 
 describe('random meetings: money rules hold whatever is said', () => {
-  it('500 meetings over 100 random groups', async () => {
-    let checked = 0;
+  it(`${GROUPS * 5} meetings over ${GROUPS} random groups`, async () => {
+    let checked = 0, flats = 0;
     for (const seed of SEEDS) {
       const { g, log } = await randomBooks(seed, 5);
       const why = 'seed ' + seed;
@@ -97,7 +101,14 @@ describe('random meetings: money rules hold whatever is said', () => {
         // a loan never goes below zero and never above what was lent
         expect(st.loanOutstanding, why).toBeGreaterThanOrEqual(0);
         expect(st.loanOutstanding, why).toBeLessThanOrEqual(m.openingLoan + lent);
+        // flat interest is never below reducing on what is owed, and nothing is due on a closed loan
+        const due = expectedFor(g, st).interest, owed = Math.max(0, st.loanOutstanding);
+        if (owed === 0) expect(due, why).toBe(0);
+        else if (g.interest === 'flat') expect(due, why).toBe(Math.round(Math.max(owed, st.loanAmount ?? 0) * (st.rate ?? g.rate)));
+        else expect(due, why).toBe(Math.round(owed * (st.rate ?? g.rate)));
+        if (g.interest === 'flat' && owed > 0) expect(due, why).toBeGreaterThanOrEqual(Math.round(owed * (st.rate ?? g.rate)));
       }
+      if (g.interest === 'flat') flats++;
       const so = shareOut(g, log);
       expect(so.income, why).toBe(interest + fines);
       expect(so.rows.reduce((s, x) => s + x.share, 0), why).toBe(so.savings > 0 ? so.income : 0);
@@ -106,6 +117,7 @@ describe('random meetings: money rules hold whatever is said', () => {
       const bad = log.map((e, k) => (k === i ? { ...e, values: { ...e.values, savings: 99999 } } : e));
       expect((await verifyChain(bad)).ok, why).toBe(false);
     }
-    expect(checked).toBe(500);
-  }, 120_000);
+    expect(checked).toBe(GROUPS * 5);
+    expect(flats).toBe(Math.floor(GROUPS / 2));
+  }, GROUPS > 100 ? 3_600_000 : 120_000);
 });

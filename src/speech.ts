@@ -5,16 +5,23 @@ import { hasCmd, tokenize } from './parser';
 import { wisprDown, wisprUp } from './wispr';
 import { localReady, useLocal } from './ondevice';
 import { packReady } from './voicepack/store';
+import { onVoicePackChange, scanVoicePacks, voicePackReady } from './voicepack/sayStore';
+import { sayOffline, warmVoicePack } from './voicepack/say';
+import { VOICES } from './voicepack/piper';
 import { capsKnown, clipFor, fetchTts, ttsReady, sttVia, serverCached, getVoiceChoice, hasClips, loadCaps, loadClips, markDown, onCaps, sarvamUp, sarvamVoices,
   setVoiceChoice, transcribe, wrongScript, VOICE_LABELS, type VoicePath } from './sarvam';
 
 export { getVoiceChoice, setVoiceChoice };
-// in the browser, ask the server whether the Sarvam voice is on and look for recorded clips,
+// in the browser, ask the server whether the Sarvam voice is on and look for recorded clips and offline voices,
 // once the page has loaded so the first screen paints sooner
 const inBrowser = typeof location !== 'undefined';
 if (inBrowser) {
-  const ask = () => setTimeout(() => { loadCaps(); loadClips(); }, 0);
+  const ask = () => setTimeout(() => { loadCaps(); loadClips(); void scanVoicePacks(); }, 0);
   if (document.readyState === 'complete') ask(); else addEventListener('load', ask, { once: true });
+  // loading the offline voice takes seconds, so it is loaded as soon as it would be used, not at the first read-back
+  const warm = () => (Object.keys(VOICES) as Lang[]).forEach((l) => { if (offlineVoiceFirst(l)) void warmVoicePack(l); });
+  onVoicePackChange(warm);
+  addEventListener('offline', warm);
 }
 
 export type SpeechError = 'network' | 'not-allowed' | 'no-speech' | 'unsupported' | 'other';
@@ -800,8 +807,53 @@ function playAudio(text: string, lang: Lang, path: 'sarvam' | 'clips', seq: numb
   }, (e) => { if (settled || seq !== utterSeq) return; if (path === 'sarvam' && !['not cached', 'slow'].includes((e as Error)?.message)) markDown('tts', e); finish(false); });
 }
 
+/** Longest wait for the offline voice's first sentence once it is loaded, before the phone's own voice (or the screen) takes over. */
+export const OFFLINE_VOICE_MS = 8000;
+/** Longest wait for the offline voice to load; it loads when the page opens, so only a read-back right after that waits. */
+export const OFFLINE_LOAD_MS = 20000;
+
+/**
+ * Whether a read-back goes to the offline voice made on this phone: it is downloaded, and the phone is offline or
+ * has no voice of its own for the language. The server voice and recorded clips still come first when they work.
+ */
+export function offlineVoiceFirst(lang: Lang): boolean {
+  if (!voicePackReady(lang)) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return !hasLocale(window.speechSynthesis?.getVoices() ?? [], lang);
+}
+
+/** Plays the offline voice sentence by sentence; calls back with false when the first sentence cannot be made in time. */
+function playOffline(text: string, lang: Lang, seq: number, onStart: (() => void) | undefined, done: (ok: boolean) => void) {
+  audioBusy = true;
+  let settled = false;
+  const finish = (ok: boolean) => { if (settled || seq !== utterSeq) return; settled = true; audioBusy = false; audioDone = null; done(ok); };
+  audioDone = () => finish(true);
+  // one sentence at a time, so the first is ready sooner; the worker makes the rest while the first is playing
+  const said = (text.match(/[^.!?।]+[.!?।]*\s*/g) ?? [text]).map((t) => t.trim()).filter(Boolean);
+  const pieces = said.map((t) => sayOffline(t, lang, SPEECH_RATE / getRate()));
+  // a piece not played (the read-back stopped or failed first) must not fail out loud later
+  pieces.forEach((p) => p.catch(() => {}));
+  // the time limit counts from when the voice is loaded; loading has a limit of its own
+  const late = (ms: number) => new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), ms));
+  const first = Promise.race([pieces[0], Promise.race([warmVoicePack(lang), late(OFFLINE_LOAD_MS)]).then(() => late(OFFLINE_VOICE_MS))]);
+  const play = (i: number) => (i ? pieces[i] : first).then((wav) => {
+    if (settled || seq !== utterSeq) return;
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    const a = new Audio(audioUrl = URL.createObjectURL(wav));
+    audio = a;
+    if (!i) a.onplaying = () => onStart?.();
+    a.onended = () => (i + 1 < pieces.length ? play(i + 1) : finish(true));
+    // once something was said, a later failure ends the read-back as said; the screen still shows every word
+    a.onerror = () => finish(i > 0);
+    setTimeout(() => { if (audio === a && !settled && seq === utterSeq) { stopAudio(); finish(true); } }, 30000);
+    a.play().catch(() => finish(i > 0));
+  }, () => finish(i > 0));
+  play(0);
+}
+
 /**
  * Speak in the chosen language: Sarvam voice when the server has one, else a recorded clip of a fixed prompt,
+ * else the downloaded offline voice when the phone is offline or has no voice for the language,
  * else the phone's voice in that language (another language only if useLang, the secretary's choice, says so).
  * Amounts are said as words. Returns the language used, or null when nothing could be said in it.
  * onEnd runs once when this utterance finishes, or right away if there is nothing to speak with; an utterance replaced by a later one never calls it.
@@ -824,10 +876,14 @@ export function speak(texts: Texts | Texts[], lang: Lang, useLang?: Lang, onStar
   stopAudio();
   if (synth && !speechIdle()) (realCancel ?? (() => synth.cancel()))();
   const path = voicePath(lang, own);
+  // after the server voice or a clip, the offline voice when the phone has no voice of its own or no internet, then the phone's voice
+  const phone = () => browserSpeak(texts, lang, useLang, onStart, end, seq);
+  const offline = () => { if (offlineVoiceFirst(lang)) playOffline(own, lang, seq, onStart, (ok) => { if (ok) end?.(); else phone(); }); else phone(); };
   if (path !== 'browser') {
-    playAudio(own, lang, path, seq, onStart, (ok) => { if (ok) end?.(); else browserSpeak(texts, lang, useLang, onStart, end, seq); });
+    playAudio(own, lang, path, seq, onStart, (ok) => { if (ok) end?.(); else offline(); });
     return lang;
   }
+  if (offlineVoiceFirst(lang)) { offline(); return lang; }
   return browserSpeak(texts, lang, useLang, onStart, end, seq);
 }
 
@@ -904,14 +960,16 @@ function watchVoices(): { waited: boolean } | null {
   const fire = () => voiceListeners.forEach((f) => f());
   synth.addEventListener?.('voiceschanged', fire);
   onCaps(fire);
+  onVoicePackChange(fire);
   setTimeout(() => { w!.waited = true; fire(); }, VOICE_WAIT_MS);
   return w;
 }
 
 /** Whether a voice for this language exists; 'unknown' while the phone is still loading its voice list. */
 export function voiceState(lang: Lang): VoiceState {
-  // with the Sarvam voice every language can be spoken; wait for the server's answer before saying no
-  if (sarvamUp('tts')) return 'yes';
+  // with the Sarvam voice every language can be spoken, and so can one with the offline voice on the phone;
+  // wait for the server's answer before saying no
+  if (sarvamUp('tts') || voicePackReady(lang)) return 'yes';
   if (inBrowser && !capsKnown()) return 'unknown';
   const w = watchVoices();
   if (!w) return 'no';

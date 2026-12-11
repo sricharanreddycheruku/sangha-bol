@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { activeMembers, inMeeting, replay, type Entry, type Group } from '../ledger';
+import { activeMembers, inMeeting, isFlat, replay, type Entry, type Group } from '../ledger';
 import { ev } from './eventStrings';
 import { inr } from '../i18n';
 import { Icon } from '../app/icons';
@@ -11,7 +11,12 @@ import { fs, say } from './strings';
 import { printDoc } from './PrintSheet';
 import { bankDoc } from '../reports/printDocs';
 import type { Lang } from '../ledger';
+import { gs } from './groupStrings';
+import { fmtPct } from '../app/setup';
 import './bankview.css';
+
+/** A flat-interest group says so to the bank; reducing balance is the usual and needs no line. */
+const methodLine = (g: Group, lang: string) => (isFlat(g) ? `${gs('intMethod', lang as Lang)}: ${gs('intFlat', lang as Lang)}, ${fmtPct(g.rate)}%` : '');
 
 const b = fs.bv;
 
@@ -44,6 +49,7 @@ export function bankSummary(g: Group, log: Entry[], chainOk: boolean, lang: stri
   return [
     `${say(b.title, lang)}: ${g.name}, ${date}`,
     `${say(b.members, lang)}: ${f.members}`,
+    ...(isFlat(g) ? [methodLine(g, lang)] : []),
     `${say(b.savings, lang)}: ₹${inr(f.health.savingsPool)}`,
     `${say(b.out, lang)}: ₹${inr(f.health.loansOutstanding)}`,
     `${say(b.overdue, lang)}: ${f.overdue.members}, ₹${inr(f.overdue.amount)}`,
@@ -72,6 +78,7 @@ export function BankView({ group, log, chainOk, lang, date, onBack }: {
       <h1>{say(b.title, lang)}</h1>
       <p className="bv-head"><b>{group.name}</b> · <span className="nowrap">{date}</span></p>
       <p className="muted">{say(b.who, lang)}</p>
+      {isFlat(group) && <p className="muted">{methodLine(group, lang)}</p>}
       <div className={'bv-chain ' + (chainOk ? 'ok' : 'bad')} role="status">
         <Icon name={chainOk ? 'check' : 'alert'} size={18} /> {say(chainOk ? b.intact : b.broken, lang)}
       </div>

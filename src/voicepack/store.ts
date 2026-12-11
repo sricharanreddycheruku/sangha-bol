@@ -2,10 +2,11 @@
 // on the phone after one download so the mic works with no internet. Each file is pinned to one exact version.
 import type { Lang } from '../ledger';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
+export { wasmUrl };
 
 export type PackLang = Exclude<Lang, 'en'>;
 export const MODEL_BYTES = 137677313;
-const WASM_KEY = '/__voice-pack/runtime.wasm';
+export const WASM_KEY = '/__voice-pack/runtime.wasm';
 
 // Hugging Face repo name and the commit each file is pinned to
 const REVISION: Record<PackLang, [string, string]> = {
@@ -26,7 +27,7 @@ const modelKey = (l: PackLang) => `/__voice-pack/${l}/model.onnx`;
 const vocabKey = (l: PackLang) => `/__voice-pack/${l}/vocab.txt`;
 
 // not "sangha-bol-v…": the service worker deletes old app caches that start with that
-const CACHE = 'sb-voice-pack-1';
+export const CACHE = 'sb-voice-pack-1';
 export const packStorage = () => typeof caches !== 'undefined' && typeof WebAssembly !== 'undefined' && typeof Worker !== 'undefined';
 
 // which languages are on this phone, known at once for the mic's choice
@@ -51,7 +52,7 @@ export async function scanPacks(): Promise<void> {
   changed();
 }
 
-async function keep(c: Cache, key: string, url: string, onBytes?: (n: number) => void): Promise<number> {
+export async function keep(c: Cache, key: string, url: string, onBytes?: (n: number) => void): Promise<number> {
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok || !res.body) throw new Error('download ' + res.status);
   let n = 0;

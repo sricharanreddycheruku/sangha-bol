@@ -27,6 +27,8 @@ Real SHG use and real-phone accuracy: NOT VERIFIED YET.
 | Fresh clone, no keys | `tests/e2e/acceptance.mjs` copies the repo to an empty folder with no `.env`, runs `npm ci` and `npm run build`, starts the server with no keys and plays the sample meeting to Rs 4,850 (8 of 8 checks, 30 Nov 2026) |
 | Offline | `tests/e2e/offline.mjs` loads once, cuts the network, reloads from the service worker and runs roll call and two turns; the lines are still in IndexedDB after another reload (8 of 8 checks, 30 Nov 2026) |
 | Voice under noise, per language | [docs/VOICE_NOISE.md](docs/VOICE_NOISE.md): 64 phrases in te, hi, en, bn and ta through Sarvam TTS, `/api/stt` and our parser, 84% right clean and 86% with crowd noise at 10 dB SNR (synthetic voices) |
+| Android app | `android/` wraps the live app as a Trusted Web Activity (package `app.sanghabol.twa`); the signed APK is on the [Releases](../../releases/latest) page. Built and signature-checked; not yet installed on a real phone |
+| Phone speed and Safari | Lighthouse mobile on a local build, median of 3 runs: Performance 94, Accessibility 96 (two flagged items fixed since), Best Practices 100, SEO 100, first load 342 KiB. The judge path (194 checks) and a full meeting in Telugu and English also pass in WebKit, the engine behind Safari (headless, not a real iPhone) |
 | Bank / federation view | Home > Reports > **Bank / federation view**: read-only totals, each member's savings, loan and missed instalments, Panchasutra check, last meetings, Print and Share summary |
 | Every outside number and its source | [docs/FACTS.md](docs/FACTS.md) |
 | Real use numbers | NOT VERIFIED YET: no tester data yet. On tester day `scripts/tester-stats.ts` adds up tester backups into a counts file (plan in [docs/USER_TEST.md](docs/USER_TEST.md)) |
@@ -146,6 +148,20 @@ Why AP first: AP leads India in SHG bank credit (Rs 15,229.40 crore by 15 Sep 20
 government already accepts minutes made from spoken meetings (SabhaSaar, used by over 1 lakh panchayats by Jan 2026, PIB).
 Sources for every number: [docs/FACTS.md](docs/FACTS.md).
 
+## Who pays
+
+Groups never pay. The buyer is whoever pays for SHG bookkeeping today.
+
+| Claim | Detail | Label |
+|---|---|---|
+| Today's cost | A paid e-bookkeeper, mostly not a member, writes the books for Rs 2,000 a month | Source (Elets eGov, 2010; [FACTS](docs/FACTS.md)) |
+| Our cost to run a group | Rs 0 with no keys: static hosting, browser and on-phone speech, records on the phone. The Sarvam voice and AI backup are optional and paid per use | Measured (keyless runs, `tests/e2e/privacy.mjs`) |
+| Buyer | State rural livelihood missions (SERP in AP and Telangana) and banks that lend to SHGs, per group per year; NGOs running SHG programmes | Pilot target (not yet run) |
+| What they get | Books done when the meeting ends, LokOS-ready CSV, a tamper-evident record (over Rs 56 crore was siphoned through fake SHGs in AP, 2019 to 2024), and a loan file with the Panchasutra check | Design (not measured) |
+| Why it is hard to copy | Money rules in fixed code with read-back and spoken yes; hash-chained records; 10 languages; works with no internet and no keys | Measured (tests in [docs/EVAL.md](docs/EVAL.md)) |
+
+The price per group is not set yet; the first pilot measures bookkeeper time saved per group, which sets it.
+
 
 ## Screenshots
 
@@ -188,11 +204,12 @@ Keys are optional. To use them, copy `.env.example` to `.env` and fill in `SARVA
 ## Honest limits
 
 - **Offline voice needs a one-time download, and is checked on synthetic voices only.** By default the browser Web Speech API (Google in Chrome, Microsoft in Edge) and Sarvam Saaras send audio online. Offline listening needs the voice pack (about 138 MB per language, downloaded once in Settings) or Chrome's own on-device speech where the phone offers it. The pack was checked with synthetic voices and a headless browser, not with SHG members on a low-cost phone. Without the pack and without internet, the keypad and typed box run the entire meeting.
+- **Offline read-back voice covers 5 languages, and is checked on itself.** It covers Telugu, Gujarati, Kannada, Marathi and Tamil (82 to 96 MB once); Hindi and the other languages use the phone's or the server's voice. Its clarity was measured by our own offline pack hearing it back (Telugu 39 to 41 of 45 amounts over two runs, the other four 28 to 34 of 45), not by people; on a low-cost phone the first sentence may take longer than in our headless runs (NOT VERIFIED YET), and after 8 s (20 s while it loads) the phone's voice takes over.
 - **Real phones and real SHG use: NOT VERIFIED YET.** No real SHG member has used the app yet. Browser recognition accuracy in noisy village rooms, Telugu read-back voice availability, and latency on low-cost Android phones are NOT VERIFIED YET.
 - **Accuracy numbers are on typed phrases and synthetic audio, not real voices.** The `1821/1821` (`100.0%`) corpus score is a regression guard written alongside the parser. Frozen held-out set 2 (typed text) scored `112/125` (`89.6%`) on its first blind run (`109/121` = `90.1%` non-overlapping) and `124/125` (`99.2%`) now, after later parser updates (not blind). The 160-clip audio test used Sarvam Bulbul synthetic voices (`76.9%` right and `4.4%` wrong first run; `96.9%` right after tuning on that set), not phone mics or SHG members.
 - **AI backup numbers (live, 30 Nov).** In `tests/ai_live/`, with both keys (Sarvam chat first, Gemini backup) the AI rescued `28` of `30` typed parser misses and made `0` right answers wrong (`51/51` hits, `16/16` asked; AI median 196 ms, max 480 ms). Sarvam is asked first; Gemini is only the backup. Typed text, not real speech. The parser-only half was re-run after the last parser changes (30 Nov, no keys) and is unchanged at `12/30`, `51/51`, `14/16`; the AI half needs paid keys and was not re-run.
 - **Live two-device sync.** Off by default; verified in a two-browser headless test only. Real-phone sync is NOT VERIFIED YET.
-- **Other limits.** Chrome or Edge on Android is the target (iPhone and Safari are NOT VERIFIED YET). The sample group ("Sri Lakshmi Podupu Sangham") and its 12 members are made up. Editing an individual member in an existing group is not built (create a new group via Settings > New group). There is no direct bank or LokOS API integration; Records exports a LokOS-style CSV for a bookkeeper. The finale additions listed under "What it does" are checked in unit tests and headless browser runs only; on real phones and with real SHG members: NOT VERIFIED YET.
+- **Other limits.** Chrome or Edge on Android is the target (a real iPhone is NOT VERIFIED YET; Safari's engine passes the judge path and a full meeting in headless WebKit). The sample group ("Sri Lakshmi Podupu Sangham") and its 12 members are made up. Editing an individual member in an existing group is not built (create a new group via Settings > New group). There is no direct bank or LokOS API integration; Records exports a LokOS-style CSV for a bookkeeper. The finale additions listed under "What it does" are checked in unit tests and headless browser runs only; on real phones and with real SHG members: NOT VERIFIED YET.
 
 ## One turn, start to end
 
@@ -225,7 +242,7 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | One core flow, end to end | Meeting to read-back to locked record to minutes, cash to deposit or withdraw, CSV for the bookkeeper, and a receipt code each member can check later. |
 | A real problem | SHG books are written by one person and the rest must trust them; only 15% of SHGs keep good records (MicroSave 2018, 2006 data). Sources in [docs/FACTS.md](docs/FACTS.md). |
 | Starts with one command and no keys | `docker compose up`, open http://localhost:8080. No keys, no accounts. Sarvam and Gemini keys are optional; without them the browser voice, rules parser, and keypad run the full meeting. |
-| Own code | Over 14,000 lines of TypeScript in `src/` (18,200 lines across 131 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, `phone.mjs`, and `tests/` (1,541 tests in 101 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
+| Own code | Over 14,000 lines of TypeScript in `src/` (18,700 lines across 138 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, `phone.mjs`, and `tests/` (1,583 tests in 105 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
 | A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
 
 ### How Sangha Bol compares
@@ -262,7 +279,7 @@ The first visit loads a sample group, "Sri Lakshmi Podupu Sangham", with 12 samp
 7. From **Home > Settings > Demo and help**, open **About, data** (`?screen=about`): plain summary of storage, network calls, checked numbers (`1821` corpus phrases, `9` tamper tests, held-out set 2 scores), and what is not checked yet.
 8. Tap the green bar at the top to restore your own books. For a guided run, open `?play&tour&lang=en`: a "Tour n of 8" line says what to watch at each step.
 9. **Try your microphone.** Open http://localhost:8080 (no `?play`, `?sim`, `?screen=`, or `?say=`) in Chrome or Edge with a microphone and internet, allow the mic, tap the green mic button, and say "meeting modalu pettu". This is the only step that uses live speech recognition.
-10. **Voice with no internet** (Chrome or Edge, Telugu or another Indian language): in **Home > Settings**, under **Voice without internet**, tap **Download voice pack (138 MB, once)** and wait for **Voice pack ready**. Turn on airplane mode (or cut the network), open a meeting and tap the mic: the banner says speech is heard on this phone, and the line is read back as usual.
+10. **Voice with no internet** (Chrome or Edge, Telugu or another Indian language): in **Home > Settings**, under **Voice without internet**, tap **Download voice pack (138 MB, once)** and wait for **Voice pack ready**. Turn on airplane mode (or cut the network), open a meeting and tap the mic: the banner says speech is heard on this phone, and the line is read back as usual. For Telugu, also tap **Read-back voice (82 MB, once)**: with no internet, or on a phone with no Telugu voice, the read-back is then spoken by that voice.
 11. **More than one group**: in **Home > Settings**, tap **New group** and set up a second group. **Groups on this phone** then lists both, with **All groups (for the CRP)** side by side. A group with a UPI ID set gets a **Scan to pay** QR on each WhatsApp reminder.
 
 ## What it does
@@ -338,10 +355,15 @@ Added for the finale (checked in unit tests and headless browser runs only; on r
 - **Indicative group grade** (Close and Reports): an A/B/C grade in the style of the NABARD SHG rating from attendance, repayment on time and savings regularity, all from the books. A member who joined later counts only from her first meeting. Not an official rating.
 - **Early default warning** (Close and Reports): members whose last two or more instalments in a row were missed or short. A member who has caught up is not listed for old misses.
 - **UPI pay link in reminders** (Settings): when the group saves a UPI ID, each WhatsApp reminder carries a `upi://` link for the amount due. Nothing is paid or checked by the app.
-- **Offline voice pack** (Settings; Measured headless in `tests/e2e/offlinepack.mjs`, synthetic voices in [docs/EVAL.md](docs/EVAL.md#offline-voice-pack-synthetic-voices)): one tap downloads AI4Bharat IndicConformer (MIT, about 138 MB) for the group's language (9 Indian languages; English uses the browser). It runs in a worker on the phone with onnxruntime-web; with no network the mic records and the pack hears the line, and the read-back and "yes" work as usual. The banner says which ears are in use. Our own sound features and decoder, checked in `tests/voicepack.test.ts` against NeMo's feature steps run in NumPy on a recorded prompt.
+- **Offline read-back voice** (Settings > Voice without internet, Telugu, Gujarati, Kannada, Marathi and Tamil; Measured headless in `tests/e2e/offlinevoice.mjs`, synthetic round trip in [docs/EVAL.md](docs/EVAL.md#offline-read-back-voice-synthetic)): one more tap downloads a Piper voice for the group's language (Telugu CC BY 4.0, 82 MB; Gujarati, Kannada, Marathi and Tamil CC BY-SA 4.0, 95 to 96 MB; with its sound rules, once). When the phone is offline or has no voice of its own for that language, every read-back is made on the phone in a worker and played, amounts said as words. The server voice and recorded clips still come first when they work; if the voice is slow (8 s for a sentence, 20 s to load right after the app opens) or fails, the phone's own voice or the screen takes over, so a turn never waits. Hindi has no voice under an open licence and keeps the phone or server voice.
+- **Flat or reducing interest, per group** (Setup; Measured in `tests/interest.test.ts` and a headless check): reducing balance stays the default; a flat group pays interest on the full loan every month (Rs 10,000 at 2% with Rs 9,000 left: Rs 200 due, not Rs 180), and the read-back says the same amount. The choice locks once the first meeting starts, because it is part of the setup fingerprint; books made before this verify unchanged.
+- **Telugu dialects** (Measured on typed text, [docs/EVAL.md](docs/EVAL.md#telugu-dialects)): 223 regional phrases (Telangana, Rayalaseema, Coastal Andhra, North Andhra, Hyderabadi mix, English-mixed). On a held-back 30% the parser understood 79% before the regional word list and 97% after. Typed by one writer, not recorded from speakers.
+- **Offline voice pack** (Settings; Measured headless in `tests/e2e/offlinepack.mjs`, synthetic voices in [docs/EVAL.md](docs/EVAL.md#offline-voice-pack-synthetic-voices)): one tap downloads AI4Bharat IndicConformer (MIT, about 138 MB) for the group's language (9 Indian languages; English uses the browser). It runs in a worker on the phone with onnxruntime-web; with no network the mic records and the pack hears the line, and the read-back and "yes" work as usual. The banner says which ears are in use. Our own sound features and decoder, checked in `tests/voicepack.test.ts` against NeMo's feature steps run in NumPy on a recorded prompt. On public recorded speech (Google FLEURS test, 30 clips per language, one untuned run) it gets 24.5% of Telugu words and 11.5% of Hindi words wrong on long news sentences (Measured, `scripts/pack-wer.mjs`).
+- **Proof that nothing leaves the phone** (Measured headless, `tests/e2e/privacy.mjs`): a full sample meeting plus a typed turn on a server with no keys makes 109 requests, all to the app's own server.
+- **Money rules under 100,000 random meetings** (Measured, `FUZZ_N=20000 npx vitest run tests/fuzz.test.ts`): 20,000 random groups, absences, short and over payments, corrections and loans; no rule broken.
 - **Chrome on-device speech** (`tests/ondevice.test.ts`; on a real phone NOT VERIFIED YET): where Chrome offers on-device recognition for the language, the app asks for it and listens on the phone.
 - **Several groups on one phone** (Settings > Groups on this phone, shown once a second group is added; Measured in `tests/e2e/groups.mjs`): a CRP or bookkeeper keeps each group's books in its own store, switches between them, and sees an all-groups table (members, meetings, last meeting, savings, loans outstanding, overdue, grade).
-- **UPI QR in reminders** (Measured in `tests/moreFeatures.test.ts`; the QR was also decoded by OpenCV to the same `upi://` link): "Scan to pay" shows the reminder's pay link as a QR code. Nothing is paid or checked by the app.
+- **UPI QR in reminders** (Measured in `tests/moreFeatures.test.ts`; a headless browser screenshot of the QR in Records was decoded by OpenCV to the same `upi://` link): "Scan to pay" shows the reminder's pay link as a QR code. Nothing is paid or checked by the app.
 - **Live check on About**: a slice of the phrase corpus is run through the rules parser in the browser when About opens, and the score is shown next to the stored number.
 
 ## Try the words
@@ -446,7 +468,7 @@ What is not built: no direct bank or LokOS API push (export is LokOS-ready CSV).
 npm test
 ```
 
-Vitest runs **1,541 tests in 101 files** (re-run 11 Dec 2026; one more file runs only with the voice pack on disk):
+Vitest runs **1,583 tests in 105 files** (re-run 12 Dec 2026; two more files run only with the voice pack and read-back voice on disk):
 - `tests/corpus.test.ts`: **1821 of 1821** phrases understood (**100.0%**, 95% gate).
 - `tests/heldout2.test.ts`: **124 of 125** (**99.2%**) current score on the frozen held-out set (`112/125` = `89.6%` blind first run; see [docs/EVAL.md](docs/EVAL.md)).
 - `tests/receipts.test.ts`: `9` tamper tests and `6` receipt tests (plus `1` tamper-wording test and `2` loan receipt tests).

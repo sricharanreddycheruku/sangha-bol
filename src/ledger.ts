@@ -21,6 +21,8 @@ export interface Group {
   upi?: string;
   /** optional loan quorum, percent of members who must be present; unset means two thirds */
   quorum?: number;
+  /** 'flat': interest on the full loan amount every month until repaid. Unset is reducing balance (interest on what is still owed). */
+  interest?: 'flat';
 }
 export interface MemberState {
   savingsTotal: number; loanOutstanding: number; instalment: number;
@@ -28,6 +30,8 @@ export interface MemberState {
   rate?: number;
   /** she left the group and was settled; no more turns, votes or roll call */
   exited?: boolean;
+  /** flat-interest groups only: the full amount of her current loan, which interest is charged on */
+  loanAmount?: number;
 }
 
 /** Rate on the member's loan: the one said for that loan, else the group rate. */
@@ -51,11 +55,20 @@ export const round10 = (n: number) => Math.round(n / 10) * 10;
 /** What the member still owes on her loan; never below zero. */
 export const owedOf = (m: MemberState) => Math.max(0, m.loanOutstanding);
 
+export const isFlat = (g: Pick<Group, 'interest'>) => g.interest === 'flat';
+
+/** This month's interest: on what is still owed, or for a flat group on the full loan until it is repaid. */
+export function interestDue(g: Group, m: MemberState): number {
+  const owed = owedOf(m);
+  const base = isFlat(g) && owed > 0 ? Math.max(owed, m.loanAmount ?? 0) : owed;
+  return Math.round(base * rateOf(g, m));
+}
+
 export function expectedFor(g: Group, m: MemberState): Expected {
   const owed = owedOf(m);
   return {
     savings: g.savingsAmount,
-    interest: Math.round(owed * rateOf(g, m)),
+    interest: interestDue(g, m),
     instalment: Math.max(0, Math.min(m.instalment, owed)),
     fine: 0,
   };
@@ -93,11 +106,11 @@ export function commitTurn(m: MemberState, v: TurnValues): MemberState {
 /** Monthly instalment for a new loan: rounded to 10, never 0 (the last one is capped at what is still owed). */
 export const instalmentFor = (amount: number, months: number) => Math.max(10, round10(amount / months));
 
-/** What she pays back in all if every instalment is on time: the amount plus each month's interest on what is still owed. */
-export function totalRepayable(amount: number, months: number, rate: number): number {
+/** What she pays back in all if every instalment is on time: the amount plus each month's interest (flat: on the full amount). */
+export function totalRepayable(amount: number, months: number, rate: number, flat = false): number {
   const inst = instalmentFor(amount, months);
   let owed = amount, total = 0;
-  for (let k = 0; owed > 0 && k < 1000; k++) { total += Math.round(owed * rate) + Math.min(inst, owed); owed -= Math.min(inst, owed); }
+  for (let k = 0; owed > 0 && k < 1000; k++) { total += Math.round((flat ? amount : owed) * rate) + Math.min(inst, owed); owed -= Math.min(inst, owed); }
   return total;
 }
 
@@ -114,7 +127,7 @@ export function withoutTodayLoans(st: MemberState, loans: Entry[], memberId: str
   if (!today) return st;
   const left = Math.max(0, st.loanOutstanding - today);
   const out: MemberState = { ...st, loanOutstanding: left };
-  if (left === 0) { out.instalment = 0; delete out.rate; }
+  if (left === 0) { out.instalment = 0; delete out.rate; delete out.loanAmount; }
   return out;
 }
 
@@ -198,7 +211,11 @@ export interface MeetingView {
 /** Replay the whole log from opening balances. */
 export function replay(g: Group, log: Entry[]) {
   const members: Record<string, MemberState> = {};
-  for (const m of g.members) members[m.id] = { savingsTotal: m.openingSavings, loanOutstanding: m.openingLoan, instalment: m.instalment };
+  const flat = isFlat(g);
+  for (const m of g.members) {
+    members[m.id] = { savingsTotal: m.openingSavings, loanOutstanding: m.openingLoan, instalment: m.instalment };
+    if (flat && m.openingLoan > 0) members[m.id].loanAmount = m.openingLoan;
+  }
   const eff = new Set(effective(log).map((e) => e.id));
   const byId = new Map(log.map((e) => [e.id, e]));
   // principal each turn really took off the loan, so a correction gives back exactly that
@@ -253,6 +270,8 @@ export function replay(g: Group, log: Entry[]) {
     }
     if (e.type === 'loan' && e.member && e.values.decision === 'given') {
       members[e.member] = giveLoan(members[e.member], Number(e.values.amount), Number(e.values.months), loanRate(e.values));
+      // a flat loan charges interest on the whole amount given (plus anything still owed from before)
+      if (flat && loanOk(Number(e.values.amount), Number(e.values.months))) members[e.member].loanAmount = members[e.member].loanOutstanding;
       M.loans.push(e);
     } else if (e.type === 'loan') M.loans.push(e);
     if (e.type === 'close') {

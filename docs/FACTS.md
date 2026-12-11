@@ -45,6 +45,7 @@ None of these is a result from real users. No real SHG member has used the app y
 | Chrome speech recognition offers Telugu (te-IN), Hindi (hi-IN) and English (en-IN) | Google Chrome speech demo page, https://www.google.com/intl/en/chrome/demos/speech.html | checked 23 Nov 2026 |
 | By default, browser speech recognition sends audio to a web service, so it needs a network | MDN, https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition | 16 Nov 2026 |
 | AI4Bharat IndicConformer speech models in ONNX form for Indian languages, MIT licence, about 138 MB each (int8) | Hugging Face, https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-te-onnx (converted from ai4bharat/indicconformer_stt_te_hybrid_ctc_rnnt_large) | checked 11 Dec 2026 |
+| Telugu Piper voice te_IN-padmavathi-medium (63.5 MB, single speaker, 22,050 Hz), CC BY 4.0, trained by PravalX on AI4Bharat IndicVoices-R; Hindi Piper voices are CC BY-NC-SA 4.0 or a custom licence, so none is used | Hugging Face rhasspy/piper-voices, MODEL_CARD files at revision b955d4c0b44d917ff51af8cd5710545f874ccc54 | checked 11 Dec 2026 |
 | Sarvam text to speech (`bulbul:v3`) takes te-IN, hi-IN and en-IN and can return mp3; speech to text (`saaras:v4`) takes those languages and WebM or OGG audio; chat models include `sarvam-105b-conversations`. All are online APIs with a key | https://docs.sarvam.ai/api-reference-docs/text-to-speech/convert, https://docs.sarvam.ai/api-reference-docs/speech-to-text/transcribe, https://docs.sarvam.ai/api-reference-docs/chat/completions | checked 27 Nov 2026 |
 | SabhaSaar (meeting audio to minutes): 92,376 gram panchayats by 3 Dec 2025, more than 1 lakh by Jan 2026 | PIB, https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/dec/doc20251217734901.pdf and https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/apr/doc2026424855701.pdf | Dec 2025, Apr 2026 |
 | Other tools: SHG Sahayak (typed; voice is future work), Smart Bachat (English, no voice), LokOS and the AP app (no meeting entry by voice) | Devpost https://devpost.com/software/shg-sahayak-the-ai-accountant-for-self-help-groups; App Store https://apps.apple.com/us/app/-/id6753871541; PIB; Bizz Buzz | 2025 to 2026 |
@@ -62,9 +63,18 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 1,541 tests in 101 files | `npx vitest run`, 11 Dec 2026 |
-| 18,233 lines of TypeScript in 131 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 11 Dec 2026 |
+| 1,583 tests in 105 files | `npx vitest run`, 12 Dec 2026 |
+| 18,680 lines of TypeScript in 138 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 12 Dec 2026 |
+| Offline read-back voice heard back by the offline pack: 41 of 45 amount phrases (5 read-backs x 3), 97.3% letters right; synthetic | `tests/piper_roundtrip.test.ts` with `VOICEPACK_DIR`, 11 Dec 2026; `docs/EVAL.md`, "Offline read-back voice" |
 | Offline voice pack on held-out set 5 Telugu and Hindi member turns spoken by Gemini speech (one voice): 32 of 33 right money fields (te 18/19, hi 14/14); synthetic voice, tuned on this set | `tests/voicepack_model.test.ts` with `VOICEPACK_DIR`, 11 Dec 2026; `docs/EVAL.md`, "Offline voice pack" |
+| Offline voice pack on Google FLEURS test (first 30 clips per language, one untuned run): Telugu 24.5% word errors (7.0% letters), Hindi 11.5% (4.1%) | `scripts/pack-wer.mjs`, 11 Dec 2026; `docs/EVAL.md`, "Offline voice pack on public recordings" |
+| 100,000 random meetings over 20,000 groups, 0 money rule broken | `FUZZ_N=20000 npx vitest run tests/fuzz.test.ts`, 12 Dec 2026, half the groups on flat interest |
+| Full sample meeting plus a typed turn with no keys: 109 requests, all to the app's own server | `tests/e2e/privacy.mjs`, 11 Dec 2026 |
+| Offline read-back voices in 4 more languages heard back by the offline pack, 45 amounts each: mr 34, gu 33, kn 33, ta 28 (te 39 in the same run); synthetic | `tests/piper_roundtrip.test.ts` with `VOICEPACK_DIR`, 12 Dec 2026 |
+| Telugu dialects, 223 typed phrases: held-back 67 at 79.1% before the regional word list, 97.0% after; dev 156 at 77.6% to 97.4% | `tests/dialect.test.ts`, 12 Dec 2026; `docs/EVAL.md`, "Telugu dialects" |
+| Lighthouse mobile, local build, median of 3 runs: Performance 94, Accessibility 96, Best Practices 100, SEO 100, first load 342 KiB | Lighthouse 13.8, 12 Dec 2026; `docs/EVAL.md`, "Phone speed and Safari engine" |
+| Headless WebKit (Safari engine): judge path 194 of 194 checks, full meeting 16 of 16 in te and en | `BROWSER=webkit` e2e runs, 12 Dec 2026 |
+| Android APK: package `app.sanghabol.twa`, 430 KB, signature checked with `apksigner verify`; release key SHA-256 in `public/.well-known/assetlinks.json` | `android/`, 12 Dec 2026 |
 | Reply after a lone yes or no: about 2.55 s to about 1.25 s (headless, simulated speech) | `docs/EVAL.md`, "Speed and taps", 30 Nov 2026 |
 | AI backup on 30 typed sentences the parser missed: 28 rescued, 0 of 51 parser hits changed (Sarvam chat first, Gemini backup; parser alone 12 of 30) | `tests/ai_live/results.txt`, run of 30 Nov 2026; parser-only half re-run 30 Nov after the last parser changes, unchanged |
 | 823 corpus phrases, 823 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 30 Nov 2026 |

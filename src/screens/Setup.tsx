@@ -12,6 +12,7 @@ import { rt } from '../reports/strings';
 import { str } from './strings';
 import { GroupExtras, cleanExtras, type Extras } from '../features/GroupExtras';
 import { QuorumPick } from './QuorumPick';
+import { InterestPick } from './InterestPick';
 
 export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'talkRef' | 'interim' | 'mode' | 'stopMic' | 'runSim'>; listen: Ctx['listen']; canCancel: boolean; onCancel(): void; onDone(g: Group): void; replacing?: boolean }) {
   const [lang, setLang] = useState<Lang>(p.lang);
@@ -24,6 +25,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
   const [rateInput, setRateInput] = useState(fmtPct(0.01));
   // the group's own loan quorum, percent of members; unset keeps two thirds
   const [quorum, setQuorum] = useState<number | undefined>(undefined);
+  const [interest, setInterest] = useState<Group['interest']>(undefined);
   const [confirm, setConfirm] = useState(false);
   const [extras, setExtras] = useState<Extras>({ phones: {}, bankDue: null });
   const [bad, setBad] = useState(false);
@@ -133,6 +135,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
               onClick={() => talk('rate')}><span className="sr-only">{t('talk', lang)}: {t('rate', lang)}, </span>{quoted('rate', lang)}</button>
           </div>
         </div>
+        <InterestPick value={interest} onChange={setInterest} lang={lang} />
         <QuorumPick value={quorum} onChange={setQuorum} lang={lang} />
         <p className="muted">{str('setupMore', lang)}</p>
         {bad && <div ref={warnRef} tabIndex={-1} className="note bad" role="alert">{str('setupBad', lang)}</div>}
@@ -172,7 +175,7 @@ export default function Setup(p: { lang: Lang; dock: Pick<Ctx, 'listening' | 'ta
       })()}
       <Dock ctx={{ ...p.dock, lang }} two onTalk={() => talk('name')} hint={ready ? undefined : str('setupNeed', lang)}>
         <button className="primary yes" disabled={!ready} aria-label={confirm ? str('replaceYes', lang) : t('done', lang)} onClick={() => {
-          const g: Group = { name: name.trim(), lang, savingsAmount: savings, rate, absenceFine: 0, members, ...cleanExtras(extras), ...(quorum !== undefined ? { quorum } : {}) };
+          const g: Group = { name: name.trim(), lang, savingsAmount: savings, rate, absenceFine: 0, members, ...cleanExtras(extras), ...(quorum !== undefined ? { quorum } : {}), ...(interest ? { interest } : {}) };
           if (!setupOk(g)) { setBad(true); return; }
           setBad(false);
           if (p.replacing && !confirm) { setConfirm(true); return; }

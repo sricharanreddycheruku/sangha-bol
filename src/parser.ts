@@ -1,5 +1,6 @@
 import { HI_BELOW_100 } from './speechtest/numwords';
 import { EXTRA_PURPOSES, EXTRA_SYNONYMS } from './lang/lexicon';
+import { TE_REGIONAL_PURPOSES, TE_REGIONAL_SYNONYMS } from './lang/te_regional';
 
 export type Field = 'savings' | 'instalment' | 'interest' | 'fine' | 'loan';
 export type Cmd =
@@ -126,6 +127,7 @@ export const DEFAULT_SYNONYMS: Syn[] = [
 
 export const PURPOSES: Record<string, string> = {
   ...EXTRA_PURPOSES,
+  ...TE_REGIONAL_PURPOSES,
   gedhe: 'buffalo', aavu: 'cow', pelliki: 'wedding', పెళ్లికి: 'wedding',
   polam: 'farming', పొలం: 'farming', vyaparam: 'business',
   ఆసుపత్రి: 'medical', చికిత్స: 'medical', mandhula: 'medical',
@@ -299,7 +301,7 @@ function lex(): Lex {
   const latin: [string, Syn][] = [];
   // every Hindi number word 1-99, so none of them has to be listed by hand above
   const hindi: Syn[] = HI_BELOW_100.slice(1).map((w, i) => ({ kind: 'num', key: String(i + 1), words: [w] }));
-  for (const syn of [...extra, ...DEFAULT_SYNONYMS, ...hindi, ...EXTRA_SYNONYMS]) {
+  for (const syn of [...extra, ...DEFAULT_SYNONYMS, ...hindi, ...EXTRA_SYNONYMS, ...TE_REGIONAL_SYNONYMS]) {
     for (const w of syn.words) {
       const nw = normalise(w);
       const toks = nw.split(' ');

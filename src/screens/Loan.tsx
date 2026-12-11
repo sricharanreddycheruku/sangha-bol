@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LANGS, pickText } from '../lang';
-import { activeMembers, canGiveLoan, isHere, instalmentFor, loanLeftGive, loanOk, owedOf, totalRepayable } from '../ledger';
+import { activeMembers, canGiveLoan, isFlat, isHere, instalmentFor, loanLeftGive, loanOk, owedOf, totalRepayable } from '../ledger';
 import { chooseAlternative, hasCmd, parseLoanRequest, parseLoanSentence, parseMonths, parseRate, withoutName, PURPOSES } from '../parser';
 import { fmtPct } from '../app/setup';
 import { t, say, inr, quoted, purposeName, decisionName } from '../i18n';
@@ -24,6 +24,7 @@ import { fs } from '../features/strings';
 import { joinT } from '../features/join';
 import { ui } from '../app/uiStrings';
 import { ev, evT, hhmm } from '../features/eventStrings';
+import { gs } from '../features/groupStrings';
 
 export default function Loan({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang } = ctx;
@@ -137,7 +138,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   const join = (a: Texts, b: Texts | null): Texts => (b ? { te: a.te + ' ' + b.te, hi: a.hi + ' ' + b.hi, en: a.en + ' ' + b.en } : a);
   // the whole amount she will pay back, said before the vote so nobody votes on the loan amount alone
   const repayLine = (l: Lang) => {
-    const a = amount ?? 0, mo = months ?? 1, total = totalRepayable(a, mo, rate ?? group.rate);
+    const a = amount ?? 0, mo = months ?? 1, total = totalRepayable(a, mo, rate ?? group.rate, isFlat(group));
     return ui('repayTotal', l, { name: whoName ?? '', total: inr(total), amt: inr(a), int: inr(total - a), months: mo });
   };
   const repayT = (): Texts => Object.fromEntries(LANGS.map((l) => [l, repayLine(l) + ' ' + ui('objectAsk', l)])) as Texts;
@@ -370,7 +371,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const confirmText = (decision: string) => {
     const name = group.members.find((m) => m.id === who)?.name ?? '';
-    const f = (l: Lang) => str('loanConfirm', l, { name, amt: inr(amount ?? 0), months: months ?? 0, rate: fmtPct(rate ?? group.rate), dec: decisionName(decision, l) });
+    const f = (l: Lang) => str('loanConfirm', l, { name, amt: inr(amount ?? 0), months: months ?? 0, rate: fmtPct(rate ?? group.rate), dec: (isFlat(group) ? gs('flatTag', l) + ', ' : '') + decisionName(decision, l) });
     return { te: f('te'), hi: f('hi'), en: f('en') };
   };
   // read member, amount, months and decision back; nothing is saved until the secretary confirms
@@ -444,7 +445,7 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
             <div className="card"><div className="lbl">{t('purpose', lang)}</div><div className="num sm">{purpose ? purposeName(purpose, lang) : '-'}</div></div>
             <div className="card"><div className="lbl">{t('months', lang)}</div><div className="num">{months ?? '-'}</div></div>
             <div className="card"><div className="lbl">{t('instalment', lang)}</div><div className="num">{amount && months ? '₹' + inr(instalmentFor(amount, months)) : '-'}</div></div>
-            <div className="card"><div className="lbl">% {t('rate', lang)}</div><div className="num">{fmtPct(rate ?? group.rate)}%</div></div>
+            <div className="card"><div className="lbl">% {t('rate', lang)}</div><div className="num">{fmtPct(rate ?? group.rate)}%</div>{isFlat(group) && <div className="muted">{gs('flatTag', lang)}</div>}</div>
           </div>
         )}
         {stage === 'months' && <div className="readback" aria-live="polite">{say.askMonths()[lang]}</div>}

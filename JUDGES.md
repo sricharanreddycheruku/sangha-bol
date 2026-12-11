@@ -76,13 +76,23 @@ and the typed box run the full meeting.
 - **Offline voice pack** (Settings > Voice without internet): AI4Bharat IndicConformer for 9 Indian languages runs on the
   phone; with the network cut, a member's line is heard, read back and saved. Measured headless
   (`tests/e2e/offlinepack.mjs`); 32 of 33 synthetic Telugu and Hindi member turns right ([docs/EVAL.md](docs/EVAL.md#offline-voice-pack-synthetic-voices)).
+- **Offline read-back voice** (Settings > Voice without internet; Telugu, Gujarati, Kannada, Marathi, Tamil; 82 to 96 MB once):
+  a Piper voice (CC BY 4.0 or CC BY-SA 4.0) made on the phone reads every line back when there is no internet or no voice for the language on the phone.
+  Measured headless with the network cut and no phone voice (`tests/e2e/offlinevoice.mjs`); 41 of 45 amounts heard
+  back by the offline pack (synthetic, [docs/EVAL.md](docs/EVAL.md#offline-read-back-voice-synthetic)).
 - **Several groups on one phone** with an all-groups table for a CRP (Settings > Groups on this phone). Measured: `tests/e2e/groups.mjs`.
 - **UPI QR** on reminders ("Scan to pay"). Measured: `tests/moreFeatures.test.ts`.
+- **Flat or reducing interest per group** (Setup), locked once meetings start; reducing stays the default and older books verify unchanged. Measured: `tests/interest.test.ts`.
+- **Telugu dialects**: 223 regional phrases (Telangana, Rayalaseema, Coastal, North Andhra, Hyderabadi, English-mixed); held-back 30%: 79% before, 97% after (typed text). Measured: `tests/dialect.test.ts`.
+- **Android app**: `android/` is a Trusted Web Activity of the live app; signed APK on the GitHub release. Not yet installed on a real phone.
+- **Phone speed and Safari engine**: Lighthouse mobile median Performance 94, Accessibility 96, Best Practices 100, SEO 100; judge path and full meeting pass in headless WebKit (not a real iPhone).
 
 ## Honest limits
 
 - Speech recognition needs a network unless the offline voice pack (about 138 MB per language) is downloaded
   once in Settings. The pack is checked on synthetic voices and in a headless browser only; on a real low-cost
   phone: NOT VERIFIED YET.
+- The offline read-back voice covers Telugu, Gujarati, Kannada, Marathi and Tamil (no Hindi voice has an open licence); its clarity is checked by our
+  own offline pack, not by people, and its speed on a low-cost phone: NOT VERIFIED YET.
 - Real-phone speech accuracy: NOT VERIFIED YET.
 - Real SHG member use: NOT VERIFIED YET. No member has used it.
