@@ -16,6 +16,8 @@ export interface Result {
   listenMs: number | null;
   understandMs: number | null;
   error?: string;
+  /** what heard it: sarvam / wispr (online service), browser, on-phone (Chrome's own offline pack) or pack (the voice pack) */
+  engine?: string;
 }
 
 export interface Meta { tester: string; phone: string; chrome: boolean; sim: boolean; at: string }
@@ -62,10 +64,10 @@ const yn = (b: boolean) => (b ? 'yes' : 'no');
 /** One row per phrase tried, in the columns of the results table in the test kit. */
 export function toCsv(results: (Result | undefined)[], meta: Meta): string {
   const head = ['tester', 'phone', 'chrome', 'phrase_no', 'phrase', 'understood_first_try', 'heard', 'other_guesses', 'auto_check', 'manual_override', 'worked_on_other_guess', 'tries',
-    'listen_ms', 'understand_ms', 'error', 'mode', 'time'];
+    'listen_ms', 'understand_ms', 'error', 'mode', 'time', 'engine'];
   const rows = results.filter((r): r is Result => !!r).map((r) => [
     meta.tester, meta.phone, yn(meta.chrome), r.no, PHRASES[r.no - 1].text, yn(firstTry(r)), r.heard, r.alts.join(' | '),
-    yn(r.auto), r.manual === null ? '' : yn(r.manual), yn(r.viaAlt), r.tries, ms(r.listenMs), ms(r.understandMs, 1), r.error ?? '', meta.sim ? 'typed' : 'voice', meta.at,
+    yn(r.auto), r.manual === null ? '' : yn(r.manual), yn(r.viaAlt), r.tries, ms(r.listenMs), ms(r.understandMs, 1), r.error ?? '', meta.sim ? 'typed' : 'voice', meta.at, r.engine ?? '',
   ]);
   return '﻿' + [head, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }

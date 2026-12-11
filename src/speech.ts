@@ -3,6 +3,8 @@ import { LANGS, LOCALE, isoOf, pickText, type Texts } from './lang';
 import { spoken } from './speechtest/numwords';
 import { hasCmd, tokenize } from './parser';
 import { wisprDown, wisprUp } from './wispr';
+import { localReady, useLocal } from './ondevice';
+import { packReady } from './voicepack/store';
 import { capsKnown, clipFor, fetchTts, ttsReady, sttVia, serverCached, getVoiceChoice, hasClips, loadCaps, loadClips, markDown, onCaps, sarvamUp, sarvamVoices,
   setVoiceChoice, transcribe, wrongScript, VOICE_LABELS, type VoicePath } from './sarvam';
 
@@ -119,6 +121,8 @@ const HARD_MAX_MS = 30000;
 const RESULT_WAIT_MS = 5000;
 /** The recorder's own wait for the words: the audio goes to a server, which may need a second provider. */
 const REC_RESULT_WAIT_MS = 8000;
+// the offline pack loads its model on the first take, which can take a while on a slow phone
+const PACK_RESULT_WAIT_MS = 20000;
 /** Quiet after speech made of several separate bursts: a slow speaker pausing between answers. */
 export const REC_SILENCE_BURSTS_MS = 1400;
 /** Quiet after the last words before the session ends; long enough for a slow speaker to pause between fields. */
@@ -199,8 +203,12 @@ const REC_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/web
 // well and costs no quota; the other eight languages go to Gemini first. Sarvam hears all ten.
 const webSpeech = () => typeof window !== 'undefined' && !!((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition);
 /** Which recogniser the next listen in this language uses. */
-export function micPath(lang?: Lang): 'sarvam' | 'wispr' | 'browser' {
+export function micPath(lang?: Lang): 'sarvam' | 'wispr' | 'browser' | 'pack' {
   if (simulated || !recSupported()) return 'browser';
+  // with no internet only the phone can hear: Chrome's own on-phone pack, else the downloaded voice pack
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return lang && !localReady(lang) && packReady(lang) ? 'pack' : 'browser';
+  }
   const server = sarvamUp('stt') && !(sttVia() === 'gemini' && (lang === 'hi' || lang === 'en') && webSpeech());
   return server ? 'sarvam' : wisprUp() ? 'wispr' : 'browser';
 }
@@ -344,7 +352,7 @@ class SpeechIn {
   }
 
   /** Records with the mic, ends after a pause, and sends the audio to Sarvam in the app's language. */
-  private record(lang: Lang, l: Listener, path: 'sarvam' | 'wispr' = 'sarvam') {
+  private record(lang: Lang, l: Listener, path: 'sarvam' | 'wispr' | 'pack' = 'sarvam') {
     let stream: MediaStream | null = null, ctx: AudioContext | null = null, mr: MediaRecorder | null = null;
     let tick = 0;
     let sending = false;
@@ -367,6 +375,7 @@ class SpeechIn {
       if (this.rec !== token) return;
       if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { this.fail('not-allowed'); return; }
       token.abort(); this.rec = null;
+      if (this.browserDeaf(lang)) { this.fail('network'); return; }
       this.startBrowser(lang, l);
     };
     // made inside the tap, so the browser lets it run; it measures the level for the pause check
@@ -388,7 +397,9 @@ class SpeechIn {
         this.clear(0);
         const blob = new Blob(chunks, { type: mr?.mimeType || type || 'audio/webm' });
         noticeDone();
-        (path === 'wispr' ? import('./wisprStream').then((m) => m.wisprTranscribe(blob, lang)) : transcribe(blob, lang)).then((text) => {
+        (path === 'wispr' ? import('./wisprStream').then((m) => m.wisprTranscribe(blob, lang))
+          : path === 'pack' ? import('./voicepack/listen').then((m) => m.packTranscribe(blob, lang))
+          : transcribe(blob, lang)).then((text) => {
           if (this.rec !== token) return;
           const l2 = this.l; this.cleanup();
           if (!l2) return;
@@ -399,10 +410,10 @@ class SpeechIn {
         }, (e) => {
           if (this.rec !== token) return;
           // the next listen uses the browser recogniser: for a minute, or for the session if the server refused
-          if (path === 'wispr') wisprDown(e); else markDown('stt', e);
+          if (path === 'wispr') wisprDown(e); else if (path === 'sarvam') markDown('stt', e);
           // a busy or failed server (a 429 on the free tier) hands this take to the browser recogniser without a word
-          if (this.supported && this.l) { const l2 = this.l; this.clear(0); this.rec = null; this.startBrowser(lang, l2); return; }
-          this.fail('other');
+          if (this.supported && this.l && !this.browserDeaf(lang)) { const l2 = this.l; this.clear(0); this.rec = null; this.startBrowser(lang, l2); return; }
+          this.fail(this.browserDeaf(lang) ? 'network' : 'other');
         });
       };
       if (!ctx) return;
@@ -421,7 +432,7 @@ class SpeechIn {
         if (this.rec !== token || sending) return;
         level = quietTake(floor, peak, roomLevel(levels)); sending = true;
         // no answer from the recogniser in time: the take fails and the screen offers a retry
-        this.timers[0] = window.setTimeout(() => { if (this.rec === token) this.fail('other'); }, REC_RESULT_WAIT_MS);
+        this.timers[0] = window.setTimeout(() => { if (this.rec === token) this.fail('other'); }, path === 'pack' ? PACK_RESULT_WAIT_MS : REC_RESULT_WAIT_MS);
         this.l?.onInterim?.(''); this.l?.onSending?.();
         if (this.rec !== token) return;
         clearInterval(tick);
@@ -489,6 +500,9 @@ class SpeechIn {
     }).catch(recover);
   }
 
+  /** With no internet the browser recogniser hears nothing unless Chrome's on-phone pack is in: the keypad is better. */
+  private browserDeaf(lang: Lang) { return navigator.onLine === false && !localReady(lang); }
+
   private startBrowser(lang: Lang, l: Listener) {
     this.l = l;
     const C = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
@@ -496,6 +510,8 @@ class SpeechIn {
     let r: any;
     try { r = new C(); } catch { this.fail('other'); return; }
     r.lang = webLocale(lang);
+    // offline, Chrome's on-phone pack does the hearing
+    if (navigator.onLine === false && localReady(lang)) useLocal(r);
     r.maxAlternatives = 5;
     r.interimResults = true;
     r.continuous = true;

@@ -9,6 +9,7 @@ import { isExtra, browserLang } from './lang';
 import { loanFor } from './loanIntent';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT } from './sarvam';
 import { askIntent, intentSentence } from './intent';
+import { offlineEars, useOfflineEars } from './offlineEars';
 
 const CORE_WORDS: Record<'te' | 'hi' | 'en', string[]> = {
   te: ['పొదుపు', 'వాయిదా', 'వడ్డీ', 'జరిమానా', 'అప్పు', 'కాదు', 'అవును', 'సరే', 'వంద', 'వందలు', 'వెయ్యి', 'podupu', 'vaayida', 'vaddi'],
@@ -17,6 +18,7 @@ const CORE_WORDS: Record<'te' | 'hi' | 'en', string[]> = {
 };
 /** Words the recogniser should favour: the fixed list for te / hi / en, the field words from the language pack for the others. */
 const meetingWords = (l: Lang): string[] => (isExtra(l) ? (['savings', 'instalment', 'interest', 'fine', 'loan', 'no', 'yes'] as const).map((k) => t(k, l)) : CORE_WORDS[l]);
+import { currentSlot, rememberSlot, addSlot, seedSlot } from './groups';
 import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, beginSampleBooks, restoreSampleBooks, BooksChangedError, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo } from './demo';
@@ -152,6 +154,9 @@ function Main() {
   // ?lang= sets the language for this visit until a language is picked on the screen
   const [uiLang, setUiLang] = useState<Lang | null>(LANGS.find((l) => l === params.get('lang')) ?? null);
   const lang: Lang = uiLang ?? group?.lang ?? 'te';
+  const ears = useOfflineEars(lang);
+  // offline with the voice pack: load its model now, so the first answer is not slow
+  useEffect(() => { if (!online && ears === 'pack') void import('./voicepack/listen').then((m) => m.warmPack(lang)); }, [online, ears, lang]);
   capOn.current = captions && lang !== 'en';
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [recSel, setRecSel] = useState<string | null>(null);
@@ -193,6 +198,7 @@ function Main() {
       }
       const fb = (await getKV<Lang>('voiceFb')) ?? null; // before the group, so the no-voice banner is not shown for a saved choice
       setVoiceFb(fb);
+      if (d.group && !d.group.sample) rememberSlot(currentSlot(), d.group.name);
       setGroup(d.group ?? null);
       logRef.current = d.log; setLog(d.log);
       setSettings(d.settings);
@@ -213,6 +219,7 @@ function Main() {
       else setScreen('home');
       setSessionS(at?.session ?? null);
       if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) && !SIM) { setMode('keypad'); addBanner('unsupported'); }
+      if (params.has('added')) { addBanner('groupAdded'); params.delete('added'); history.replaceState(history.state, '', location.pathname + location.hash); }
       const err = params.get('error');
       if (err === 'network') speechIn.forcedError = 'network';
       if (err === 'mic') speechIn.forcedError = 'not-allowed';
@@ -302,8 +309,8 @@ function Main() {
     const isAuto = a.next; a.next = false;
     if (!typing.current) viaText.current = false;
     if (!isAuto) tapped(a);
-    // browser speech needs the network: go straight to the keypad when there is none
-    if (!SIM && !navigator.onLine && !demoRef.current && !typing.current) { onSpeechError('network'); return; }
+    // with no network the mic works only when the phone can hear on its own; otherwise straight to the keypad
+    if (!SIM && !navigator.onLine && !demoRef.current && !typing.current && !offlineEars(lang)) { onSpeechError('network'); return; }
     setInterim(''); setSending(false); setMissed(false); setPaused(false);
     takeRef.current = 'ok'; setTake('ok');
     const t0 = performance.now();
@@ -593,8 +600,16 @@ function Main() {
   if (!group || screen === 'setup') {
     return <Shell onVoice={chooseVoice} onDismiss={dismissBanner} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode} simText={simText} setSimText={setSimText} runSim={runSim} offline={!online} screen="setup">
       <Suspense fallback={null}><Setup lang={lang} dock={{ listening, talkRef, interim, mode, stopMic, runSim }} listen={(r, f) => listen(r, f)}
-        canCancel={!!group} onCancel={() => setScreen('home')} replacing={!!group && !group.sample && log.length > 0}
+        canCancel={!!group} onCancel={() => setScreen('home')}
         onDone={async (g) => {
+          // a real group already here keeps its books: the new one gets its own, and the page reopens on it
+          if (group && !group.sample) {
+            rememberSlot(currentSlot(), group.name);
+            addSlot(g.name);
+            try { await seedSlot(g); } catch { addBanner('saveFail'); return; }
+            location.replace(location.pathname + '?added=1');
+            return;
+          }
           try { await replaceAll(g, []); } catch { addBanner('saveFail'); return; }
           await disableSync(); // a new group is not the one the other device shares
           setGroup(g); logRef.current = []; setLog([]); setSessionS(null); setChainOk(true); setScreen('home');

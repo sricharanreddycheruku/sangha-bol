@@ -6,6 +6,8 @@ const PACKS = /\/src\/lang\/(bn|mr|ta|kn|od|ml|gu)\.ts$/;
 
 export default defineConfig({
   plugins: [react()],
+  // the offline speech worker loads its runtime as a module
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       output: {

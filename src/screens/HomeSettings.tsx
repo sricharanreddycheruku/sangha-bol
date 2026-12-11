@@ -15,6 +15,8 @@ import { GroupExtras, cleanExtras, extrasOf } from '../features/GroupExtras';
 import { QuorumPick } from './QuorumPick';
 import { ui } from '../app/uiStrings';
 import { GetWispr } from '../features/GetWispr';
+import { OfflineVoice } from '../features/OfflineVoice';
+import { GroupSwitch } from '../features/GroupSwitch';
 
 /** The settings card under Home; loaded only when Settings is opened. */
 export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTamper, onReset, onPlay }: {
@@ -43,8 +45,10 @@ export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTam
     <div className="card settings">
       <div className="vstat" role="status">{micPath() === 'wispr' ? str('micBrowser', lang).split(':')[0] + ': Wispr Flow' : str(micPath() === 'sarvam' ? (sttVia() === 'gemini' ? 'micGemini' : 'micSarvam') : 'micBrowser', lang)} · {VOICE_PATH_TEXT[voicePath(lang)][lang]}{voicePath(lang) !== 'sarvam' && voiceState(lang) === 'no' ? ' · ' + str('noVoiceQuiet', lang) : ''}</div>
       <GetWispr lang={lang} />
+      <OfflineVoice lang={lang} />
       <h3>{str('groupSet', lang)}</h3>
       <button className="secondary" aria-label={t('newGroup', lang)} onClick={() => ctx.go('setup')}><Icon name="plus" /> {t('newGroup', lang)}</button>
+      <GroupSwitch lang={lang} name={group.name} />
       {onGroup && (
         <div className="card">
           <GroupExtras members={group.members} value={extras} onChange={(v) => { setExtras(v); setExtrasMsg(''); }} lang={lang} />

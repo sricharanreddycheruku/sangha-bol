@@ -1,9 +1,10 @@
 import { openDB } from 'idb';
 import { LANGS, type Texts } from '../lang';
 import { ui } from './uiStrings';
+import { currentDb } from '../groups';
 
 // Extra keys in the same kv store as store.ts. Call only after loadAll() has created the database.
-const db = () => openDB('sangha-bol', 1, { upgrade(d) { d.createObjectStore('kv'); d.createObjectStore('log', { keyPath: 'seq' }); } });
+const db = () => openDB(currentDb(), 1, { upgrade(d) { d.createObjectStore('kv'); d.createObjectStore('log', { keyPath: 'seq' }); } });
 
 export async function getKV<T>(key: string): Promise<T | undefined> {
   const d = await db();

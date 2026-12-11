@@ -66,17 +66,17 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'num', key: '700', words: ['ఏడొందలు', 'ఏడొందల', 'edondalu', 'edondala'] },
   { kind: 'num', key: '800', words: ['ఎనిమిదొందలు', 'ఎనిమిదొందల', 'enimidondalu', 'enimidondala'] },
   { kind: 'num', key: '900', words: ['తొమ్మిదొందలు', 'తొమ్మిదొందల', 'tommidondalu', 'tommidondala'] },
-  { kind: 'mult', key: '100', words: ['వంద', 'వందా', 'vanda', 'నూరు', 'నూట', 'నూటి', 'nooru', 'noota', 'nooti', 'sau', 'सौ', 'హండ్రెడ్', 'హండ్రేడ్', 'hundred', 'hundreds'] },
+  { kind: 'mult', key: '100', words: ['వంద', 'వందా', 'vanda', 'వంతలు', 'వంతల', 'vantalu', 'vantala', 'నూరు', 'నూట', 'నూటి', 'nooru', 'noota', 'nooti', 'sau', 'सौ', 'హండ్రెడ్', 'హండ్రేడ్', 'hundred', 'hundreds'] },
   { kind: 'mult', key: '1000', words: ['వెయ్యి', 'veyyi', 'వేలు', 'velu', 'వేల', 'వేయి', 'vela', 'veyi', 'hazaar', 'hazar', 'hajaar', 'हज़ार', 'हजार', 'థౌజండ్', 'థౌసండ్', 'thousand'] },
   { kind: 'mult', key: '100000', words: ['లక్ష', 'లక్షా', 'laksha', 'lakh', 'lakhs', 'लाख'] },
   { kind: 'field', key: 'savings', words: ['పొదుపు', 'podupu', 'bachat', 'बचत', 'savings', 'saving', 'సేవింగ్స్', 'సేవింగ్', 'పోదుపు', 'podhupu', 'పొదుప', 'పొదుపా', 'podupa', 'పొత్తు', 'pottu'] },
-  { kind: 'field', key: 'instalment', words: ['వాయిదా', 'vaayida', 'vayida', 'vaidha', 'vaida', 'vayidha', 'vaayidha', 'మాయదా', 'మాయిదా', 'మాయిద', 'మాయిడ', 'mayada', 'maayada', 'mayida', 'maayida', 'కిస్తీ', 'kisthi', 'kisht', 'किस्त', 'emi', 'ఈఎంఐ', 'ఇ ఎం ఐ', 'instalment', 'installment', 'ఇన్స్టాల్మెంట్', 'kist', 'kishtu', 'కంతు', 'kantu', 'kanthu',
+  { kind: 'field', key: 'instalment', words: ['వాయిదా', 'vaayida', 'vayida', 'vaidha', 'vaida', 'vayidha', 'vaayidha', 'మాయదా', 'మాయిదా', 'మాయిద', 'మాయిడ', 'mayada', 'maayada', 'mayida', 'maayida', 'కిస్తీ', 'kisthi', 'kisht', 'किस्त', 'किश्त', 'कश्त', 'क़िस्त', 'क़िश्त', 'क़श्त', 'emi', 'ఈఎంఐ', 'ఇ ఎం ఐ', 'instalment', 'installment', 'ఇన్స్టాల్మెంట్', 'kist', 'kishtu', 'కంతు', 'kantu', 'kanthu',
     // "loan repayment 500" is the instalment, not a field of its own
     'loan repayment', 'loan repay', 'loan payment', 'loan instalment', 'loan installment', 'loan emi', 'loan kist', 'loan vayida', 'loan vaayida', 'repayment', 'repay',
     'appu vayida', 'appu vaayida', 'appu kisthi', 'అప్పు వాయిదా', 'అప్పు కిస్తీ', 'లోన్ వాయిదా', 'లోన్ కిస్తీ', 'లోన్ రీపేమెంట్', 'రీపేమెంట్', 'అప్పు చెల్లింపు', 'అప్పు చెల్లింపు',
     'लोन किस्त', 'लोन की किस्त', 'कर्ज़ किस्त', 'कर्ज की किस्त', 'कर्ज़ की किस्त', 'कर्ज़ वापसी', 'लोन वापसी', 'loan ki kist', 'karz ki kist', 'loan wapasi'] },
   { kind: 'field', key: 'interest', words: ['వడ్డీ', 'వడ్డి', 'vaddi', 'బడ్డీ', 'బడ్డి', 'baddi', 'baddee', 'byaaj', 'byaj', 'ब्याज', 'interest'] },
-  { kind: 'field', key: 'loan', words: ['అప్పు', 'appu', 'karz', 'karza', 'कर्ज़', 'कर्ज', 'loan', 'లోన్', 'రుణం', 'runam'] },
+  { kind: 'field', key: 'loan', words: ['అప్పు', 'appu', 'karz', 'karza', 'कर्ज़', 'कर्ज', 'loan', 'లోన్', 'రుణం', 'runam', 'लोन', 'ऋण'] },
   { kind: 'field', key: 'fine', words: ['జరిమానా', 'jarimana', 'jurmana', 'जुर्माना', 'fine', 'పెనాల్టీ', 'penalty'] },
   { kind: 'cmd', key: 'yes', words: ['సరే', 'సయి', 'sare', 'haan', 'हाँ', 'हां', 'yes', 'అవును', 'avunu', 'సరేనండి', 'sarenandi', 'అవునండి', 'avunandi', 'అలాగే', 'alaage', 'alage', 'ఓకే', 'ok', 'okay', 'theek hai', 'ठीक है', 'ji haan', 'జీ హా', 'all as due', 'as due', 'అన్నీ', 'అన్ని', 'anni', 'annii',
     // "that is right, write it": the read-back is agreed
@@ -88,11 +88,13 @@ export const DEFAULT_SYNONYMS: Syn[] = [
     'not that', 'change it', 'change that', 'change it to', 'change that to', 'make it', 'make that', 'badlo', 'badal do', 'बदलो', 'बदल दो', 'badal dijiye', 'बदल दीजिए',
     'maarchu', 'marchu', 'maarchandi', 'marchandi', 'మార్చు', 'మార్చండి', 'adi kaadu', 'అది కాదు', 'vo nahi', 'वो नहीं',
     // "correct it", "sari cheyyandi", "gadbad hai": the line read back is wrong
-    'correct it', 'correct that', 'sari cheyyandi', 'sari cheyyi', 'సరిచేయండి', 'సరి చేయండి', 'गड़बड़', 'gadbad', 'nah', 'mistake', 'undo', 'wrong', 'incorrect'] },
-  { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'వచ్చింది', 'వచ్చిందండి', 'vachindi', 'vacchindi', 'vachindandi', 'హాజరు', 'హాజరున్నాను', 'వచ్చానండి', 'vachanandi', 'आई है', 'aayi hai', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here'] },
+    'correct it', 'correct that', 'sari cheyyandi', 'sari cheyyi', 'సరిచేయండి', 'సరి చేయండి', 'गड़बड़', 'gadbad', 'nah', 'mistake', 'undo', 'wrong', 'incorrect',
+    // "sorry I mean 300": the amount just said is taken back
+    'sorry i mean', 'सॉरी मेरा मतलब', 'sorry mera matlab'] },
+  { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'వచ్చింది', 'వచ్చిందండి', 'vachindi', 'vacchindi', 'vachindandi', 'హాజరు', 'హాజరున్నాను', 'వచ్చానండి', 'vachanandi', 'आई है', 'aayi hai', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here', 'aa gayi', 'aa gayee', 'aa gaya', 'आ गई', 'आ गयी', 'आ गया'] },
   { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'aayi nahi', 'aaya nahi', 'aaye nahi', 'आई नहीं', 'आया नहीं', 'आए नहीं', 'आयी नहीं', 'raale', 'raaledu', 'raledu', 'raadu',
     // "nahi aa payi" (could not come), "nahi aayegi" (will not come)
-    'nahi aa payi', 'nahi aa paayi', 'aa nahi payi', 'aa nahi paayi', 'nahi aayegi', 'nahi aayengi', 'aayegi nahi', 'नहीं आ पाई', 'नहीं आ पायी', 'नहीं आएगी', 'नहीं आयेगी', 'raaledandi', 'raledandi', 'సెలవు', 'సెలవులో', 'selavu', 'selavulo', 'छुट्टी', 'chutti', 'chhutti', 'on leave', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर'] },
+    'nahi aa payi', 'nahi aa paayi', 'aa nahi payi', 'aa nahi paayi', 'nahi aayegi', 'nahi aayengi', 'aayegi nahi', 'नहीं आ पाई', 'नहीं आ पायी', 'नहीं आएगी', 'नहीं आयेगी', 'raaledandi', 'raledandi', 'సెలవు', 'సెలవులో', 'selavu', 'selavulo', 'छुट्टी', 'chutti', 'chhutti', 'on leave', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर', 'is sick', 'sick today', 'leave lo undi', 'gone to town', 'went to town', 'bimar hai', 'बीमार है', 'unwell', 'not well'] },
   { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ ఒకసారి చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'dobara boliye', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'inkosari cheppandi', 'ఇంకోసారి చెప్పండి', 'फिर से', 'phir se bolo', 'say that again', 'once again', 'once more', 'say again', 'repeat',
     'ఇంకోసారి', 'ఇంకొకసారి', 'inkosari', 'inkokasari', 'malli okasari', 'మళ్ళీ ఒకసారి', 'phir bolo', 'फिर बोलो', 'fir se', 'fir se bolo', 'dobara', 'दोबारा', 'come again', 'pardon',
     'వినపడలేదు', 'vinapadaledu', 'सुनाई नहीं दिया', 'sunai nahi diya', "didn't hear", 'didn t hear', 'did not hear',
@@ -134,6 +136,9 @@ export const PURPOSES: Record<string, string> = {
   vaidyam: 'medical', వైద్యం: 'medical', ilaaj: 'medical', medical: 'medical', hospital: 'medical',
   pelli: 'wedding', పెళ్లి: 'wedding', shaadi: 'wedding', wedding: 'wedding', marriage: 'wedding',
   vyapaaram: 'business', వ్యాపారం: 'business', dukaan: 'business', business: 'business', shop: 'business',
+  dukan: 'business', dukanam: 'business', దుకాణం: 'business', kirana: 'business', కిరాణా: 'business', किराना: 'business',
+  aspatal: 'medical', अस्पताल: 'medical', దవాఖానా: 'medical',
+  beej: 'farming', बीज: 'farming', khaad: 'farming', खाद: 'farming', vittanalu: 'farming', విత్తనాలు: 'farming', eruvulu: 'farming', ఎరువులు: 'farming', seeds: 'farming', fertiliser: 'farming', fertilizer: 'farming', tractor: 'farming', ట్రాక్టర్: 'farming',
   vyavasayam: 'farming', వ్యవసాయం: 'farming', kheti: 'farming', farming: 'farming', farm: 'farming',
   avula: 'cow', ఆవుల: 'cow', cow: 'cow', cows: 'cow', गाय: 'cow',
   पढ़ाई: 'education', पढाई: 'education', शिक्षा: 'education', इलाज: 'medical', शादी: 'wedding', दुकान: 'business', व्यापार: 'business',
@@ -427,12 +432,19 @@ export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
   const normalized = normalise(text);
   if (DECLINED_LOAN.test(normalized)) return [{ t: 'cmd', c: 'refuse' }];
   if (ALL_DUE.test(normalized.replace(/(?: ,)+$/, ''))) return [{ t: 'cmd', c: 'all' }];
-  const words = normalized.replace(/(?:\bnot|\bnt|n t) (?:here|present|come|came|coming)\b/g, 'absent')
+  const spoken = normalized.replace(/(?:\bnot|\bnt|n t) (?:here|present|come|came|coming)\b/g, 'absent')
     // "do not give" is a refusal; it must never read as the word "give"
     .replace(/\b(?:do not|don t|dont|do nt|not|no|won t|wont|never|can t|cant|cannot|can not) (?:give|lend|approve|sanction)\b/g, 'vaddu')
     // "ivvandi kaadu", "give no": a no right beside the give word is a refusal
     .replace(/(?:^| )(?:give|ivvandi|ఇవ్వండి|ivvachu|ఇవ్వచ్చు|de do|दे दो|dijiye|दीजिए|दीजिये) (?:kaadu|kadu|కాదు|no|not|nahi|nahin|नहीं|नही)(?= |$)/g, ' vaddu').split(' ').filter(Boolean);
   const L = lex();
+  // a word split by the recogniser ("pod upu"): two pieces that are not words themselves make one money word
+  const words: string[] = [];
+  for (let i = 0; i < spoken.length; i++) {
+    const joined = spoken[i + 1] === undefined ? '' : spoken[i] + spoken[i + 1];
+    if (joined.length >= 6 && L.single.get(joined)?.kind === 'field' && !L.single.has(spoken[i]) && !L.single.has(spoken[i + 1])) { words.push(joined); i++; }
+    else words.push(spoken[i]);
+  }
   const out: Tok[] = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
@@ -473,6 +485,11 @@ export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
     const yearHalf = HALF_ENDS.find((e) => w.length > e.length + 1 && w.endsWith(e));
     const yearWord = yearHalf ? L.single.get(w.slice(0, -yearHalf.length)) : undefined;
     if (yearWord?.kind === 'cmd' && yearWord.key === 'year') { out.push({ t: 'num', v: 1.5 }, toTok(yearWord)); continue; }
+    // the recogniser often splits it: "edadi nara", "ఏడాది నర"
+    if (['nara', 'nnara', 'నర', 'న్నర'].includes(words[i + 1] ?? '')) {
+      const y = lookup(w);
+      if (y?.kind === 'cmd' && y.key === 'year') { out.push({ t: 'num', v: 1.5 }, toTok(y)); i++; continue; }
+    }
     const syn = lookup(w);
     const followsAmount = last?.t === 'num' || last?.t === 'mult';
     const possessiveName = syn && isAmount(syn) && followsAmount && POSSESSIVE_TAIL.has(words[i + 1]) && !numberWord(w);
@@ -561,7 +578,9 @@ export interface Parsed {
   doubt: string[];
 }
 
-const NUMERIC_RANGE = /\p{Nd}(?:\s*[-−–—]\s*|\s+(?:to|or|से|या|నుంచి|లేదా|nunchi|leda)\s+)₹?\s*\p{Nd}/iu;
+const NUMERIC_RANGE = /\p{Nd}(?:\s*[-−–—]\s*|\s+(?:to|or|se|ya|से|या|నుంచి|లేదా|nunchi|leda)\s+)₹?\s*\p{Nd}|\bbetween\s+₹?\s*\p{Nd}+\s+and\s+₹?\s*\p{Nd}/iu;
+// "half a year", "aadha saal": six months, not the year it would otherwise be read as
+const HALF_YEAR = /(?:^|\s)(?:half|aadha|adha|आधा) (?:a |an )?(?:year|saal|साल)(?=\s|$)/gi;
 const UNSAFE_AMOUNTS = new Set(['negative', 'paise', 'fraction', 'ambiguous-thousand', 'conflicting-amount', 'negated-payment', 'amount-range', 'conflicting-rate', 'rejected-rate', 'invalid-rate']);
 
 export function hasUnsafeAmount(parsed: Parsed): boolean {
@@ -1093,7 +1112,8 @@ export function isLoanRequest(text: string): boolean {
 }
 
 /** Answer to "enni nelalu?": "padi nelalu" -> 10; "oka samvatsaram" and "edaadi" -> 12. */
-export function parseMonths(text: string): number | null {
+export function parseMonths(text0: string): number | null {
+  const text = text0.replace(HALF_YEAR, ' 6 months');
   if (NUMERIC_RANGE.test(text)) return null;
   const sr = splitRate(text);
   if (sr.doubt) return null;

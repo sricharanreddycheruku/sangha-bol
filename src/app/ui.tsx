@@ -10,6 +10,10 @@ import VoiceNotice from '../screens/VoiceNotice';
 import { Icon, type IconName } from './icons';
 import { ui, type UiKey } from './uiStrings';
 import { Bi } from './Bi';
+import { useOfflineEars } from '../offlineEars';
+import { hasPack } from '../voicepack/store';
+import { os } from '../features/offlineStrings';
+import { gs } from '../features/groupStrings';
 export { Bi };
 import { LANGS, LANG_NAMES, type Texts } from '../lang';
 
@@ -113,7 +117,7 @@ export function Shell(p: {
   const text: Record<BannerKind, string> = {
     network: t('banNetwork', p.lang), mic: t('banMic', p.lang), unsupported: t('banUnsupported', p.lang),
     storage: t('banStorage', p.lang), novoice: t('banNoVoice', p.lang), saveFail: str('saveFail', p.lang),
-    booksChanged: ui('booksChanged', p.lang),
+    booksChanged: ui('booksChanged', p.lang), groupAdded: gs('added', p.lang),
   };
   return (
     <TypeBox.Provider value={{ open: sim, toggle: () => setTypeOpen((x) => !x), dictate }}>
@@ -166,7 +170,7 @@ export function Shell(p: {
         </div>
       )}
       {!p.chainOk && <div className="banner red" role="alert"><Icon name="alert" /> {t('banTampered', p.lang)}</div>}
-      {p.offline && <div className="banner amber" role="status"><Icon name="offline" /> {t('offlineVoice', p.lang)}</div>}
+      {p.offline && <OfflineBanner lang={p.lang} />}
       {p.banners.filter((b) => b !== 'novoice' || (!hideVoice && (!p.screen || p.screen === 'home' || p.screen === 'setup'))).map((b) => (
         <div key={b} role={b === 'novoice' ? 'status' : 'alert'} className={'banner ' + (b === 'storage' || b === 'saveFail' || b === 'booksChanged' ? 'red' : b === 'novoice' && quiet ? 'quiet' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
           {b === 'novoice' ? <span>{quiet ? str('noVoiceQuiet', p.lang) : text[b]}</span> : <><Icon name="alert" /> <span>{text[b]}</span></>}
@@ -443,5 +447,15 @@ export function HttpsNote() {
     <div className="app"><main><section className="httpsnote" role="alert">
       {langs.map((l) => <div key={l}><h1 lang={l}>{str('httpsTitle', l)}</h1><p lang={l}>{str('httpsBody', l)}</p></div>)}
     </section></main></div>
+  );
+}
+
+/** No internet: says the mic still works when the phone can hear on its own, else points to the keypad and the pack. */
+function OfflineBanner({ lang }: { lang: Lang }) {
+  const ears = useOfflineEars(lang);
+  return (
+    <div className="banner amber" role="status" data-ears={ears ?? 'none'}>
+      <Icon name="offline" /> {ears ? os('banner', lang) : t('offlineVoice', lang) + (hasPack(lang) ? ' ' + os('getHint', lang) : '')}
+    </div>
   );
 }

@@ -74,6 +74,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
   const key = url.pathname;
+  // the speech runtime is stored with the offline voice pack, never in the app cache
+  if (key.endsWith('.wasm')) return;
   if (e.request.headers.has('Range') && /^\/voice\/[a-z]{2}\/[\w-]+\.mp3$/.test(key)) { e.respondWith(audioRange(e.request, key)); return; }
   e.respondWith(
     (async () => {

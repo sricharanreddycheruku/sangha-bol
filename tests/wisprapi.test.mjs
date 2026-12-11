@@ -63,6 +63,6 @@ describe('content security policy', () => {
     vi.stubEnv('WISPR_API_KEY', 'k');
     vi.resetModules();
     const on = (await import('../server.mjs')).SECURITY_HEADERS['Content-Security-Policy'];
-    expect(on).toContain("connect-src 'self' wss://platform-api.wisprflow.ai;");
+    expect(on).toContain("connect-src 'self' wss://platform-api.wisprflow.ai ");
   });
 });

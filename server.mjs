@@ -22,7 +22,7 @@ export const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
   'X-Frame-Options': 'SAMEORIGIN',
   'Permissions-Policy': 'camera=(), geolocation=()',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'" + (process.env.WISPR_API_KEY ? ' wss://platform-api.wisprflow.ai' : '') + "; "
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'" + (process.env.WISPR_API_KEY ? ' wss://platform-api.wisprflow.ai' : '') + " https://huggingface.co https://*.hf.co; "
     + "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
 };
 
@@ -35,6 +35,7 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.mp3': 'audio/mpeg',
+  '.wasm': 'application/wasm',
 };
 
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest']);
@@ -86,9 +87,10 @@ export function makeHandler(opts = {}) {
   let buildAssets;
 
   // the service worker gets the build's hashed files, including the lazily loaded screens
+  // the speech runtime (.wasm, 15 MB) is kept with the offline voice pack, only on phones that download it
   const listAssets = () => (buildAssets ??= readdir(assetsRoot, { withFileTypes: true })
     .catch(() => [])
-    .then((entries) => entries.filter((e) => e.isFile()).map((e) => '/assets/' + encodeURIComponent(e.name)).sort()));
+    .then((entries) => entries.filter((e) => e.isFile() && !e.name.endsWith('.wasm')).map((e) => '/assets/' + encodeURIComponent(e.name)).sort()));
 
   const apiLimited = (ip) => {
     const t = now();

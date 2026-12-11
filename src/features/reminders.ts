@@ -6,7 +6,7 @@ import { fs, say } from './strings';
 import { more } from './moreStrings';
 import { upiLink } from './upi';
 
-export interface Reminder { memberId: string; name: string; kind: 'absent' | 'short'; amount: number; text: string; url: string }
+export interface Reminder { memberId: string; name: string; kind: 'absent' | 'short'; amount: number; text: string; url: string; upi?: string }
 
 /** wa.me wants country code and digits only; a bare 10-digit Indian number gets 91. Null when it is not a phone number. */
 export function waNumber(raw: string | undefined): string | null {
@@ -39,18 +39,18 @@ export function reminders(g: Group, log: Entry[], meetingId: string, lang: strin
     if (att === 'absent' && !t) {
       const x = expectedFor(g, members[m.id]);
       const amount = x.savings + x.instalment;
-      if (amount > 0) out.push(mk(m.id, m.name, 'absent', amount, pay(say(fs.remindAbsent(g.name, m.name, M.date, amount), lang), amount), phones[m.id]));
+      if (amount > 0) out.push(mk(m.id, m.name, 'absent', amount, pay(say(fs.remindAbsent(g.name, m.name, M.date, amount), lang), amount), phones[m.id], upiLink(g, amount)));
     } else if (att === 'present' && t) {
       const v = t.values as unknown as TurnValues;
       const e = (t.values.expected ?? null) as { savings: number; instalment: number; interest: number; fine: number } | null;
       if (!e) continue;
       const want = { savings: e.savings, principal: e.instalment, interest: e.interest, fine: e.fine };
       const short = FIELDS.reduce((s, f) => s + Math.max(0, want[f] - v[f]), 0);
-      if (short > 0) out.push(mk(m.id, m.name, 'short', short, pay(say(fs.remindShort(g.name, m.name, M.date, short), lang), short), phones[m.id]));
+      if (short > 0) out.push(mk(m.id, m.name, 'short', short, pay(say(fs.remindShort(g.name, m.name, M.date, short), lang), short), phones[m.id], upiLink(g, short)));
     }
   }
   return out;
 }
 
-const mk = (memberId: string, name: string, kind: Reminder['kind'], amount: number, text: string, phone?: string): Reminder =>
-  ({ memberId, name, kind, amount, text, url: reminderUrl(text, phone) });
+const mk = (memberId: string, name: string, kind: Reminder['kind'], amount: number, text: string, phone?: string, upi?: string | null): Reminder =>
+  ({ memberId, name, kind, amount, text, url: reminderUrl(text, phone), ...(upi ? { upi } : {}) });

@@ -1,0 +1,2301 @@
+[
+{
+"l": "te",
+"cat": "turn",
+"say": "పొదుపు రెండు వేల ఐదు వందలు",
+"fields": {
+"savings": 2500
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "పొదుపు మూడు వేల రెండు వందలు వేయండి",
+"fields": {
+"savings": 3200
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "అంటే పొదుపు నూట ఇరవై ఐదు",
+"fields": {
+"savings": 125
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "అమ్మా వాయిదా ఎనిమిది వందలు రాసుకోండి",
+"fields": {
+"instalment": 800
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "పద్మ గారి వడ్డీ నలభై రూపాయలు",
+"fields": {
+"interest": 40
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "జరిమానా యాభై రూపాయలు పడింది",
+"fields": {
+"fine": 50
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "పొదుపు ఐదు వందలు కాదు కాదు మూడు వందలు",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "వాయిదా వెయ్యి కాదు కాదు తొమ్మిది వందలు",
+"fields": {
+"instalment": 900
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "వడ్డీ తొంభై రూపాయలు పొదుపు రెండు వందల యాభై",
+"fields": {
+"interest": 90,
+"savings": 250
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "పొదుపు వెయ్యి వాయిదా రెండు వేలు",
+"fields": {
+"savings": 1000,
+"instalment": 2000
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "ఉమ్మ్ పొదుపు నాలుగు వందలు",
+"fields": {
+"savings": 400
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "సరే పొదుపు ఆరు వందలు చెల్లించింది",
+"fields": {
+"savings": 600
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "వాయిదా పన్నెండు వందలు కట్టారు అక్కా",
+"fields": {
+"instalment": 1200
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "పొదుపు ఏడు వందల యాభై వేసింది",
+"fields": {
+"savings": 750
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "వడ్డీ డెబ్బై ఐదు రూపాయలు కట్టింది",
+"fields": {
+"interest": 75
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "జరిమానా ఇరవై రూపాయలు మాత్రమే",
+"fields": {
+"fine": 20
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "పొదుపు పదివేలు",
+"fields": {
+"savings": 10000
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "వాయిదా పదిహేను వందలు ఇచ్చింది",
+"fields": {
+"instalment": 1500
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "పొదుపు సున్నా వాయిదా ఐదు వందలు",
+"fields": {
+"savings": 0,
+"instalment": 500
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "పొదుపు వంద రూపాయలు మాత్రమే కట్టింది",
+"fields": {
+"savings": 100
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "వడ్డీ ముప్పై ఐదు రూపాయలు కాదు నలభై ఐదు",
+"fields": {
+"interest": 45
+}
+},
+{
+"l": "te",
+"cat": "turn",
+"say": "అవును పొదుపు మూడు వందల యాభై",
+"fields": {
+"savings": 350
+}
+},
+{
+"l": "te",
+"cat": "nopay",
+"say": "పొదుపు కట్టలేదు అక్కా"
+},
+{
+"l": "te",
+"cat": "nopay",
+"say": "వాయిదా కట్టలేదండి"
+},
+{
+"l": "te",
+"cat": "nopay",
+"say": "పద్మ ఈ నెల పొదుపు కట్టలేదు"
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu rendu velu aidu vandalu",
+"fields": {
+"savings": 2500
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu mooduvelu rendu vandalu",
+"fields": {
+"savings": 3200
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "ante podupu noota iravai aidu",
+"fields": {
+"savings": 125
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "amma vayida enimidi vandalu rayandi",
+"fields": {
+"instalment": 800
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "padma garu vaddi nalabai rupayalu",
+"fields": {
+"interest": 40
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "jarimana yabhai rupayalu padindi",
+"fields": {
+"fine": 50
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu aidu vandalu kaadu kaadu moodu vandalu",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "vayida veyyi kaadu kaadu thommidi vandalu",
+"fields": {
+"instalment": 900
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "vaddi tombhai rupayalu podupu rendu vandala yabhai",
+"fields": {
+"interest": 90,
+"savings": 250
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu veyyi vayida rendu velu",
+"fields": {
+"savings": 1000,
+"instalment": 2000
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "umm podupu nalugu vandalu",
+"fields": {
+"savings": 400
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "sare podupu aaru vandalu kattindi",
+"fields": {
+"savings": 600
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "vayida padihenu vandalu kattaru akka",
+"fields": {
+"instalment": 1500
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu edu vandala yabhai vesindi",
+"fields": {
+"savings": 750
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "vaddi debbai aidu rupayalu kattindi",
+"fields": {
+"interest": 75
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "jarimana iravai rupayalu matrame",
+"fields": {
+"fine": 20
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu padi velu",
+"fields": {
+"savings": 10000
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "vayida padihenu vandalu ichindi",
+"fields": {
+"instalment": 1500
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu sunna vayida aidu vandalu",
+"fields": {
+"savings": 0,
+"instalment": 500
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu vanda rupayalu matrame kattindi",
+"fields": {
+"savings": 100
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "vaddi muppai aidu kaadu naluvai aidu",
+"fields": {
+"interest": 45
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "avunu podupu moodu vandala yabhai",
+"fields": {
+"savings": 350
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "pod upu rendu vandalu",
+"fields": {
+"savings": 200
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu podupu aidu vandalu",
+"fields": {
+"savings": 500
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "vayida rendu velu rupayalu",
+"fields": {
+"instalment": 2000
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu rs 450",
+"fields": {
+"savings": 450
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "vaddi rs. 60 kattindi",
+"fields": {
+"interest": 60
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "vayida 1,500 kattindi",
+"fields": {
+"instalment": 1500
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu 2,000 rupayalu",
+"fields": {
+"savings": 2000
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "jarimana 10 rupayalu",
+"fields": {
+"fine": 10
+}
+},
+{
+"l": "rom",
+"cat": "turn",
+"say": "podupu rendu vandalu vaddi iravai jarimana padi",
+"fields": {
+"savings": 200,
+"interest": 20,
+"fine": 10
+}
+},
+{
+"l": "rom",
+"cat": "nopay",
+"say": "podupu kattaledu akka"
+},
+{
+"l": "rom",
+"cat": "nopay",
+"say": "vayida kattaledhandi"
+},
+{
+"l": "rom",
+"cat": "nopay",
+"say": "padma ee nela podupu kattaledu"
+},
+{
+"l": "rom",
+"cat": "nopay",
+"say": "ee nela evi kattaledu"
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत डेढ़ हज़ार जमा",
+"fields": {
+"savings": 1500
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत ढाई सौ रुपये",
+"fields": {
+"savings": 250
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत साढ़े तीन सौ",
+"fields": {
+"savings": 350
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "किस्त ढाई हज़ार दी",
+"fields": {
+"instalment": 2500
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "ब्याज सवा सौ रुपये",
+"fields": {
+"interest": 125
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "जुर्माना पचास रुपये लगा",
+"fields": {
+"fine": 50
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "हाँ तो बचत चार सौ",
+"fields": {
+"savings": 400
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "मतलब किस्त छह सौ",
+"fields": {
+"instalment": 600
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत पाँच सौ नहीं नहीं तीन सौ",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "किस्त हज़ार नहीं नहीं आठ सौ",
+"fields": {
+"instalment": 800
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत दो सौ सॉरी मेरा मतलब तीन सौ",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत सौ और ब्याज बीस",
+"fields": {
+"savings": 100,
+"interest": 20
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "किस्त दो हज़ार पाँच सौ जमा की",
+"fields": {
+"instalment": 2500
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत दस हज़ार",
+"fields": {
+"savings": 10000
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "सुनीता जी की बचत तीन सौ",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "दीदी की किस्त सात सौ पचास",
+"fields": {
+"instalment": 750
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "ब्याज पचहत्तर रुपये दिया",
+"fields": {
+"interest": 75
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत शून्य और किस्त पाँच सौ",
+"fields": {
+"savings": 0,
+"instalment": 500
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत सिर्फ़ सौ रुपये जमा की",
+"fields": {
+"savings": 100
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "किस्त बारह सौ रुपये भरे",
+"fields": {
+"instalment": 1200
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "जुर्माना बीस रुपये",
+"fields": {
+"fine": 20
+}
+},
+{
+"l": "hi",
+"cat": "turn",
+"say": "बचत पौने तीन सौ",
+"fields": {
+"savings": 275
+}
+},
+{
+"l": "hi",
+"cat": "nopay",
+"say": "इस महीने कुछ जमा नहीं किया"
+},
+{
+"l": "hi",
+"cat": "nopay",
+"say": "बचत जमा नहीं की"
+},
+{
+"l": "hi",
+"cat": "nopay",
+"say": "किस्त जमा नहीं हुई"
+},
+{
+"l": "hi",
+"cat": "nopay",
+"say": "सुनीता ने कुछ नहीं दिया"
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat dedh hazaar jama",
+"fields": {
+"savings": 1500
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat dhai sau rupaye",
+"fields": {
+"savings": 250
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat saade teen sau",
+"fields": {
+"savings": 350
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "kisht dhai hazaar di",
+"fields": {
+"instalment": 2500
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "byaj sawa sau rupaye",
+"fields": {
+"interest": 125
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "jurmana pachaas rupaye laga",
+"fields": {
+"fine": 50
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "haan toh bachat chaar sau",
+"fields": {
+"savings": 400
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "matlab kisht chhe sau",
+"fields": {
+"instalment": 600
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat paanch sau nahi nahi teen sau",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "kisht hazaar nahi nahi aath sau",
+"fields": {
+"instalment": 800
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat do sau sorry I mean teen sau",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat sau aur byaj bees",
+"fields": {
+"savings": 100,
+"interest": 20
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "kisht do hazaar paanch sau jama ki",
+"fields": {
+"instalment": 2500
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat das hazaar",
+"fields": {
+"savings": 10000
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "sunita ji ki bachat teen sau",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "didi ki kisht saat sau pachaas",
+"fields": {
+"instalment": 750
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "byaj pachhattar rupaye diya",
+"fields": {
+"interest": 75
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat shunya aur kisht paanch sau",
+"fields": {
+"savings": 0,
+"instalment": 500
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat sirf sau rupaye jama ki",
+"fields": {
+"savings": 100
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "kisht barah sau rupaye bhare",
+"fields": {
+"instalment": 1200
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "jurmana bees rupaye",
+"fields": {
+"fine": 20
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat paune teen sau",
+"fields": {
+"savings": 275
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat rs 450",
+"fields": {
+"savings": 450
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "kisht 2,500 rupaye",
+"fields": {
+"instalment": 2500
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "byaj ₹60",
+"fields": {
+"interest": 60
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "bachat bachat do sau",
+"fields": {
+"savings": 200
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "umm kisht teen sau",
+"fields": {
+"instalment": 300
+}
+},
+{
+"l": "hi-rom",
+"cat": "turn",
+"say": "ok so bachat paanch sau",
+"fields": {
+"savings": 500
+}
+},
+{
+"l": "hi-rom",
+"cat": "nopay",
+"say": "is mahine kuch jama nahi kiya"
+},
+{
+"l": "hi-rom",
+"cat": "nopay",
+"say": "bachat jama nahi ki"
+},
+{
+"l": "hi-rom",
+"cat": "nopay",
+"say": "kisht nahi di"
+},
+{
+"l": "hi-rom",
+"cat": "nopay",
+"say": "sunita ne kuch nahi diya"
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings two thousand five hundred",
+"fields": {
+"savings": 2500
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings one and a half thousand",
+"fields": {
+"savings": 1500
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "instalment two thousand paid",
+"fields": {
+"instalment": 2000
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "interest sixty rupees",
+"fields": {
+"interest": 60
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "fine fifty rupees",
+"fields": {
+"fine": 50
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "ok so savings four hundred",
+"fields": {
+"savings": 400
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "umm savings three hundred",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings 500 no no 300",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "instalment 1000 sorry I mean 800",
+"fields": {
+"instalment": 800
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings 200 and interest 30",
+"fields": {
+"savings": 200,
+"interest": 30
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings Rs 450",
+"fields": {
+"savings": 450
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings Rs. 1,200",
+"fields": {
+"savings": 1200
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "instalment 2,500 rupees",
+"fields": {
+"instalment": 2500
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "interest 45 rupees only",
+"fields": {
+"interest": 45
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings ten thousand",
+"fields": {
+"savings": 10000
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings zero and instalment five hundred",
+"fields": {
+"savings": 0,
+"instalment": 500
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "she paid savings one hundred only",
+"fields": {
+"savings": 100
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "she paid only 150 savings",
+"fields": {
+"savings": 150
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "fine twenty rupees paid",
+"fields": {
+"fine": 20
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings 250 instalment 1500 interest 40",
+"fields": {
+"savings": 250,
+"instalment": 1500,
+"interest": 40
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings two fifty",
+"fields": {
+"savings": 250
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings three lakh",
+"fields": {
+"savings": 300000
+}
+},
+{
+"l": "en",
+"cat": "turn",
+"say": "savings seven hundred and fifty",
+"fields": {
+"savings": 750
+}
+},
+{
+"l": "en",
+"cat": "nopay",
+"say": "nothing paid this month"
+},
+{
+"l": "en",
+"cat": "nopay",
+"say": "she did not pay savings"
+},
+{
+"l": "en",
+"cat": "nopay",
+"say": "instalment not paid"
+},
+{
+"l": "en",
+"cat": "nopay",
+"say": "she has not paid anything"
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings రెండు వందలు",
+"fields": {
+"savings": 200
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "instalment ఐదు వందలు కట్టింది",
+"fields": {
+"instalment": 500
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "interest ముప్పై రూపాయలు",
+"fields": {
+"interest": 30
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "fine ఇరవై",
+"fields": {
+"fine": 20
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings two hundred ఇంకా interest twenty",
+"fields": {
+"savings": 200,
+"interest": 20
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings 300 కాదు 400",
+"fields": {
+"savings": 400
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "instalment 1000 కాదు కాదు 800",
+"fields": {
+"instalment": 800
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings do sau aur interest bees",
+"fields": {
+"savings": 200,
+"interest": 20
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "instalment paanch sau paid",
+"fields": {
+"instalment": 500
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings 300 नहीं 400",
+"fields": {
+"savings": 400
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings डेढ़ सौ aur fine दस",
+"fields": {
+"savings": 150,
+"fine": 10
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings podupu 300",
+"fields": {
+"savings": 300
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "instalment ढाई हज़ार",
+"fields": {
+"instalment": 2500
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings రెండు thousand",
+"fields": {
+"savings": 2000
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings ek hazaar",
+"fields": {
+"savings": 1000
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "interest one fifty",
+"fields": {
+"interest": 150
+}
+},
+{
+"l": "mix",
+"cat": "turn",
+"say": "savings mooduvandalu instalment rendu velu",
+"fields": {
+"savings": 300,
+"instalment": 2000
+}
+},
+{
+"l": "mix",
+"cat": "nopay",
+"say": "savings kattaledu"
+},
+{
+"l": "mix",
+"cat": "nopay",
+"say": "instalment जमा नहीं"
+},
+{
+"l": "en",
+"cat": "nopay",
+"say": "savings 200 or 300"
+},
+{
+"l": "en",
+"cat": "nopay",
+"say": "savings between 200 and 300"
+},
+{
+"l": "hi-rom",
+"cat": "nopay",
+"say": "bachat 200 se 300"
+},
+{
+"l": "rom",
+"cat": "nopay",
+"say": "podupu 200 nunchi 300"
+},
+{
+"l": "en",
+"cat": "nopay",
+"say": "savings minus 200"
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "పద్మకు కుట్టు మిషన్ కోసం ఐదు వేల అప్పు కావాలి",
+"amount": 5000
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "లక్ష్మికి పాడి కోసం ఇరవై వేల అప్పు కావాలి",
+"amount": 20000
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "కవితకు కోళ్ల కోసం పదివేల అప్పు కావాలి",
+"amount": 10000
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "మేరీకి ఆటో కోసం యాభై వేల అప్పు కావాలి",
+"amount": 50000
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "రాణికి పిల్లల స్కూల్ ఫీజు కోసం ఎనిమిది వేల అప్పు కావాలి",
+"amount": 8000
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "సుజాతకు ఇల్లు మరమ్మతు కోసం రెండు లక్షల అప్పు కావాలి",
+"amount": 200000
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "భవానికి విత్తనాల కోసం ఆరు వేల అప్పు కావాలి",
+"amount": 6000
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "పద్మకు ఎరువుల కోసం నాలుగు వేల అప్పు కావాలి",
+"amount": 4000
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "లక్ష్మికి ఆసుపత్రి కోసం పదిహేను వేల అప్పు కావాలి",
+"amount": 15000,
+"purpose": "medical"
+},
+{
+"l": "te",
+"cat": "loan",
+"say": "కవితకు చదువు కోసం ఏడు వేల అప్పు ఆరు నెలలకు కావాలి",
+"amount": 7000,
+"purpose": "education",
+"months": 6
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "padmaki kuttu machine kosam aidu velu appu kavali",
+"amount": 5000
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "lakshmiki paadi kosam iravai velu appu kavali",
+"amount": 20000
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "kavithaki kollu kosam padi velu appu kavali",
+"amount": 10000
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "maryki auto kosam yabhai velu appu kavali",
+"amount": 50000
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "ranik school fees kosam enimidi velu appu kavali",
+"amount": 8000
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "sujathaki illu marammatu kosam rendu lakshalu appu kavali",
+"amount": 200000
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "bhavaniki vittanalu kosam aaru velu appu kavali",
+"amount": 6000
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "padmaki eruvula kosam nalugu velu appu kavali",
+"amount": 4000
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "lakshmiki hospital kosam padihenu velu appu kavali",
+"amount": 15000,
+"purpose": "medical"
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "kavithaki chaduvu kosam edu velu appu aaru nelalaki kavali",
+"amount": 7000,
+"purpose": "education",
+"months": 6
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "padma ki dukanam kosam padi velu runam kavali",
+"amount": 10000,
+"purpose": "business"
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "mary ki pelli kosam iravai velu appu kavali",
+"amount": 20000,
+"purpose": "wedding"
+},
+{
+"l": "rom",
+"cat": "loan",
+"say": "lakshmi ki aavu kosam padihenu velu appu kavali",
+"amount": 15000,
+"purpose": "cow"
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "पद्मा को सिलाई मशीन के लिए पाँच हज़ार का लोन चाहिए",
+"amount": 5000
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "लक्ष्मी को डेयरी के लिए बीस हज़ार का लोन चाहिए",
+"amount": 20000
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "कविता को मुर्गी पालन के लिए दस हज़ार का लोन चाहिए",
+"amount": 10000
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "मैरी को ऑटो रिक्शा के लिए पचास हज़ार का लोन चाहिए",
+"amount": 50000
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "रानी को स्कूल फीस के लिए आठ हज़ार का लोन चाहिए",
+"amount": 8000
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "सुजाता को घर की मरम्मत के लिए दो लाख का लोन चाहिए",
+"amount": 200000
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "भवानी को बीज के लिए छह हज़ार का लोन चाहिए",
+"amount": 6000
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "पद्मा को खाद के लिए चार हज़ार का लोन चाहिए",
+"amount": 4000
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "लक्ष्मी को अस्पताल के लिए पंद्रह हज़ार का लोन चाहिए",
+"amount": 15000,
+"purpose": "medical"
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "कविता को पढ़ाई के लिए सात हज़ार का लोन छह महीने के लिए चाहिए",
+"amount": 7000,
+"purpose": "education",
+"months": 6
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "पद्मा को डेढ़ साल के लिए बीस हज़ार का लोन चाहिए",
+"amount": 20000,
+"months": 18
+},
+{
+"l": "hi",
+"cat": "loan",
+"say": "लक्ष्मी को ढाई साल के लिए तीस हज़ार का लोन चाहिए",
+"amount": 30000,
+"months": 30
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "padma ko silai machine ke liye paanch hazaar ka loan chahiye",
+"amount": 5000
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "lakshmi ko dairy ke liye bees hazaar ka loan chahiye",
+"amount": 20000
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "kavita ko murgi palan ke liye das hazaar ka loan chahiye",
+"amount": 10000
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "mary ko auto rickshaw ke liye pachaas hazaar ka loan chahiye",
+"amount": 50000
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "rani ko school fees ke liye aath hazaar ka loan chahiye",
+"amount": 8000
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "sujata ko ghar ki marammat ke liye do lakh ka loan chahiye",
+"amount": 200000
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "bhavani ko beej ke liye chhe hazaar ka loan chahiye",
+"amount": 6000
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "padma ko khaad ke liye chaar hazaar ka loan chahiye",
+"amount": 4000
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "lakshmi ko aspatal ke liye pandrah hazaar ka loan chahiye",
+"amount": 15000,
+"purpose": "medical"
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "kavita ko padhai ke liye saat hazaar ka loan chhe mahine ke liye chahiye",
+"amount": 7000,
+"purpose": "education",
+"months": 6
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "padma ko dedh saal ke liye bees hazaar ka loan chahiye",
+"amount": 20000,
+"months": 18
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "lakshmi ko dhai saal ke liye tees hazaar ka loan chahiye",
+"amount": 30000,
+"months": 30
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "mary ko dukaan ke liye dedh lakh ka loan chahiye",
+"amount": 150000,
+"purpose": "business"
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "rani ko shaadi ke liye saade teen lakh ka loan chahiye",
+"amount": 350000,
+"purpose": "wedding"
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "padma ko kirana dukaan ke liye dedh hazaar ka loan chahiye",
+"amount": 1500,
+"purpose": "business"
+},
+{
+"l": "hi-rom",
+"cat": "loan",
+"say": "lakshmi ko bhains ke liye chaalis hazaar ka loan chahiye",
+"amount": 40000,
+"purpose": "buffalo"
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Padma needs a loan of 5000 for a sewing machine",
+"amount": 5000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Lakshmi wants a loan of 20000 for dairy",
+"amount": 20000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Kavitha needs 10000 loan for poultry",
+"amount": 10000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Mary needs 50000 loan for an auto rickshaw",
+"amount": 50000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Rani needs a loan of 8000 for school fees",
+"amount": 8000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Sujatha needs two lakh loan for house repair",
+"amount": 200000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Bhavani needs six thousand loan for seeds",
+"amount": 6000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Padma needs a loan of four thousand for fertiliser",
+"amount": 4000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Lakshmi needs a loan of fifteen thousand for hospital",
+"amount": 15000,
+"purpose": "medical"
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Kavitha needs a loan of seven thousand for education for six months",
+"amount": 7000,
+"purpose": "education",
+"months": 6
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Padma needs a loan of 20000 for two and a half years",
+"amount": 20000,
+"months": 30
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Lakshmi wants 30000 loan for one and a half years",
+"amount": 30000,
+"months": 18
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Mary needs a tractor loan of one lakh",
+"amount": 100000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Rani needs a loan of 25000 for a shop",
+"amount": 25000,
+"purpose": "business"
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Sujatha wants a loan of 12000 for tailoring",
+"amount": 12000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Bhavani wants a loan of 18000 for a cow",
+"amount": 18000,
+"purpose": "cow"
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Padma wants a loan of 2 lakh 50 thousand",
+"amount": 250000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Lakshmi needs a loan of 1,50,000",
+"amount": 150000
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Mary wants a loan of Rs 40,000 for a buffalo",
+"amount": 40000,
+"purpose": "buffalo"
+},
+{
+"l": "en",
+"cat": "loan",
+"say": "Rani wants a loan of 10000 for a wedding",
+"amount": 10000,
+"purpose": "wedding"
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Padma కి sewing machine కోసం 5000 loan కావాలి",
+"amount": 5000
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Lakshmi को dairy के लिए 20000 loan चाहिए",
+"amount": 20000
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Kavitha ki kirana shop kosam padi velu loan kavali",
+"amount": 10000,
+"purpose": "business"
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Mary को tractor के लिए एक लाख का loan",
+"amount": 100000
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Rani కి school fees కోసం 8000 loan",
+"amount": 8000
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Sujatha ko poultry ke liye das hazaar loan",
+"amount": 10000
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Bhavani ki fertiliser kosam nalugu velu loan",
+"amount": 4000
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Padma కి shop కోసం యాభై వేలు loan",
+"amount": 50000,
+"purpose": "business"
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Lakshmi को hospital के लिए पंद्रह हज़ार loan चाहिए",
+"amount": 15000,
+"purpose": "medical"
+},
+{
+"l": "mix",
+"cat": "loan",
+"say": "Kavitha ki education kosam aidu velu loan",
+"amount": 5000,
+"purpose": "education"
+},
+{
+"l": "te",
+"cat": "months",
+"say": "ఏడాదిన్నర",
+"months": 18
+},
+{
+"l": "te",
+"cat": "months",
+"say": "రెండున్నర సంవత్సరాలు",
+"months": 30
+},
+{
+"l": "rom",
+"cat": "months",
+"say": "padhi nelalu",
+"months": 10
+},
+{
+"l": "rom",
+"cat": "months",
+"say": "oka edadi",
+"months": 12
+},
+{
+"l": "rom",
+"cat": "months",
+"say": "rendu savatsaralu",
+"months": 24
+},
+{
+"l": "rom",
+"cat": "months",
+"say": "edadi nara",
+"months": 18
+},
+{
+"l": "hi",
+"cat": "months",
+"say": "ढाई साल",
+"months": 30
+},
+{
+"l": "hi-rom",
+"cat": "months",
+"say": "chhe mahine",
+"months": 6
+},
+{
+"l": "hi-rom",
+"cat": "months",
+"say": "dhai saal",
+"months": 30
+},
+{
+"l": "hi-rom",
+"cat": "months",
+"say": "do saal",
+"months": 24
+},
+{
+"l": "hi-rom",
+"cat": "months",
+"say": "barah mahine",
+"months": 12
+},
+{
+"l": "en",
+"cat": "months",
+"say": "two years",
+"months": 24
+},
+{
+"l": "en",
+"cat": "months",
+"say": "two and a half years",
+"months": 30
+},
+{
+"l": "en",
+"cat": "months",
+"say": "3 years",
+"months": 36
+},
+{
+"l": "en",
+"cat": "months",
+"say": "half a year",
+"months": 6
+},
+{
+"l": "rom",
+"cat": "rate",
+"say": "rupayi vaddi",
+"rate": 0.01
+},
+{
+"l": "hi",
+"cat": "rate",
+"say": "दो रुपये सैकड़ा",
+"rate": 0.02
+},
+{
+"l": "hi-rom",
+"cat": "rate",
+"say": "do rupaye saikda",
+"rate": 0.02
+},
+{
+"l": "hi-rom",
+"cat": "rate",
+"say": "ek rupaye saikda",
+"rate": 0.01
+},
+{
+"l": "hi-rom",
+"cat": "rate",
+"say": "teen rupaye saikda",
+"rate": 0.03
+},
+{
+"l": "en",
+"cat": "rate",
+"say": "2 percent per month",
+"rate": 0.02
+},
+{
+"l": "en",
+"cat": "rate",
+"say": "1 percent per month",
+"rate": 0.01
+},
+{
+"l": "en",
+"cat": "rate",
+"say": "one percent a month",
+"rate": 0.01
+},
+{
+"l": "en",
+"cat": "rate",
+"say": "24 percent a year",
+"rate": null
+},
+{
+"l": "en",
+"cat": "rate",
+"say": "12 percent per year",
+"rate": null
+},
+{
+"l": "en",
+"cat": "rate",
+"say": "3 percent monthly",
+"rate": 0.03
+},
+{
+"l": "te",
+"cat": "cmd",
+"say": "లక్ష్మి రాలేదు",
+"cmd": "absent"
+},
+{
+"l": "te",
+"cat": "cmd",
+"say": "మేరీ ఈ రోజు రాలేదండి",
+"cmd": "absent"
+},
+{
+"l": "te",
+"cat": "cmd",
+"say": "ఆగండి ఒక్క నిమిషం",
+"cmd": "pause"
+},
+{
+"l": "rom",
+"cat": "cmd",
+"say": "mary ee roju raaledandi",
+"cmd": "absent"
+},
+{
+"l": "rom",
+"cat": "cmd",
+"say": "aagandi oka nimisham",
+"cmd": "pause"
+},
+{
+"l": "rom",
+"cat": "cmd",
+"say": "meeting mugimpandi",
+"cmd": "close"
+},
+{
+"l": "hi",
+"cat": "cmd",
+"say": "पद्मा आ गई",
+"cmd": "present"
+},
+{
+"l": "hi",
+"cat": "cmd",
+"say": "लक्ष्मी नहीं आई",
+"cmd": "absent"
+},
+{
+"l": "hi",
+"cat": "cmd",
+"say": "मैरी आज नहीं आई",
+"cmd": "absent"
+},
+{
+"l": "hi",
+"cat": "cmd",
+"say": "रुकिए एक मिनट",
+"cmd": "pause"
+},
+{
+"l": "hi-rom",
+"cat": "cmd",
+"say": "padma aa gayi",
+"cmd": "present"
+},
+{
+"l": "hi-rom",
+"cat": "cmd",
+"say": "lakshmi nahi aayi",
+"cmd": "absent"
+},
+{
+"l": "hi-rom",
+"cat": "cmd",
+"say": "mary aaj nahi aayi",
+"cmd": "absent"
+},
+{
+"l": "en",
+"cat": "cmd",
+"say": "Padma is present",
+"cmd": "present"
+},
+{
+"l": "en",
+"cat": "cmd",
+"say": "Lakshmi is absent",
+"cmd": "absent"
+},
+{
+"l": "en",
+"cat": "cmd",
+"say": "Mary is sick today",
+"cmd": "absent"
+},
+{
+"l": "en",
+"cat": "cmd",
+"say": "Rani is on leave",
+"cmd": "absent"
+},
+{
+"l": "en",
+"cat": "cmd",
+"say": "Sujatha has gone to town",
+"cmd": "absent"
+},
+{
+"l": "en",
+"cat": "cmd",
+"say": "hold on a minute",
+"cmd": "pause"
+},
+{
+"l": "en",
+"cat": "cmd",
+"say": "repeat slowly",
+"cmd": "repeat"
+},
+{
+"l": "mix",
+"cat": "cmd",
+"say": "Padma present hai",
+"cmd": "present"
+},
+{
+"l": "mix",
+"cat": "cmd",
+"say": "Lakshmi absent ga undi",
+"cmd": "absent"
+},
+{
+"l": "mix",
+"cat": "cmd",
+"say": "Mary రాలేదు sick ga undi",
+"cmd": "absent"
+},
+{
+"l": "mix",
+"cat": "cmd",
+"say": "Rani leave lo undi",
+"cmd": "absent"
+},
+{
+"l": "en",
+"cat": "arrival",
+"say": "Padma came late",
+"kind": "late",
+"name": "Padma"
+},
+{
+"l": "en",
+"cat": "arrival",
+"say": "Lakshmi just arrived late",
+"kind": "late",
+"name": "Lakshmi"
+},
+{
+"l": "en",
+"cat": "arrival",
+"say": "Mary left early",
+"kind": "left",
+"name": "Mary"
+},
+{
+"l": "en",
+"cat": "arrival",
+"say": "Padma has left",
+"kind": "left",
+"name": "Padma"
+},
+{
+"l": "te",
+"cat": "arrival",
+"say": "పద్మ ఆలస్యంగా వచ్చింది",
+"kind": "late",
+"name": "Padma"
+},
+{
+"l": "rom",
+"cat": "arrival",
+"say": "padma aalasyanga vachindi",
+"kind": "late",
+"name": "Padma"
+},
+{
+"l": "rom",
+"cat": "arrival",
+"say": "mary velipoyindi",
+"kind": "left",
+"name": "Mary"
+},
+{
+"l": "te",
+"cat": "arrival",
+"say": "మేరీ వెళ్ళిపోయింది",
+"kind": "left",
+"name": "Mary"
+},
+{
+"l": "hi-rom",
+"cat": "arrival",
+"say": "padma der se aayi",
+"kind": "late",
+"name": "Padma"
+},
+{
+"l": "hi-rom",
+"cat": "arrival",
+"say": "mary chali gayi",
+"kind": "left",
+"name": "Mary"
+},
+{
+"l": "hi",
+"cat": "arrival",
+"say": "पद्मा देर से आई",
+"kind": "late",
+"name": "Padma"
+},
+{
+"l": "hi",
+"cat": "arrival",
+"say": "मैरी चली गई",
+"kind": "left",
+"name": "Mary"
+},
+{
+"l": "hi-rom",
+"cat": "arrival",
+"say": "lakshmi abhi aayi",
+"kind": "late",
+"name": "Lakshmi"
+},
+{
+"l": "hi-rom",
+"cat": "arrival",
+"say": "lakshmi jaldi chali gayi",
+"kind": "left",
+"name": "Lakshmi"
+},
+{
+"l": "en",
+"cat": "prev",
+"say": "undo last one"
+},
+{
+"l": "rom",
+"cat": "prev",
+"say": "venakki teesey"
+},
+{
+"l": "hi-rom",
+"cat": "prev",
+"say": "pichla hatao"
+},
+{
+"l": "hi",
+"cat": "prev",
+"say": "पिछला हटाओ"
+},
+{
+"l": "en",
+"cat": "skip",
+"say": "skip this one"
+},
+{
+"l": "hi-rom",
+"cat": "skip",
+"say": "isko chhodo"
+},
+{
+"l": "en",
+"cat": "prev",
+"say": "previous one"
+},
+{
+"l": "hi-rom",
+"cat": "prev",
+"say": "peeche jao"
+},
+{
+"l": "hi-rom",
+"cat": "prev",
+"say": "pichhli wali"
+},
+{
+"l": "rom",
+"cat": "prev",
+"say": "venakki vellu"
+},
+{
+"l": "te",
+"cat": "prev",
+"say": "వెనక్కి వెళ్ళు"
+},
+{
+"l": "hi-rom",
+"cat": "notyes",
+"say": "nahi sahi nahi hai"
+},
+{
+"l": "hi-rom",
+"cat": "notyes",
+"say": "haan nahi"
+},
+{
+"l": "hi",
+"cat": "notyes",
+"say": "नहीं सही नहीं है"
+},
+{
+"l": "te",
+"cat": "notyes",
+"say": "అవును కాదు"
+},
+{
+"l": "en",
+"cat": "notyes",
+"say": "yes no wait"
+},
+{
+"l": "en",
+"cat": "notyes",
+"say": "no no yes"
+}
+]

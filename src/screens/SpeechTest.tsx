@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { MeetingView } from '../ledger';
 import { SIM, type Ctx } from '../app/ctx';
 import { Icon } from '../app/icons';
-import { speechIn, type SpeechError } from '../speech';
+import { micPath, speechIn, type SpeechError } from '../speech';
+import { localReady } from '../ondevice';
 import { putKV } from '../store';
 import { PHRASES } from '../speechtest/phrases';
 import { evaluate, override, tally, toCsv, understood, unheard, type Meta, type Result } from '../speechtest/results';
@@ -42,9 +43,11 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
     const tries = attempts.current;
     setProblem(null); setLive(''); setTyped(''); setListening(true);
     const t0 = performance.now();
+    const path = micPath('te');
+    const engine = SIM ? '' : path === 'browser' && navigator.onLine === false && localReady('te') ? 'on-phone' : path;
     speechIn.start('te', {
       // typed answers have no listening or understanding time to report
-      onResult: (alts) => put(evaluate(no, alts, SIM ? null : performance.now() - t0, tries)),
+      onResult: (alts) => put({ ...evaluate(no, alts, SIM ? null : performance.now() - t0, tries), ...(engine ? { engine } : {}) }),
       onError: (e) => setProblem(e),
       onInterim: setLive,
       onEnd: () => { setListening(false); setLive(''); },

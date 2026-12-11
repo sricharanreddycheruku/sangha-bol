@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import type { Lang } from '../ledger';
+import { installLocal, localApi, localState } from '../ondevice';
+import { useOfflineEars } from '../offlineEars';
+import { downloadPack, hasPack, MODEL_BYTES, packReady, packStorage, removePack } from '../voicepack/store';
+import { os } from './offlineStrings';
+
+/** Settings card: get the phone ready to hear speech with no internet, by Chrome's own pack or the voice pack. */
+export function OfflineVoice({ lang }: { lang: Lang }) {
+  const ears = useOfflineEars(lang);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [pct, setPct] = useState<number | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    const f = () => setOnline(navigator.onLine);
+    window.addEventListener('online', f); window.addEventListener('offline', f);
+    return () => { window.removeEventListener('online', f); window.removeEventListener('offline', f); };
+  }, []);
+  useEffect(() => { setMsg(''); setPct(null); }, [lang]);
+  const chrome = localState(lang);
+  const mb = Math.round(MODEL_BYTES / 1e6);
+  const getPack = async () => {
+    if (!hasPack(lang)) return;
+    setMsg(''); setPct(0);
+    try { await downloadPack(lang, (f) => setPct(Math.round(f * 100))); setPct(null); }
+    catch { setPct(null); setMsg(os('failed', lang)); }
+  };
+  return (
+    <div className="card offline-voice" data-ears={ears ?? 'none'}>
+      <h3>{os('title', lang)}</h3>
+      <p className="muted">{os('intro', lang)}</p>
+      {chrome === 'available' && <div className="note" role="status">{os('chromeOk', lang)}</div>}
+      {localApi() && (chrome === 'downloadable' || chrome === 'downloading') && (
+        <button className="secondary" disabled={!online || chrome === 'downloading'} onClick={async () => { if (!(await installLocal(lang))) setMsg(os('failed', lang)); }}>
+          {chrome === 'downloading' ? os('loading', lang, { pct: '…' }).replace(' …%', '…') : os('chromeGet', lang)}
+        </button>
+      )}
+      {hasPack(lang) && packStorage() && (packReady(lang) ? (
+        <>
+          <div className="note" role="status" data-pack="ready">{os('packOk', lang)}</div>
+          <button className="mini" onClick={() => removePack(lang as Exclude<Lang, 'en'>)}>{os('packRemove', lang)}</button>
+        </>
+      ) : pct !== null ? (
+        <div role="status" data-pack="loading">
+          <progress max={100} value={pct} /> {os('loading', lang, { pct })}
+        </div>
+      ) : chrome !== 'available' && (
+        <button className="secondary" data-pack="get" disabled={!online} onClick={getPack}>{os('packGet', lang, { mb })}</button>
+      ))}
+      {!ears && !hasPack(lang) && chrome !== 'downloadable' && <div className="note">{os('noPack', lang)}</div>}
+      {hasPack(lang) && !packStorage() && !ears && <div className="note">{os('noStorage', lang)}</div>}
+      {!online && !ears && <div className="note">{os('needNet', lang)}</div>}
+      {msg && <div className="note" role="alert">{msg}</div>}
+    </div>
+  );
+}

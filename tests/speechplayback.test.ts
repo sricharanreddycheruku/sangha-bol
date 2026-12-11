@@ -84,7 +84,7 @@ describe('queued lines and the server cache', () => {
     const s = await setup();
     s.sarvam.resetSarvam({ sarvam: false, voices: [], ttsCache: true });
     const bodies: any[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: RequestInit) => { const b = JSON.parse(String(init.body)); bodies.push(b); return b.text === 'Padma?' ? reply() : { ok: false, status: 404 } as Response; }));
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: RequestInit) => { const b = JSON.parse(String(init.body)); bodies.push(b); return b.text === 'Padma?' ? reply() : { ok: true, status: 204, blob: async () => new Blob([]) } as unknown as Response; }));
     s.speak(texts('Padma?'), 'en'); await vi.advanceTimersByTimeAsync(0);
     expect(s.made).toHaveLength(1); expect(bodies[0]).toMatchObject({ text: 'Padma?', cached: true });
     s.speak(texts('Rani?'), 'en'); await vi.advanceTimersByTimeAsync(0);

@@ -111,7 +111,7 @@ async function fetchTtsNow(k: string, text: string, lang: Lang, voice: string, m
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ac.signal,
       body: JSON.stringify(cached ? { text, lang, voice, cached } : { text, lang, voice }),
     });
-    if (cached && !r.ok) { notCached.add(`${lang}|${text}`); throw new Error('not cached'); }
+    if (cached && (!r.ok || r.status === 204)) { notCached.add(`${lang}|${text}`); throw new Error('not cached'); }
     if (!r.ok) throw new Error('http ' + r.status);
     const b = await r.blob();
     if (!b.size) throw new Error('empty');

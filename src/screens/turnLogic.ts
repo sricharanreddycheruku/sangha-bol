@@ -103,7 +103,7 @@ export function suspectOf(field: Field, heard: number, exp: Partial<Record<Field
 
 /** How long after a save a correction word still goes back to the member just saved. */
 export const FIX_MS = 10000;
-const PREV = /ఇంతకు ముందు|ముందు వాళ్ళ|ముందుది|ముందు దాని|intaku mundu|\bmundudi\b|\bmundu daani\b|पिछल|pichl|\bprevious\b|\blast one\b|\bundo\b|\blast entry\b/i;
+const PREV = /ఇంతకు ముందు|ముందు వాళ్ళ|ముందుది|ముందు దాని|intaku mundu|\bmundudi\b|\bmundu daani\b|पिछल|पीछे|pichl|pichhl|\bpeeche\b|\bpichhe\b|వెనక్కి|\bvenakki\b|\bprevious\b|\blast one\b|\bundo\b|\blast entry\b/i;
 const UNDO = /కాదు|తప్పు|సరిచేయ|नहीं|नही|गलत|सुधार|\b(kaadu|kadu|kaadandi|tappu|wrong|no|nahi|nahin|galat|sudharo|sudhaar)\b|\bcorrect (it|that)\b|\bsari ?cheyy?i?\b/i;
 // the seven added languages: their "wrong" words anywhere, and a bare "no" as a whole word
 const UNDO_MORE = /ভুল|ঠিক নয়|ঠিক না|चूक|बरोबर नाही|ખોટું|ખોટુ|બરાબર નથી|ଭୁଲ|ଠିକ୍ ନୁହେଁ|தவறு|சரியில்லை|ತಪ್ಪು|ಸರಿಯಿಲ್ಲ|തെറ്റ്|ശരിയല്ല|(?:^|\s)(?:না|नाही|ના|ନା|ନାହିଁ|இல்லை|ಇಲ್ಲ|ഇല്ല)(?=[\s,.!?।]|$)/;
@@ -130,7 +130,7 @@ export function dropsPick(text: string, p: Parsed, choices: string[]): boolean {
   return dropsAsk(text, p) && !hasCmd(text, 'present') && !hasCmd(text, 'absent');
 }
 
-const SKIP = /తర్వాత (చూద్దాం|చేద్దాం)|తరువాత (చూద్దాం|చేద్దాం)|बाद में|\b(skip|come back later|baad me(i?n)?|ta(ru|r)vaa?ta (chuddam|cheddam))\b/i;
+const SKIP = /తర్వాత (చూద్దాం|చేద్దాం)|తరువాత (చూద్దాం|చేద్దాం)|बाद में|इसको छोड़|\b(isko chhod\w*|skip|come back later|baad me(i?n)?|ta(ru|r)vaa?ta (chuddam|cheddam))\b/i;
 // a bare "tarvata" is "next", which at a read-back asks for a yes, so only the English word stands alone
 const LATER = /^\s*(later|do it later)\s*[.!]?\s*$/i;
 /** "tarvata chuddam", "baad mein", "skip": leave this member for later, as the Skip button does. */

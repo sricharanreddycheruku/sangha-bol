@@ -20,7 +20,7 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 
 | Check | Result | Label | Source |
 |---|---|---|---|
-| All tests | 1,518 tests in 96 files (re-run 8 Dec 2026) | Measured | `npx vitest run` |
+| All tests | 1,541 tests in 101 files (re-run 11 Dec 2026) | Measured | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 28 rescued (Run 4, 30 Nov); 51 it got right: 0 changed | Measured (typed text) | `tests/ai_live/`, section "AI backup (live)" |
 | Phrase corpus (parser on typed text) | 1821 of 1821 understood (100.0%) | Measured (typed text) | `tests/corpus.test.ts` |
 | Voice under noise, synthetic (64 phrases, te hi en bn ta) | 54 of 64 clean (84%), 55 of 64 at 10 dB SNR (86%) | Measured (synthetic voices) | [VOICE_NOISE.md](VOICE_NOISE.md) |
@@ -29,7 +29,7 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 | Money logic tests | 8 (plus 2 meeting-replay tests) | Measured | `tests/ledger.test.ts` |
 | Audio test, synthetic voices (160 clips) | first run 123 of 160 right (76.9%), 4.4% wrong; after fixes tuned on it 155 of 160 (96.9%), 0 wrong | Measured (synthetic voices) | "Audio test (synthetic voices)" below |
 | Full meeting by voice, synthetic (3 runs: Telugu clean, Telugu noisy, Hindi) | 43 of 43 spoken lines handled right, totals correct | Measured (synthetic voices) | "Full meeting by voice (synthetic)" below |
-| Silent errors, seeded damage (simulation) | one guess: no read-back saves 146 of 720 damaged payment lines wrong unheard; gated read-back 0, with 221 read-backs against 404 for read-all | Measured (simulation); listener catching a read-back: Design (not measured) | "Silent errors" below, `tests/silent.test.ts` |
+| Silent errors, seeded damage (simulation) | one guess: no read-back saves 148 of 720 damaged payment lines wrong unheard; gated read-back 0, with 223 read-backs against 406 for read-all | Measured (simulation); listener catching a read-back: Design (not measured) | "Silent errors" below, `tests/silent.test.ts` |
 | Round 1 voice steps (parser and ledger, Telugu phrasing) | all 9 steps pass | Measured | `tests/r1_acceptance.test.ts` |
 | Speech on real voices | NOT VERIFIED YET | Pilot target (not yet run) | see table below |
 | Telugu coverage (number words, money words, spoken forms, code-mixed) | 850 of 850 Telugu corpus phrases | Measured (typed text) | "Telugu coverage" below, `tests/telugu_coverage.test.ts` |
@@ -192,6 +192,25 @@ matching, and "start"/"close" words like "kotha" or "band" count only next to a 
 The two dev misses are "fine" and "ji" as yes, left out because they are a field word and a name
 honorific. Typed text only; real-phone accuracy is NOT VERIFIED YET.
 
+## Phrase set 5 (wider range, 11 Dec)
+
+Label: Measured, dev data (written in the same round as the fixes, so not blind).
+
+`tests/heldout5/heldout5.json` has 331 typed phrases found in no other set: Telugu, Hindi and English
+in script, romanised and mixed, with honorifics, fillers, corrections, split words, unpaid months,
+loan purposes (kirana, seeds, fertiliser, tractor, hospital), months ("half a year", "edadi nara"),
+rates, late and left members, skip, undo and "previous one".
+
+| Before the round | After |
+|---|---|
+| 298 of 331 (90.0%) | 331 of 331 (100%) |
+
+Fixes were general: Hindi "लोन" and "ऋण", more purposes, "half a year" as 6 months, a year word
+followed by a split "nara" as 18 months, "between X and Y" as an unsafe range, a money word split
+in two by the recogniser joined back, "der se aayi" as late, sick or gone to town as absent,
+"aa gayi" as present, "pichhe"/"venakki" as the previous member, and "isko chhodo" as skip.
+Typed text only; real-phone accuracy is NOT VERIFIED YET.
+
 ## Tamper and receipt checks
 
 Label: Measured.
@@ -266,14 +285,14 @@ rows. 5 Dec 2026: 10 of 10 checks pass.
 
 Label: Measured.
 
-`npx vitest run` on 8 Dec 2026: 1,518 tests in 96 files. The files below, plus aob 8, apicap 10, apispeed 10, apistt 4, apitts 21, auto 6, back 8, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, corpus_meeting 3, deploy-server 3, device 3, edgecases 9, errorboundary 2, events 19, events_backup 3, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, i18nPacks 40, intent 7, intentAi 16, intentServer 8, judgeflow 5, languages 154, ledger 17, loanintent 4, loanRules 7, loanterm 12, manydue 28, meetingcard 4, member-statement 2, moreFeatures 25, nextweek 6, phone 9, phoneturn 3, printdocs 7, r1_acceptance 11, r6fixes 59, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 61, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 8, sttroute 3, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11, turnlogic 104, voicelang 14, wispr 4 and wisprapi 5.
+`npx vitest run` on 11 Dec 2026: 1,541 tests in 101 files. The files below, plus aob 8, apicap 10, apispeed 10, apistt 4, apitts 21, auto 6, back 8, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, corpus_meeting 3, deploy-server 3, device 3, edgecases 9, errorboundary 2, events 19, events_backup 3, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, heldout5 1, i18nPacks 40, intent 7, intentAi 16, intentServer 8, judgeflow 5, languages 154, ledger 17, loanintent 4, loanRules 7, loanterm 12, manydue 28, meetingcard 4, member-statement 2, moreFeatures 26, ondevice 6, groups 6, packoffline 2, voicepack 6, nextweek 6, phone 9, phoneturn 3, printdocs 7, r1_acceptance 11, r6fixes 59, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 61, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 8, sttroute 3, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11, turnlogic 104, voicelang 14, wispr 4 and wisprapi 5.
 
 | File | Tests | Covers |
 |---|---|---|
 | `tests/parser.test.ts` | 150 | numbers, joined number words, turns, corrections, commands, loans, member names |
 | `tests/hints.test.ts` | 27 | every example phrase shown in the app, in all three languages |
 | `tests/speech.test.ts` | 118 | recogniser guesses kept, read-back text and number words, voice fallback, late-loading voices, listening cap |
-| `tests/speechtest.test.ts` | 14 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
+| `tests/speechtest.test.ts` | 15 | the 9 phrases, first-try verdicts, tally and CSV (with listen_ms and understand_ms) |
 | `tests/about.test.ts` | 7 | the numbers on the About screen match the corpus, the held-out 2 file, the tamper block and the 95% floor |
 | `tests/server.test.mjs` | 10 | bad URL gets 400, `/healthz` answers ok, cross-site `/api` calls refused, byte ranges |
 | `tests/api.test.mjs` | 42 | Sarvam proxy with a fake Sarvam: `/api/caps` on and off, the key only in the upstream header and never in a response, te/hi/en to te-IN/hi-IN/en-IN, size limit 413, per-address limit 429, timeout 504, AI answer checks (unknown field, bad number, unknown member), screen context in the prompt, intent, roll-call and loan answers, Sarvam chat first and Gemini as the backup, each key only in its own upstream header |
@@ -310,10 +329,10 @@ Payments, one recognizer guess (Android Chrome often returns only one). Threshol
 
 | Noise | Utterances | Asked again | Saved wrong | No read-back: silent | Read all: read-backs | Gated: read-backs | Gated: silent |
 |---|---|---|---|---|---|---|---|
-| low | 240 | 32.1% | 16.7% | 40 (16.7%) | 163 | 79 | 0 (0.0%) |
+| low | 240 | 31.7% | 17.1% | 41 (17.1%) | 164 | 80 | 0 (0.0%) |
 | mid | 240 | 44.6% | 17.5% | 42 (17.5%) | 133 | 65 | 0 (0.0%) |
-| high | 240 | 55.0% | 26.7% | 64 (26.7%) | 108 | 77 | 0 (0.0%) |
-| all | 720 | 43.9% | 20.3% | 146 (20.3%) | 404 | 221 | 0 (0.0%) |
+| high | 240 | 54.6% | 27.1% | 65 (27.1%) | 109 | 78 | 0 (0.0%) |
+| all | 720 | 43.6% | 20.6% | 148 (20.6%) | 406 | 223 | 0 (0.0%) |
 
 Payments, five guesses. Threshold 0.85. Any disagreement between guesses makes the app ask, so no wrong
 line was saved at all; the cost is asking again much more often:
@@ -444,6 +463,29 @@ undi?") opened the loan screen as a new request (now `tests/balanceAsk.test.ts`)
 "close meeting" said on a loan screen opened from the payments went back to the
 payments. Same caveat as above: synthetic voice, synthetic noise, no phone mic.
 
+## Offline voice pack (synthetic voices)
+
+Label: Measured (synthetic voices, not real speakers).
+
+The offline pack (AI4Bharat IndicConformer, int8 ONNX, 138 MB per language) run in Node with the same feature
+and decoder code the phone uses (`src/voicepack/features.ts`), by `tests/voicepack_model.test.ts` with
+`VOICEPACK_DIR` set. Re-run 11 Dec 2026.
+
+| Set | Clips | Result |
+|---|---|---|
+| Held-out set 5 member turns (Telugu and Hindi rows), spoken by Gemini speech (one voice), heard by the pack, then parsed | 33 (te 19, hi 14) | **32 of 33** turns give the right money fields (te 18/19, hi 14/14) |
+| The app's bundled prompts (`public/voice/`, Sarvam Bulbul voice) | 12 (te 6, hi 6) | 10 of 12 heard word for word; misses: "కీప్యాడ్" heard as "కీట్ యాడ్", and the start of a long Hindi line dropped |
+
+What we changed after the first run (tuned on these clips, not blind): the model dropped the first word when a
+take opened with long silence (first run on the meeting set: 22 of 33). The app now cuts quiet before and after the
+speech to 100 ms. Two parser word forms the pack writes were added ("వంతలు" for hundreds, "किश्त" for
+instalment). The one miss left is a garbled number.
+
+Headless browser check (`tests/e2e/offlinepack.mjs`, real download from Hugging Face): the pack downloads, the
+network is cut, a member's line spoken into a fake mic is heard on the phone in about 9 s on this laptop's
+headless Chromium, read back, and confirmed; no request leaves the page. Speed on a low-cost phone: NOT VERIFIED YET.
+Real voices, phone mics, a noisy room: NOT VERIFIED YET.
+
 ## NOT VERIFIED YET
 
 Label: Pilot target (not yet run).
@@ -451,7 +493,7 @@ Label: Pilot target (not yet run).
 | What | Status | What would verify it |
 |---|---|---|
 | Real SHG members finish a meeting unaided | NOT VERIFIED YET. No member has used it. | Watch 2 or 3 members or a village-organisation leader near Ongole; note where they get stuck |
-| Telugu speech recognition accuracy on real phones and noise | NOT VERIFIED YET | The speech test below, on real phones, in a quiet room and a noisy one |
+| Telugu speech recognition accuracy on real phones and noise (online, and the offline voice pack) | NOT VERIFIED YET. The pack is checked on synthetic voices only | The speech test below, on real phones, in a quiet room and a noisy one |
 | Latency on low-end phones | NOT VERIFIED YET. The app shows Listening, Understanding and Speaking times, measured on the device. In our headless e2e runs the speech is simulated, so those numbers are not real-phone times. | Read the strip, and the `listen_ms` and `understand_ms` columns of the speech-test CSV, on a low-cost Android |
 | iPhone and Safari | NOT VERIFIED YET. Chrome or Edge is the target. | Try the same path on an iPhone |
 | Sarvam voice (Bulbul read-back, Saaras recognition, AI backup) on real speakers | NOT VERIFIED YET. Live keys checked 30 Nov with synthetic Bulbul voices: 22/22 phrases recognised (`scripts/voice-roundtrip.mjs`), not human speakers. | Run the speech test on a phone with the server key set |
@@ -487,7 +529,7 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 1,518 tests
+    npx vitest run                         # all 1,541 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain

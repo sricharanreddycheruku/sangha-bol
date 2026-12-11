@@ -84,7 +84,7 @@ that shows a red banner if anything changes after the meeting.
 | The nine Round 1 voice steps (start, roll call, turn, read-back, correction, short flag, loan, balance, close) run end to end | Measured | [tests/r1_acceptance.test.ts](tests/r1_acceptance.test.ts) |
 | 1821 of 1821 typed corpus phrases parse right (written with the parser, a regression guard) | Measured | [docs/EVAL.md](docs/EVAL.md#phrase-corpus) |
 | Held-out set 2, frozen before any parser change: 112 of 125 (89.6%) on its first run | Measured | [docs/EVAL.md](docs/EVAL.md#held-out-set-2) |
-| With one recognizer guess, reading back only risky lines saved no wrong line silently on the test half, against 146 of 720 with no read-back (seeded damage, not real speech) | Measured | [docs/EVAL.md](docs/EVAL.md#silent-errors-seeded-recognizer-damage) |
+| With one recognizer guess, reading back only risky lines saved no wrong line silently on the test half, against 148 of 720 with no read-back (seeded damage, not real speech) | Measured | [docs/EVAL.md](docs/EVAL.md#silent-errors-seeded-recognizer-damage) |
 | A hand-edited entry breaks the chain and fails the member's receipt check | Measured | [docs/EVAL.md](docs/EVAL.md#tamper-and-receipt-checks) |
 | A member who hears a wrong amount read back says so and it is fixed | Design (not measured) | [docs/USER_TEST.md](docs/USER_TEST.md) |
 
@@ -118,12 +118,12 @@ Nothing paid is needed to run a meeting. Money rules are fixed code, not an AI m
 
 | Part | Needs | Cost today | If it gets costly or stops | Label |
 |---|---|---|---|---|
-| Speech in | Browser Web Speech API in Chrome or Edge (online) | Rs 0 | The keypad and typed box run the whole meeting through the same parser | Measured (`tests/e2e/voice.mjs`, headless) |
+| Speech in | Browser Web Speech API in Chrome or Edge (online; Chrome's on-device mode when the phone has it); offline voice pack for 9 Indian languages | Rs 0 | The keypad and typed box run the whole meeting through the same parser | Measured (`tests/e2e/voice.mjs`, `tests/e2e/offlinepack.mjs`, headless) |
 | Optional Sarvam voice (Saaras in, Bulbul out) | `SARVAM_API_KEY` on our server | Paid per use | Remove the key: browser voice and 18 bundled clips take over; a failed call falls back at once and Sarvam is skipped for a minute | Design (not measured on real speakers) |
 | Optional AI parse backup (Sarvam chat first, Gemini as backup) | `SARVAM_API_KEY` or `GEMINI_API_KEY` | Paid per use | Only used when the rules parser misses; without it the app asks again and opens the keypad after two misses | Measured on typed misses ([EVAL](docs/EVAL.md#ai-backup-live)) |
 | Speech out | Browser `speechSynthesis` | Rs 0 | No Telugu voice: Hindi or English voice offered; every read-back is also on screen | Design (not measured) |
 | Records | IndexedDB on the phone | Rs 0 | No server, no account; CSV and JSON export, restore from backup | Measured ([tests](docs/EVAL.md#other-tests)) |
-| Hosting | Any static server (`server.mjs`, Docker) | Rs 0 | Works offline after first load except voice recognition | Measured (headless) |
+| Hosting | Any static server (`server.mjs`, Docker) | Rs 0 | Works offline after first load; voice recognition offline once the voice pack is downloaded | Measured (headless) |
 
 | What goes wrong | What the app does | Label |
 |---|---|---|
@@ -187,7 +187,7 @@ Keys are optional. To use them, copy `.env.example` to `.env` and fill in `SARVA
 
 ## Honest limits
 
-- **Voice recognition needs a network.** Both the browser Web Speech API (Google in Chrome, Microsoft in Edge) and Sarvam Saaras send audio online. We do not claim offline Telugu speech recognition. Without internet, the keypad and typed box run the entire meeting offline once the page has loaded.
+- **Offline voice needs a one-time download, and is checked on synthetic voices only.** By default the browser Web Speech API (Google in Chrome, Microsoft in Edge) and Sarvam Saaras send audio online. Offline listening needs the voice pack (about 138 MB per language, downloaded once in Settings) or Chrome's own on-device speech where the phone offers it. The pack was checked with synthetic voices and a headless browser, not with SHG members on a low-cost phone. Without the pack and without internet, the keypad and typed box run the entire meeting.
 - **Real phones and real SHG use: NOT VERIFIED YET.** No real SHG member has used the app yet. Browser recognition accuracy in noisy village rooms, Telugu read-back voice availability, and latency on low-cost Android phones are NOT VERIFIED YET.
 - **Accuracy numbers are on typed phrases and synthetic audio, not real voices.** The `1821/1821` (`100.0%`) corpus score is a regression guard written alongside the parser. Frozen held-out set 2 (typed text) scored `112/125` (`89.6%`) on its first blind run (`109/121` = `90.1%` non-overlapping) and `124/125` (`99.2%`) now, after later parser updates (not blind). The 160-clip audio test used Sarvam Bulbul synthetic voices (`76.9%` right and `4.4%` wrong first run; `96.9%` right after tuning on that set), not phone mics or SHG members.
 - **AI backup numbers (live, 30 Nov).** In `tests/ai_live/`, with both keys (Sarvam chat first, Gemini backup) the AI rescued `28` of `30` typed parser misses and made `0` right answers wrong (`51/51` hits, `16/16` asked; AI median 196 ms, max 480 ms). Sarvam is asked first; Gemini is only the backup. Typed text, not real speech. The parser-only half was re-run after the last parser changes (30 Nov, no keys) and is unchanged at `12/30`, `51/51`, `14/16`; the AI half needs paid keys and was not re-run.
@@ -209,7 +209,7 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 
 | Part | Status |
 |---|---|
-| Voice meeting, read-back, money rules, books, receipts | Works. After the first load, everything runs offline except speech recognition, which needs internet |
+| Voice meeting, read-back, money rules, books, receipts | Works. After the first load, everything runs offline; speech recognition offline needs the voice pack (Settings) |
 | Sarvam voice | Used only when the server has `SARVAM_API_KEY`; otherwise the browser's speech recognition and voice. Live check (30 Nov, `scripts/voice-roundtrip.mjs`): 22 of 22 Telugu and Hindi meeting phrases spoken by Bulbul came back as text through our `/api/stt`, median about 190 ms; across runs Saaras sometimes heard "సయి" for "సరే" and "मादो" for "मत दो", both of which the parser now reads correctly (tested). Under crowd noise at 10 dB SNR, 55 of 64 phrases in five languages were right ([docs/VOICE_NOISE.md](docs/VOICE_NOISE.md)). Synthetic voice, not a phone mic. On real speakers: NOT VERIFIED YET |
 | AI backup | Text rescue on our server: Sarvam chat (`SARVAM_API_KEY`) tried first, Gemini (`GEMINI_API_KEY`) if Sarvam is slow or fails. Only runs when the rules parser misses or a read-back correction cannot be placed. On 30 typed misses it rescued 28 (Gemini alone: 20); on 51 parser hits it changed none (Run 4, 30 Nov, docs/EVAL.md). Output is read back and waits for "yes". On real speech: NOT VERIFIED YET |
 | LokOS | Records gives a CSV, one row per member with attendance, savings, principal, interest, fine, new loan, and purpose. Nothing is sent to LokOS |
@@ -225,7 +225,7 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | One core flow, end to end | Meeting to read-back to locked record to minutes, cash to deposit or withdraw, CSV for the bookkeeper, and a receipt code each member can check later. |
 | A real problem | SHG books are written by one person and the rest must trust them; only 15% of SHGs keep good records (MicroSave 2018, 2006 data). Sources in [docs/FACTS.md](docs/FACTS.md). |
 | Starts with one command and no keys | `docker compose up`, open http://localhost:8080. No keys, no accounts. Sarvam and Gemini keys are optional; without them the browser voice, rules parser, and keypad run the full meeting. |
-| Own code | Over 14,000 lines of TypeScript in `src/` (17,480 lines across 119 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, `phone.mjs`, and `tests/` (1,518 tests in 96 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
+| Own code | Over 14,000 lines of TypeScript in `src/` (18,200 lines across 131 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, `phone.mjs`, and `tests/` (1,541 tests in 101 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
 | A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
 
 ### How Sangha Bol compares
@@ -262,6 +262,8 @@ The first visit loads a sample group, "Sri Lakshmi Podupu Sangham", with 12 samp
 7. From **Home > Settings > Demo and help**, open **About, data** (`?screen=about`): plain summary of storage, network calls, checked numbers (`1821` corpus phrases, `9` tamper tests, held-out set 2 scores), and what is not checked yet.
 8. Tap the green bar at the top to restore your own books. For a guided run, open `?play&tour&lang=en`: a "Tour n of 8" line says what to watch at each step.
 9. **Try your microphone.** Open http://localhost:8080 (no `?play`, `?sim`, `?screen=`, or `?say=`) in Chrome or Edge with a microphone and internet, allow the mic, tap the green mic button, and say "meeting modalu pettu". This is the only step that uses live speech recognition.
+10. **Voice with no internet** (Chrome or Edge, Telugu or another Indian language): in **Home > Settings**, under **Voice without internet**, tap **Download voice pack (138 MB, once)** and wait for **Voice pack ready**. Turn on airplane mode (or cut the network), open a meeting and tap the mic: the banner says speech is heard on this phone, and the line is read back as usual.
+11. **More than one group**: in **Home > Settings**, tap **New group** and set up a second group. **Groups on this phone** then lists both, with **All groups (for the CRP)** side by side. A group with a UPI ID set gets a **Scan to pay** QR on each WhatsApp reminder.
 
 ## What it does
 
@@ -336,6 +338,10 @@ Added for the finale (checked in unit tests and headless browser runs only; on r
 - **Indicative group grade** (Close and Reports): an A/B/C grade in the style of the NABARD SHG rating from attendance, repayment on time and savings regularity, all from the books. A member who joined later counts only from her first meeting. Not an official rating.
 - **Early default warning** (Close and Reports): members whose last two or more instalments in a row were missed or short. A member who has caught up is not listed for old misses.
 - **UPI pay link in reminders** (Settings): when the group saves a UPI ID, each WhatsApp reminder carries a `upi://` link for the amount due. Nothing is paid or checked by the app.
+- **Offline voice pack** (Settings; Measured headless in `tests/e2e/offlinepack.mjs`, synthetic voices in [docs/EVAL.md](docs/EVAL.md#offline-voice-pack-synthetic-voices)): one tap downloads AI4Bharat IndicConformer (MIT, about 138 MB) for the group's language (9 Indian languages; English uses the browser). It runs in a worker on the phone with onnxruntime-web; with no network the mic records and the pack hears the line, and the read-back and "yes" work as usual. The banner says which ears are in use. Our own sound features and decoder, checked in `tests/voicepack.test.ts` against NeMo's feature steps run in NumPy on a recorded prompt.
+- **Chrome on-device speech** (`tests/ondevice.test.ts`; on a real phone NOT VERIFIED YET): where Chrome offers on-device recognition for the language, the app asks for it and listens on the phone.
+- **Several groups on one phone** (Settings > Groups on this phone, shown once a second group is added; Measured in `tests/e2e/groups.mjs`): a CRP or bookkeeper keeps each group's books in its own store, switches between them, and sees an all-groups table (members, meetings, last meeting, savings, loans outstanding, overdue, grade).
+- **UPI QR in reminders** (Measured in `tests/moreFeatures.test.ts`; the QR was also decoded by OpenCV to the same `upi://` link): "Scan to pay" shows the reminder's pay link as a QR code. Nothing is paid or checked by the app.
 - **Live check on About**: a slice of the phrase corpus is run through the rules parser in the browser when About opens, and the score is shown next to the stored number.
 
 ## Try the words
@@ -414,7 +420,7 @@ Not covered: someone with physical access to the phone can delete the entire Ind
 | What fails | What the app does |
 |---|---|
 | No signal, or the speech service is unreachable | An amber banner, the app switches to the keypad and the typed box, nothing is lost. When the signal returns the banner clears. |
-| The phone is offline | An amber "No internet. Records are safe on this phone" badge. Everything except voice input keeps working. A CSV send waits and is offered again when the signal comes back. |
+| The phone is offline | An amber "No internet. Records are safe on this phone" badge. Everything keeps working; voice input uses the voice pack if downloaded, otherwise the keypad opens. A CSV send waits and is offered again when the signal comes back. |
 | Microphone blocked | Banner, keypad and typed box. The same parser reads typed words. |
 | The page is on plain `http` at an address other than `localhost` | The app does not open the keypad. It shows a message in all three languages asking for an `https` address or `localhost`, because the record lock (SHA-256) is not available there. |
 | Browser has no speech recognition (for example Firefox), or it hears Telugu or Hindi as English letters (seen on Edge) | Banner, keypad and typed box. The English-letter words are never parsed as money. With the Sarvam key on the server the mic uses Sarvam instead, in the app's language. |
@@ -440,7 +446,7 @@ What is not built: no direct bank or LokOS API push (export is LokOS-ready CSV).
 npm test
 ```
 
-Vitest runs **1,518 tests in 96 files** (re-run 8 Dec 2026):
+Vitest runs **1,541 tests in 101 files** (re-run 11 Dec 2026; one more file runs only with the voice pack on disk):
 - `tests/corpus.test.ts`: **1821 of 1821** phrases understood (**100.0%**, 95% gate).
 - `tests/heldout2.test.ts`: **124 of 125** (**99.2%**) current score on the frozen held-out set (`112/125` = `89.6%` blind first run; see [docs/EVAL.md](docs/EVAL.md)).
 - `tests/receipts.test.ts`: `9` tamper tests and `6` receipt tests (plus `1` tamper-wording test and `2` loan receipt tests).

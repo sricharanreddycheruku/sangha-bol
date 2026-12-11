@@ -7,7 +7,7 @@ import type { Entry } from '../src/ledger';
 import { gradeOf, groupGrade } from '../src/features/grade';
 import { defaultWatch, watchSpoken } from '../src/features/defaultWatch';
 import { asClosed } from '../src/features/closeView';
-import { upiLink, validUpi } from '../src/features/upi';
+import { qrPath, upiLink, validUpi } from '../src/features/upi';
 import { reminders } from '../src/features/reminders';
 import { cleanExtras, extrasOf } from '../src/features/GroupExtras';
 import { privacyAnswer, privacyAsk, privateBalanceText } from '../src/features/privateBalance';
@@ -132,6 +132,20 @@ describe('UPI pay link', () => {
     const r = withUpi.find((x) => x.memberId === id('Padma'))!;
     expect(r.text).toContain(`upi://pay?pa=sangham@okbank&pn=${encodeURIComponent(g.name)}&am=${r.amount}&cu=INR`);
     expect(decodeURIComponent(r.url)).toContain('upi://pay');
+    expect(r.upi).toBe(`upi://pay?pa=sangham@okbank&pn=${encodeURIComponent(g.name)}&am=${r.amount}&cu=INR`);
+    expect(plain.every((x) => x.upi === undefined)).toBe(true);
+  });
+  it('draws the pay link as a QR code with its three corner squares', () => {
+    const { size, d } = qrPath(upiLink(grp, 150)!);
+    expect(size).toBeGreaterThanOrEqual(25);
+    expect((size - 17) % 4).toBe(0);
+    const dark = new Set(d.match(/M\d+ \d+/g)!.map((m) => m.slice(1)));
+    // each finder square: a dark 7x7 ring with a dark 3x3 centre and a light ring between
+    for (const [x, y] of [[0, 0], [size - 7, 0], [0, size - 7]]) {
+      expect(dark.has(`${x} ${y}`) && dark.has(`${x + 6} ${y + 6}`) && dark.has(`${x + 3} ${y + 3}`)).toBe(true);
+      expect(dark.has(`${x + 1} ${y + 1}`)).toBe(false);
+    }
+    expect(qrPath(upiLink(grp, 150)!).d).toBe(d);
   });
   it('is kept by the setup extras, dropped when invalid, and leaves the books fingerprint alone', async () => {
     expect(cleanExtras({ phones: {}, bankDue: null, upi: ' sangham@okbank ' }).upi).toBe('sangham@okbank');

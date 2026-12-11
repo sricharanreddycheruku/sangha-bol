@@ -558,8 +558,9 @@ export function makeApi(opts = {}) {
       const sarvamKey = `sarvam:${speaker}:${pace}|${locale}|${text}`;
       const gemCacheKey = geminiCacheKey(locale, text);
       let got = (await cacheGet(sarvamKey)) ?? (await cacheGet(gemCacheKey));
-      // the page asks for cached lines only while the live voices rest; those never call out
-      if (!got && b.cached === true) throw new HttpError(404, 'not cached');
+      // the page asks for cached lines only while the live voices rest; those never call out. A miss is an empty
+      // 204, not an error status, so the browser console stays clean.
+      if (!got && b.cached === true) { res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); return; }
       if (!got && key && !capped()) {
         try {
           const j = await upstream('/text-to-speech', {

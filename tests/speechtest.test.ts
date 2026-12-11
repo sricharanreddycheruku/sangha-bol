@@ -86,7 +86,7 @@ describe('csv export', () => {
     const lines = csv.trim().split('\r\n');
     expect(lines).toHaveLength(3);
     expect(lines[0].replace('﻿', '')).toBe('tester,phone,chrome,phrase_no,phrase,understood_first_try,'
-      + 'heard,other_guesses,auto_check,manual_override,worked_on_other_guess,tries,listen_ms,understand_ms,error,mode,time');
+      + 'heard,other_guesses,auto_check,manual_override,worked_on_other_guess,tries,listen_ms,understand_ms,error,mode,time,engine');
     expect(lines[1]).toContain('Anitha,"Redmi 9, ""old""",yes,1,మీటింగ్ మొదలు పెట్టు,yes,మీటింగ్ మొదలు పెట్టు');
     expect(lines[2]).toContain(',4,సరే,no,,,no,,no,1,,,no-speech');
     expect(lines[2]).toContain('no-speech,voice,2025-11-27T10:00:00.000Z');
@@ -99,6 +99,12 @@ describe('csv export', () => {
     expect(b).toContain(',no,1,,,,voice,');
     expect(evaluate(2, ['ఉన్నాను'], 10).understandMs).toBeGreaterThanOrEqual(0);
     expect(evaluate(2, ['ఉన్నాను']).listenMs).toBeNull();
+  });
+  it('writes which engine heard the phrase, empty when unknown', () => {
+    const rs: any[] = [{ ...evaluate(1, ['మీటింగ్ మొదలు పెట్టు']), engine: 'pack' }, evaluate(2, ['ఉన్నాను'])];
+    const [, a, b] = toCsv(rs, meta).trim().split('\r\n');
+    expect(a.endsWith(',pack')).toBe(true);
+    expect(b.endsWith('Z,')).toBe(true);
   });
   it('guesses and overrides are written out', () => {
     const r = override(evaluate(3, ['ఉన్నాను', 'రాలేదు']), true);

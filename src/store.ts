@@ -1,11 +1,12 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import type { Entry, Group } from './ledger';
+import { currentDb } from './groups';
 
 export interface Session { meetingId: string; step: 'rollcall' | 'turns' | 'loans' | 'close'; index: number }
 export interface Settings { synonyms: string }
 
 let dbp: Promise<IDBPDatabase> | null = null;
-const db = () => (dbp ??= openDB('sangha-bol', 1, {
+const db = () => (dbp ??= openDB(currentDb(), 1, {
   upgrade(d) { d.createObjectStore('kv'); d.createObjectStore('log', { keyPath: 'seq' }); },
 }));
 
@@ -44,7 +45,7 @@ export async function loadAll() {
 export const putKV = async (k: string, v: unknown) => guard((await db()).put('kv', v, k));
 export const delKV = async (k: string) => (await db()).delete('kv', k);
 // other tabs of the app on the same phone hear about every write, so none keeps working on old books
-const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('sangha-bol') : null;
+const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(currentDb()) : null;
 const tell = () => { try { chan?.postMessage('changed'); } catch { /* channel closed */ } };
 /** Calls cb when another tab saved something. Returns the stop function. */
 export function onOtherTab(cb: () => void): () => void {

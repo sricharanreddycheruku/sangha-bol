@@ -1,0 +1,84 @@
+import { openDB } from 'idb';
+import { replay, type Entry, type Group } from './ledger';
+import { groupGrade, type Grade } from './features/grade';
+import { defaultWatch } from './features/defaultWatch';
+
+// Several groups on one phone: each has its own books (its own IndexedDB database), so a new group never
+// touches another group's entries or hash chain. The first group keeps the original database name.
+export interface Slot { id: string; name: string }
+const LIST = 'sb-groups', CUR = 'sb-group';
+export const MAIN = 'main';
+export const dbName = (id: string) => (id === MAIN ? 'sangha-bol' : 'sangha-bol-g-' + id);
+
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
+
+export function listSlots(): Slot[] {
+  try {
+    const v = JSON.parse(read(LIST) ?? '[]');
+    return Array.isArray(v) ? v.filter((s): s is Slot => !!s && typeof s.id === 'string' && typeof s.name === 'string') : [];
+  } catch { return []; }
+}
+export function currentSlot(): string {
+  const c = read(CUR);
+  return c && (c === MAIN || listSlots().some((s) => s.id === c)) ? c : MAIN;
+}
+/** The database the app reads and writes now. */
+export const currentDb = () => dbName(currentSlot());
+
+/** Keeps the name shown in the group list in step with the group's books. */
+export function rememberSlot(id: string, name: string) {
+  const all = listSlots();
+  const i = all.findIndex((s) => s.id === id);
+  if (i >= 0 && all[i].name === name) return;
+  if (i >= 0) all[i] = { id, name }; else all.push({ id, name });
+  write(LIST, JSON.stringify(all));
+}
+/** A fresh slot for a new group; it becomes the current one. */
+export function addSlot(name: string, now = Date.now()): string {
+  const id = now.toString(36);
+  rememberSlot(currentSlot(), listSlots().find((s) => s.id === currentSlot())?.name ?? '');
+  rememberSlot(id, name);
+  write(CUR, id);
+  return id;
+}
+/** Writes a new group into the current slot's empty books (used right after addSlot, before the page reopens). */
+export async function seedSlot(g: Group) {
+  const d = await openDB(currentDb(), 1, { upgrade(x) { x.createObjectStore('kv'); x.createObjectStore('log', { keyPath: 'seq' }); } });
+  try { await d.put('kv', g, 'group'); } finally { d.close(); }
+}
+export const chooseSlot = (id: string) => write(CUR, id);
+
+/** One line per group for the cluster resource person: read straight from each group's own books. */
+export interface SlotSummary {
+  id: string; name: string; members: number; meetings: number; lastDate: string | null;
+  savings: number; loansOut: number; overdue: number; grade: Grade | null; open: boolean;
+}
+
+export function summarise(id: string, g: Group, log: Entry[]): SlotSummary {
+  const { members, meetings } = replay(g, log);
+  const live = g.members.filter((m) => !members[m.id]?.exited);
+  const sum = (f: (id: string) => number) => live.reduce((a, m) => a + f(m.id), 0);
+  const last = meetings[meetings.length - 1];
+  return {
+    id, name: g.name, members: live.length, meetings: meetings.length, lastDate: last?.date ?? null,
+    savings: sum((x) => members[x].savingsTotal), loansOut: sum((x) => Math.max(0, members[x].loanOutstanding)),
+    overdue: defaultWatch(g, log).length, grade: groupGrade(g, log)?.grade ?? null, open: !!last && !last.locked,
+  };
+}
+
+/** Summaries of every group saved on this phone; a group whose books cannot be read is left out. */
+export async function allSummaries(): Promise<SlotSummary[]> {
+  const ids = [MAIN, ...listSlots().map((s) => s.id).filter((x) => x !== MAIN)];
+  const out: SlotSummary[] = [];
+  for (const id of ids) {
+    try {
+      const d = await openDB(dbName(id), 1, { upgrade(x) { x.createObjectStore('kv'); x.createObjectStore('log', { keyPath: 'seq' }); } });
+      try {
+        const g = (await d.get('kv', 'group')) as Group | undefined;
+        if (g && !g.sample) out.push(summarise(id, g, (await d.getAll('log')) as Entry[]));
+      } finally { d.close(); }
+    } catch { /* unreadable books are not listed */ }
+  }
+  return out;
+}

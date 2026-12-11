@@ -175,7 +175,7 @@ describe('Gemini speech models and quotas', () => {
     expect(most).toBe(1);
     expect(fetch).toHaveBeenCalledTimes(3);
   });
-  it('serves cached lines while every model rests, and answers 404 for others without calling out', async () => {
+  it('serves cached lines while every model rests, and answers an empty 204 for others without calling out', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'tts-'));
     dirs.push(dir);
     let spent = false;
@@ -195,7 +195,7 @@ describe('Gemini speech models and quotas', () => {
     expect((await tts(base)).status).toBe(200);
     const only = (text) => globalThis.fetch(base + '/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang: 'te', cached: true }) });
     expect((await only('లక్ష్మి గారు?')).status).toBe(200);
-    expect((await only('new line')).status).toBe(404);
+    expect((await only('new line')).status).toBe(204);
     expect(fetch.mock.calls.length).toBe(calls);
     await stop();
     base = await start({ fetch, ttsCacheMax: 10, ttsCacheDir: dir });

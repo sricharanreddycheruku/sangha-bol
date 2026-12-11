@@ -9,7 +9,7 @@ import type { Intent, Money } from '../intent';
 export type Screen = 'setup' | 'home' | 'rollcall' | 'turn' | 'loan' | 'close' | 'records' | 'reports' | 'speechtest' | 'about';
 export const SCREENS: Screen[] = ['setup', 'home', 'rollcall', 'turn', 'loan', 'close', 'records', 'reports', 'speechtest', 'about'];
 export { LANGS } from '../lang';
-export type BannerKind = 'network' | 'mic' | 'unsupported' | 'storage' | 'novoice' | 'saveFail' | 'booksChanged';
+export type BannerKind = 'network' | 'mic' | 'unsupported' | 'storage' | 'novoice' | 'saveFail' | 'booksChanged' | 'groupAdded';
 import type { Texts } from '../lang';
 export type { Texts };
 

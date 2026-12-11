@@ -73,9 +73,16 @@ and the typed box run the full meeting.
   on Close and Reports. Design, from the books; not an official rating.
 - **Server voice**: Gemini speech with model fallback and a disk cache, used when quota allows. Design;
   the fallback is Measured in unit tests (`tests/apitts.test.mjs`).
+- **Offline voice pack** (Settings > Voice without internet): AI4Bharat IndicConformer for 9 Indian languages runs on the
+  phone; with the network cut, a member's line is heard, read back and saved. Measured headless
+  (`tests/e2e/offlinepack.mjs`); 32 of 33 synthetic Telugu and Hindi member turns right ([docs/EVAL.md](docs/EVAL.md#offline-voice-pack-synthetic-voices)).
+- **Several groups on one phone** with an all-groups table for a CRP (Settings > Groups on this phone). Measured: `tests/e2e/groups.mjs`.
+- **UPI QR** on reminders ("Scan to pay"). Measured: `tests/moreFeatures.test.ts`.
 
 ## Honest limits
 
-- Speech recognition needs a network connection. We do not claim offline Telugu recognition.
+- Speech recognition needs a network unless the offline voice pack (about 138 MB per language) is downloaded
+  once in Settings. The pack is checked on synthetic voices and in a headless browser only; on a real low-cost
+  phone: NOT VERIFIED YET.
 - Real-phone speech accuracy: NOT VERIFIED YET.
 - Real SHG member use: NOT VERIFIED YET. No member has used it.
