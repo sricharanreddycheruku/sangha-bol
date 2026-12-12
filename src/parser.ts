@@ -1019,12 +1019,19 @@ function rejectsPreviousNumber(toks: Tok[], start: number): boolean {
 
 const PARTICLES = new Set(['के', 'का', 'की', 'को', 'ke', 'ka', 'ki', 'ko', 'a', 'an', 'the', 'of', 'for', 'loan', 'rupees', 'rupee']);
 
+/** Hindi "karz do chhah mahine": right after the loan word and before a small number, "do" is "give", not 2. "karz do hazaar" stays 2,000. */
+const giveNotTwo = (text: string) => text.replace(/(^|\s)(लोन|कर्ज|कर्ज़|क़र्ज़|क़र्ज|ऋण|उधार|loan|karz|karja|karj|udhaar)\s+(दो|do)\s+(\S+)/giu, (all, gap, loan, _give, next) => {
+  const [n] = tokenize(next);
+  return n?.t === 'num' && n.v < 100 ? `${gap}${loan} ${next}` : all;
+});
+
 /**
  * Loan request: "naaku padi vela appu kavali, mekala kosam" -> 10000, goats.
  * A number that comes right before "months" is the term, not the amount.
  */
 export function parseLoanRequest(text: string): { amount: number | null; purpose: string; months?: number; rate?: number } {
   if (NUMERIC_RANGE.test(text)) return { amount: null, purpose: '' };
+  text = giveNotTwo(text);
   // the rate is taken out first, so "vaddi okka rupayi" is never the amount or the term
   const sr = splitRate(text);
   if (sr.doubt) return { amount: null, purpose: '' };

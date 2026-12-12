@@ -130,6 +130,7 @@ try {
   check('questions and room talk save nothing', (await log()).length === size);
   await say(W.loan);
   check('a loan asks first', (await page.locator('.live-choices button').count()) >= 2 && (await log()).length === size, await text('.live-answer'));
+  check('the loan is 3,000 for 6 months', /3,000/.test(await text('.live-answer')) && /(^|\D)6(\D|$)/.test(await text('.live-answer')), await text('.live-answer'));
   await shot('loan'); await fits('loan');
   await say(W.no);
   check('no means no loan', !(await log()).slice(size).some((e) => e.type === 'loan' && e.values.decision === 'given'));

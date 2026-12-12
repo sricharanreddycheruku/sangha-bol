@@ -37,7 +37,7 @@ Money is read by plain rules and saved in a hash-chained book on the phone; an A
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit`, `npm run build` | clean |
-| `npx vitest run` | 3,635 passed, 2 skipped, 0 failed |
+| `npx vitest run` | 3,642 passed, 2 skipped, 0 failed |
 | `tests/e2e/live.mjs` | te 360x760, hi 390x844, en 1366x768 all pass |
 | `tests/e2e/judge-check.mjs`, `firstvisit.mjs` | pass, sample ends at Rs 4,850 |
 | `full_meeting`, `judgeflow`, `shell`, `closegaps` (e2e) | fail: written for the old step screens, not ported |
