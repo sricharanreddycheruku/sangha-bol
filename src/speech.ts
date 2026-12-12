@@ -294,7 +294,8 @@ const noticeSeen = () => { if (noticeMem) return true; try { return localStorage
  * or the browser's own recogniser sends it to its speech service.
  */
 export function noticeDue(): boolean {
-  return !quietPage() && !simulated && (micPath() !== 'browser' || (typeof window !== 'undefined' && speechIn.supported)) && !noticeSeen();
+  return !quietPage() && !simulated && (typeof navigator === 'undefined' || navigator.onLine !== false)
+    && (micPath() !== 'browser' || (typeof window !== 'undefined' && speechIn.supported)) && !noticeSeen();
 }
 /** Call back when the notice may have changed (first take sent, server answer arrived); returns the way to stop. */
 export function onNotice(cb: () => void): () => void {
@@ -403,7 +404,7 @@ class SpeechIn {
         if (this.rec !== token || !sending) return;
         this.clear(0);
         const blob = new Blob(chunks, { type: mr?.mimeType || type || 'audio/webm' });
-        noticeDone();
+        if (path !== 'pack') noticeDone();
         (path === 'wispr' ? import('./wisprStream').then((m) => m.wisprTranscribe(blob, lang))
           : path === 'pack' ? import('./voicepack/listen').then((m) => m.packTranscribe(blob, lang))
           // Gemini alone answers in 1-3 s; a take still waiting after 7 s goes to the browser recogniser
@@ -574,7 +575,7 @@ class SpeechIn {
     const deliver = () => {
       const l2 = this.l;
       this.cleanup();
-      if (words) noticeDone();
+      if (words && navigator.onLine !== false) noticeDone();
       if (!l2) return;
       this.echo = after && finals.length ? { words: after.words, gap, at: mono() } : null;
       if (latinUnheard(finals, lang)) l2.onError('unsupported');

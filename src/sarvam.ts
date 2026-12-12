@@ -34,7 +34,7 @@ export function loadCaps(): Promise<void> {
     try {
       const j = await fetchJson('/api/caps', {}, 3000);
       setWisprCaps(j?.wispr === true);
-      caps = { sarvam: j?.sarvam === true, voices: Array.isArray(j?.voices) ? j.voices.filter((v: unknown) => typeof v === 'string') : [], parse: j?.parse === undefined ? j?.sarvam === true : j?.parse === 'gemini' || j?.parse === 'sarvam', stt: j?.stt === 'sarvam' || j?.stt === 'gemini' ? j.stt : j?.sarvam === true ? 'sarvam' : null, ...(j?.tts === 'gemini' ? { tts: 'gemini' as const } : {}), ...(j?.ttsCache === true ? { ttsCache: true } : {}), ...(j?.phone === true ? { phone: true } : {}) };
+      caps = { sarvam: j?.sarvam === true, voices: Array.isArray(j?.voices) ? j.voices.filter((v: unknown) => typeof v === 'string') : [], parse: j?.parse === undefined ? j?.sarvam === true : j?.parse === 'gemini' || j?.parse === 'sarvam', stt: j?.stt === 'sarvam' || j?.stt === 'gemini' ? j.stt : j?.stt !== 'off' && j?.sarvam === true ? 'sarvam' : null, ...(j?.tts === 'gemini' ? { tts: 'gemini' as const } : {}), ...(j?.ttsCache === true ? { ttsCache: true } : {}), ...(j?.phone === true ? { phone: true } : {}) };
     } catch { caps = { sarvam: false, voices: [], parse: false }; }
     capsListeners.forEach((f) => f());
   })();
