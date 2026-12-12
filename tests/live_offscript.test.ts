@@ -546,3 +546,55 @@ it.each(['Everyone managed to get here', 'అందరూ ఎలాగో చే
     expect((await say(text)).entries).toHaveLength(12);
   }
 });
+
+const figures = {
+  en: ['Padma savings eighty ninety', 'Padma savings 100 50', 'Padma savings one hundred two hundred', 'Padma savings 2 500', 'Padma gave savings 80 90 rupees'],
+  hi: ['पद्मा बचत अस्सी नब्बे', 'पद्मा बचत 100 50', 'पद्मा बचत सौ दो सौ', 'पद्मा बचत 2 500', 'पद्मा ने बचत 80 90 रुपये दिए'],
+  te: ['పద్మ పొదుపు ఎనభై తొంభై', 'పద్మ పొదుపు 100 50', 'పద్మ పొదుపు వంద రెండు వందలు', 'పద్మ పొదుపు 2 500', 'పద్మ పొదుపు 80 90 రూపాయలు ఇచ్చింది'],
+};
+for (const lang of ['en', 'hi', 'te'] as const) {
+  it.each(figures[lang])('asks instead of joining figures: %s', async text => {
+    const { say } = await meeting(lang, async () => null);
+    const first = await say(text);
+    expect(first).toMatchObject({ entries: [], ask: { kind: 'amount' } });
+    expect((await say({ en: 'ninety', hi: 'नब्बे', te: 'తొంభై' }[lang])).entries).toMatchObject([{ values: { savings: 90 } }]);
+  });
+
+  it(`still takes ordinary spoken numbers (${lang})`, async () => {
+    const lines = {
+      en: [['Padma savings one hundred fifty', 150], ['Mary savings eighty five', 85], ['Rani savings one fifty', 150]],
+      hi: [['पद्मा बचत एक सौ पचास', 150], ['मैरी बचत पचासी', 85], ['रानी बचत डेढ़ सौ', 150]],
+      te: [['పద్మ పొదుపు నూట యాభై', 150], ['మేరీ పొదుపు ఎనభై ఐదు', 85], ['రాణి పొదుపు వంద యాభై', 150]],
+    }[lang] as [string, number][];
+    const { say } = await meeting(lang, async () => null);
+    for (const [text, n] of lines) expect((await say(text)).entries, text).toMatchObject([{ values: { savings: n } }]);
+  });
+
+  it(`clears the last answer when room talk follows, and a late no leaves the book alone (${lang})`, async () => {
+    const t = {
+      en: ['Padma savings 80', 'Mary savings 70', 'How much have we collected', 'no', 'remove that'],
+      hi: ['पद्मा बचत 80', 'मैरी बचत 70', 'कुल कितना जमा हुआ', 'नहीं', 'इसे रद्द करो'],
+      te: ['పద్మ పొదుపు 80', 'మేరీ పొదుపు 70', 'మొత్తం ఎంత వసూలైంది', 'కాదు', 'అది తీసెయి'],
+    }[lang];
+    const { say, run } = await meeting(lang, async () => null);
+    await say(t[0]); await say(t[1]); await say(t[2]);
+    expect(await say(t[3])).toMatchObject({ entries: [], reply: '' });
+    expect(run.view().say?.en).toBe('No book entry');
+    expect((await say(t[4])).entries).toMatchObject([{ values: { savings: 0 } }]);
+  });
+}
+
+describe('an amount read by the AI belongs to the member it was said with', () => {
+  it.each([
+    ['en', 'Padma savings 80, Mary savings wonder', [['Padma', 80], ['Mary', 80]], 'Mary'],
+    ['hi', 'पद्मा बचत 80, Mary बचत अख्तर।', [['Padma', 80], ['Mary', 80]], 'Mary'],
+    ['te', 'పద్మ పొదుపు 80, Mary పొదుపు సంఘం.', [['Padma', 80], ['Mary', 80]], 'Mary'],
+    ['en', 'Padma put 80 in savings, then Mary put 70 in savings', [['Padma', 70], ['Mary', 80]], 'Padma'],
+    ['en', 'Padma savings 80 and I think Mary also did', [['Padma', 80], ['Mary', 80]], 'Padma'],
+  ] as const)('%s: %s', async (lang, text, read, asks) => {
+    const { say, id } = await meeting(lang, async () => ({ kind: 'payment', payments: read.map(([member, savings]) => ({ member, savings })) }) as Reading);
+    const r = await say(text);
+    expect(r.entries).toEqual([]);
+    expect(r.ask).toMatchObject({ kind: 'amount', member: id(asks) });
+  });
+});

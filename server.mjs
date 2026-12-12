@@ -244,7 +244,7 @@ if (isMain) {
   const requested = process.env.PORT;
   const port = requested === '0' ? 0 : Number(requested) || 8080;
   // spoken read-backs are kept under data/ (gitignored) so repeated prompts do not call the voice service again
-  const apiOpts = { ttsCacheMax: 300, ttsCacheDir: process.env.TTS_CACHE_DIR || fileURLToPath(new URL('./data/tts-cache', import.meta.url)) };
+  const apiOpts = { checkKeys: true, ttsCacheMax: 300, ttsCacheDir: process.env.TTS_CACHE_DIR || fileURLToPath(new URL('./data/tts-cache', import.meta.url)) };
   // STATIC_ROOT serves another build folder (used to test a build without touching dist/)
   const server = makeServer({ root: process.env.STATIC_ROOT || undefined, apiOpts });
   server.listen(port, '0.0.0.0', () => console.log(`Sangha Bol is running on port ${server.address().port}`));

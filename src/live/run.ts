@@ -26,7 +26,12 @@ export interface LiveRunView {
   closed: LiveClosed | null;
   acts: Act[];
   reason: string;
+  /** who heard and who read the last sentence; null until something is heard */
+  how: LiveHow | null;
 }
+
+/** 'fallback': the AI reader was asked but gave nothing usable, so the rules on the phone decided */
+export interface LiveHow { via: Heard['via']; read: 'rules' | 'ai' | 'fallback' }
 
 export interface LiveRunOptions {
   getCtx(): Pick<Ctx, 'group' | 'log' | 'lang' | 'append'>;
@@ -58,6 +63,8 @@ const words = {
   presentCount: { te: 'హాజరు {count}', hi: '{count} हाज़िर', en: '{count} present', bn: '{count} জন উপস্থিত', mr: '{count} हजर', ta: '{count} பேர் வந்தனர்', kn: '{count} ಹಾಜರು', od: '{count} ଜଣ ଉପସ୍ଥିତ', ml: '{count} പേർ ഹാജർ', gu: '{count} હાજર' },
   present: { te: 'హాజరు: {names}', hi: 'हाज़िर: {names}', en: 'Present: {names}', bn: 'উপস্থিত: {names}', mr: 'हजर: {names}', ta: 'வந்தவர்கள்: {names}', kn: 'ಹಾಜರು: {names}', od: 'ଉପସ୍ଥିତ: {names}', ml: 'ഹാജർ: {names}', gu: 'હાજર: {names}' },
   absent: { te: 'రాలేదు: {names}', hi: 'अनुपस्थित: {names}', en: 'Absent: {names}', bn: 'অনুপস্থিত: {names}', mr: 'अनुपस्थित: {names}', ta: 'வரவில்லை: {names}', kn: 'ಗೈರು: {names}', od: 'ଅନୁପସ୍ଥିତ: {names}', ml: 'ഹാജരില്ല: {names}', gu: 'ગેરહાજર: {names}' },
+  short: { te: 'వాయిదా ₹{amount} తక్కువ', hi: 'किस्त ₹{amount} कम', en: 'Instalment ₹{amount} short', bn: 'কিস্তি ₹{amount} কম', mr: 'हप्ता ₹{amount} कमी', ta: 'தவணை ₹{amount} குறைவு', kn: 'ಕಂತು ₹{amount} ಕಡಿಮೆ', od: 'କିସ୍ତି ₹{amount} କମ୍', ml: 'തവണ ₹{amount} കുറവ്', gu: 'હપ્તો ₹{amount} ઓછો' },
+  left: { te: '{name} వెళ్ళారు', hi: '{name} चली गईं', en: '{name} left', bn: '{name} চলে গেছেন', mr: '{name} निघून गेल्या', ta: '{name} கிளம்பினார்', kn: '{name} ಹೊರಟರು', od: '{name} ଚାଲିଗଲେ', ml: '{name} പോയി', gu: '{name} ગયાં' },
   loan: { te: '{name}కు అప్పు ₹{amount}', hi: '{name} को कर्ज़ ₹{amount}', en: 'Loan for {name}: ₹{amount}', bn: '{name}-এর ঋণ ₹{amount}', mr: '{name} यांना कर्ज ₹{amount}', ta: '{name} கடன் ₹{amount}', kn: '{name}ಗೆ ಸಾಲ ₹{amount}', od: '{name}ଙ୍କୁ ଋଣ ₹{amount}', ml: '{name}-ന് വായ്പ ₹{amount}', gu: '{name}ને લોન ₹{amount}' },
   closed: { te: 'సమావేశం ముగిసింది', hi: 'बैठक बंद हुई', en: 'Meeting closed', bn: 'সভা শেষ', mr: 'बैठक बंद झाली', ta: 'கூட்டம் முடிந்தது', kn: 'ಸಭೆ ಮುಗಿದಿದೆ', od: 'ବୈଠକ ବନ୍ଦ ହେଲା', ml: 'യോഗം അവസാനിച്ചു', gu: 'સભા પૂરી થઈ' },
   noChange: { te: 'ఏ మార్పూ లేదు', hi: 'कोई बदलाव नहीं', en: 'No change', bn: 'কোনও বদল নেই', mr: 'बदल नाही', ta: 'மாற்றம் இல்லை', kn: 'ಬದಲಾವಣೆ ಇಲ್ಲ', od: 'କିଛି ବଦଳ ନାହିଁ', ml: 'മാറ്റമില്ല', gu: 'ફેરફાર નથી' },
@@ -94,6 +101,10 @@ function outcomeLine(acts: Act[], state: LiveState): Texts {
   if (payments.length === 1) {
     const act = payments[0];
     parts.push(every((l) => text('paid', l, { name: nameOf(act.member), amount: inr(amountOf(act.values)) })));
+    const { expected, owed } = expectedForTurn(state, act.member, state.meeting.turns[act.member]);
+    if (act.values.principal > 0 && flagsFor(expected, act.values, owed).includes('instalment_short')) {
+      parts.push(every((l) => text('short', l, { amount: inr(expected.instalment - act.values.principal) })));
+    }
   } else if (payments.length > 1) {
     const total = payments.reduce((n, act) => n + amountOf(act.values), 0);
     parts.push(every((l) => text('paidMany', l, { count: payments.length, amount: inr(total) })));
@@ -104,14 +115,18 @@ function outcomeLine(acts: Act[], state: LiveState): Texts {
   const marks = acts.filter((act): act is Extract<Act, { do: 'mark' }> => act.do === 'mark');
   if (marks.length) {
     const attendance = { ...state.meeting.attendance };
+    const left = new Set(Object.keys(state.meeting.left ?? {}));
+    const leaving = marks.filter((mark) => mark.event === 'left').flatMap((mark) => mark.present);
     const changedPresent = new Set<string>();
     const changedAbsent = new Set<string>();
     for (const mark of marks) {
-      for (const id of mark.present) { attendance[id] = 'present'; changedPresent.add(id); changedAbsent.delete(id); }
+      for (const id of mark.present) { attendance[id] = 'present'; left.delete(id); if (!leaving.includes(id)) changedPresent.add(id); changedAbsent.delete(id); }
       for (const id of mark.absent) { attendance[id] = 'absent'; changedAbsent.add(id); changedPresent.delete(id); }
     }
+    for (const id of leaving) left.add(id);
+    if (leaving.length) parts.push(every((l) => text('left', l, { name: leaving.map(nameOf).join(', ') })));
     const active = state.group.members.filter((m) => !state.members[m.id]?.exited);
-    const presentCount = active.filter((m) => attendance[m.id] === 'present').length;
+    const presentCount = active.filter((m) => attendance[m.id] === 'present' && !left.has(m.id)).length;
     const absentNames = active.filter((m) => attendance[m.id] === 'absent').map((m) => m.name);
     const fullyMarked = active.length > 0 && active.every((m) => attendance[m.id] === 'present' || attendance[m.id] === 'absent');
     if (fullyMarked) {
@@ -216,12 +231,15 @@ export function createLiveRun(options: LiveRunOptions) {
   let closed: LiveClosed | null = null;
   let acts: Act[] = [];
   let reason = '';
+  let how: LiveHow | null = null;
   let busy = false;
   let stopped = false;
   let pendingRead: AbortController | null = null;
   let queue: QueueItem[] = [];
+  let savedAt = 0;
+  let moved = false;
 
-  const emit = () => options.onChange({ state: viewState, heard: heardText, heardId, say, thinking, failed, closed, acts, reason });
+  const emit = () => options.onChange({ state: viewState, heard: heardText, heardId, say, thinking, failed, closed, acts, reason, how });
   const closeCard = (entry: Entry, before: LiveState) => {
     closed = { meetingId: entry.meetingId, totals: (entry.values.totals as MeetingView['totals'] | undefined) ?? before.meeting.totals, code: receiptCode(entry), entry };
   };
@@ -250,6 +268,8 @@ export function createLiveRun(options: LiveRunOptions) {
         acts = [];
         reason = '';
         if (!item.understood) {
+          how = { via: item.heard.via, read: 'rules' };
+          viewState = { ...viewState, moved: moved || item.heard.from - savedAt > 30_000 };
           let rules = understand(item.heard, viewState);
           const needsReader = (reader || understand === defaultUnderstand) && shouldRead(item.heard, viewState, rules);
           if (needsReader && !reader) {
@@ -275,14 +295,16 @@ export function createLiveRun(options: LiveRunOptions) {
               emit();
               break;
             }
+            viewState = { ...viewState, moved: before.moved };
             rules = understand(item.heard, viewState);
             rules = fromReading(item.heard, viewState, rules, reading);
+            how = { via: item.heard.via, read: reading ? 'ai' : 'fallback' };
           }
           item.understood = checkAbsentPayments(item.heard, viewState, rules);
           viewState = { ...viewState, current: item.understood.needsName ? null : item.understood.current, ask: item.understood.ask };
           acts = item.understood.acts;
           reason = item.understood.ignored ? 'ignored' : item.understood.acts.length ? 'acts' : item.understood.ask ? 'question' : 'no action';
-          say = item.understood.ignored ? say : item.understood.say;
+          say = !item.understood.ignored ? item.understood.say : item.understood.ask ? say : every((l) => text('nothing', l));
           options.onTrace?.(item.heard, item.understood.acts, reason);
           emit();
         }
@@ -295,7 +317,8 @@ export function createLiveRun(options: LiveRunOptions) {
           try {
             await saveAct(options.getCtx(), viewState, act, item.heard, (entry, savedAct) => {
               wrote = true;
-              log = [...log, entry];
+              // the screen may have refreshed from the saved book while this entry was being written
+              if (!log.some((e) => e.id === entry.id)) log = [...log, entry];
               const previous = viewState;
               viewState = stateFrom(viewState.group, log, viewState.lang, { ...previous, last: entry.id });
               if (savedAct.do === 'close') closeCard(entry, viewState);
@@ -321,6 +344,7 @@ export function createLiveRun(options: LiveRunOptions) {
         }
         if (stopped) break;
         if (dropped) { queue.shift(); continue; }
+        if (wrote) { savedAt = item.heard.to; moved = false; } else if (!interpreted.ignored) moved = true;
         if (interpreted.ignored) {
           reason = 'ignored';
         } else if (wrote) {
@@ -357,7 +381,7 @@ export function createLiveRun(options: LiveRunOptions) {
       void drain();
     },
     refresh() { refresh(); emit(); },
-    view() { return { state: viewState, heard: heardText, heardId, say, thinking, failed, closed, acts, reason }; },
+    view() { return { state: viewState, heard: heardText, heardId, say, thinking, failed, closed, acts, reason, how }; },
     cancelReading() {
       if (!pendingRead) return;
       // Queued amounts may depend on the name in the cancelled sentence.

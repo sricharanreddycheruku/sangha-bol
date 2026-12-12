@@ -18,6 +18,8 @@ const CORE_WORDS: Record<'te' | 'hi' | 'en', string[]> = {
 };
 /** Words the recogniser should favour: the fixed list for te / hi / en, the field words from the language pack for the others. */
 const meetingWords = (l: Lang): string[] => (isExtra(l) ? (['savings', 'instalment', 'interest', 'fine', 'loan', 'no', 'yes'] as const).map((k) => t(k, l)) : CORE_WORDS[l]);
+// the meeting words help the recogniser as much as the names do
+const meetingKeyterms = (members: { name: string }[], l: Lang) => [...members.map((m) => m.name), ...meetingWords(l), 'savings', 'instalment', 'interest', 'fine'].slice(0, 50);
 import { currentSlot, rememberSlot, addSeededSlot } from './groups';
 import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, beginSampleBooks, restoreSampleBooks, BooksChangedError, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
@@ -40,6 +42,7 @@ const Reports = lazy(() => import('./screens/Reports'));
 const Turn = lazy(() => import('./screens/Turn'));
 const SpeechTest = lazy(() => import('./screens/SpeechTest'));
 const About = lazy(() => import('./screens/About'));
+const Groups = lazy(() => import('./screens/Groups'));
 const Setup = lazy(() => import('./screens/Setup'));
 const Records = lazy(() => import('./screens/Records'));
 const Loan = lazy(() => import('./screens/Loan'));
@@ -209,6 +212,8 @@ function Main() {
   const lang: Lang = uiLang ?? group?.lang ?? 'te';
   const ears = useOfflineEars(lang);
   // offline with the voice pack: load its model now, so the first answer is not slow
+  // the open mic hears names far better when the recogniser knows them before the first sentence
+  useEffect(() => { if (group) setKeyterms(meetingKeyterms(group.members, lang)); }, [group, lang]);
   useEffect(() => { if (!online && ears === 'pack') void import('./voicepack/listen').then((m) => m.warmPack(lang)); }, [online, ears, lang]);
   capOn.current = captions && lang !== 'en';
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
@@ -264,7 +269,7 @@ function Main() {
       // the place in an open meeting comes from the books, so a reload or a reopen lands on the same name
       const at = d.group && open ? resumeAt(d.group, open, d.session, ms) : null;
       // a reload keeps the history entry: a records or reports screen that was open comes back too
-      const was = history.state?.sb === 'top' ? SCREENS.find((s) => s === history.state.screen && ['records', 'reports', 'about'].includes(s)) : undefined;
+      const was = history.state?.sb === 'top' ? SCREENS.find((s) => s === history.state.screen && ['records', 'reports', 'about', 'groups'].includes(s)) : undefined;
       if (scr && (open ? true : !OPEN_MEETING_SCREENS.includes(scr))) setScreen(scr);
       else if (!d.group) setScreen('setup');
       else if (open) setScreen('live');
@@ -296,7 +301,7 @@ function Main() {
   const meeting = meetings.find((m) => !m.locked);
 
   const speakT = useCallback((x: Texts | Texts[], onStart?: () => void, onEnd?: () => void) => {
-    if (demoRef.current) return;
+    if (demoRef.current) { onEnd?.(); return; }
     const closeLegacyAfterEnd = legacyClosePending.current;
     if (closeLegacyAfterEnd) legacyClosePending.current = false;
     lastSaid.current = x;
@@ -404,8 +409,7 @@ function Main() {
     const t0 = performance.now();
     let done = false;
     const names = group?.members.map((m) => m.name) ?? [];
-    // the meeting words help the recogniser as much as the names do
-    setKeyterms([...names, ...meetingWords(lang), 'savings', 'instalment', 'interest', 'fine'].slice(0, 50));
+    if (group) setKeyterms(meetingKeyterms(group.members, lang));
     aiTried.current = ''; listenGen.current++; setThinking(false);
     const finish = (alts: string[]) => {
       if (done) return;
@@ -694,7 +698,8 @@ function Main() {
     for (const st of playScript(lang)) {
       if (run.stopped) return;
       if ((await getKV<{ owner?: string }>('demoBackup'))?.owner !== run.owner) { finishSample(run.owner); await loadBooks(); return; }
-      setCaption(st.say); runSim(st.say);
+      setCaption(st.say);
+      if (screenRef.current === 'live') getLiveEar().type(st.say); else runSim(st.say);
       // the tour leaves each coach line up a little longer so it can be read
       if (st.tour && tourOn) setTourAt((x) => ({ key: st.tour!, n: x.n + 1 }));
       await sleep(st.wait + (st.tour && tourOn ? 1500 : 0));
@@ -797,14 +802,15 @@ function Main() {
     starting.current = true;
     let startedEar = false;
     try {
-      if (listenNow) {
+      // the sample meeting speaks for itself: the real mic stays shut
+      if (listenNow && !demoRef.current) {
         if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); }
         startedEar = true;
         void getLiveEar().start(lang).then(setEarState).catch(() => setEarState('denied'));
       }
       await queue.current.catch(() => {});
       const books = safeReplay(group, logRef.current);
-      if (books.meetings.some((m) => !m.locked)) { go(demoRef.current ? 'rollcall' : 'live'); return; }
+      if (books.meetings.some((m) => !m.locked)) { go('live'); return; }
       const id = crypto.randomUUID();
       // the roll call starts at the first member still in the group
       const first = Math.max(0, group.members.findIndex((m) => !books.members[m.id]?.exited));
@@ -812,7 +818,7 @@ function Main() {
         await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group), ...(logRef.current.some((e) => e.type === 'start' && e.values.consent) ? {} : { consent: true }) }, alternatives: [], chosenText: '', mode, corrects: null },
           { meetingId: id, step: 'rollcall', index: first });
       } catch { if (startedEar) getLiveEar().stop(); return; }
-      go(demoRef.current ? 'rollcall' : 'live');
+      go('live');
     } catch {
       if (startedEar) getLiveEar().stop();
     } finally { starting.current = false; }
@@ -876,7 +882,7 @@ function Main() {
         onStart={startMeeting} />}
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       <Suspense fallback={null}>
-      {screen === 'live' && <Live ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} interim={earInterim} notice={liveNotice} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onLegacy={openLegacy} onFixMember={fixMember} onRecords={(id) => ctx.openRecords(id)} />}
+      {screen === 'live' && <Live playing={demo === 'playing'} ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} interim={earInterim} notice={liveNotice} offline={!online && !offlineEars(lang)} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onLegacy={openLegacy} onFixMember={fixMember} onRecords={(id) => ctx.openRecords(id)} />}
       {screen === 'turn' && meeting && <Turn ctx={turnCtx} />}
       {screen === 'loan' && meeting && <Loan ctx={ctx} />}
       {screen === 'close' && meeting && <Close ctx={ctx} chainOk={chainOk} />}
@@ -884,6 +890,7 @@ function Main() {
         setChainOk(r.ok); setCovered(r.groupCovered); return r.ok; }} />}
       {screen === 'reports' && <Reports ctx={ctx} meetings={meetings} onBack={() => go('home')} />}
       {screen === 'about' && <About ctx={ctx} onBack={() => go('home')} />}
+      {screen === 'groups' && <Groups ctx={ctx} onBack={() => go('home')} />}
       {screen === 'speechtest' && <SpeechTest ctx={ctx} meetings={meetings} onBack={() => go('home')} />}
       </Suspense>
       {['rollcall', 'turn', 'loan', 'close'].includes(screen) && !meeting && <Empty icon="book" text={str('emptyMeeting', lang)} action={str('goHome', lang)} onAction={() => go('home')} />}

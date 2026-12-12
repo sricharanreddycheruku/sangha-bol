@@ -56,6 +56,25 @@ describe('live runner', () => {
     expect(log.slice(1).every((entry) => entry.values.status === 'present')).toBe(true);
   });
 
+  it('holds each entry once when the screen refreshes while it is being saved', async () => {
+    const group = sampleGroup();
+    let log = await openLog();
+    let refresh = () => {};
+    const append: Ctx['append'] = async (body) => {
+      const entry = await seal(log, { ...body, id: `entry-${log.length}`, time: `time-${log.length}` });
+      log = [...log, entry];
+      refresh();
+      return entry;
+    };
+    const understand: Understand = () => ({ acts: [{ do: 'pay', member: 'm2', values: { savings: 100, principal: 1000, interest: 70, fine: 0 }, corrects: null }], ask: null, current: 'm2', say: null, ignored: false });
+    const runner = createLiveRun({ getCtx: () => ({ group, log, lang: 'en', append }), onChange: () => {}, speak: () => {}, understand });
+    refresh = () => runner.refresh();
+    runner.enqueue(heard(1, 'Lakshmi paid'));
+    await until(() => runner.view().reason === 'saved');
+    expect(runner.view().state.log.map((e) => e.id)).toEqual(log.map((e) => e.id));
+    expect(runner.view().state.members.m2.loanOutstanding).toBe(6000);
+  });
+
   it('retries the failed bulk mark once without duplicating the mark already saved', async () => {
     const group = sampleGroup();
     let log = await openLog();
@@ -119,7 +138,7 @@ describe('live runner', () => {
     expect(spoken.filter((text) => text.en === 'Not saved. Say it again.')).toHaveLength(1);
   });
 
-  it('keeps the last answer and stays silent for ignored chatter', async () => {
+  it('shows that chatter was not written down, without speaking', async () => {
     const group = sampleGroup();
     let log = await openLog();
     const spoken: Texts[] = [];
@@ -140,10 +159,9 @@ describe('live runner', () => {
     await until(() => runner.view().reason === 'saved' && log.length === 2);
     const answer = runner.view().say;
     runner.enqueue(heard(2, 'How was the bus?'));
-    expect(runner.view().say).toEqual(answer);
     await until(() => runner.view().reason === 'ignored' && runner.view().heardId === 2);
 
-    expect(runner.view().say).toEqual(answer);
+    expect(runner.view().say?.en).toBe('No book entry');
     expect(spoken).toEqual([answer]);
   });
 

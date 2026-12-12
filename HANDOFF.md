@@ -1,53 +1,62 @@
-# Handoff: finale prep (Sat 12 Dec 2026)
+# Handoff: Sangha Bol (for a teammate opening the repo cold)
 
-Finale is Sun 13 Dec 2026, check-in 8:00 AM IST. Goal: first place. One click, one open mic, a whole SHG
-meeting run by voice (Telugu first, also Hindi and English).
+Sangha Bol is a voice-first ledger for a women's savings group (SHG) meeting: one live screen, one open mic, Telugu first, also Hindi and English.
+Money is read by plain rules and saved in a hash-chained book on the phone; an AI reader may only propose, the rules check.
 
-When someone says "continue", work through "Next" below from the top, in order, without waiting to be asked
-for each step. Write a short done / next line under "Progress" after every step, and commit as you go.
+## Run it
+- `npm ci`, then `npm run build`, then `node server.mjs` (PORT=8080 for the usual address), open http://localhost:8080/?lang=en
+- No keys needed. For the AI paths copy `.env.example` to `.env` and fill only what you have. Names that matter:
+  `SARVAM_API_KEY` (speech in, voice out, sentence reader), `GEMINI_API_KEY` (backup reader, server voice),
+  `WISPR_API_KEY` (optional Wispr Flow speech). Never print a key and never commit `.env`.
+- Live copy: sangha-bol.onrender.com (free tier, sleeps when idle).
+- No keys, no mic: Home > Play sample meeting, or `/?play&lang=en` (`&tour` adds coach lines).
 
-## Where things are
-- Live meeting screen: src/screens/Live.tsx, speech understanding in src/live/ (understand.ts, run.ts,
-  reader.ts, words.ts, types.ts). The meeting API is /api/meeting in api.mjs.
-- Design: the reader (Sarvam, via api.mjs) reads each sentence first; the word rules in src/live/words.ts check
-  it. Every figure must be spoken in the sentence, members must be known, limits stay strict. With no reader
-  (offline, timeout, no key) the word rules run alone and never save from a half-understood sentence.
-- Keys go in a local .env (see .env.example: SARVAM_API_KEY, GEMINI_API_KEY, WISPR_API_KEY). Never commit
-  .env and never print a key.
+## What is done
+- Live screen: every member row shows "due Rs X" until she pays, then the amount paid and, in amber, what is still owed; a loan shows on her row.
+  "Just say" chips offer the next line in Telugu, Hindi and English (sample group). A loan with no months shows 5 / 10 / 12 buttons.
+  The end card has one cash line (deposit or withdraw) and a receipt code.
+- Clear payments save at once and are said back; loans and closing always ask for a yes. "no, 75" fixes the last line as a new entry.
+- Proof line under each answer opens Heard, Read, Checked, Sealed and a "Tamper test: change a number in a copy" button.
+  Without an AI read it says "Read on this phone, by rules".
+- Blocked mic: the keyboard opens by itself and the screen says how to allow the mic.
+- Home: green card, one big white mic, Just say chips, Play sample, three steps, "Ask the book / Who is overdue?", four tiles.
+- Sample meeting plays on the Live screen in about 35 seconds on the phone's own rules (no network). Ends at Rs 4,850 to withdraw.
+- All groups for a community worker (CRP), worst first.
+- Docs: README.md, JUDGES.md, docs/DEMO.md match the app as of 13 Dec 2026.
 
-## State at this push
-- Speech understanding is mid-rework (reader first, rules check): step 0 below is what is left. No full test run yet.
-- Proven earlier: mic capture with real recordings, nothing lost on quick answers or long silence; full scripted
-  meeting 45/45 in te, hi and en (tests/live_meeting.test.ts).
-- Not proven yet: a real phone, a real SHG group. Keep these marked NOT VERIFIED YET.
+## Map
+- `src/live/` : `understand.ts` (rules that read money talk), `words.ts` (word lists), `run.ts` (runs a line, saves or asks),
+  `reader.ts` (AI reader client), `ear.ts` (mic), `proof.ts` and `ProofPanel.tsx` (proof steps, tamper test), `segment.ts`, `types.ts`
+- `src/screens/Live.tsx` : the meeting screen. `Home.tsx` + `homeWords.ts` : Home. `Groups.tsx` : All groups.
+- `src/cluster.ts` : ranking of groups. `src/ledger.ts` : hash-chained book. `src/app/play.ts` : the scripted sample meeting.
+- `src/screens/Turn.tsx`, `Loan.tsx`, `Close.tsx`, `RollCall.tsx` : old step screens, behind Keyboard > Open old step screens.
+- `api.mjs` : optional Sarvam and Gemini proxy (/api/meeting, /api/stt, /api/tts). `server.mjs` : static server.
+- `tests/` : Vitest files; `tests/e2e/` : browser scripts.
 
-## Next
-0. Finish the speech rework (src/live, /api/meeting in api.mjs). Write a failing test first for each, in te, hi and en.
-   a. No reading (offline, timeout, no key): the word rules as today, but never save from a partly understood
-      sentence that has two members or two amounts for one item; ask instead. No silent half-saves.
-   b. Reading wins, with checks as strict as now: every figure spoken in the sentence, every name on the list,
-      yes/no/close never decided for the leader, loans and close always ask. Names, items and figures all clear:
-      save directly. Rules and reading disagree on an amount: ask with the reading's amounts. Two or more members
-      in one sentence: save all of them. Reading "chat": stay silent and save nothing.
-1. npm ci, npx tsc --noEmit, npx vitest run, npm run build. Fix anything red. tests/live_meeting.test.ts
-   must stay 45/45 in all three languages, with and without the reader.
-2. Run the browser checks in tests/e2e (full_meeting.mjs, judgeflow.mjs, shell.mjs, closegaps.mjs) against a
-   fresh build served with PORT=8080 node server.mjs. Headless and muted only.
-3. Screenshots of the live meeting at 360x760, 1366x768 and 1920x1080 in te, hi and en. Look at each one:
-   no scrolling on the main view, text large and readable, nothing cut off.
-4. With a Sarvam key in .env: one short real meeting by voice in each language (roll call, two payments,
-   one correction such as "90, no, 100", one loan, close). Note what went wrong and fix it.
-5. Docs: README, JUDGES.md, docs/EVAL.md, docs/FACTS.md numbers only from saved results in the repo.
-   tests/about.test.ts and tests/readme_facts.test.ts check those numbers, so change both together.
-6. Demo script for the finale (docs/DEMO.md): exact words to say, in order, with a fallback for each step
-   (keypad or typed box) if the network drops.
-7. Final pass as a judge: open the app fresh, run the demo once end to end, fix what a judge would notice.
+## Checks
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit`, `npm run build` | clean |
+| `npx vitest run` | 3,635 passed, 2 skipped, 0 failed |
+| `tests/e2e/live.mjs` | te 360x760, hi 390x844, en 1366x768 all pass |
+| `tests/e2e/judge-check.mjs`, `firstvisit.mjs` | pass, sample ends at Rs 4,850 |
+| `full_meeting`, `judgeflow`, `shell`, `closegaps` (e2e) | fail: written for the old step screens, not ported |
+
+## Not verified yet
+- Real human voices in a noisy hall, and a real low-cost phone.
+- A field pilot with a real group. No member has used it.
+- Seven languages other than Telugu, Hindi and English (bn, mr, ta, kn, od, ml, gu) lean on the AI reader.
+
+## Next, in order, for demo day
+1. Test the hall mic and a headset.
+2. Warm up sangha-bol.onrender.com (open it a few minutes before).
+3. Rehearse the 3 minute script in docs/DEMO.md.
+4. A Telugu speaker tries ten lines on a real phone; write down what fails.
+5. Freeze the speech code (src/live, api.mjs) after that; only docs from then on.
 
 ## Rules
-- No new npm packages. No em dashes in code, docs or commits.
-- Never commit .env, keys, CLAUDE.md, .claude/ or .build/.
+- Never commit `.env`, keys, CLAUDE.md, `.claude/` or `.build/`. Never print a key.
+- Pushes go only to the private repo; nothing public until the owner says.
+- No new npm packages. Plain short English. No em dashes in code, docs or commits.
 - Never claim offline Telugu speech recognition.
-- vitest picks up any *.test.* file, so never leave test copies in the repo.
-
-## Progress
-- 12 Dec: code pushed; next is step 0.
+- vitest picks up any `*.test.*` file, so never leave test copies in the repo.

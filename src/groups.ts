@@ -80,18 +80,19 @@ export function summarise(id: string, g: Group, log: Entry[]): SlotSummary {
   };
 }
 
-/** Summaries of every group saved on this phone; a group whose books cannot be read is left out. */
-export async function allSummaries(): Promise<SlotSummary[]> {
+/** The books of every real group saved on this phone; a group whose books cannot be read is left out. */
+export async function allBooks(): Promise<{ id: string; group: Group; log: Entry[] }[]> {
   const ids = [MAIN, ...listSlots().map((s) => s.id).filter((x) => x !== MAIN)];
-  const out: SlotSummary[] = [];
+  const out: { id: string; group: Group; log: Entry[] }[] = [];
   for (const id of ids) {
     try {
       const d = await openDB(dbName(id), 1, { upgrade(x) { x.createObjectStore('kv'); x.createObjectStore('log', { keyPath: 'seq' }); } });
       try {
-        const g = (await d.get('kv', 'group')) as Group | undefined;
-        if (g && !g.sample) out.push(summarise(id, g, (await d.getAll('log')) as Entry[]));
+        const group = (await d.get('kv', 'group')) as Group | undefined;
+        if (group && !group.sample) out.push({ id, group, log: (await d.getAll('log')) as Entry[] });
       } finally { d.close(); }
     } catch { /* unreadable books are not listed */ }
   }
   return out;
 }
+export const allSummaries = async (): Promise<SlotSummary[]> => (await allBooks()).map((b) => summarise(b.id, b.group, b.log));

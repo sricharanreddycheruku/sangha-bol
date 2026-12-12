@@ -1,4 +1,6 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { asksCluster, cw } from '../cluster';
+import { listSlots } from '../groups';
+import { useCallback, lazy, Suspense, useRef, useState } from 'react';
 import { aloud, privateOn } from '../app/prefs';
 import { privacyAnswer, privacyAsk, privacyDeclined, privateBalanceText } from '../features/privateBalance';
 import { LANGS, LANG_NAMES, pickText, type Texts } from '../lang';
@@ -10,6 +12,7 @@ import { rt } from '../reports/strings';
 import type { Settings } from '../store';
 import type { Ctx } from '../app/ctx';
 import { str } from './strings';
+import { homeWord } from './homeWords';
 import { loanFor } from '../loanIntent';
 import { Icon } from '../app/icons';
 import { groupAnswer, groupAsk } from '../groupAsk';
@@ -26,6 +29,8 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
 }) {
   const { lang, group, meeting } = ctx;
   const [showSet, setShowSet] = useState(false);
+  // Settings opens below the tiles: bring it into view
+  const setBox = useCallback((el: HTMLDivElement | null) => { el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); }, []);
   const [which, setWhich] = useState<string[]>([]);
   const [miss, setMiss] = useState('');
   const [answer, setAnswer] = useState('');
@@ -41,11 +46,12 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
       const tx = ans === 'yes' ? privateBalanceText(group, ctx.log, who) : ans === 'no' ? privacyDeclined() : null;
       if (tx) { setAnswer(pickText(tx, lang)); ctx.speakT(tx); ctx.openPassbook(who); return; }
     }
+    if (alts.some(asksCluster)) { ctx.go('groups'); return; }
     const q = groupAsk(alts[0] ?? '');
     if (q) { const tx = groupAnswer(q, group, ctx.log, meeting?.id); setAnswer(pickText(tx, lang)); ctx.speakT(q === 'overdue' ? aloud(tx) : tx); return; }
     const asked = meeting && alts.find((x) => loanFor(x, group.members.map((m) => m.name)));
     if (asked) { ctx.openLoan(asked); return; }
-    if (hasCmd(a, 'start') || (offered && hasCmd(a, 'yes'))) { onStart(); return; }
+    if (hasCmd(a, 'start') || (offered && hasCmd(a, 'yes'))) { onStart(true); return; }
     if (hasCmd(a, 'balance') || hasCmd(a, 'passbook')) {
       const r = matchName(a, group.members.map((m) => m.name));
       if (r.ambiguous) {
@@ -77,6 +83,8 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
   };
 
   const quickListen = () => ctx.listen(onResult);
+  // typed words and the sample meeting reach this screen the same way speech does
+  ctx.talkRef.current = quickListen;
 
   return <section className="home-clean">
     <div className="home-clean-head">
@@ -86,22 +94,37 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
         {LANGS.map((l) => <option key={l} value={l} lang={l === 'od' ? 'or' : l}>{LANG_NAMES[l]}</option>)}
       </select>
     </div>
-    <button className="startbig home-start" data-start aria-label={t(meeting ? 'resume' : 'start', lang)} onClick={() => onStart(true)}>
-      <span className="sbcircle" aria-hidden="true"><Icon name="play" size={42} /></span>
-      <span>{t(meeting ? 'resume' : 'start', lang)}</span>
+    <div className="home-hero">
+      <p className="home-line">{homeWord('line', lang)}</p>
+      <p className="home-sub">{homeWord('sub', lang)}</p>
+      <button className="startbig home-start" data-start aria-label={t(meeting ? 'resume' : 'start', lang)} onClick={() => onStart(true)}>
+        <span className="sbcircle" aria-hidden="true"><Icon name="mic" size={46} /></span>
+        <span>{t(meeting ? 'resume' : 'start', lang)}</span>
+      </button>
+      {group.sample && <div className="home-say"><b>{homeWord('say', lang)}</b>
+        {(['all', 'pay', 'loan'] as const).map((k) => <span key={k}>{homeWord(k, lang)}</span>)}</div>}
+      {group.sample && onPlay && <button className="home-sample" onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>}
+    </div>
+    <ol className="home-steps">
+      <li><Icon name="mic" size={18} />{homeWord('s1', lang)}</li>
+      <li><Icon name="check" size={18} />{homeWord('s2', lang)}</li>
+      <li><Icon name="lock" size={18} />{homeWord('s3', lang)}</li>
+    </ol>
+    <button className="home-voice" onClick={quickListen} aria-label={t('talk', lang)} title={t('talk', lang)}>
+      <Icon name="chat" size={20} /><b>{homeWord('ask', lang)}</b><span>{homeWord('askEg', lang)}</span><i aria-hidden="true"><Icon name="mic" size={18} /></i>
     </button>
-    <nav className="home-clean-links" aria-label={t('home', lang)}>
-      <button onClick={() => ctx.go('records')}>{t('records', lang)}</button>
-      <button onClick={() => ctx.go('reports')}>{rt('title', lang)}</button>
-      <button aria-expanded={showSet} onClick={() => setShowSet((v) => !v)}>{t('settings', lang)}</button>
-    </nav>
-    <button className="home-voice" onClick={quickListen} aria-label={t('talk', lang)} title={t('talk', lang)}><Icon name="mic" size={20} /></button>
     {miss && <div className="home-clean-message" role="status">{miss}</div>}
     {answer && <div className="home-clean-message" role="status">{answer}</div>}
     {which.length > 0 && <div className="home-clean-message home-who" role="group" aria-label={t('whichOne', lang)}>
       {which.map((name) => <button key={name} onClick={() => ctx.openPassbook(group.members.find((m) => m.name === name)!.id)}>{name}</button>)}
     </div>}
-    {showSet && <div className="home-settings-wrap">
+    <nav className="home-clean-links" aria-label={t('home', lang)}>
+      <button onClick={() => ctx.go('records')}><Icon name="book" size={22} />{t('records', lang)}</button>
+      <button onClick={() => ctx.go('reports')}><Icon name="chart" size={22} />{rt('title', lang)}</button>
+      {(group.sample || listSlots().length > 1) && <button data-groups onClick={() => ctx.go('groups')}><Icon name="users" size={22} />{cw('title', lang)}</button>}
+      <button aria-expanded={showSet} onClick={() => setShowSet((v) => !v)}><Icon name="gear" size={22} />{t('settings', lang)}</button>
+    </nav>
+    {showSet && <div className="home-settings-wrap" ref={setBox}>
       <Suspense fallback={null}><HomeSettings ctx={ctx} settings={settings} onSettings={onSettings} onGroup={onGroup} onTamper={onTamper} onReset={onReset} onPlay={group.sample ? onPlay : undefined} /></Suspense>
       {meeting && group.members.some((m) => meeting.attendance[m.id] === 'present') && <button className="secondary" data-loanfor onClick={() => ctx.openLoan('')}><Icon name="plus" /> {t('loanFor', lang)}</button>}
       {onInstall && <button className="secondary" aria-label={str('install', lang)} onClick={onInstall}><Icon name="download" /> {str('install', lang)}</button>}

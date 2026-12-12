@@ -137,7 +137,7 @@ describe('E4 reminders', () => {
   it('writes one wa.me link per absent or short member', async () => {
     const log = await build(1, { absent: ['Rani'], saveLess: { Padma: 40 }, pay: { Mary: 0 } });
     const r = reminders(g, log, 'mt1', 'en');
-    expect(r.map((x) => [x.name, x.kind, x.amount])).toEqual([['Padma', 'short', 60], ['Rani', 'absent', 500], ['Mary', 'short', 600]].sort((a, b) => g.members.findIndex((m) => m.name === a[0]) - g.members.findIndex((m) => m.name === b[0])));
+    expect(r.map((x) => [x.name, x.kind, x.amount])).toEqual([['Padma', 'short', 60], ['Rani', 'absent', 540], ['Mary', 'short', 600]].sort((a, b) => g.members.findIndex((m) => m.name === a[0]) - g.members.findIndex((m) => m.name === b[0])));
     expect(r[0].url.startsWith('https://wa.me/?text=')).toBe(true);
     expect(decodeURIComponent(r[0].url)).toContain('₹60');
   });

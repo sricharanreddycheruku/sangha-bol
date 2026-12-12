@@ -1,0 +1,21 @@
+.cluster { width: min(100%, 1100px); margin: 0 auto; }
+.cluster h1 { margin: 4px 0; }
+.cluster-sum { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
+.cluster-sample { margin: 0 0 8px; color: var(--muted); font-size: 15px; }
+.cluster-talk { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 12px; max-width: 560px; }
+.cluster-talk button { min-height: 52px; margin: 0; gap: 8px; font-size: 16px; }
+.cluster-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.cluster-list li { padding: 12px 14px; border: 1px solid var(--line); border-left: 6px solid var(--brand); border-radius: 14px; background: var(--card); }
+.cluster-list li.needs { border-left-color: var(--amber3); }
+.cluster-list li.picked { box-shadow: 0 0 0 2px var(--brand); }
+.cluster-name { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 18px; }
+.cluster-grade { flex: none; padding: 2px 10px; border-radius: 999px; background: var(--brand2); color: var(--brand-d); font-size: 14px; font-weight: 750; }
+.cluster-grade.gC { background: var(--amber2); color: var(--amber); }
+.cluster-why { display: flex; gap: 6px; margin: 6px 0; font-size: 16px; font-weight: 650; line-height: 1.35; }
+.cluster-why svg { flex: none; margin-top: 2px; }
+.needs .cluster-why { color: var(--amber); }
+.well .cluster-why { color: var(--brand-d); }
+.cluster-list dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin: 0; }
+.cluster-list dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; }
+.cluster-list dt { color: var(--muted); font-size: 14px; }
+.cluster-list dd { margin: 0; font-weight: 700; font-size: 15px; }

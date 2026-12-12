@@ -14,7 +14,7 @@ Real SHG use and real-phone accuracy: NOT VERIFIED YET.
 | Live app | **[sangha-bol.onrender.com](https://sangha-bol.onrender.com)** |
 | Demo video | **[Watch on YouTube](https://www.youtube.com/watch?v=oySIGRCbPDI)** |
 | Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
-| 60 seconds, no keys, no microphone | On Home tap the play button **Play sample meeting** (or open `/?play&lang=en`). The 12-member sample group runs a whole meeting by itself and ends on Records with **Cash to withdraw Rs 4,850** |
+| 60 seconds, no keys, no microphone | On Home tap the play button **Play sample meeting** (or open `/?play&lang=en`). The 12-member sample group runs a whole meeting by itself on the Live screen in about 35 seconds and ends on the end card with **Cash to withdraw Rs 4,850** |
 | Code | https://github.com/sricharanreddycheruku/sangha-bol |
 | Run it | `docker compose up`, then open http://localhost:8080 |
 | 3-minute demo script and paths | [docs/DEMO.md](docs/DEMO.md) |
@@ -38,17 +38,17 @@ Real SHG use and real-phone accuracy: NOT VERIFIED YET.
 
 ### Five phrases to type
 
-Open `/?sim&lang=en`, type `start meeting`, `all present`, `next`, then one line below in the box at the bottom (the typed box goes through the same path as speech). Each was checked in the running build on 30 Nov 2026:
+Open `/?sim&lang=en`, tap the big white mic, type `everyone is present`, then any one line below (the typed box goes through the same path as speech). Each was checked on 12 Dec 2026 with the word rules alone, so they work with no key and no network:
 
-| Type this | The read-back says |
-|---|---|
-| `Lakshmi podupu rendu vandalu, vaayida veyyi, vaddi debbai` (Telugu, English letters) | Lakshmi, savings 200, instalment 1,000, interest 70, fine 0. Correct? |
-| `లక్ష్మి పొదుపు వంద, వాయిదా ఐదు వందలు` (Telugu script) | savings 100, instalment 500, interest 70. Instalment 500 short. Correct? |
-| `Lakshmi bachat do sau, kisht ek hazaar, byaaj sattar` (Hindi) | savings 200, instalment 1,000, interest 70. Correct? |
-| `Lakshmi savings 150, instalment 500, interest 70` (English) | savings 150, instalment 500, interest 70. Instalment 500 short. Correct? |
-| `Lakshmi সঞ্চয় একশো, কিস্তি এক হাজার, সুদ সত্তর` (Bengali, open with `lang=bn`) | Lakshmi দি, সঞ্চয় 100, কিস্তি 1,000, সুদ 70. ঠিক আছে? |
+| Type this | The screen says | Saved as |
+|---|---|---|
+| `Lakshmi podupu rendu vandalu, vaayida veyyi, vaddi debbai` (Telugu, English letters) | Lakshmi paid ₹1,270 | savings 200, instalment 1,000, interest 70 |
+| `లక్ష్మి పొదుపు వంద, వాయిదా ఐదు వందలు` (Telugu script) | Lakshmi paid ₹600 | savings 100, instalment 500; marked 500 short |
+| `Lakshmi bachat do sau, kisht ek hazaar, byaaj sattar` (Hindi) | Lakshmi paid ₹1,270 | savings 200, instalment 1,000, interest 70 |
+| `Lakshmi savings 150, instalment 500, interest 70` (English) | Lakshmi paid ₹720 | savings 150, instalment 500, interest 70; marked 500 short |
+| `Lakshmi সঞ্চয় একশো, কিস্তি এক হাজার, সুদ সত্তর` (Bengali, open with `lang=bn`) | Lakshmi জমা ₹1,170 | savings 100, instalment 1,000, interest 70 |
 
-Nothing is saved until `yes` (`sare`, `haan`, `হ্যাঁ`). More paths in [JUDGES.md](JUDGES.md).
+Clear payments save at once and are said back; a doubtful one, a loan and closing always ask first. A 5-minute path with exact lines in English, Telugu and Hindi is in [JUDGES.md](JUDGES.md).
 
 ### Round 1 promises in the code
 
@@ -69,7 +69,7 @@ Nothing is saved until `yes` (`sare`, `haan`, `হ্যাঁ`). More paths in 
 ## Judge in 60 seconds
 
 1. `docker compose up`, then open http://localhost:8080/?play&lang=en (no keys, no microphone).
-2. Watch the sample meeting play by itself in about a minute: roll call, turns with a short-payment read-back, a spoken correction, a loan, close with the cash to withdraw, then Records.
+2. Watch the sample meeting play by itself on the Live screen in about 35 seconds: one sentence for roll call, payments with a short payment kept as "due Rs 50", a spoken fix, a loan, close with the cash to withdraw. Tap **Records** on the end card.
 3. Tap the green bar when it finishes to go back. Open **Reports** for the loan book and minutes, and `?screen=about` for the checked numbers.
 4. To hear it work by voice: open http://localhost:8080 in Chrome or Edge with a microphone and internet, tap the green mic and say "meeting modalu pettu".
 
@@ -271,8 +271,8 @@ Checked against existing SHG tools in [docs/FACTS.md](docs/FACTS.md) and public 
 The first visit loads a sample group, "Sri Lakshmi Podupu Sangham", with 12 sample members (not real people). Full click-by-click steps and the 3-minute video script are in [docs/DEMO.md](docs/DEMO.md).
 
 1. Open the app. Tap **English** at the top if you do not read Telugu.
-2. Tap **Play sample meeting** right below **Start meeting** on Home (or open `http://localhost:8080/?play&lang=en`). It runs silently in about a minute without a microphone: roll call, turns with a short-payment read-back and a spoken correction, a loan to Venkayamma, close with a cash withdrawal of Rs 4,850, then Records. Do not tap the bar until step 8: the dark "Demo playing" bar turns green ("Sample meeting done ... tap to go back to your books") when it finishes, and tapping it restores your own books.
-3. In **Records**, tap **Bhavani** under **Passbook** and copy her **Latest receipt** code. Go back (`← Records`), enter it under **Check my receipt**, and tap **check**. It shows **Match** and **Records are intact**.
+2. Tap **Play sample meeting** on Home (or open `http://localhost:8080/?play&lang=en`). It plays on the Live screen in about 35 seconds with no microphone and no network. The lines, read by the phone's own rules: start, one sentence marking everyone present except Rani and Mary, three amounts for Lakshmi, a fix ("150, no" style: Anjamma savings 100, no no, 150), a short payment for Padma (her row keeps "due Rs 50" in amber), "Everyone else paid in full", a Rs 10,000 goat loan for Venkayamma (ten months, then yes), and "Meeting is over" (then yes). It ends on the end card: **Cash to withdraw Rs 4,850**, a receipt code and a **Records** button. Do not tap the bar until step 8: the dark "Demo playing" bar turns green ("Sample meeting done ... tap to go back to your books") when it finishes, and tapping it restores your own books.
+3. Tap **Records** on the end card. There, tap **Bhavani** under **Passbook** and copy her **Latest receipt** code. Go back (`← Records`), enter it under **Check my receipt**, and tap **check**. It shows **Match** and **Records are intact**.
 4. Return to **Home** (`← Home`), open **Settings > Demo and help**, tick **Show demo tools**, and tap **Edit one saved amount by hand**. The red banner **Records changed outside a meeting** appears. Go back to **Records** and check Bhavani's code again: "This entry was changed after the meeting. Do not trust this record."
 5. Return to **Home** and tap **Reports**: group health, the loan book with Venkayamma's loan, printable/shareable meeting minutes, meeting stats card, and **Restore from backup**.
 6. From **Home > Settings > Demo and help**, open **Speech test** (or `?speechtest` for typed mode): 9 phrases, auto verdict with manual override, tally, and CSV download.
@@ -284,11 +284,19 @@ The first visit loads a sample group, "Sri Lakshmi Podupu Sangham", with 12 samp
 
 ## What it does
 
-One core flow: run the monthly meeting by voice.
+One core flow: run the monthly meeting by voice, on one live screen.
+
+- **Live screen** (the big mic on Home, `src/screens/Live.tsx`). One screen with an open mic. Members speak in any order, and several payments can come in one breath ("Padma savings 80, Mary savings 70"). Clear payments are saved at once and said back; "no, 75" right after corrects the last one (a new entry, the old one stays). An unclear amount is asked about first. Loans and closing the meeting always ask first and wait for a yes. Every member row shows "due Rs X" until she pays, then the amount paid; a loan given shows on her row. "Just say" chips offer the next line (Telugu, Hindi and English for the sample group); a loan with no months shows buttons 5 / 10 / 12 months; the end card has one big cash line (deposit or withdraw). If the browser blocks the mic, the keyboard opens by itself and the screen says how to allow the mic. There are no separate roll call, turn, loan or close screens in the normal flow; the old step screens remain behind **Keyboard > Open old step screens**. No network: the typed box opens and the line saves on the phone.
+- **Proof under each answer.** A line reads "Heard online > Read by rules > Sealed CODE" (or "Heard by the phone", "Typed", "Read by AI, checked by rules", "Read on this phone, by rules" when the AI did not read the line). Tapping it (on a laptop it is already open) shows the steps: heard, read, checked against dues, sealed (entry number, previous hash to new hash). **Tamper test: change a number in a copy** edits a copy of the books and shows the hash check catching it; the real book is not touched (`src/live/ProofPanel.tsx`, `src/live/proof.ts`; Measured in `tests/live_proof.test.ts`).
+- **Try to break it.** On the sample group, the Keyboard panel has a card of hard lines you can tap (a correction, two figures, last month's payment, five lakh, a loan with an old loan open, who is left; `TRY_LINES` in `src/live/proof.ts`, Measured in `tests/live_try_lines.test.ts`) and an **AI on / AI off** switch that shows the rules-only fallback.
+- **All groups** (Home > All groups; `src/screens/Groups.tsx`, `src/cluster.ts`). For the community worker (CRP) who looks after many groups: worst first, read aloud, and you can ask by voice about one group. The extra groups on the sample phone are labelled as sample, not real data (Measured: `tests/cluster.test.ts`).
+- **Fallbacks for hearing.** Several Sarvam keys move to the next when one is refused; then Gemini hears; then the phone's own recogniser. If the AI reader is missing, the rules decide. With no network the typed box opens and saves on the phone.
+
+The sections below describe the same steps as the old step screens run them (roll call, turns, loans, close); the live screen does the same work in one place.
 
 - **Roll call.** Say "unnanu" (present) or "raaledu" (absent) for each member, or mark the group in one sentence ("all present" / "all present except Rani and Mary").
 - **One turn per present member.** Say "sare" and the app fills in what that member owes this month (savings, instalment, interest). Or say the amounts: "podupu vanda, vaayida veyyi, vaddi debbai". Anything she does not say is filled with the amount due, not 0.
-- **Read-back.** The app reads all amounts aloud. If something is short it says how much, for example "Padma, savings 50, instalment 500, interest 50, fine 0. Savings 50 short. Correct?". The chip turns amber. Nothing is saved until you confirm.
+- **Read-back.** The app reads all amounts aloud. If something is short it says how much, for example "Padma, savings 50, instalment 500, interest 50, fine 0. Savings 50 short. Correct?". The chip turns amber. On the old step screens nothing is saved until you confirm; on the live screen a clear payment is saved at once and said back, and an unclear amount is asked first.
 - **Heard or due.** After something is said, each amount shows a small tag: `heard` (green, spoken) or `due` (grey outline, filled from dues). Tags show while a turn is being entered.
 - **Hands-free.** On roll call and turns, the mic opens automatically after each name prompt or read-back finishes speaking, so the secretary does not tap before every phrase. Loan decisions and closing require tapping Talk, then speaking. It never listens while the app is speaking. After 2 misses or silent tries, or a mic error, it pauses for that member and resumes at the next one. Using the keypad or typed box pauses hands-free until Talk is tapped again. Settings has a Hands-free switch (on by default). Real-phone use: NOT VERIFIED YET.
 - **Stop the read-back.** While the phone is reading aloud, the mic is closed. A visible Stop button cuts speech. While listening, saying "aagu" (also "stop", "ruko", "ఆగు") pauses the turn without saving.
@@ -313,7 +321,7 @@ Around that flow:
 - **Speech test** (Home > Settings > Demo and help > Speech test): 9 phrases, auto verdict you can override, tally, and CSV (`listen_ms` and `understand_ms` columns).
 - **About, data** (Home > Settings > Demo and help > About, data, `?screen=about`): plain summary of storage, network calls, measured numbers, and unchecked items.
 - **Sample-data banner.** While the sample group is loaded, a plain bar at the top of Home offers "Start my own group" (with confirmation).
-- **Play sample meeting** (`?play`): runs the full sample meeting silently with no microphone while setting your own books aside until you tap the green done bar.
+- **Play sample meeting** (`?play`): plays the sample meeting on the Live screen with no microphone and no network while setting your own books aside until you tap the green done bar.
 - **Easy-read mode** (Settings): larger text, high contrast, and field icons beside amounts.
 - **Passbook by voice.** Say "naa balance entha" on Home, or pick a member in Records.
 - **Group questions by voice.** During a meeting or on Home, anyone can ask "evaru ivvaledu?" (who has not paid), "ee roju entha vachindi?" (how much came in today) or "evari vaayida baaki?" (whose instalment is overdue). The answer is worked out from the books and read aloud; nothing is saved.

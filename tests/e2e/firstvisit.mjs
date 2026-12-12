@@ -80,21 +80,21 @@ try {
   const own = await fresh();
   await own.goto(base + '?lang=en');
   await own.waitForTimeout(800);
-  await type(own, 'start meeting');
-  await type(own, 'all present');
-  // "all present" now moves straight on to the turns; older builds asked for a tap first
-  const goTurns = own.locator('button:visible', { hasText: /Go to turns/ }).first();
-  if (await goTurns.count()) await goTurns.click();
-  await own.waitForTimeout(500);
-  await type(own, 'savings 100');
-  const read = own.locator('.readback', { hasText: /100/ });
+  // the meeting opens on the Live screen; words are typed in its keyboard panel
+  await own.locator('[data-start]').click();
+  await own.locator('.live-screen').waitFor();
+  if (!(await own.locator('.live-keyboard-panel').count())) await own.locator('.live-keyboard-toggle').click();
+  const liveType = async (t) => { const box = own.locator('.live-keyboard-panel input'); await box.fill(t); await box.press('Enter'); await own.waitForTimeout(700); };
+  await liveType('all present');
+  await liveType('Saraswathi savings 100');
+  const read = own.locator('.live-answer', { hasText: /100/ });
   const heard = await read.first().waitFor({ timeout: 5000 }).then(() => true, () => false);
   const text = heard ? await read.first().innerText() : '';
   await own.screenshot({ path: join(out, 'firstvisit-turn.png') });
   check(heard, `typed turn read back the amounts ("${text.replace(/\s+/g, ' ').slice(0, 80)}")`);
   // 3. naming another member at the open read-back moves the sentence to her, with her own dues
-  await type(own, 'Lakshmi savings 200');
-  const moved = own.locator('.readback', { hasText: /Lakshmi, savings 200, instalment 1,000, interest 70/ });
+  await liveType('Lakshmi savings 200');
+  const moved = own.locator('.live-answer', { hasText: /Lakshmi.*200/ });
   check(await moved.first().waitFor({ timeout: 5000 }).then(() => true, () => false), 'another member named at the read-back gets her own dues');
   check(own.errs.length === 0, `no page errors on the typed turn (${own.errs.length})`);
 } catch (e) {

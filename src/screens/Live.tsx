@@ -3,12 +3,16 @@ import type { Ear, EarState, LiveState } from '../live/types';
 import { createLiveRun, type LiveRunView, type LiveRunner } from '../live/run';
 import { readSentence } from '../live/reader';
 import { pickText } from '../lang';
-import type { Entry, Lang, Totals } from '../ledger';
+import { cashView, expectedFor, type Entry, type Expected, type Lang, type Totals } from '../ledger';
 import { inr, t } from '../i18n';
 import type { Ctx, Screen } from '../app/ctx';
 import type { Texts } from '../lang';
 import { Icon } from '../app/icons';
 import { resumeAt } from '../app/back';
+import { receiptCode } from '../reports/receipts';
+import { HOW, TRY, TRY_LINES } from '../live/proof';
+import ProofPanel, { STEPS } from '../live/ProofPanel';
+import { homeWord } from './homeWords';
 import '../live/live.css';
 
 type CopyKey = 'listening' | 'hearing' | 'thinking' | 'reconnecting' | 'blocked' | 'opening' | 'listen' | 'stop' | 'keyboard'
@@ -70,12 +74,16 @@ export interface LiveProps {
   subscribeLevel(subscriber: (value: number) => void): () => void;
   interim: string;
   notice?: Texts | null;
+  /** no network, and this phone cannot hear without one */
+  offline?: boolean;
   speak(text: Texts, onEnd?: () => void): void;
   onCloseSpoken(): void;
   bindRunner(runner: LiveRunner | null): void;
   onLegacy(screen: Screen): void;
   onFixMember(id: string): void;
   onRecords(meetingId: string): void;
+  /** the sample meeting is speaking its own lines */
+  playing?: boolean;
 }
 
 type VoiceLogLine = { time: string; heard: string; acts: unknown[]; reason: string; via: string };
@@ -89,6 +97,34 @@ function stateName(state: EarState, thinking: boolean, lang: Lang) {
   if (state === 'opening') return label('opening', lang);
   return label('listen', lang);
 }
+
+export const NO_NET: Record<Lang, string> = {
+  te: 'ఇంటర్నెట్ లేదు. ఇక్కడ టైప్ చేయండి.',
+  hi: 'इंटरनेट नहीं है। यहाँ लिखें।',
+  en: 'No network. Type here.',
+  bn: 'ইন্টারনেট নেই। এখানে লিখুন।',
+  mr: 'इंटरनेट नाही. इथे लिहा.',
+  ta: 'இணையம் இல்லை. இங்கே எழுதுங்கள்.',
+  kn: 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ಇಲ್ಲಿ ಬರೆಯಿರಿ.',
+  od: 'ଇଣ୍ଟରନେଟ୍ ନାହିଁ। ଏଠାରେ ଲେଖନ୍ତୁ।',
+  ml: 'ഇന്റർനെറ്റ് ഇല്ല. ഇവിടെ എഴുതുക.',
+  gu: 'ઇન્ટરનેટ નથી. અહીં લખો.',
+};
+/** The browser refused the microphone: how to allow it, and the way on without it. */
+export const NO_MIC: Record<Lang, string> = {
+  te: 'మైక్ ఆగింది. అడ్రస్ పక్కన తాళం గుర్తు నొక్కి మైక్ అనుమతించండి, లేదా ఇక్కడ టైప్ చేయండి.',
+  hi: 'माइक बंद है। पते के पास ताले का निशान दबाकर माइक की अनुमति दें, या यहाँ लिखें।',
+  en: 'The mic is blocked. Tap the lock beside the address and allow the mic, or type here.',
+  bn: 'মাইক বন্ধ। ঠিকানার পাশের তালা চেপে মাইকের অনুমতি দিন, অথবা এখানে লিখুন।',
+  mr: 'माइक बंद आहे. पत्त्याजवळचे कुलूप दाबून माइकला परवानगी द्या, किंवा इथे लिहा.',
+  ta: 'மைக் தடைபட்டுள்ளது. முகவரி அருகே உள்ள பூட்டைத் தட்டி மைக்கை அனுமதியுங்கள், அல்லது இங்கே எழுதுங்கள்.',
+  kn: 'ಮೈಕ್ ತಡೆಯಲಾಗಿದೆ. ವಿಳಾಸದ ಪಕ್ಕದ ಬೀಗ ಒತ್ತಿ ಮೈಕ್‌ಗೆ ಅನುಮತಿ ನೀಡಿ, ಅಥವಾ ಇಲ್ಲಿ ಬರೆಯಿರಿ.',
+  od: 'ମାଇକ୍ ବନ୍ଦ ଅଛି। ଠିକଣା ପାଖର ତାଲା ଦବାଇ ମାଇକ୍‌କୁ ଅନୁମତି ଦିଅନ୍ତୁ, କିମ୍ବା ଏଠାରେ ଲେଖନ୍ତୁ।',
+  ml: 'മൈക്ക് തടഞ്ഞിരിക്കുന്നു. വിലാസത്തിനടുത്തുള്ള പൂട്ട് അമർത്തി മൈക്ക് അനുവദിക്കുക, അല്ലെങ്കിൽ ഇവിടെ എഴുതുക.',
+  gu: 'માઇક બંધ છે. સરનામા પાસેનું તાળું દબાવી માઇકને મંજૂરી આપો, અથવા અહીં લખો.',
+};
+// connected to a router that has no internet: the page still thinks it is online, so a long retry counts too
+const NO_NET_MS = 4000;
 
 const amountCopy: Record<Lang, { pick: string; doubt: string; howMuch: string }> = {
   te: { pick: '₹{amount} దేనికి?', doubt: 'ఈ మొత్తం సరైందా?', howMuch: 'ఎంత మొత్తం?' },
@@ -117,6 +153,8 @@ export function liveAskLine(ask: LiveState['ask'], lang: Lang) {
   return label('closeQuestion', lang);
 }
 
+const MONTHS: Record<Lang, string> = { te: 'నెలలు', hi: 'महीने', en: 'months', bn: 'মাস', mr: 'महिने', ta: 'மாதங்கள்', kn: 'ತಿಂಗಳು', od: 'ମାସ', ml: 'മാസം', gu: 'મહિના' };
+
 type LiveChoice = { label: string; text: string };
 
 export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] {
@@ -125,9 +163,10 @@ export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] 
   if (ask.kind === 'amount' && ask.why.some((why) => why.startsWith('pick:'))) {
     return (['savings', 'instalment', 'fine'] as const).map((field) => ({ label: t(field, lang), text: t(field, lang) }));
   }
-  if (ask.kind === 'amount' && ask.why.length && !ask.why.includes('undone')) {
+  if (ask.kind === 'amount' && ask.why.length && !ask.why.includes('undone') && !ask.why.includes('repeat')) {
     return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
   }
+  if (ask.kind === 'loan' && ask.member && ask.amount !== null && ask.months === null) return [5, 10, 12].map((n) => ({ label: `${n} ${MONTHS[lang]}`, text: `${n} ${MONTHS[lang]}` }));
   if (ask.kind === 'loan' && ask.amount !== null && ask.months !== null) return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
   if (ask.kind === 'close') return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
   return [];
@@ -144,10 +183,12 @@ export function syncLiveLanguage(ear: Ear, runner: Pick<LiveRunner, 'refresh'> |
   runner?.refresh();
 }
 
-export function paidLabel(entry: Pick<Entry, 'values'> | null | undefined, lang: Lang = 'en') {
-  if (!entry) return '';
-  const amount = Number(entry.values.savings ?? 0) + Number(entry.values.principal ?? 0) + Number(entry.values.interest ?? 0) + Number(entry.values.fine ?? 0);
-  return '₹' + inr(amount);
+const paidSum = (entry: Pick<Entry, 'values'>) => Number(entry.values.savings ?? 0) + Number(entry.values.principal ?? 0) + Number(entry.values.interest ?? 0) + Number(entry.values.fine ?? 0);
+
+const undone = (entry: Pick<Entry, 'values' | 'corrects'>) => !!entry.corrects && paidSum(entry) === 0;
+
+export function paidLabel(entry: Pick<Entry, 'values'> | null | undefined, _lang: Lang = 'en') {
+  return entry ? '₹' + inr(paidSum(entry)) : '';
 }
 
 function savedMembers(acts: LiveRunView['acts']) {
@@ -166,13 +207,34 @@ function endRows(totals: Totals, lang: Lang) {
     [t('principal', lang), totals.principal],
     [t('interest', lang), totals.interest],
     [t('fine', lang), totals.fines],
-    [t('loans', lang), totals.loansGiven],
-    [t('cash', lang), totals.cash],
+    [t('loansGiven', lang), totals.loansGiven],
   ];
   return rows;
 }
 
-export default function Live({ ctx, getEar, earState, subscribeLevel, interim, notice, speak, onCloseSpoken, bindRunner, onLegacy, onFixMember, onRecords }: LiveProps) {
+/** The languages the phone's own rules read in full, so a hint works there with no network too. */
+const NEXT: Partial<Record<Lang, { left: string; close: string }>> = {
+  te: { left: 'ఇంకా ఎవరు మిగిలారు', close: 'మీటింగ్ అయిపోయింది' },
+  hi: { left: 'कौन बाकी है', close: 'बैठक खत्म' },
+  en: { left: 'Who is left to pay?', close: 'Meeting is over' },
+};
+
+/** Short lines worth saying next, for the sample group: each one is typed into the same path as speech. */
+export function sayNext(state: LiveState | undefined, lang: Lang): string[] {
+  const m = state?.meeting;
+  const words = NEXT[lang];
+  if (!state || !m || !words || state.ask) return [];
+  if (!Object.keys(m.attendance).length) return [homeWord('all', lang)];
+  const mary = state.group.members.find((x) => x.name === 'Mary');
+  const out: string[] = [];
+  if (mary && m.attendance[mary.id] === 'present' && (!m.turns[mary.id] || undone(m.turns[mary.id]))) out.push(homeWord('pay', lang));
+  if (!m.loans.length) out.push(homeWord('loan', lang));
+  out.push(words.left);
+  if (Object.keys(m.turns).length) out.push(words.close);
+  return out.slice(0, 3);
+}
+
+export default function Live({ ctx, getEar, earState, subscribeLevel, interim, notice, offline = false, speak, onCloseSpoken, bindRunner, onLegacy, onFixMember, onRecords, playing = false }: LiveProps) {
   const latestCtx = useRef(ctx);
   latestCtx.current = ctx;
   const runnerRef = useRef<LiveRunner | null>(null);
@@ -187,6 +249,11 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
   const freshTimer = useRef<number | undefined>(undefined);
   const [copied, setCopied] = useState(false);
+  // a laptop or projector has room for the steps behind each answer; on a phone they open with a tap
+  const [proofOpen, setProofOpen] = useState(() => typeof window !== 'undefined' && (window.matchMedia?.('(min-width: 1100px) and (min-height: 700px)').matches ?? false));
+  const [aiOn, setAiOn] = useState(true);
+  const aiRef = useRef(true);
+  aiRef.current = aiOn && !playing; // the sample meeting runs on the phone's own rules, so it plays the same with no network
   const hasVoiceLog = useMemo(() => new URLSearchParams(location.search).has('voicelog'), []);
   const [voiceLog, setVoiceLog] = useState<VoiceLogLine[]>([]);
   const logged = useRef(new Map<number, number>());
@@ -203,7 +270,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   useEffect(() => {
     const runner = createLiveRun({
       getCtx: () => latestCtx.current,
-      reader: readSentence,
+      reader: (heard, state, signal) => aiRef.current ? readSentence(heard, state, signal) : Promise.resolve(null),
       onChange: (view) => {
         setRunView(view);
         if (view.reason === 'saved' && view.acts.length) {
@@ -246,6 +313,16 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
     setMicLevel(levelCircle.current, value);
   }), [subscribeLevel]);
 
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (earState !== 'reconnecting') { setStuck(false); return; }
+    const timer = window.setTimeout(() => setStuck(true), NO_NET_MS);
+    return () => window.clearTimeout(timer);
+  }, [earState]);
+  const noNet = offline || stuck;
+  const noMic = earState === 'denied' || earState === 'unsupported';
+  useEffect(() => { if (noNet || noMic) setKeyboard(true); }, [noNet, noMic]);
+
   const tapListen = () => {
     if (earState === 'listening' || earState === 'hearing' || earState === 'opening' || earState === 'reconnecting') return;
     const ear = getEar();
@@ -268,25 +345,32 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   const question = liveState?.ask ?? null;
   const choices = liveChoicesFor(question, lang);
   const sayLine = notice ? pickText(notice, lang) : runView?.say ? pickText(runView.say, lang) : question ? liveAskLine(question, lang) : '';
+  const how = runView?.how && !runView.thinking ? runView.how : null;
+  const lastSaved = runView?.reason === 'saved' ? liveState?.log.find((e) => e.id === liveState.last) : undefined;
+  const result = lastSaved ? HOW[lang].saved : runView?.reason === 'question' ? HOW[lang].asked : HOW[lang].none;
   const choiceLabel = sayLine || liveAskLine(question, lang);
   const example = format(aria, { name: firstName });
   const legacyStep = meeting ? resumeAt(group, meeting, ctx.session, liveState?.members ?? ctx.members).screen : 'rollcall';
   const header = <header className="live-head"><h1>{group.name}</h1>{group.sample && <span className="live-demo">{label('demo', lang)}</span>}<span className={'live-state state-' + earState + (runView?.thinking ? ' state-thinking' : '')} aria-live="polite">{listenStatus}</span></header>;
 
-  if (closed) {
+  const cash = closed ? cashView(closed.totals.cash) : null;
+  const next = group.sample && !playing && !keyboard && !runView?.thinking ? sayNext(liveState, lang) : [];
+
+  if (closed && cash) {
     return <section className="live-screen live-ended" aria-label={label('endTitle', lang)}>
       {header}
       <div className="live-endcard">
         <span className="live-endicon"><Icon name="check" size={42} /></span>
         <h2>{label('endTitle', lang)}</h2>
         <dl className="live-totals">{endRows(closed.totals, lang).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{name === t('presentCount', lang) ? value : '₹' + inr(value)}</dd></div>)}</dl>
+        <p className="live-cash"><span>{t(cash.withdraw ? 'withdraw' : 'cash', lang)}</span><b>₹{inr(cash.amount)}</b></p>
         <div className="live-receipt"><span>{label('receipt', lang)}</span><b>{closed.code}</b></div>
         <button className="live-records" onClick={() => onRecords(closed.meetingId)}><Icon name="book" size={20} /> {t('records', lang)}</button>
       </div>
     </section>;
   }
 
-  return <section className="live-screen" aria-label={label('members', lang)}>
+  return <section className={'live-screen' + (keyboard ? ' is-typing' : '')} aria-label={label('members', lang)}>
     {header}
     <div className="live-layout">
       <div className="live-stage">
@@ -306,9 +390,24 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
             {choices.map((choice) => <button key={choice.text} onClick={() => typeLiveChoice(getEar(), choice)}>{choice.label}</button>)}
           </div>}
         </div>
+        {next.length > 0 && <div className="live-next" role="group" aria-label={homeWord('say', lang)}>
+          <span>{homeWord('say', lang)}</span>{next.map((line) => <button key={line} type="button" onClick={() => getEar().type(line)}>{line}</button>)}
+        </div>}
+        {how && <button type="button" className="live-how" aria-expanded={proofOpen} onClick={() => setProofOpen((open) => !open)}>
+          <span>{HOW[lang][how.via]}</span><span>{HOW[lang][how.read === 'fallback' && !aiOn ? 'rules' : how.read]}</span>
+          <span>{result}{lastSaved && <> <b>{receiptCode(lastSaved)}</b></>}</span>
+        </button>}
+        {how && proofOpen && !keyboard && liveState && (lastSaved || question) && <ProofPanel lang={lang} log={liveState.log} heard={runView?.heard ?? ''} how={how} saved={!!lastSaved} asking={!!question} onClose={() => setProofOpen(false)} names={Object.fromEntries(group.members.map((m) => [m.id, m.name]))} />}
         {keyboard && <div className="live-keyboard-panel">
+          {(noNet || noMic) && <p className="live-nonet" role="status">{noNet ? NO_NET[lang] : NO_MIC[lang]}</p>}
           <form onSubmit={submitTyped}><input aria-label={label('typeWords', lang)} placeholder={label('typeWords', lang)} value={typed} onChange={(e) => setTyped(e.target.value)} /></form>
           <a href="#old-steps" onClick={(event) => { event.preventDefault(); onLegacy(legacyStep as Screen); }}>{label('legacyOpen', lang)}</a>
+          {group.sample && <div className="live-try">
+            <div className="live-try-head"><b>{TRY[lang].title}</b>
+              <button type="button" role="switch" aria-checked={aiOn} onClick={() => setAiOn((on) => !on)}>{aiOn ? TRY[lang].on : TRY[lang].off}</button></div>
+            <ul>{(TRY_LINES[lang] ?? TRY_LINES.en!).map(([say, then]) => <li key={say}>
+              <button type="button" onClick={() => getEar().type(say)}><span>{say}</span><small>{then}</small></button></li>)}</ul>
+          </div>}
         </div>}
         <div className="live-controls">
           <button className="live-stop" onClick={stop}><Icon name="stop" size={18} /> {label('stop', lang)}</button>
@@ -318,15 +417,24 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
       <div className="live-member-list" aria-label={label('members', lang)}>
         {group.members.map((member) => {
           const attendance = meeting?.attendance[member.id];
-          const entry = meeting?.turns[member.id];
+          const saved = meeting?.turns[member.id];
+          // a payment taken back leaves a zero correction: she still has to pay
+          const entry = saved && !undone(saved) ? saved : undefined;
           const paid = !!entry;
+          const loan = meeting?.loans.find((x) => x.member === member.id && x.values.decision === 'given');
+          const books = liveState?.members[member.id] ?? ctx.members[member.id];
+          const due = (entry?.values.expected as Expected | undefined) ?? (!paid && attendance === 'present' && books ? expectedFor(group, books) : null);
+          const dueSum = due ? due.savings + due.instalment + due.interest + due.fine : 0;
+          // what she still has to pay: all of it before she pays, the rest after a part payment
+          const owed = Math.max(0, dueSum - (entry ? paidSum(entry) : 0));
           const current = liveState?.current === member.id;
           return <button key={member.id} className={'live-member' + (current ? ' is-current' : '') + (fresh.has(member.id) ? ' just-saved' : '')}
             onClick={() => onFixMember(member.id)} aria-current={current ? 'true' : undefined}>
             <span className={'live-mark ' + (attendance === 'present' ? 'present' : attendance === 'absent' ? 'absent' : 'unmarked')} aria-label={attendance === 'present' ? detail[lang].present : attendance === 'absent' ? detail[lang].absent : detail[lang].unmarked}>
               {attendance === 'present' ? '✓' : attendance === 'absent' ? '×' : '·'}
             </span>
-            <span className="live-member-name">{member.name}</span>
+            <span className="live-member-name">{member.name}{loan && <small className="is-loan">{t('loan', lang)} ₹{inr(Number(loan.values.amount))}</small>}
+              {owed > 0 && !loan && <small className={paid ? 'is-short' : ''}>{STEPS[lang].due.replace('{n}', inr(owed))}</small>}</span>
             <span className="live-paid">{paid ? paidLabel(entry, lang) : ''}</span>
           </button>;
         })}

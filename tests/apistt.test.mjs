@@ -39,6 +39,22 @@ describe('/api/stt routing', () => {
     expect(prompt).toContain('Lakshmi');
   });
 
+  it('finds keys with no credit at start, so the first sentence goes straight to the next listener', async () => {
+    const seen = [];
+    const fetch2 = vi.fn(async (u) => { seen.push(isGemini(u) ? 'gemini' : 'sarvam'); return isGemini(u) ? heard('లక్ష్మి వచ్చింది') : new Response('{}', { status: 402 }); });
+    const base = await start({ key: 'a,b', geminiKey: 'g', checkKeys: true, fetch: fetch2 });
+    await vi.waitFor(async () => expect((await caps(base)).stt).toBe('gemini'));
+    expect(seen).toEqual(['sarvam', 'sarvam']);
+    expect(await (await stt(base)).json()).toEqual({ transcript: 'లక్ష్మి వచ్చింది' });
+    expect(seen).toEqual(['sarvam', 'sarvam', 'gemini']);
+  });
+
+  it('a busy or unreachable answer at start leaves the keys on', async () => {
+    const base = await start({ key: 'a', checkKeys: true, fetch: vi.fn(async () => new Response('{}', { status: 429 })) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await caps(base)).sarvam).toBe(true);
+  });
+
   it('moves to the next key when one has no credit, without losing the sentence', async () => {
     const seen = [];
     const empty = new Set(['a']);

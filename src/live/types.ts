@@ -66,6 +66,8 @@ export interface LiveState {
   ask: Ask | null;
   /** id of the newest entry saved from this screen, for "no" and "no, 500" */
   last: string | null;
+  /** the meeting has moved on since that save: a bare "no" no longer means it */
+  moved?: boolean;
 }
 
 /** Member fields hold ids, never names. */

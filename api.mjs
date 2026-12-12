@@ -789,6 +789,16 @@ export function makeApi(opts = {}) {
     meeting: (req, res) => readChat(req, res, true),
   };
 
+  // one two-letter line at start finds keys with no credit left, so a speaker's first sentence never does
+  if (opts.checkKeys && key) {
+    void upstream('/text-to-speech', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'ok', language_code: 'en-IN', model: 'bulbul:v3', output_audio_codec: 'mp3' }),
+    }, AbortSignal.timeout(TIMEOUT.tts)).then(
+      () => console.log('Sarvam: ready'),
+      () => console.warn(refused ? `Sarvam: refused, ${gemKey ? 'Gemini' : 'the phone'} listens instead` : 'Sarvam: no answer yet, it is tried again when needed'));
+  }
+
   return async function handle(req, res, path) {
     if (!path.startsWith('/api/')) return false;
     const name = path.slice(5);

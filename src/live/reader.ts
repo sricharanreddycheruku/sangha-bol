@@ -1,7 +1,7 @@
-import { hasUnsafeAmount, normalise, parseUtterance, sumNumber, tokenize, type Tok } from '../parser';
+import { hasUnsafeAmount, normalise, parseUtterance } from '../parser';
 import { capsKnown, sarvamUp } from '../sarvam';
 import { expectedFor, withoutTodayLoans } from '../ledger';
-import { readerWords } from './understand';
+import { figures, readerWords } from './understand';
 import type { LiveState, Reader, Reading } from './types';
 
 function readerContext(state: LiveState) {
@@ -22,24 +22,6 @@ function readerContext(state: LiveState) {
 }
 
 // Count a whole spoken figure once. "Five hundred" is evidence for 500, never for 5.
-function figures(text: string) {
-  const values = new Set<number>();
-  const fuzzy = new WeakSet<Tok>();
-  // Two separate digit strings are not a new amount made by adding them.
-  const tokens = tokenize(text.replace(/(\d) (?=\d)/g, '$1 , '), fuzzy);
-  let run: Tok[] = [];
-  const finish = () => {
-    if (run.length && !run.some(t => fuzzy.has(t))) values.add(sumNumber(run));
-    run = [];
-  };
-  for (const t of tokens) {
-    if (t.t === 'num' || t.t === 'mult') run.push(t);
-    else finish();
-  }
-  finish();
-  return values;
-}
-
 function valid(r: Reading, members: string[], text: string): boolean {
   const only = (v: object, keys: string[]) => Object.keys(v).every(k => keys.includes(k));
   const named = (name: string) => members.includes(name);
