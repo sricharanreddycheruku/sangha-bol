@@ -1,0 +1,340 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Ear, EarState, LiveState } from '../live/types';
+import { createLiveRun, type LiveRunView, type LiveRunner } from '../live/run';
+import { readSentence } from '../live/reader';
+import { pickText } from '../lang';
+import type { Entry, Lang, Totals } from '../ledger';
+import { inr, t } from '../i18n';
+import type { Ctx, Screen } from '../app/ctx';
+import type { Texts } from '../lang';
+import { Icon } from '../app/icons';
+import { resumeAt } from '../app/back';
+import '../live/live.css';
+
+type CopyKey = 'listening' | 'hearing' | 'thinking' | 'reconnecting' | 'blocked' | 'opening' | 'listen' | 'stop' | 'keyboard'
+  | 'oldSteps' | 'members' | 'typeWords' | 'example' | 'demo' | 'copyLog' | 'copied' | 'noWords' | 'closeQuestion'
+  | 'whichQuestion' | 'amountQuestion' | 'loanQuestion' | 'endTitle' | 'receipt' | 'legacyOpen';
+
+const copy: Record<Lang, Record<CopyKey, string>> = {
+  te: {
+    listening: 'వింటోంది', hearing: 'మాట', thinking: 'ఆలోచన', reconnecting: 'మళ్లీ', blocked: 'ఆగింది', opening: 'తెరుస్తోంది', listen: 'విను', stop: 'ఆపు', keyboard: 'కీబోర్డ్', oldSteps: 'పాత దశలు', members: 'సభ్యులు', typeWords: 'ఇక్కడ టైప్ చేయండి', example: 'ఇలా చెప్పండి: {name} వచ్చింది', demo: 'డెమో', copyLog: 'లాగ్ కాపీ', copied: 'కాపీ అయింది', noWords: 'మాటలు ఇంకా వినలేదు', closeQuestion: 'సమావేశం ముగించాలా?', whichQuestion: 'ఎవరిని?', amountQuestion: 'ఏ మొత్తం?', loanQuestion: 'ఎవరి కోసం అప్పు?', endTitle: 'సమావేశం ముగిసింది', receipt: 'రసీదు కోడ్', legacyOpen: 'పాత దశలు తెరువు',
+  },
+  hi: {
+    listening: 'सुन रहा', hearing: 'बोली', thinking: 'सोच रहा', reconnecting: 'जुड़ रहा', blocked: 'रुका', opening: 'खुल रहा', listen: 'सुनें', stop: 'रोकें', keyboard: 'कीबोर्ड', oldSteps: 'पुराने चरण', members: 'सदस्य', typeWords: 'यहाँ लिखें', example: 'ऐसे कहें: {name} आईं', demo: 'डेमो', copyLog: 'लॉग कॉपी करें', copied: 'कॉपी हुआ', noWords: 'अभी कुछ नहीं सुना', closeQuestion: 'बैठक बंद करें?', whichQuestion: 'कौन?', amountQuestion: 'कौन सी रकम?', loanQuestion: 'किसके लिए कर्ज़?', endTitle: 'बैठक बंद हुई', receipt: 'रसीद कोड', legacyOpen: 'पुराने चरण खोलें',
+  },
+  en: {
+    listening: 'Listening', hearing: 'Speaking', thinking: 'Thinking', reconnecting: 'Retrying', blocked: 'Blocked', opening: 'Opening', listen: 'Listen', stop: 'Stop', keyboard: 'Keyboard', oldSteps: 'Old steps', members: 'Members', typeWords: 'Type here', example: 'Say: “{name} is here”', demo: 'demo', copyLog: 'Copy log', copied: 'Copied', noWords: 'Nothing heard yet', closeQuestion: 'Close the meeting?', whichQuestion: 'Who?', amountQuestion: 'Which amount?', loanQuestion: 'Who is the loan for?', endTitle: 'Meeting closed', receipt: 'Receipt code', legacyOpen: 'Open old step screens',
+  },
+  bn: {
+    listening: 'শুনছে', hearing: 'কথা', thinking: 'ভাবছে', reconnecting: 'আবার', blocked: 'বন্ধ', opening: 'খুলছে', listen: 'শুনুন', stop: 'থামান', keyboard: 'কীবোর্ড', oldSteps: 'পুরনো ধাপ', members: 'সদস্য', typeWords: 'এখানে লিখুন', example: 'বলুন: {name} এসেছেন', demo: 'ডেমো', copyLog: 'লগ কপি', copied: 'কপি হয়েছে', noWords: 'এখনও কিছু শোনা যায়নি', closeQuestion: 'সভা বন্ধ করবেন?', whichQuestion: 'কোন সদস্য?', amountQuestion: 'কোন পরিমাণ?', loanQuestion: 'কার জন্য ঋণ?', endTitle: 'সভা শেষ', receipt: 'রসিদ কোড', legacyOpen: 'পুরনো ধাপ খুলুন',
+  },
+  mr: {
+    listening: 'ऐकत आहे', hearing: 'बोलणे', thinking: 'विचार', reconnecting: 'पुन्हा', blocked: 'थांबले', opening: 'उघडत आहे', listen: 'ऐका', stop: 'थांबवा', keyboard: 'कीबोर्ड', oldSteps: 'जुन्या पायऱ्या', members: 'सदस्य', typeWords: 'इथे लिहा', example: 'असे सांगा: {name} आल्या', demo: 'डेमो', copyLog: 'लॉग कॉपी', copied: 'कॉपी झाले', noWords: 'अजून काही ऐकले नाही', closeQuestion: 'बैठक बंद करायची?', whichQuestion: 'कोणती सदस्य?', amountQuestion: 'कोणती रक्कम?', loanQuestion: 'कर्ज कोणासाठी?', endTitle: 'बैठक बंद झाली', receipt: 'पावती कोड', legacyOpen: 'जुन्या स्क्रीन उघडा',
+  },
+  ta: {
+    listening: 'கேட்கிறது', hearing: 'பேச்சு', thinking: 'சிந்திக்கிறது', reconnecting: 'மீண்டும்', blocked: 'நின்றது', opening: 'திறக்கிறது', listen: 'கேள்', stop: 'நிறுத்து', keyboard: 'விசைப்பலகை', oldSteps: 'பழைய படிகள்', members: 'உறுப்பினர்கள்', typeWords: 'இங்கே எழுதுங்கள்', example: 'இப்படிச் சொல்லுங்கள்: {name} வந்தார்', demo: 'டெமோ', copyLog: 'பதிவை நகலெடு', copied: 'நகலெடுக்கப்பட்டது', noWords: 'இன்னும் எதுவும் கேட்கவில்லை', closeQuestion: 'கூட்டத்தை முடிக்கவா?', whichQuestion: 'யார்?', amountQuestion: 'எந்தத் தொகை?', loanQuestion: 'யாருக்குக் கடன்?', endTitle: 'கூட்டம் முடிந்தது', receipt: 'ரசீது குறியீடு', legacyOpen: 'பழைய திரைகளைத் திற',
+  },
+  kn: {
+    listening: 'ಕೇಳುತ್ತಿದೆ', hearing: 'ಮಾತು', thinking: 'ಯೋಚನೆ', reconnecting: 'ಮತ್ತೆ', blocked: 'ನಿಂತಿದೆ', opening: 'ತೆರೆಯುತ್ತಿದೆ', listen: 'ಕೇಳು', stop: 'ನಿಲ್ಲಿಸು', keyboard: 'ಕೀಬೋರ್ಡ್', oldSteps: 'ಹಳೆಯ ಹಂತಗಳು', members: 'ಸದಸ್ಯರು', typeWords: 'ಇಲ್ಲಿ ಬರೆಯಿರಿ', example: 'ಹೀಗೆ ಹೇಳಿ: {name} ಬಂದಿದ್ದಾರೆ', demo: 'ಡೆಮೊ', copyLog: 'ಲಾಗ್ ನಕಲಿಸಿ', copied: 'ನಕಲಾಗಿದೆ', noWords: 'ಇನ್ನೂ ಏನೂ ಕೇಳಿಲ್ಲ', closeQuestion: 'ಸಭೆ ಮುಚ್ಚಬೇಕೇ?', whichQuestion: 'ಯಾವ ಸದಸ್ಯರು?', amountQuestion: 'ಯಾವ ಮೊತ್ತ?', loanQuestion: 'ಯಾರಿಗೆ ಸಾಲ?', endTitle: 'ಸಭೆ ಮುಗಿದಿದೆ', receipt: 'ರಸೀದಿ ಕೋಡ್', legacyOpen: 'ಹಳೆಯ ಪರದೆ ತೆರೆಯಿರಿ',
+  },
+  od: {
+    listening: 'ଶୁଣୁଛି', hearing: 'କଥା', thinking: 'ଭାବୁଛି', reconnecting: 'ପୁଣି', blocked: 'ଅଟକିଛି', opening: 'ଖୋଲୁଛି', listen: 'ଶୁଣନ୍ତୁ', stop: 'ବନ୍ଦ', keyboard: 'କୀବୋର୍ଡ', oldSteps: 'ପୁରୁଣା ପଦକ୍ଷେପ', members: 'ସଦସ୍ୟ', typeWords: 'ଏଠାରେ ଲେଖନ୍ତୁ', example: 'ଏମିତି କୁହନ୍ତୁ: {name} ଆସିଛନ୍ତି', demo: 'ଡେମୋ', copyLog: 'ଲଗ୍ କପି', copied: 'କପି ହେଲା', noWords: 'ଏଯାଏଁ କିଛି ଶୁଣିନାହିଁ', closeQuestion: 'ବୈଠକ ବନ୍ଦ କରିବେ?', whichQuestion: 'କେଉଁ ସଦସ୍ୟ?', amountQuestion: 'କେଉଁ ରାଶି?', loanQuestion: 'କାହା ପାଇଁ ଋଣ?', endTitle: 'ବୈଠକ ବନ୍ଦ ହେଲା', receipt: 'ରସିଦ କୋଡ୍', legacyOpen: 'ପୁରୁଣା ପରଦା ଖୋଲନ୍ତୁ',
+  },
+  ml: {
+    listening: 'കേൾക്കുന്നു', hearing: 'സംസാരം', thinking: 'ചിന്തിക്കുന്നു', reconnecting: 'വീണ്ടും', blocked: 'നിർത്തി', opening: 'തുറക്കുന്നു', listen: 'കേൾക്കുക', stop: 'നിർത്തുക', keyboard: 'കീബോർഡ്', oldSteps: 'പഴയ ഘട്ടങ്ങൾ', members: 'അംഗങ്ങൾ', typeWords: 'ഇവിടെ എഴുതുക', example: 'ഇങ്ങനെ പറയൂ: {name} വന്നു', demo: 'ഡെമോ', copyLog: 'ലോഗ് പകർത്തുക', copied: 'പകർത്തി', noWords: 'ഇതുവരെ ഒന്നും കേട്ടില്ല', closeQuestion: 'യോഗം അവസാനിപ്പിക്കണോ?', whichQuestion: 'ഏത് അംഗം?', amountQuestion: 'ഏത് തുക?', loanQuestion: 'ആർക്കാണ് വായ്പ?', endTitle: 'യോഗം അവസാനിച്ചു', receipt: 'രസീത് കോഡ്', legacyOpen: 'പഴയ സ്ക്രീനുകൾ തുറക്കുക',
+  },
+  gu: {
+    listening: 'સાંભળે છે', hearing: 'વાત', thinking: 'વિચારે છે', reconnecting: 'ફરી', blocked: 'અટક્યું', opening: 'ખૂલે છે', listen: 'સાંભળો', stop: 'રોકો', keyboard: 'કીબોર્ડ', oldSteps: 'જૂનાં પગલાં', members: 'સભ્યો', typeWords: 'અહીં લખો', example: 'આમ કહો: {name} આવ્યા', demo: 'ડેમો', copyLog: 'લૉગ કૉપી', copied: 'કૉપી થયું', noWords: 'હજુ કંઈ સાંભળ્યું નથી', closeQuestion: 'સભા બંધ કરવી?', whichQuestion: 'કયા સભ્ય?', amountQuestion: 'કઈ રકમ?', loanQuestion: 'કોના માટે લોન?', endTitle: 'સભા પૂરી થઈ', receipt: 'રસીદ કોડ', legacyOpen: 'જૂની સ્ક્રીન ખોલો',
+  },
+};
+
+const label = (key: CopyKey, lang: Lang) => copy[lang][key];
+const format = (source: string, v: Record<string, string>) => source.replace(/\{(\w+)\}/g, (_m, k: string) => v[k] ?? '');
+const detail: Record<Lang, { present: string; absent: string; unmarked: string; voiceLog: string }> = {
+  te: { present: 'హాజరు', absent: 'రాలేదు', unmarked: 'గుర్తించలేదు', voiceLog: 'వాయిస్ లాగ్' },
+  hi: { present: 'हाज़िर', absent: 'अनुपस्थित', unmarked: 'निशान नहीं', voiceLog: 'आवाज़ लॉग' },
+  en: { present: 'Present', absent: 'Absent', unmarked: 'Unmarked', voiceLog: 'Voice log' },
+  bn: { present: 'উপস্থিত', absent: 'অনুপস্থিত', unmarked: 'চিহ্ন নেই', voiceLog: 'ভয়েস লগ' },
+  mr: { present: 'हजर', absent: 'अनुपस्थित', unmarked: 'नोंद नाही', voiceLog: 'आवाज नोंद' },
+  ta: { present: 'வந்தார்', absent: 'வரவில்லை', unmarked: 'குறிக்கவில்லை', voiceLog: 'குரல் பதிவு' },
+  kn: { present: 'ಹಾಜರು', absent: 'ಗೈರು', unmarked: 'ಗುರುತು ಇಲ್ಲ', voiceLog: 'ಧ್ವನಿ ದಾಖಲೆ' },
+  od: { present: 'ଉପସ୍ଥିତ', absent: 'ଅନୁପସ୍ଥିତ', unmarked: 'ଚିହ୍ନ ନାହିଁ', voiceLog: 'ଭଏସ୍ ଲଗ୍' },
+  ml: { present: 'ഹാജർ', absent: 'ഹാജരില്ല', unmarked: 'അടയാളമില്ല', voiceLog: 'ശബ്ദ ലോഗ്' },
+  gu: { present: 'હાજર', absent: 'ગેરહાજર', unmarked: 'નિશાની નથી', voiceLog: 'અવાજ લૉગ' },
+};
+
+export interface LiveProps {
+  ctx: Ctx;
+  getEar(): Ear;
+  earState: EarState;
+  subscribeLevel(subscriber: (value: number) => void): () => void;
+  interim: string;
+  notice?: Texts | null;
+  speak(text: Texts, onEnd?: () => void): void;
+  onCloseSpoken(): void;
+  bindRunner(runner: LiveRunner | null): void;
+  onLegacy(screen: Screen): void;
+  onFixMember(id: string): void;
+  onRecords(meetingId: string): void;
+}
+
+type VoiceLogLine = { time: string; heard: string; acts: unknown[]; reason: string; via: string };
+
+function stateName(state: EarState, thinking: boolean, lang: Lang) {
+  if (thinking) return label('thinking', lang);
+  if (state === 'hearing') return label('hearing', lang);
+  if (state === 'listening') return label('listening', lang);
+  if (state === 'reconnecting') return label('reconnecting', lang);
+  if (state === 'denied' || state === 'unsupported') return label('blocked', lang);
+  if (state === 'opening') return label('opening', lang);
+  return label('listen', lang);
+}
+
+const amountCopy: Record<Lang, { pick: string; doubt: string; howMuch: string }> = {
+  te: { pick: '₹{amount} దేనికి?', doubt: 'ఈ మొత్తం సరైందా?', howMuch: 'ఎంత మొత్తం?' },
+  hi: { pick: '₹{amount} किस मद में?', doubt: 'क्या यह रकम सही है?', howMuch: 'कितनी रकम?' },
+  en: { pick: 'Which part was ₹{amount}?', doubt: 'Is this amount right?', howMuch: 'How much?' },
+  bn: { pick: '₹{amount} কোন খাতে?', doubt: 'এই পরিমাণ কি ঠিক?', howMuch: 'কত টাকা?' },
+  mr: { pick: '₹{amount} कशासाठी?', doubt: 'ही रक्कम बरोबर आहे का?', howMuch: 'किती रक्कम?' },
+  ta: { pick: '₹{amount} எதற்கானது?', doubt: 'இந்தத் தொகை சரியா?', howMuch: 'எவ்வளவு?' },
+  kn: { pick: '₹{amount} ಯಾವುದಕ್ಕೆ?', doubt: 'ಈ ಮೊತ್ತ ಸರಿಯೇ?', howMuch: 'ಎಷ್ಟು ಮೊತ್ತ?' },
+  od: { pick: '₹{amount} କେଉଁ ଖାତାରେ?', doubt: 'ଏହି ରାଶି ଠିକ୍ କି?', howMuch: 'କେତେ ଟଙ୍କା?' },
+  ml: { pick: '₹{amount} എന്തിനാണ്?', doubt: 'ഈ തുക ശരിയാണോ?', howMuch: 'എത്ര തുക?' },
+  gu: { pick: '₹{amount} શેના માટે?', doubt: 'આ રકમ સાચી છે?', howMuch: 'કેટલી રકમ?' },
+};
+
+export function liveAskLine(ask: LiveState['ask'], lang: Lang) {
+  if (!ask) return '';
+  if (ask.kind === 'which') return label('whichQuestion', lang);
+  if (ask.kind === 'amount') {
+    if (ask.why.includes('undone')) return amountCopy[lang].howMuch;
+    const pick = ask.why.find((why) => why.startsWith('pick:'));
+    if (pick) return format(amountCopy[lang].pick, { amount: pick.slice(5) });
+    if (ask.why.length) return amountCopy[lang].doubt;
+    return label('amountQuestion', lang);
+  }
+  if (ask.kind === 'loan') return label('loanQuestion', lang);
+  return label('closeQuestion', lang);
+}
+
+type LiveChoice = { label: string; text: string };
+
+export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] {
+  if (!ask) return [];
+  if (ask.kind === 'which') return ask.names.map((name) => ({ label: name, text: name }));
+  if (ask.kind === 'amount' && ask.why.some((why) => why.startsWith('pick:'))) {
+    return (['savings', 'instalment', 'fine'] as const).map((field) => ({ label: t(field, lang), text: t(field, lang) }));
+  }
+  if (ask.kind === 'amount' && ask.why.length && !ask.why.includes('undone')) {
+    return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
+  }
+  if (ask.kind === 'loan' && ask.amount !== null && ask.months !== null) return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
+  if (ask.kind === 'close') return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
+  return [];
+}
+
+export function typeLiveChoice(ear: Ear, choice: LiveChoice) { ear.type(choice.text); }
+
+export function setMicLevel(target: { style: { setProperty(name: string, value: string): void } } | null, value: number) {
+  target?.style.setProperty('--mic-scale', String(1 + Math.max(0, Math.min(1, value)) * .14));
+}
+
+export function syncLiveLanguage(ear: Ear, runner: Pick<LiveRunner, 'refresh'> | null, lang: Lang) {
+  ear.setLang(lang);
+  runner?.refresh();
+}
+
+export function paidLabel(entry: Pick<Entry, 'values'> | null | undefined, lang: Lang = 'en') {
+  if (!entry) return '';
+  const amount = Number(entry.values.savings ?? 0) + Number(entry.values.principal ?? 0) + Number(entry.values.interest ?? 0) + Number(entry.values.fine ?? 0);
+  return '₹' + inr(amount);
+}
+
+function savedMembers(acts: LiveRunView['acts']) {
+  const out = new Set<string>();
+  for (const act of acts) {
+    if (act.do === 'pay' || act.do === 'loan') out.add(act.member);
+    if (act.do === 'mark') { act.present.forEach((id) => out.add(id)); act.absent.forEach((id) => out.add(id)); }
+  }
+  return [...out];
+}
+
+function endRows(totals: Totals, lang: Lang) {
+  const rows: Array<[string, number]> = [
+    [t('presentCount', lang), totals.present],
+    [t('savings', lang), totals.savings],
+    [t('principal', lang), totals.principal],
+    [t('interest', lang), totals.interest],
+    [t('fine', lang), totals.fines],
+    [t('loans', lang), totals.loansGiven],
+    [t('cash', lang), totals.cash],
+  ];
+  return rows;
+}
+
+export default function Live({ ctx, getEar, earState, subscribeLevel, interim, notice, speak, onCloseSpoken, bindRunner, onLegacy, onFixMember, onRecords }: LiveProps) {
+  const latestCtx = useRef(ctx);
+  latestCtx.current = ctx;
+  const runnerRef = useRef<LiveRunner | null>(null);
+  const levelCircle = useRef<HTMLButtonElement | null>(null);
+  const speakRef = useRef(speak);
+  const closeRef = useRef(onCloseSpoken);
+  speakRef.current = speak;
+  closeRef.current = onCloseSpoken;
+  const [runView, setRunView] = useState<LiveRunView | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set());
+  const freshTimer = useRef<number | undefined>(undefined);
+  const [copied, setCopied] = useState(false);
+  const hasVoiceLog = useMemo(() => new URLSearchParams(location.search).has('voicelog'), []);
+  const [voiceLog, setVoiceLog] = useState<VoiceLogLine[]>([]);
+  const logged = useRef(new Map<number, number>());
+  const lang = ctx.lang;
+  const group = ctx.group;
+  const liveState = runView?.state;
+  const meeting = liveState?.meeting ?? ctx.meeting;
+  const closed = runView?.closed ?? null;
+  const names = group.members.map((m) => m.name);
+  const firstName = names[0] ?? '';
+  const aria = label('example', lang);
+  const listenStatus = stateName(earState, !!runView?.thinking, lang);
+
+  useEffect(() => {
+    const runner = createLiveRun({
+      getCtx: () => latestCtx.current,
+      reader: readSentence,
+      onChange: (view) => {
+        setRunView(view);
+        if (view.reason === 'saved' && view.acts.length) {
+          setFresh(new Set(savedMembers(view.acts)));
+          window.clearTimeout(freshTimer.current);
+          freshTimer.current = window.setTimeout(() => setFresh(new Set()), 1700);
+        }
+      },
+      speak: (text, onEnd) => speakRef.current(text, onEnd),
+      onCloseSpoken: () => { getEar().stop(); closeRef.current(); },
+      onTrace: (heard, acts, reason) => {
+        if (!hasVoiceLog) return;
+        setVoiceLog((old) => {
+          const at = logged.current.get(heard.id);
+          const item: VoiceLogLine = { time: new Date().toISOString(), heard: heard.alts[0] ?? '', acts, reason, via: heard.via };
+          if (at !== undefined) {
+            const next = [...old]; next[at] = { ...item, time: old[at].time }; return next;
+          }
+          const next = [...old, item]; logged.current.set(heard.id, next.length - 1); return next;
+        });
+      },
+    });
+    runnerRef.current = runner;
+    setRunView(runner.view());
+    bindRunner(runner);
+    return () => {
+      window.clearTimeout(freshTimer.current);
+      getEar().stop();
+      runner.cancelReading();
+      bindRunner(null);
+      runnerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => { runnerRef.current?.refresh(); }, [ctx.log]);
+  useEffect(() => {
+    syncLiveLanguage(getEar(), runnerRef.current, lang);
+  }, [lang]);
+  useEffect(() => subscribeLevel((value) => {
+    setMicLevel(levelCircle.current, value);
+  }), [subscribeLevel]);
+
+  const tapListen = () => {
+    if (earState === 'listening' || earState === 'hearing' || earState === 'opening' || earState === 'reconnecting') return;
+    const ear = getEar();
+    void ear.start(lang).then((state) => {
+      if (state === 'denied' || state === 'unsupported') return;
+    });
+  };
+  const stop = () => {
+    getEar().stop();
+    runnerRef.current?.cancelReading();
+    window.speechSynthesis?.cancel();
+  };
+  const submitTyped = (event: React.FormEvent) => {
+    event.preventDefault();
+    const words = typed.trim();
+    if (!words) return;
+    getEar().type(words);
+    setTyped('');
+  };
+  const question = liveState?.ask ?? null;
+  const choices = liveChoicesFor(question, lang);
+  const sayLine = notice ? pickText(notice, lang) : runView?.say ? pickText(runView.say, lang) : question ? liveAskLine(question, lang) : '';
+  const choiceLabel = sayLine || liveAskLine(question, lang);
+  const example = format(aria, { name: firstName });
+  const legacyStep = meeting ? resumeAt(group, meeting, ctx.session, liveState?.members ?? ctx.members).screen : 'rollcall';
+  const header = <header className="live-head"><h1>{group.name}</h1>{group.sample && <span className="live-demo">{label('demo', lang)}</span>}<span className={'live-state state-' + earState + (runView?.thinking ? ' state-thinking' : '')} aria-live="polite">{listenStatus}</span></header>;
+
+  if (closed) {
+    return <section className="live-screen live-ended" aria-label={label('endTitle', lang)}>
+      {header}
+      <div className="live-endcard">
+        <span className="live-endicon"><Icon name="check" size={42} /></span>
+        <h2>{label('endTitle', lang)}</h2>
+        <dl className="live-totals">{endRows(closed.totals, lang).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{name === t('presentCount', lang) ? value : '₹' + inr(value)}</dd></div>)}</dl>
+        <div className="live-receipt"><span>{label('receipt', lang)}</span><b>{closed.code}</b></div>
+        <button className="live-records" onClick={() => onRecords(closed.meetingId)}><Icon name="book" size={20} /> {t('records', lang)}</button>
+      </div>
+    </section>;
+  }
+
+  return <section className="live-screen" aria-label={label('members', lang)}>
+    {header}
+    <div className="live-layout">
+      <div className="live-stage">
+        <button ref={levelCircle} type="button" className={'live-circle ear-' + earState + (runView?.thinking ? ' is-thinking' : '')} onClick={tapListen}
+          aria-label={earState === 'listening' || earState === 'hearing' ? listenStatus : label('listen', lang)} aria-pressed={earState === 'listening' || earState === 'hearing'}
+          >
+          <span className="live-ring" aria-hidden="true" />
+          <span className="live-circle-inner"><Icon name={earState === 'denied' || earState === 'unsupported' ? 'alert' : 'mic'} size={50} /><b>{listenStatus}</b></span>
+        </button>
+        <div className={'live-heard' + (runView?.heard ? ' has-words' : '')} aria-live="polite" aria-atomic="true" lang={lang}>
+          {runView?.heard ? <span>{runView.heard}</span> : <span className="live-empty">{example}</span>}
+          {interim && earState === 'hearing' && <small>{interim}</small>}
+        </div>
+        <div className={'live-answer' + (runView?.failed ? ' answer-failed' : '')} aria-live="polite">
+          {sayLine}
+          {question && choices.length > 0 && <div className="live-choices" role="group" aria-label={choiceLabel}>
+            {choices.map((choice) => <button key={choice.text} onClick={() => typeLiveChoice(getEar(), choice)}>{choice.label}</button>)}
+          </div>}
+        </div>
+        {keyboard && <div className="live-keyboard-panel">
+          <form onSubmit={submitTyped}><input aria-label={label('typeWords', lang)} placeholder={label('typeWords', lang)} value={typed} onChange={(e) => setTyped(e.target.value)} /></form>
+          <a href="#old-steps" onClick={(event) => { event.preventDefault(); onLegacy(legacyStep as Screen); }}>{label('legacyOpen', lang)}</a>
+        </div>}
+        <div className="live-controls">
+          <button className="live-stop" onClick={stop}><Icon name="stop" size={18} /> {label('stop', lang)}</button>
+          <button className={'live-keyboard-toggle' + (keyboard ? ' on' : '')} onClick={() => setKeyboard((open) => !open)} aria-expanded={keyboard}><Icon name="keyboard" size={18} /> {label('keyboard', lang)}</button>
+        </div>
+      </div>
+      <div className="live-member-list" aria-label={label('members', lang)}>
+        {group.members.map((member) => {
+          const attendance = meeting?.attendance[member.id];
+          const entry = meeting?.turns[member.id];
+          const paid = !!entry;
+          const current = liveState?.current === member.id;
+          return <button key={member.id} className={'live-member' + (current ? ' is-current' : '') + (fresh.has(member.id) ? ' just-saved' : '')}
+            onClick={() => onFixMember(member.id)} aria-current={current ? 'true' : undefined}>
+            <span className={'live-mark ' + (attendance === 'present' ? 'present' : attendance === 'absent' ? 'absent' : 'unmarked')} aria-label={attendance === 'present' ? detail[lang].present : attendance === 'absent' ? detail[lang].absent : detail[lang].unmarked}>
+              {attendance === 'present' ? '✓' : attendance === 'absent' ? '×' : '·'}
+            </span>
+            <span className="live-member-name">{member.name}</span>
+            <span className="live-paid">{paid ? paidLabel(entry, lang) : ''}</span>
+          </button>;
+        })}
+      </div>
+    </div>
+    {hasVoiceLog && <aside className="live-log" aria-label={detail[lang].voiceLog}>
+      <div className="live-log-head"><b>{detail[lang].voiceLog}</b><button className="live-copy" onClick={async () => { try { await navigator.clipboard?.writeText(JSON.stringify(voiceLog, null, 2)); setCopied(true); } catch { setCopied(false); } }}>{label(copied ? 'copied' : 'copyLog', lang)}</button></div>
+      <ol>{voiceLog.map((line, i) => <li key={`${line.time}-${i}`}><time>{new Date(line.time).toLocaleTimeString()}</time><span>{line.heard}</span><code>{JSON.stringify(line.acts)}</code><small>{line.reason}</small></li>)}</ol>
+    </aside>}
+  </section>;
+}
