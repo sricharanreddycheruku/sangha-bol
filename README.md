@@ -27,7 +27,7 @@ Real SHG use and real-phone accuracy: NOT VERIFIED YET.
 | Fresh clone, no keys | `tests/e2e/acceptance.mjs` copies the repo to an empty folder with no `.env`, runs `npm ci` and `npm run build`, starts the server with no keys and plays the sample meeting to Rs 4,850 (8 of 8 checks, 30 Nov 2026) |
 | Offline | `tests/e2e/offline.mjs` loads once, cuts the network, reloads from the service worker and runs roll call and two turns; the lines are still in IndexedDB after another reload (8 of 8 checks, 30 Nov 2026) |
 | Voice under noise, per language | [docs/VOICE_NOISE.md](docs/VOICE_NOISE.md): 64 phrases in te, hi, en, bn and ta through Sarvam TTS, `/api/stt` and our parser, 84% right clean and 86% with crowd noise at 10 dB SNR (synthetic voices) |
-| Android app | `android/` wraps the live app as a Trusted Web Activity (package `app.sanghabol.twa`); the signed APK is on the [Releases](../../releases/latest) page. Built and signature-checked; not yet installed on a real phone |
+| Android app | `android/` wraps the live app as a Trusted Web Activity (package `app.sanghabol.twa`); the signed APK (`android/sangha-bol.apk`) is shown on a phone at the demo. Built and signature-checked; not yet installed on a real phone |
 | Phone speed and Safari | Lighthouse mobile on a local build, median of 3 runs: Performance 94, Accessibility 96 (two flagged items fixed since), Best Practices 100, SEO 100, first load 342 KiB. The judge path (194 checks) and a full meeting in Telugu and English also pass in WebKit, the engine behind Safari (headless, not a real iPhone) |
 | Bank / federation view | Home > Reports > **Bank / federation view**: read-only totals, each member's savings, loan and missed instalments, Panchasutra check, last meetings, Print and Share summary |
 | Every outside number and its source | [docs/FACTS.md](docs/FACTS.md) |
@@ -242,7 +242,7 @@ Example: on Lakshmi's turn she says "పొదుపు వంద, వాయి�
 | One core flow, end to end | Meeting to read-back to locked record to minutes, cash to deposit or withdraw, CSV for the bookkeeper, and a receipt code each member can check later. |
 | A real problem | SHG books are written by one person and the rest must trust them; only 15% of SHGs keep good records (MicroSave 2018, 2006 data). Sources in [docs/FACTS.md](docs/FACTS.md). |
 | Starts with one command and no keys | `docker compose up`, open http://localhost:8080. No keys, no accounts. Sarvam and Gemini keys are optional; without them the browser voice, rules parser, and keypad run the full meeting. |
-| Own code | Over 14,000 lines of TypeScript in `src/` (18,700 lines across 138 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, `phone.mjs`, and `tests/` (1,583 tests in 105 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
+| Own code | Over 14,000 lines of TypeScript in `src/` (18,900 lines across 138 `.ts` and `.tsx` files), `server.mjs`, `api.mjs`, `sync.mjs`, `phone.mjs`, and `tests/` (1,600 tests in 106 files). Third-party word lists are noted in `THIRD_PARTY.md`. |
 | A few real users finish the task unaided | NOT VERIFIED YET. A test with Telugu speakers acting as secretary is planned; results go in [docs/USER_TEST.md](docs/USER_TEST.md). Real SHG use: NOT VERIFIED YET. |
 
 ### How Sangha Bol compares
@@ -468,8 +468,8 @@ What is not built: no direct bank or LokOS API push (export is LokOS-ready CSV).
 npm test
 ```
 
-Vitest runs **1,583 tests in 105 files** (re-run 12 Dec 2026; two more files run only with the voice pack and read-back voice on disk):
-- `tests/corpus.test.ts`: **1821 of 1821** phrases understood (**100.0%**, 95% gate).
+Vitest runs **1,600 tests in 106 files** (re-run 12 Dec 2026; two more files run only with the voice pack and read-back voice on disk):
+- `tests/corpus.test.ts` and `tests/corpus_meeting.test.ts`: **1821 of 1821** phrases understood (**100.0%**, 95% gate): 823 phrase-set lines and 998 meeting sentences.
 - `tests/heldout2.test.ts`: **124 of 125** (**99.2%**) current score on the frozen held-out set (`112/125` = `89.6%` blind first run; see [docs/EVAL.md](docs/EVAL.md)).
 - `tests/receipts.test.ts`: `9` tamper tests and `6` receipt tests (plus `1` tamper-wording test and `2` loan receipt tests).
 - `tests/amounts_all.test.ts`: 1,480 amounts from Rs 1 to Rs 1,00,000 (every amount up to 1,000, then every 211th) read back as words in Telugu, Hindi and English, and as shown on screen, and heard back as the same number. This proves the app agrees with itself; it is not a real speech result.

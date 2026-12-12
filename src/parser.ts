@@ -95,7 +95,7 @@ export const DEFAULT_SYNONYMS: Syn[] = [
   { kind: 'cmd', key: 'present', words: ['ఉన్నాను', 'ఉన్నా', 'ఉన్నానండి', 'ఉన్నానండీ', 'ఉన్నాం', 'ఉన్నారు', 'unnanu', 'unnaanu', 'unnanandi', 'unnaam', 'unnaaru', 'unna', 'వచ్చాను', 'vachhanu', 'vachanu', 'వచ్చింది', 'వచ్చిందండి', 'vachindi', 'vacchindi', 'vachindandi', 'హాజరు', 'హాజరున్నాను', 'వచ్చానండి', 'vachanandi', 'आई है', 'aayi hai', 'hajaru', 'haazir', 'hazir', 'maujood', 'मौजूद', 'yahan hoon', 'यहाँ हूँ', 'हाज़िर', 'हाजिर', 'उपस्थित', 'upasthit', 'present', 'here', 'aa gayi', 'aa gayee', 'aa gaya', 'आ गई', 'आ गयी', 'आ गया'] },
   { kind: 'cmd', key: 'absent', words: ['రాలేదు', 'రాలేదండి', 'రాలేదండీ', 'రాలేదమ్మా', 'రాలే', 'లేరు', 'leru', 'లేదు', 'ledu', 'ledhu', 'gairhajaru', 'గైర్హాజరు', 'nahi aayi', 'nahi aaya', 'नहीं आई', 'नहीं आया', 'aayi nahi', 'aaya nahi', 'aaye nahi', 'आई नहीं', 'आया नहीं', 'आए नहीं', 'आयी नहीं', 'raale', 'raaledu', 'raledu', 'raadu',
     // "nahi aa payi" (could not come), "nahi aayegi" (will not come)
-    'nahi aa payi', 'nahi aa paayi', 'aa nahi payi', 'aa nahi paayi', 'nahi aayegi', 'nahi aayengi', 'aayegi nahi', 'नहीं आ पाई', 'नहीं आ पायी', 'नहीं आएगी', 'नहीं आयेगी', 'raaledandi', 'raledandi', 'సెలవు', 'సెలవులో', 'selavu', 'selavulo', 'छुट्टी', 'chutti', 'chhutti', 'on leave', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर', 'is sick', 'sick today', 'leave lo undi', 'gone to town', 'went to town', 'bimar hai', 'बीमार है', 'unwell', 'not well'] },
+    'वो नहीं आई', 'वो नहीं आयी', 'वह नहीं आई', 'वह नहीं आयी', 'vo nahi aayi', 'woh nahi aayi', 'wo nahi aayi', 'nahi aa payi', 'nahi aa paayi', 'aa nahi payi', 'aa nahi paayi', 'nahi aayegi', 'nahi aayengi', 'aayegi nahi', 'नहीं आ पाई', 'नहीं आ पायी', 'नहीं आएगी', 'नहीं आयेगी', 'raaledandi', 'raledandi', 'సెలవు', 'సెలవులో', 'selavu', 'selavulo', 'छुट्टी', 'chutti', 'chhutti', 'on leave', 'absent', 'gairhaazir', 'gairhazir', 'गैरहाजिर', 'गैरहाज़िर', 'ग़ैरहाज़िर', 'is sick', 'sick today', 'leave lo undi', 'gone to town', 'went to town', 'bimar hai', 'बीमार है', 'unwell', 'not well'] },
   { kind: 'cmd', key: 'repeat', words: ['malli cheppu', 'మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ ఒకసారి చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'malli cheppandi', 'phir se', 'dobara boliye', 'ఇంకోసారి చెప్పు', 'inkosari cheppu', 'inkosari cheppandi', 'ఇంకోసారి చెప్పండి', 'फिर से', 'phir se bolo', 'say that again', 'once again', 'once more', 'say again', 'repeat',
     'ఇంకోసారి', 'ఇంకొకసారి', 'inkosari', 'inkokasari', 'malli okasari', 'మళ్ళీ ఒకసారి', 'phir bolo', 'फिर बोलो', 'fir se', 'fir se bolo', 'dobara', 'दोबारा', 'come again', 'pardon',
     'వినపడలేదు', 'vinapadaledu', 'सुनाई नहीं दिया', 'sunai nahi diya', "didn't hear", 'didn t hear', 'did not hear',
@@ -429,12 +429,13 @@ const DECLINED_LOAN = /(?:^| )(?:(?:never|not|don t|doesn t|didn t|dont|doesnt|d
 const POLITE_DO = new Set(['kijiye', 'kijie', 'keejiye', 'कीजिए', 'कीजिये', 'कीजिऐ', 'చేయండి', 'చెయ్యండి', 'cheyandi', 'cheyyandi', 'చేయి', 'చెయ్యి', 'cheyi', 'cheyyi']);
 // "ok wait", "theek hai, ruko": a wait said with a yes holds the read-back
 const WAITS = /\b(wait|ruko|rukiye|ruk jao|hold on|aagu|aagandi|aapu|aapandi)\b|रुको|रुकिए|रुक जाओ|ఆగు|ఆగండి|ఆపు|ఆపండి/i;
+const WHAT_WORDS = new Set(['ఏమిటి', 'ఏంటి', 'ఎంటి', 'ఏమిటండి', 'ఏంటండి', 'emiti', 'enti', 'entandi']);
 export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
   // "she is not here", "did not come" mean absent; "present" or "here" alone must not survive them
   const normalized = normalise(text);
   if (DECLINED_LOAN.test(normalized)) return [{ t: 'cmd', c: 'refuse' }];
   if (ALL_DUE.test(normalized.replace(/(?: ,)+$/, ''))) return [{ t: 'cmd', c: 'all' }];
-  const spoken = normalized.replace(/(?:\bnot|\bnt|n t) (?:here|present|come|came|coming)\b/g, 'absent')
+  const spoken = normalized.replace(/(?:\bnot|\bnt|\b(?:did|does|do|has|have|is|was|had)n t|(?<!\w)n t) (?:here|present|come|came|coming)\b/g, 'absent')
     // "do not give" is a refusal; it must never read as the word "give"
     .replace(/\b(?:do not|don t|dont|do nt|not|no|won t|wont|never|can t|cant|cannot|can not) (?:give|lend|approve|sanction)\b/g, 'vaddu')
     // "ivvandi kaadu", "give no": a no right beside the give word is a refusal
@@ -492,6 +493,8 @@ export function tokenize(text: string, fuzzyNumbers?: WeakSet<Tok>): Tok[] {
       const y = lookup(w);
       if (y?.kind === 'cmd' && y.key === 'year') { out.push({ t: 'num', v: 1.5 }, toTok(y)); i++; continue; }
     }
+    // "ఏమిటి ఇది" (what is this): a question word, never a number by sound (ఏమిటి is close to ఎనభై, 80)
+    if (WHAT_WORDS.has(w)) { out.push({ t: 'word', w }); continue; }
     const syn = lookup(w);
     const followsAmount = last?.t === 'num' || last?.t === 'mult';
     const possessiveName = syn && isAmount(syn) && followsAmount && POSSESSIVE_TAIL.has(words[i + 1]) && !numberWord(w);
@@ -1410,6 +1413,75 @@ const SLOWER = new Set(['slower', 'slow', 'slowly', 'slow down', 'speak slowly',
 const HELP = new Set(['help', 'what can i say', 'what do i say', 'what should i say',
   'సహాయం', 'ఏమి చెప్పాలి', 'ఏం చెప్పాలి', 'ఏమని చెప్పాలి', 'sahayam', 'emi cheppali', 'em cheppali',
   'मदद', 'क्या बोलूँ', 'क्या बोलूं', 'क्या बोलना है', 'madad', 'kya bolun', 'kya bolna hai']);
+// "change language to Hindi", "హిందీలో మాట్లాడు", "हिंदी में बोलो": the whole sentence asks for another language
+const LANG_WORDS: Record<string, string[]> = {
+  te: ['telugu', 'తెలుగు', 'तेलुगु', 'तेलगु'],
+  hi: ['hindi', 'హిందీ', 'హింది', 'हिंदी', 'हिन्दी'],
+  en: ['english', 'ఇంగ్లీష్', 'ఇంగ్లిష్', 'ఆంగ్లం', 'इंग्लिश', 'अंग्रेज़ी', 'अंग्रेजी'],
+  bn: ['bengali', 'bangla', 'বাংলা'], mr: ['marathi', 'मराठी'], ta: ['tamil', 'தமிழ்'], kn: ['kannada', 'ಕನ್ನಡ'],
+  od: ['odia', 'oriya', 'ଓଡ଼ିଆ'], ml: ['malayalam', 'മലയാളം'], gu: ['gujarati', 'ગુજરાતી'],
+};
+const LANG_FRAME = [
+  /^(?:please )?(?:change|switch|set)(?: the)? (?:language )?(?:to|into) (\S+)(?: language)?(?: please)?$/,
+  /^(?:please )?(?:speak|talk|say it|continue)(?: in)? (\S+)(?: language)?(?: please)?$/,
+  /^(\S+?) ?(?:లో|lo) (?:మాట్లాడు|మాట్లాడండి|చెప్పు|చెప్పండి|matladu|matladandi|cheppu|cheppandi)$/,
+  /^(?:భాష|bhasha) (\S+)$/,
+  /^(\S+) (?:में|mein|me) (?:बोलो|बोलिए|बोलिये|बात करो|बात कीजिए|bolo|boliye|baat karo)$/,
+  /^(?:भाषा|bhasha) (\S+)(?: करो| कीजिए| karo)?$/,
+  /^(\S+) (?:language|భాష|भाषा)$/,
+];
+/** The language a whole sentence asks to switch to, or null. */
+export function langAsk(text: string): string | null {
+  const t = text.toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+  for (const re of LANG_FRAME) {
+    const w = re.exec(t)?.[1];
+    if (!w) continue;
+    const word = w.replace(/(?:లో|lo)$/, '');
+    for (const [l, ws] of Object.entries(LANG_WORDS)) if (ws.includes(word)) return l;
+  }
+  return null;
+}
+// "go back", "venakki vellu", "vapas jao": one step back; "undo that", "teeseyi", "hatao": take back what was just saved.
+// Only a whole sentence counts, so "mundu" in "mundu nela" or "pichla" in "pichla baaki" is never a step back.
+const BACK_RE = [
+  /^(?:wait |sorry )?(?:please )?(?:go |move |take me |one step |step )?back(?: please)?$/,
+  /^(?:go (?:back )?to )?(?:the )?(?:previous|last|earlier)(?: (?:one|member|person|lady|name|step|screen|turn|page))?(?: please)?$/,
+  /^(?:the )?(?:one|member|lady) before(?: (?:this|her|this one))?$/,
+  /^(?:వెనక్కి|వెనక్కు|venakki|venakku)(?: (?:వెళ్ళు|వెళ్లు|వెళ్ళండి|వెళ్లండి|వెళ్దాం|పో|పోదాం|రండి|vellu|vellandi|veldam|po|podam))?$/,
+  /^(?:ముందు|ఇంతకు ముందు|mundu|intaku mundu) ?(?:మనిషి|ఆమె|వాళ్ళు|వాళ్లు|వారు|అమ్మ|పేరు|manishi|aame|vallu|varu|amma|peru)$/,
+  /^(?:ఇంతకు ముందుది|ముందుది|intaku mundudi|mundudi)$/,
+  /^(?:वापस|पीछे|vapas|wapas|vaapas|peeche|pichhe)(?: (?:जाओ|चलो|जाइए|जाइये|जाएँ|जाएं|jao|chalo|jaiye))?$/,
+  /^(?:पिछला|पिछली|पिछले|pichla|pichhla|pichli|pichhli|pichle)(?: (?:वाली|वाला|सदस्य|बारी|नाम|wali|wala|baari))?$/,
+];
+const UNDO_RE = [
+  /^(?:please )?undo(?: (?:that|it|this|the last(?: one)?|last))?(?: please)?$/,
+  /^(?:తీసేయ్|తీసెయ్|తీసేయి|తీసెయ్యి|తీసేయండి|తీసెయ్యండి|teesey|teeseyi|teeseyyi|teeseyandi|తీసేయ్ అది|అది తీసేయ్)$/,
+  /^(?:రద్దు|raddu)(?: (?:చేయి|చెయ్యి|చేయండి|చెయ్యండి|cheyyi|cheyandi))?$/,
+  /^(?:हटाओ|हटा दो|hatao|hata do|रद्द करो|radd karo|undo करो|undo karo)$/,
+];
+/**
+ * "go back", "previous member", "venakki vellu", "vapas jao": a step back; "undo that", "teeseyi", "hatao": the last save
+ * is taken back for correcting. Null for anything else.
+ */
+export function backAsk(text: string): 'back' | 'undo' | null {
+  const t = text.toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (UNDO_RE.some((re) => re.test(t))) return 'undo';
+  return BACK_RE.some((re) => re.test(t)) ? 'back' : null;
+}
+/** "go back to Lakshmi", "Lakshmi daggiriki vellu", "Lakshmi par vapas jao": the words naming who to go back to, else null. */
+export function backToWho(text: string): string | null {
+  const t = text.toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+  const m = /^(?:go |move |take me )?back to (.+)$/.exec(t)
+    ?? /^(?:వెనక్కి |venakki )?(.+?) (?:దగ్గరికి|దగ్గరకి|daggiriki|daggaraki) (?:వెనక్కి |venakki )?(?:వెళ్ళు|వెళ్లు|వెళ్ళండి|వెళ్దాం|vellu|vellandi|veldam)$/.exec(t)
+    ?? /^(?:वापस |vapas |wapas )?(.+?) (?:पर|पे|के पास|par|pe|ke paas) (?:वापस |vapas |wapas )?(?:जाओ|चलो|jao|chalo)$/.exec(t);
+  return m ? m[1].trim() : null;
+}
+// "cancel", "vaddu", "rehne do", "forget it": what was heard and not yet saved is dropped. A whole sentence only.
+const CANCEL_RE = /^(?:please )?(?:cancel|cancel (?:it|that|this)|forget (?:it|that)|scratch that|delete (?:it|that|this)(?: entry)?|clear (?:it|that)|start again|cancel (?:karo|kar do|cheyyi|cheyandi|chey)|క్యాన్సిల్|క్యాన్సిల్ (?:చేయి|చెయ్యి|చేయండి|చెయ్యండి)|వద్దు|వద్దండి|vaddu|vaddandi|అది వద్దు|adi vaddu|మళ్ళీ మొదలు|రహనే దో|रहने दो|rehne do|rehne dijiye|छोड़ो|छोड़ दो|chhodo|chhod do|कैंसल|कैंसल करो|मिटाओ|mitao)(?: please)?$/;
+export const cancelAsk = (text: string): boolean => CANCEL_RE.test(text.toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim());
+// "what did you hear", "emi vinnavu", "kya suna": the last words heard are said back
+const HEARD_RE = /^(?:what did (?:you|it) hear|what was heard|what did you (?:get|understand)|what did i say|ఏమి విన్నావు|ఏం విన్నావు|ఏమి వినిపించింది|నేనేం చెప్పాను|emi vinnavu|em vinnavu|क्या सुना|तुमने क्या सुना|आपने क्या सुना|मैंने क्या कहा|kya suna|kya suna aapne)$/;
+export const heardAsk = (text: string): boolean => HEARD_RE.test(text.toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim());
 /** A request about the voice itself: say it slower, or say what can be said here. */
 export function voiceAsk(text: string): 'slower' | 'help' | null {
   const t = text.toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim();

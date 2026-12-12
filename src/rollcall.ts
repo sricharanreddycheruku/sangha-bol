@@ -65,6 +65,8 @@ export function parseBulkRoll(text: string, members: Member[], opts: { named?: b
     if (prev && ((NOT.has(key(prev)) && CAME.has(key(w))) || (CAME.has(key(prev)) && NOT.has(key(w))))) words[words.length - 1] = 'absent';
     else words.push(w);
   }
+  // "andaru" or "andaru andaru" alone at the roll call: everyone is here
+  if (words.length && words.every((w) => ALL.has(key(w)) && !hasCmd(w, 'yes'))) return { present: members.map((m) => m.id), absent: [], ask: null };
   type Part = { t: 'all' | 'status' | 'except' | 'sep' | 'name'; w: string; s?: Status };
   const none = words.some((w) => NONE.has(key(w)));
   const parts: Part[] = words.map((w): Part => {

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { activeMembers, type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
 import { groupDigest, seal, verifyBooks } from './chain';
-import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNames, voiceAsk } from './parser';
+import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNames, voiceAsk, langAsk, backAsk } from './parser';
 import { helpSay } from './app/help';
 import { clearHeard, speechIn, speak, speechIdle, hasVoice, voiceState, onVoicesChanged, setSimulated, slowDown, type Listener, type SpeechError, type TakeLevel } from './speech';
 import { say, t } from './i18n';
@@ -327,6 +327,14 @@ function Main() {
       const va = screenRef.current !== 'setup' ? voiceAsk(alts[0] ?? '') : null;
       if (va === 'slower') { slowDown(); speakT(lastSaid.current ?? helpSay(screenRef.current)); return; }
       if (va === 'help') { speakT(helpSay(screenRef.current)); return; }
+      // "change language to Hindi" during the meeting: the same switch as the language button, then what works here, in the new language
+      const asked = MEETING_SCREENS.includes(screenRef.current) && demoRef.current == null ? langAsk(alts[0] ?? '') as Lang | null : null;
+      if (asked && LANGS.includes(asked)) {
+        void changeLang(asked).then(() => { if (!demoRef.current) speak(helpSay(screenRef.current), asked, hasVoice(asked) ? undefined : voiceFb ?? undefined, undefined, () => { setTimeout(() => autoRef.current(), 300); }); });
+        return;
+      }
+      // "go back", "venakki", "vapas jao" on the loan or close step: the same as the Back button
+      if ((screenRef.current === 'loan' || screenRef.current === 'close') && demoRef.current == null && backAsk(alts[0] ?? '') === 'back') { speakT(helpSay(backRef.current())); return; }
       // a loan asked for someone by name during the turns opens the loan screen for her; the turn waits
       if (screenRef.current === 'turn' && meeting && group) {
         const queue = group.members.filter((m) => meeting.attendance[m.id] === 'present');
@@ -631,7 +639,7 @@ function Main() {
     queue.current = p.catch(() => null);
     await p.catch(() => addBanner('saveFail'));
   };
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, understand, fromAi, heardOf, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
+  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, understand, fromAi, heardOf, typed: () => viaText.current, back: () => { backRef.current(); }, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>

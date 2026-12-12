@@ -32,6 +32,9 @@ import { vs, vsAll } from '../features/voiceStrings';
 import { ev, evT } from '../features/eventStrings';
 import { parseExit } from '../rollcall';
 
+// "lock it", "lock cheyyi", "लॉक करो", "seal": the same as the Lock button
+const LOCK_RE = /^(?:please )?(?:lock|lock it|lock the books|lock the meeting|seal|seal it|seal the meeting|lock (?:cheyyi|cheyandi|chey|karo|kar do|kijiye)|లాక్|లాక్ (?:చేయి|చెయ్యి|చేయండి|చెయ్యండి)|లాక్ చేద్దాం|ముద్ర వేయండి|ముద్ర వెయ్యి|लॉक|लॉक करो|लॉक कर दो|लॉक कीजिए|सील करो)(?: please)?$/;
+const saysLock = (text: string): boolean => LOCK_RE.test(text.toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim());
 export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) {
   const { meeting, lang, group } = ctx;
   const x = meeting!.totals;
@@ -205,13 +208,13 @@ export default function Close({ ctx, chainOk }: { ctx: Ctx; chainOk: boolean }) 
     const n = parseNumber(best.text);
     // while the reason is asked, what she says is the reason, unless it is a plain yes or a new count
     const said = best.text.trim(), words = said.split(/\s+/).length;
-    const plainYes = words <= 2 && (hasCmd(said, 'yes') || hasCmd(said, 'close'));
+    const plainYes = saysLock(said) || (words <= 2 && (hasCmd(said, 'yes') || hasCmd(said, 'close')));
     if (askingReason.current && said && !plainYes && !(n !== null && words <= 3)) {
       setReason(said); askingReason.current = false;
       ctx.speakT(tri((l) => rt('reasonSaved', l) + ': ' + said)); return;
     }
     // on this screen "meeting mugiddam" means the same as yes: lock the books
-    if (hasCmd(best.text, 'yes') || (hasCmd(best.text, 'close') && !hasCmd(best.text, 'no'))) lock(); else if (n !== null && !cv.withdraw) count(n); else readTotals();
+    if (hasCmd(best.text, 'yes') || ((hasCmd(best.text, 'close') || saysLock(best.text)) && !hasCmd(best.text, 'no'))) lock(); else if (n !== null && !cv.withdraw) count(n); else readTotals();
   };
   const rows: [LabelKey, number, boolean][] = [
     ['presentCount', x.present, false], ['savings', x.savings, true], ['principal', x.principal, true],

@@ -75,6 +75,8 @@ export interface Ctx {
   understand(heard: string, c: { screen: string; member?: string | null; due?: Partial<Record<Money, number>>; stage?: 'confirm' | null }, done: (a: Intent, sentence: string | null) => void): boolean;
   /** True when these words are the AI backup's sentence, not what was heard. */
   fromAi(alts: string[]): boolean;
+  /** True when the last words came from the typed box, not the mic. */
+  typed(): boolean;
   /** The words really heard behind a sentence the app wrote for itself ("all as due" or the AI's sentence). */
   heardOf(text: string): string;
   /** open the loan screen for a request said or tapped outside the loan step; text is what was said ('' to pick a name) */
@@ -83,6 +85,8 @@ export interface Ctx {
   loanFrom: { text: string; from: Screen; back: Session | null; who?: string } | null;
   /** back to that screen once the loan is decided or left */
   loanBack(): void;
+  /** one meeting step back, the same as the Back button */
+  back(): void;
   /** the English of what the phone last said, while English captions are on in Telugu or Hindi; '' otherwise */
   caption: string;
 }

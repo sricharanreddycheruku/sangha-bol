@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { aloud } from '../app/prefs';
-import { chooseAlternative, hasCmd, matchName } from '../parser';
+import { backAsk, chooseAlternative, hasCmd, matchName } from '../parser';
 import { t, say, quoted } from '../i18n';
 import type { Ctx } from '../app/ctx';
 import { speechIn, warmVoice, type TakeLevel } from '../speech';
@@ -325,6 +325,7 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     if (summary || review) {
       const best = chooseAlternative(alts, {});
       // "theek hai", "sare": a yes that names no member goes on, before "hai" is read as a came word
+      if (backAsk(best.text) && last.current) { undo(); return; }
       const marks = namedRoll(best.text, active);
       const goOn = (best.parsed.cmds.includes('next') || best.parsed.cmds.includes('yes')) && !saysNo(best.text);
       if (goOn && !marks?.present.length && !marks?.absent.length) {
@@ -343,6 +344,8 @@ export default function RollCall({ ctx }: { ctx: Ctx }) {
     if (best.ambiguous === 'attendance' || best.ambiguous === 'consent') { setPick(best.choices); ctx.speakT(strT('whichOne')); return; }
     const a = best.text;
     setPick([]);
+    // "go back", "venakki": the last mark is taken back; with none, the name is asked again and the meeting is never left
+    if (backAsk(a)) { if (last.current) undo(); else ctx.speakT(say.rollName(m.name)); return; }
     const named = namedRoll(a, active);
     if (named) { applyNamed(named, a, {}); return; }
     const one = () => ({ prev: [[m.id, att[m.id]]] as [string, Status | undefined][], idx });

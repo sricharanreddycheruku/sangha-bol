@@ -31,9 +31,9 @@ tested with people; **Pilot target (not yet run)** = planned with real users. Re
 
 | Check | Result | Label | Source |
 |---|---|---|---|
-| All tests | 1,583 tests in 105 files (re-run 12 Dec 2026) | Measured | `npx vitest run` |
+| All tests | 1,600 tests in 106 files (re-run 12 Dec 2026) | Measured | `npx vitest run` |
 | AI backup, live (typed text, our own set) | 30 sentences the parser missed: 28 rescued (Run 4, 30 Nov); 51 it got right: 0 changed | Measured (typed text) | `tests/ai_live/`, section "AI backup (live)" |
-| Phrase corpus (parser on typed text) | 1821 of 1821 understood (100.0%) | Measured (typed text) | `tests/corpus.test.ts` |
+| Phrase corpus (parser on typed text) | 1821 of 1821 understood (100.0%) | Measured (typed text) | `tests/corpus.test.ts`, `tests/corpus_meeting.test.ts` |
 | Voice under noise, synthetic (64 phrases, te hi en bn ta) | 54 of 64 clean (84%), 55 of 64 at 10 dB SNR (86%) | Measured (synthetic voices) | [VOICE_NOISE.md](VOICE_NOISE.md) |
 | Tamper tests | 9 (all caught) | Measured | `tests/receipts.test.ts`, block "tamper tests" |
 | Receipt tests | 6 (plus 2 loan receipt tests) | Measured | `tests/receipts.test.ts` |
@@ -68,6 +68,7 @@ the score drops under 95%. Every miss is printed.
 | loans (amount, purpose, months, rate) | 116 | 116 |
 | names (spoken name to member, sound-alikes) | 49 | 49 |
 | noisy variants (numbers 44, turns 31, commands 16, loans 11, names 26) | 128 | 128 |
+| meeting sentences, 10 languages (`tests/corpus_meeting.test.ts`) | 998 | 998 |
 | **Total** | **1821** | **1821 (100.0%)** |
 
 By language of the phrase: Telugu script 313 of 313, Telugu in English letters
@@ -324,7 +325,7 @@ rows. 5 Dec 2026: 10 of 10 checks pass.
 
 Label: Measured.
 
-`npx vitest run` on 12 Dec 2026: 1,583 tests in 105 files. The files below, plus aob 8, assetlinks 2, apicap 10, apispeed 10, apistt 4, apitts 21, auto 6, back 8, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, dialect 3, corpus_meeting 3, deploy-server 3, device 3, edgecases 9, errorboundary 2, events 19, events_backup 3, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, heldout5 1, i18nPacks 40, interest 13, intent 7, intentAi 16, intentServer 8, judgeflow 5, languages 154, ledger 17, loanintent 4, loanRules 7, loanterm 12, manydue 28, meetingcard 4, member-statement 2, moreFeatures 26, ondevice 6, groups 6, packoffline 2, voicepack 6, nextweek 6, offlinevoice 24, phone 9, phoneturn 3, printdocs 7, r1_acceptance 11, r6fixes 59, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 61, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 8, sttroute 3, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11, turnlogic 104, voicelang 14, wispr 4 and wisprapi 5.
+`npx vitest run` on 12 Dec 2026: 1,600 tests in 106 files. The files below, plus aob 8, assetlinks 2, apicap 10, apispeed 10, apistt 4, apitts 21, auto 6, back 8, balanceAsk 6, bankView 3, books 19, cardcmds 3, closegaps 6, dialect 3, corpus_meeting 3, deploy-server 3, device 3, edgecases 9, errorboundary 2, events 19, events_backup 3, featureLangs 2, features 30, featuresUi 1, featuresWired 10, fuzz 1, groupAsk 8, heldout2 1, heldout3 1, heldout4 1, heldout5 1, i18nPacks 40, interest 13, intent 7, intentAi 16, intentServer 8, judgeflow 5, languages 154, ledger 17, loanintent 4, loanRules 7, loanterm 12, manydue 28, meetingcard 4, member-statement 2, moreFeatures 26, ondevice 6, groups 6, packoffline 2, voicepack 6, nextweek 6, offlinevoice 24, offscript 16, phone 9, phoneturn 3, printdocs 7, r1_acceptance 11, r6fixes 59, readme_facts 7, receipts 22, reconcile 10, redteam 3, register 2, repayable 3, reports 19, robust 4, rollcall 61, samples 22, samplesync 11, scale 5, setupfmt 7, shareout 2, silent 4, snapshotread 2, speechplayback 8, sttroute 3, sw 8, sweep 7, sync 32, syncenable 10, syncengine 14, syncjoin 13, synclogic 21, syncscale 2, syncstorageerror 7, telugu_coverage 2, todayloan 3, tour 2, trial 11, turnlogic 104, voicelang 14, wispr 4 and wisprapi 5.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -641,15 +642,15 @@ Testers so far: 0. Phones so far: none listed.
 Node 20 or newer.
 
     npm ci
-    npx vitest run                         # all 1,583 tests
+    npx vitest run                         # all 1,600 tests
     npx vitest run tests/corpus.test.ts    # the corpus, prints accuracy and misses
     npx vitest run tests/receipts.test.ts  # the 9 tamper tests and 6 receipt tests
     npx vitest run tests/ledger.test.ts    # money logic and the hash chain
     npx tsc --noEmit                       # type check
     npm run build                          # production build
 
-The corpus line looks like `corpus accuracy 1821/1821 = 100.0%`, followed by the
-count per set and per language.
+The corpus lines look like `corpus accuracy 823/823 = 100.0%` and `meeting corpus 998/998`
+(1821 in all), each followed by the count per set or per language.
 
 Real-user results go in [USER_TEST.md](USER_TEST.md). It is empty until someone
 runs a meeting.

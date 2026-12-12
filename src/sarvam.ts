@@ -12,7 +12,7 @@ export type AiField = typeof AI_FIELDS[number];
 const MAX_AMOUNT = 200000;
 const COOL_MS = 60000;
 
-let caps: { sarvam: boolean; voices: string[]; parse: boolean; stt?: 'sarvam' | 'gemini' | null; tts?: 'gemini'; ttsCache?: boolean } | null = null;
+let caps: { sarvam: boolean; voices: string[]; parse: boolean; stt?: 'sarvam' | 'gemini' | null; tts?: 'gemini'; ttsCache?: boolean; phone?: boolean } | null = null;
 let capsWait: Promise<void> | null = null;
 const capsListeners = new Set<() => void>();
 const down: Record<'tts' | 'stt' | 'parse', number> = { tts: 0, stt: 0, parse: 0 };
@@ -34,13 +34,15 @@ export function loadCaps(): Promise<void> {
     try {
       const j = await fetchJson('/api/caps', {}, 3000);
       setWisprCaps(j?.wispr === true);
-      caps = { sarvam: j?.sarvam === true, voices: Array.isArray(j?.voices) ? j.voices.filter((v: unknown) => typeof v === 'string') : [], parse: j?.parse === undefined ? j?.sarvam === true : j?.parse === 'gemini' || j?.parse === 'sarvam', stt: j?.stt === 'sarvam' || j?.stt === 'gemini' ? j.stt : j?.sarvam === true ? 'sarvam' : null, ...(j?.tts === 'gemini' ? { tts: 'gemini' as const } : {}), ...(j?.ttsCache === true ? { ttsCache: true } : {}) };
+      caps = { sarvam: j?.sarvam === true, voices: Array.isArray(j?.voices) ? j.voices.filter((v: unknown) => typeof v === 'string') : [], parse: j?.parse === undefined ? j?.sarvam === true : j?.parse === 'gemini' || j?.parse === 'sarvam', stt: j?.stt === 'sarvam' || j?.stt === 'gemini' ? j.stt : j?.sarvam === true ? 'sarvam' : null, ...(j?.tts === 'gemini' ? { tts: 'gemini' as const } : {}), ...(j?.ttsCache === true ? { ttsCache: true } : {}), ...(j?.phone === true ? { phone: true } : {}) };
     } catch { caps = { sarvam: false, voices: [], parse: false }; }
     capsListeners.forEach((f) => f());
   })();
   return capsWait;
 }
 export const capsKnown = () => caps !== null;
+/** True when the server serves the phone line's review list. */
+export const phoneLineOn = () => caps?.phone === true;
 // which model read the last sentence the rules could not (shown in the timing strip)
 let aiVia: 'sarvam' | 'gemini' | null = null;
 export const lastAiVia = () => aiVia;

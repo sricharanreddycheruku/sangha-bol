@@ -23,6 +23,7 @@ None of these is a result from real users. No real SHG member has used the app y
 | 42.5% of rural AP women aged 15 to 49 have 10 or more years of schooling | Same NFHS-6 fact sheets | May 2026 |
 | 48.9% of AP women had a mobile phone they use themselves in NFHS-5, against 64.1% in NFHS-6 | Same NFHS-6 fact sheets (NFHS-5 column) | May 2026 |
 | 5.62 lakh village organisations (VOs) and 4.09 lakh CRPs on LokOS | Same PIB factsheet, https://pib.gov.in/FactsheetDetails.aspx?Id=150688 | 4 Jul 2026 |
+| e-Shakti (NABARD) pilot digitised SHG books in 25 districts, 1,30,176 SHGs by 31 Mar 2017 | PIB, 2017 | 31 Mar 2017 |
 
 ## The problem
 
@@ -63,7 +64,7 @@ None of these is a result from real users. No real SHG member has used the app y
 
 | Number | Where it comes from |
 |---|---|
-| 1,583 tests in 105 files | `npx vitest run`, 12 Dec 2026 |
+| 1,600 tests in 106 files | `npx vitest run`, 12 Dec 2026 |
 | 18,680 lines of TypeScript in 138 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 12 Dec 2026 |
 | Offline read-back voice heard back by the offline pack: 41 of 45 amount phrases (5 read-backs x 3), 97.3% letters right; synthetic | `tests/piper_roundtrip.test.ts` with `VOICEPACK_DIR`, 11 Dec 2026; `docs/EVAL.md`, "Offline read-back voice" |
 | Offline voice pack on held-out set 5 Telugu and Hindi member turns spoken by Gemini speech (one voice): 32 of 33 right money fields (te 18/19, hi 14/14); synthetic voice, tuned on this set | `tests/voicepack_model.test.ts` with `VOICEPACK_DIR`, 11 Dec 2026; `docs/EVAL.md`, "Offline voice pack" |
@@ -77,7 +78,7 @@ None of these is a result from real users. No real SHG member has used the app y
 | Android APK: package `app.sanghabol.twa`, 430 KB, signature checked with `apksigner verify`; release key SHA-256 in `public/.well-known/assetlinks.json` | `android/`, 12 Dec 2026 |
 | Reply after a lone yes or no: about 2.55 s to about 1.25 s (headless, simulated speech) | `docs/EVAL.md`, "Speed and taps", 30 Nov 2026 |
 | AI backup on 30 typed sentences the parser missed: 28 rescued, 0 of 51 parser hits changed (Sarvam chat first, Gemini backup; parser alone 12 of 30) | `tests/ai_live/results.txt`, run of 30 Nov 2026; parser-only half re-run 30 Nov after the last parser changes, unchanged |
-| 823 corpus phrases, 823 understood (100.0%) | `npx vitest run tests/corpus.test.ts`, 30 Nov 2026 |
+| 1821 corpus phrases, 1821 understood (100.0%): 823 phrase-set lines and 998 meeting sentences in 10 languages | `npx vitest run tests/corpus.test.ts tests/corpus_meeting.test.ts`, 12 Dec 2026 |
 | Held-out set 2 (125 typed phrases, frozen before any parser change): 112 of 125 (89.6%) first run, 117 of 125 (93.6%) after one parser round, 122 of 125 (97.6%) after the audio test parser round, 124 of 125 (99.2%) now after later parser rounds (not blind: the audio phrases came from this set) | `docs/EVAL.md`, "Held-out set 2" |
 | Same set, the 121 phrases in no other set: 109 of 121 (90.1%) first run, 113 of 121 (93.4%) after, 118 of 121 (97.5%) after the audio test parser round, 120 of 121 (99.2%) now (not blind) | `docs/EVAL.md`, "Held-out set 2" |
 | Held-out set 1: 75.3% first run (67 of 89), now dev data because 51 of 181 phrases overlap the corpus | `docs/EVAL.md`, "Held-out set 1" |

@@ -103,7 +103,7 @@
 
 <!-- 2. Problem and solution -->
 <section class="slide">
-  <p class="kick">1. Problem and solution</p>
+  <p class="kick">Problem and market opportunity: the problem</p>
   <h1>The meeting is spoken. The books are not.</h1>
   <p class="lead"><b>A secretary's monthly meeting:</b> 10 to 15 women of a self-help group (SHG) sit on a mat, cash in the middle, each saying her savings out loud. The secretary writes while counting notes; a member who cannot read can only trust the page.</p>
   <div class="cols c2">
@@ -130,7 +130,7 @@
 
 <!-- 3. Evidence for the problem -->
 <section class="slide">
-  <p class="kick">1. Problem and solution: the evidence</p>
+  <p class="kick">Problem and market opportunity: the evidence</p>
   <h1>Records are the weak point, and trust is the gap</h1>
   <div class="stat">
     <div class="n">15%</div>
@@ -169,7 +169,7 @@
 
 <!-- 5. Why voice -->
 <section class="slide">
-  <p class="kick">Why voice</p>
+  <p class="kick">Competitive edge: why voice</p>
   <h1>Why voice, and not typing into LokOS</h1>
   <p class="lead"><b>LokOS is where the data must end up.</b> It records about Rs 2 lakh crore of SHG transactions a year and has a web app for e-bookkeepers. Nothing on the official page says it takes voice input. <span class="src">(PIB LokOS factsheet, 4 Jul 2026)</span></p>
   <div class="cols c2">
@@ -200,8 +200,9 @@
 
 <!-- 6. What is original -->
 <section class="slide">
-  <p class="kick">What is original</p>
+  <p class="kick">Technical depth: what is original</p>
   <h1>What is new in Sangha Bol</h1>
+  <p class="lead" style="font-size:12px;margin:-4px 0 4px"><b>AI hears 10 languages (9 Indian ones offline on the phone); code, not a model, moves the money.</b></p>
   <div class="cols c2" style="gap:10px 14px">
     <div class="card">
       <h3>1. Spoken read-back to the whole circle</h3>
@@ -218,16 +219,47 @@
     </div>
     <div class="card">
       <h3>4. Built for how women really speak</h3>
-      Telugu script, romanised Telugu, digits and mixed speech all map to one word list that can be edited, in 10 languages. Of the recogniser's guesses, the app picks the one that parses fully. When guesses disagree on an amount ("40 or 140?"), on present or absent, or on yes or no, it asks. Two failed tries open the keypad.
+      Telugu script, romanised Telugu, digits and mixed speech all map to one word list that can be edited, in 10 languages. Of the recogniser's guesses, the app picks the one that parses fully. When guesses disagree on an amount ("40 or 140?"), on present or absent, or on yes or no, it asks. Two failed tries open the keypad. Telugu, Hindi and English are tested deepest; the other seven languages are word-list tested only, no native speaker has checked them.
     </div>
   </div>
-  <p class="note" style="margin-top:9px"><b>Competitors we found:</b> SHG Sahayak (typed input, voice listed only as future work), Smart Bachat (English, no voice), LokOS and MDML (no meeting entry by voice). We found no voice-first SHG tool used live in meetings. <span class="src">Source: our research notes, Devpost, App Store, PIB, Bizz Buzz.</span></p>
+  <p class="note" style="margin-top:9px"><b>How far each part is checked:</b> 1,600 unit tests <span class="tag m">Measured</span> | 100,000 random meetings, 0 money rules broken <span class="tag m">Measured</span> | 720 seeded wrong lines: 148 saved unheard with no read-back, 0 with the gated read-back <span class="tag m">Measured</span> (simulation) | 9 tamper tests <span class="tag m">Measured</span> | a listener catching a wrong read-back in a real room <span class="tag s">Design (not measured)</span>. Full table on slide 12.</p>
   <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>6</span></div>
+</section>
+
+<!-- 6b. Competitive edge -->
+<section class="slide">
+  <p class="kick">Competitive edge and adoption</p>
+  <h1>Against paper, existing tools and phone-call voice apps</h1>
+  <table class="tight" style="font-size:10.6px">
+    <tr><th style="width:27%">What is used today</th><th style="width:44%">How the meeting is recorded</th><th>Voice at the meeting?</th></tr>
+    <tr><td class="k">Paper register</td><td>One person writes while counting notes; a bookkeeper types it into LokOS later. A paid e-bookkeeper cost Rs 2,000 a month (Elets, 2010).</td><td>No</td></tr>
+    <tr><td class="k">LokOS (DAY-NRLM, web and mobile)</td><td>94.16 lakh SHGs digitised; e-bookkeepers enter the data (PIB factsheet, 4 Jul 2026).</td><td>Not on the official page</td></tr>
+    <tr><td class="k">e-Shakti (NABARD)</td><td>Pilot to digitise SHG books for bank lending: 25 districts, 1,30,176 SHGs by 31 Mar 2017 (PIB, 2017).</td><td>Not in the release</td></tr>
+    <tr><td class="k">AP Mana Dabbulu Mana Lekkalu</td><td>Members check accounts on the app (Bizz Buzz, Feb 2026).</td><td>Only for complaints</td></tr>
+    <tr><td class="k">SHG Sahayak, Smart Bachat</td><td>Typed entry; Smart Bachat is English only (Devpost, App Store).</td><td>No (SHG Sahayak: future work)</td></tr>
+  </table>
+  <div class="cols c2" style="margin-top:9px;gap:12px">
+    <div class="card teal" style="font-size:11.3px">
+      <h3>Our edge <span class="tag s">Design</span></h3>
+      <ul style="margin-top:2px">
+        <li>The books are written <b>in the meeting</b>, by speaking, and every line is <b>read to the whole circle</b>. Nothing else we found does this.</li>
+        <li>Code decides money, so there is no model price or model change to depend on.</li>
+        <li>Works with no internet (offline voice pack) and in 10 languages.</li>
+        <li>Our moat is not a secret model. It is the group's locked record, the habit of the read-back, and the CRPs and bookkeepers who train the leaders: 4.09 lakh CRPs and 5.62 lakh VOs on LokOS (PIB).</li>
+      </ul>
+    </div>
+    <div class="card warm" style="font-size:11.3px">
+      <h3>Phone-call and WhatsApp voice apps</h3>
+      Other teams here (Tareekh, Sakhi, Scout) work over a phone call or WhatsApp, so they reach a feature phone. We do not, today. An SHG is 10 to 15 women in one room with one set of books, so our path is <b>one smartphone per group</b>, held by the leader, bookkeeper or CRP. Members only speak. <span class="tag s">Design, not tested with real groups</span>
+      <p style="margin-top:4px">A group with no smartphone anywhere is not served yet. A phone line (a member rings, says her saving, the secretary confirms) is built but only tested with simulated calls: <span class="tag nv">NOT VERIFIED on a live call</span></p>
+    </div>
+  </div>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>7</span></div>
 </section>
 
 <!-- 7. Who it is for -->
 <section class="slide">
-  <p class="kick">2. Who it is for</p>
+  <p class="kick">Problem and market opportunity: market size</p>
   <h1>Who it is for, and how many there could be</h1>
   <div style="display:grid;grid-template-columns:400px 1fr;gap:22px">
     <div>
@@ -246,21 +278,21 @@
     </div>
     <div class="stat" style="grid-template-columns:165px 1fr;gap:8px 12px">
       <div class="n" style="font-size:27px">94.16 lakh</div>
-      <div class="t"><b>SHGs in India on LokOS</b>, with <b>10.03 crore members</b>. They record about Rs 2 lakh crore of transactions a year.<br><span class="src">PIB LokOS factsheet, 4 Jul 2026.</span></div>
+      <div class="t"><b>SHGs in India on LokOS</b> (the DAY-NRLM platform), with <b>10.03 crore members</b>. They record about Rs 2 lakh crore of transactions a year.<br><span class="src">PIB LokOS factsheet, 4 Jul 2026.</span></div>
       <div class="n" style="font-size:27px">5.62 lakh</div>
       <div class="t"><b>Village organisations</b> (VOs) and <b>4.09 lakh CRPs</b> already support groups: our route to them.<br><span class="src">PIB LokOS factsheet, 4 Jul 2026.</span></div>
       <div class="n" style="font-size:23px">Rs 15,229 cr</div>
       <div class="t"><b>AP disbursed Rs 15,229.40 crore of SHG bank credit</b> by 15 Sep 2026, the highest in India, with Rs 82,639.56 crore outstanding. Clean books matter most here.<br><span class="src">Deccan Chronicle, 2 Oct 2026 (AP SERP minister).</span></div>
-      <div class="n" style="font-size:27px">38,500</div>
-      <div class="t"><b>SHGs in one AP district</b> (Nellore, 3.75 lakh members), to show the scale of a single district.<br><span class="src">The Hans India, 29 Apr 2017.</span></div>
+      <div class="n" style="font-size:23px">4.36 lakh</div>
+      <div class="t"><b>SHGs in Telangana</b> (46.84 lakh members), our second state. Groups have 10 to 15 women.<br><span class="src">Telangana SERP slides, MCRHRD, 2026.</span></div>
     </div>
   </div>
-  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>7</span></div>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>8</span></div>
 </section>
 
 <!-- 8. Dependencies and risks -->
 <section class="slide">
-  <p class="kick">3. What it depends on, and the risks</p>
+  <p class="kick">Risks and challenges: what it depends on</p>
   <h1>What it depends on, and what happens if it breaks</h1>
   <table style="font-size:10.8px">
     <tr><th style="width:23%">Depends on</th><th style="width:34%">Risk</th><th>What we do</th></tr>
@@ -272,12 +304,28 @@
     <tr><td class="k">No AI model decides money</td><td>Money maths cannot go wrong because of a model change or price rise.</td><td>Fixed rules in code, tested on 100,000 random meetings. An AI answer is never saved without read-back and "sare".</td></tr>
   </table>
   <p class="note" style="margin-top:6px">Offline speech is checked on synthetic voices and public recordings only. On real SHG members, noisy rooms and low-cost phones: NOT VERIFIED YET. With no internet and no pack, the keypad runs the meeting and the file is shared when signal returns.</p>
-  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>8</span></div>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>9</span></div>
+</section>
+
+<!-- 8b. Risks -->
+<section class="slide">
+  <p class="kick">Risks and challenges</p>
+  <h1>The risks we know, and what we do about each</h1>
+  <div class="cols c3" style="gap:10px">
+    <div class="card" style="font-size:11px"><h3>1. Wrong amounts</h3>Code compares each amount with what was due. Every line is read to the circle and saved only after a spoken "sare". Two failed tries open the keypad.<br><span class="tag m">Measured</span> <span class="src">720 seeded wrong lines: 0 saved unheard with the read-back, 148 without (simulation). Real voices: NOT VERIFIED YET.</span></div>
+    <div class="card" style="font-size:11px"><h3>2. No network</h3>Offline voice pack (about 138 MB, once) hears the line on the phone; an offline voice reads it back in 5 languages. Else the keypad. The app opens offline after the first load.<br><span class="tag m">Measured</span> <span class="src">32 of 33 synthetic turns right, headless. Low-cost phones: NOT VERIFIED YET.</span></div>
+    <div class="card" style="font-size:11px"><h3>3. Misuse and quiet edits</h3>The log is append-only and hash-chained. A correction is a new line. An edit outside a meeting shows a red banner. Each member gets a receipt code.<br><span class="tag m">Measured</span> <span class="src">9 tamper tests. Not covered: someone deleting the whole database on the phone; CSV, JSON backups and written codes survive.</span></div>
+    <div class="card" style="font-size:11px"><h3>4. Privacy, who owns the books</h3>The group owns them. Records stay on the leader's phone, with no login. Our server keeps nothing unless the group turns on sync. The group is told once, before the first name, that voices go to a speech service unless the offline pack is on.<br><span class="tag m">Measured</span> <span class="src">109 requests in a full meeting with no keys, all to the app's own server.</span></div>
+    <div class="card" style="font-size:11px"><h3>5. Adoption</h3>It needs one smartphone and a leader who trusts it. A CRP or bookkeeper trains her in one practice meeting; the group keeps paper books alongside at first. No bank or LokOS link yet: the bookkeeper gets a CSV.<br><span class="tag s">Pilot target</span> <span class="src">not yet run</span></div>
+    <div class="card warm" style="font-size:11px"><h3>6. No real users yet</h3><b>No SHG member has used it.</b> Step 1: 6 to 10 Telugu speakers act as secretary, on their own phones. Step 2: one village organisation near Ongole, voice groups against paper groups on bookkeeper time, mismatches at audit and members who know their balance.<br><span class="tag s">Pilot target</span> <span class="src">not yet run</span></div>
+  </div>
+  <p class="note" style="margin-top:8px">Our own checks cover typed text, synthetic voices and headless browsers. Real rooms, real accents and real phones come in the pilot.</p>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>10</span></div>
 </section>
 
 <!-- 9. New for the finale -->
 <section class="slide">
-  <p class="kick">New for the finale</p>
+  <p class="kick">Technical depth: new for the finale</p>
   <h1>Since Round 2: voice with no internet, more groups</h1>
   <div class="cols c3" style="gap:12px">
     <div class="card">
@@ -311,17 +359,17 @@
     </div>
   </div>
   <p class="note" style="margin-top:9px">Checked in unit tests and headless browser runs only. On real phones and with real SHG members: NOT VERIFIED YET.</p>
-  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>9</span></div>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>11</span></div>
 </section>
 
 <!-- 10. Evidence, kept apart -->
 <section class="slide">
-  <p class="kick">What we measured</p>
+  <p class="kick">Technical depth: what we measured</p>
   <h1>Evidence, kept apart</h1>
   <p class="lead" style="font-size:12.5px;margin-bottom:8px">Each number has one kind. Kinds are never added together. Re-run 11 to 12 Dec 2026; commands in docs/EVAL.md.</p>
   <table class="tight" style="font-size:10.5px">
     <tr><th style="width:36%">Check</th><th style="width:24%">Result</th><th>Kind</th></tr>
-    <tr><td>All unit tests</td><td><b>1,583</b> tests in 105 files pass</td><td><span class="tag m">Measured</span> code tests</td></tr>
+    <tr><td>All unit tests</td><td><b>1,600</b> tests in 106 files pass</td><td><span class="tag m">Measured</span> code tests</td></tr>
     <tr><td>Parser on the typed phrase corpus</td><td><b>1821 of 1821</b> (a regression guard)</td><td><span class="tag m">Measured</span> typed text</td></tr>
     <tr><td>Held-out set 2, frozen, first blind run</td><td><b>112 of 125</b> (89.6%)</td><td><span class="tag m">Measured</span> typed text, before parser changes</td></tr>
     <tr><td>Offline pack on Google FLEURS (30 clips each, untuned)</td><td>Word errors: <b>te 24.5%</b>, <b>hi 11.5%</b></td><td><span class="tag m">Measured</span> real recorded speech, not ours (read news)</td></tr>
@@ -334,12 +382,12 @@
     <tr><td>Lighthouse mobile; Safari engine (WebKit)</td><td>Performance <b>94</b>, Accessibility 96; judge path <b>194 of 194</b></td><td><span class="tag m">Measured</span> headless browser</td></tr>
     <tr><td><b>Real users, real phones</b></td><td colspan="2"><span class="tag nv">NOT VERIFIED YET</span> No SHG member has used it. Noisy rooms, low-cost phones and iPhone are not checked.</td></tr>
   </table>
-  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>10</span></div>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>12</span></div>
 </section>
 
 <!-- 11. Launch plan -->
 <section class="slide">
-  <p class="kick">4. Launch plan</p>
+  <p class="kick">Adoption: launch plan</p>
   <h1>Launch plan: first users, growth, and how we will know</h1>
   <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:16px">
     <div>
@@ -360,12 +408,12 @@
     </div>
   </div>
   <p class="note" style="margin-top:8px"><b>Why AP first:</b> AP leads India in SHG bank credit (Rs 15,229.40 crore by 15 Sep 2026, Deccan Chronicle). RBI's Panchasutras ask for up-to-date books; SHG loan NPA was 1.74% in March 2025 (Lok Sabha answer via Kashmir Life).</p>
-  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>11</span></div>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>13</span></div>
 </section>
 
 <!-- 12. Who pays -->
 <section class="slide">
-  <p class="kick">4. Launch plan: money</p>
+  <p class="kick">Adoption: who pays</p>
   <h1>Who pays</h1>
   <p class="lead"><b>Groups never pay.</b> The buyer is whoever pays for SHG bookkeeping today.</p>
   <table style="font-size:12px">
@@ -374,14 +422,14 @@
     <tr><td class="k">Our cost to run a group</td><td><b>Rs 0</b> with no keys: static hosting, browser and on-phone speech, records on the phone. The Sarvam voice and AI backup are optional and paid per use.</td><td><span class="tag m">Measured</span> keyless runs</td></tr>
     <tr><td class="k">Buyer</td><td>State rural livelihood missions (SERP in AP and Telangana) and banks that lend to SHGs, per group per year; NGOs running SHG programmes.</td><td><span class="tag s">Pilot target</span> not yet run</td></tr>
     <tr><td class="k">What they get</td><td>Books done when the meeting ends, a LokOS-ready CSV, a tamper-evident record (over Rs 56 crore siphoned through fake SHGs in AP, 2019 to 2024), and a loan file with the Panchasutra check.</td><td><span class="tag s">Design</span> not measured</td></tr>
-    <tr><td class="k">Price</td><td>Not set yet. The first pilot measures bookkeeper time saved per group, and that sets it.</td><td><span class="tag s">Pilot target</span> not yet run</td></tr>
+    <tr><td class="k">Price</td><td><b>Rs 50 per group a month</b>, paid by the mission or the lending bank, against Rs 2,000 a month for a paid bookkeeper. One CRP runs 10 to 20 groups from one phone. The first pilot checks it against bookkeeper time saved.</td><td><span class="tag s">Pilot target</span> not yet run</td></tr>
   </table>
   <div class="cols c3" style="margin-top:12px;gap:10px">
     <div class="box"><b class="o">1. Test.</b> Telugu speakers act as secretary. Free; we learn where they get stuck.</div>
     <div class="box"><b class="o">2. One VO near Ongole.</b> Through SERP or an NGO. Measure bookkeeper time per group.</div>
     <div class="box"><b class="o">3. AP and Telangana, then Hindi states.</b> Price per group from step 2.</div>
   </div>
-  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>12</span></div>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>14</span></div>
 </section>
 
 <!-- 13. Team and Wispr Flow -->
@@ -409,11 +457,11 @@
         <li>Close with a blind cash count, totals and cash to deposit or withdraw. CSV and JSON export. Reports: group health, loan book, minutes, bank view.</li>
         <li>Hash-chained log, red banner if a record is changed outside a meeting, a receipt code per member and a seal code per meeting.</li>
         <li>Offline voice pack and offline Telugu read-back; keypad and typed box as fallback, with clear states for a denied mic and no signal.</li>
-        <li>Runs with docker compose and no keys. Code checks the money: 1,583 tests.</li>
+        <li>Runs with docker compose and no keys. Code checks the money: 1,600 tests.</li>
       </ul>
     </div>
   </div>
-  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>13</span></div>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>15</span></div>
 </section>
 
 <!-- 14. Try it -->
@@ -435,9 +483,9 @@
   <div class="rule" style="margin-top:4px"></div>
   <div class="meta" style="font-size:12.5px;line-height:1.6">
     <div><b>Video:</b> https://www.youtube.com/watch?v=oySIGRCbPDI &nbsp; <b>Code:</b> https://github.com/sricharanreddycheruku/sangha-bol</div>
-    <div><b>Android app:</b> signed APK on the GitHub Releases page (opens the live app full screen)</div>
+    <div><b>Android app:</b> signed APK shown on a phone at the demo (opens the live app full screen)</div>
   </div>
-  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>14</span></div>
+  <div class="foot"><span>Sangha Bol | Team Wake up, Neo</span><span>16</span></div>
 </section>
 
 </body>

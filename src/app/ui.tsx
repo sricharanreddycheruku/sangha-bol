@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { onCaps } from '../sarvam';
+import { wisprUp } from '../wispr';
 import type { Lang, Mode } from '../ledger';
 import { t } from '../i18n';
 import { useDev, type BannerKind, type Ctx, type Screen } from './ctx';
@@ -271,6 +273,10 @@ export function Dock({ ctx, onTalk, hint, examples, two, phase, more, children }
   children?: React.ReactNode;
 }) {
   const type = useContext(TypeBox);
+  // the Wispr Flow button shows only when the server has a Wispr key; Alt+M still opens the typed box
+  const [, setCapsN] = useState(0);
+  useEffect(() => onCaps(() => setCapsN((n) => n + 1)), []);
+  const wispr = wisprUp();
   const [ex, setEx] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const compact = more !== undefined;
@@ -335,7 +341,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, phase, more, children }
             {voice && (ctx.listening || ctx.sending) && <button className="tbtn stopbtn" data-testid="mic-stop" aria-label={t('micStop', lang)} onClick={ctx.pauseMic ?? ctx.stopMic}><Icon name="stop" size={16} /> {t('micStop', lang)}</button>}
             {!!examples?.length && <button className={'tbtn' + (ex ? ' on' : '')} aria-expanded={ex} aria-label={str('examples', lang)} onClick={() => setEx(!ex)}>{str('examples', lang)}</button>}
             {!type.open && <button className="tbtn" aria-expanded={type.open} aria-label={t('typeBox', lang)} onClick={type.toggle}><Icon name="keyboard" size={16} /> <Bi text={str('typeOpen', lang)} en={str('typeOpen', 'en')} lang={lang} /></button>}
-            {!type.open && <button className="tbtn flowb" data-flow aria-keyshortcuts="Alt+M" aria-label={ui('dictateLbl', lang)} title={ui('dictateLbl', lang)} onClick={type.dictate}>Wispr Flow <kbd>Alt+M</kbd></button>}
+            {!type.open && wispr && <button className="tbtn flowb" data-flow aria-keyshortcuts="Alt+M" aria-label={ui('dictateLbl', lang)} title={ui('dictateLbl', lang)} onClick={type.dictate}>Wispr Flow <kbd>Alt+M</kbd></button>}
           </div>
         )}
         {compact && moreOpen && (
@@ -343,7 +349,7 @@ export function Dock({ ctx, onTalk, hint, examples, two, phase, more, children }
             {more}
             {!!examples?.length && <button className={'tbtn' + (ex ? ' on' : '')} aria-expanded={ex} onClick={() => setEx(!ex)}>{str('examples', lang)}</button>}
             {!type.open && <button className="tbtn" aria-label={t('typeBox', lang)} onClick={type.toggle}><Icon name="keyboard" size={16} /> <Bi text={str('typeOpen', lang)} en={str('typeOpen', 'en')} lang={lang} /></button>}
-            {!type.open && <button className="tbtn flowb" data-flow aria-keyshortcuts="Alt+M" aria-label={ui('dictateLbl', lang)} title={ui('dictateLbl', lang)} onClick={type.dictate}>Wispr Flow <kbd>Alt+M</kbd></button>}
+            {!type.open && wispr && <button className="tbtn flowb" data-flow aria-keyshortcuts="Alt+M" aria-label={ui('dictateLbl', lang)} title={ui('dictateLbl', lang)} onClick={type.dictate}>Wispr Flow <kbd>Alt+M</kbd></button>}
           </div>
         )}
         {compact && voice && (

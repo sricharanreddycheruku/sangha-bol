@@ -1,5 +1,6 @@
 // Group rules for a new loan, worked out in code and said aloud before the vote.
 import { inr } from './i18n';
+import { parseNumber } from './parser';
 import type { Lang } from './ledger';
 
 import type { Texts } from './lang';
@@ -71,3 +72,13 @@ export const OBJECT_MS = 10000;
 const OBJECT_WORDS = ['objection', 'object', 'abhyantaram', 'abhyantharam', 'అభ్యంతరం', 'aapatti', 'apatti', 'आपत्ति', 'etraaz', 'aitraaz', 'एतराज', 'एतराज़'];
 /** A member speaks against the loan: "abhyantaram", "aapatti", "objection". */
 export const saysObject = (text: string) => text.toLowerCase().split(/[\s,.!?।]+/).some((w) => OBJECT_WORDS.includes(w));
+
+// "ఎనిమిది మంది అవును", "8 people yes", "आठ लोग हाँ": a count of yes votes, never a loan amount
+const VOTE_WORD = /(?:^|\s)(?:మంది|mandi|people|members|hands|votes?|ఓట్లు|ఓటు|వోట్లు|otlu|log|लोग|सदस्य|वोट|हाथ)(?=\s|$)/;
+const MONEY_WORD = /(?:రూపాయ|rupa|rupee|(?<!\w)rs\b|₹|వేలు|వేల|velu|vela|thousand|hazaar|हज़ार|हजार|रुपय|రుణం|అప్పు|appu|loan|कर्ज|लोन)/;
+export function voteCount(text: string): number | null {
+  const s = text.toLowerCase().replace(/[.,!?।]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!VOTE_WORD.test(s) || MONEY_WORD.test(s)) return null;
+  const n = parseNumber(s.replace(new RegExp(VOTE_WORD.source, 'g'), ' '));
+  return n !== null && Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
+}

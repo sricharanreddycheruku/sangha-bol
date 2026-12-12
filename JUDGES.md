@@ -57,6 +57,26 @@ fills everything as due and reads it back; a second `sare` saves it.
 
 **Keypad:** the **Keypad** button at the top right turns off the mic; every step then works by taps.
 
+**Off the script.** On a member's turn, try lines nobody told you to say. Each was tried in a headless run
+of the build with the typed box; the parser part is Measured in `tests/offscript.test.ts`. Nothing is saved without a yes.
+
+| Say or type | What happens |
+|---|---|
+| `how much does she owe` / `ఎంత కట్టాలి` / `कितना देना है` | says her dues, asks "All as due?" |
+| `all paid` / `అన్నీ కట్టింది` / `सब दे दिया` | reads back every amount as due, asks "Correct?" |
+| `she is not here` / `ఆమె రాలేదు` / `वो नहीं आई` | asks to write that she left; she then does not count for loan votes or quorum |
+| `savings hundred no wait two hundred` | savings 200 |
+| `change language to hindi` / `హిందీలో మాట్లాడు` | screen, voice and listening switch; the turn stays where it was |
+| `stop` / `ఆగండి` / `रुको` | pauses; nothing is written |
+| `asdf qwerty` | repeats what it heard and asks again |
+| `slowly` / `nemmadiga` / `help` | says the last line slower / says what works here |
+| `go back` / `వెనక్కి వెళ్ళు` / `वापस जाओ` | opens the member before for a correction; on Loan and Close, the step before |
+| `undo that` / `తీసేయ్` / `हटाओ` | opens the last saved turn again; the fix is a new entry, the old one stays |
+| `cancel` / `వద్దు` / `रहने दो` | drops what was heard and asks her amounts again |
+| `next` / `తర్వాతి` / `अगला` | moves to the next member; she stays on the list |
+| `what did you hear` / `ఏమి విన్నావు` / `क्या सुना` | says the last words it heard |
+| `how many paid` / `ఎంత వసూలు అయింది` | says who is still to pay / what was collected |
+
 ## What needs keys
 
 Nothing above. Optional server keys: `SARVAM_API_KEY` (Sarvam speech in and voice out) and
@@ -84,7 +104,7 @@ and the typed box run the full meeting.
 - **UPI QR** on reminders ("Scan to pay"). Measured: `tests/moreFeatures.test.ts`.
 - **Flat or reducing interest per group** (Setup), locked once meetings start; reducing stays the default and older books verify unchanged. Measured: `tests/interest.test.ts`.
 - **Telugu dialects**: 223 regional phrases (Telangana, Rayalaseema, Coastal, North Andhra, Hyderabadi, English-mixed); held-back 30%: 79% before, 97% after (typed text). Measured: `tests/dialect.test.ts`.
-- **Android app**: `android/` is a Trusted Web Activity of the live app; signed APK on the GitHub release. Not yet installed on a real phone.
+- **Android app**: `android/` is a Trusted Web Activity of the live app; signed APK shown on a phone at the demo. Not yet installed on a real phone.
 - **Phone speed and Safari engine**: Lighthouse mobile median Performance 94, Accessibility 96, Best Practices 100, SEO 100; judge path and full meeting pass in headless WebKit (not a real iPhone).
 
 ## Honest limits

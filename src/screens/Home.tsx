@@ -19,7 +19,6 @@ import { myBalance, homeTiles } from '../features/summary';
 import { ui } from '../app/uiStrings';
 import { MicCheck, micCheckOf, type MicHeard } from '../app/MicCheck';
 import type { Group } from '../ledger';
-import { ABOUT_FACTS } from '../about';
 
 const HomeSettings = lazy(() => import('./HomeSettings'));
 
@@ -46,7 +45,8 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
   useEffect(() => { if (miss) showAboveDock(missRef.current); }, [miss]);
   const present = meeting ? group.members.filter((m) => meeting.attendance[m.id] === 'present') : [];
   const onResult = (alts: string[]) => {
-    const mc = micCheckOf(alts, lang);
+    // typed words say nothing about the mic, so the first-visit mic check waits for spoken ones
+    const mc = ctx.typed() ? null : micCheckOf(alts, lang);
     // words in the wrong script still count when they are clear ("start meeting" in a Telugu room); the warning stays on
     // screen and is said only when nothing in them was understood
     if (mc) setMic(mc);
@@ -131,12 +131,6 @@ export default function Home({ ctx, meetings, chainOk, covered, settings, onInst
             <button className="mini" onClick={() => { setTips(false); helpRef.current?.focus(); }}>{str('gotIt', lang)}</button>
           </div>
         )}
-        {/* the three numbers come from src/about.ts, which tests/about.test.ts checks against the real test files */}
-        <button className="proof" data-proof title={str('about', lang)} onClick={() => ctx.go('about')}>
-          <span><b>{ABOUT_FACTS.corpus}</b>{ui('proofPhrases', lang)}</span>
-          <span><b>{ABOUT_FACTS.tamperTests}</b>{ui('proofTamper', lang)}</span>
-          <span><b>{LANGS.length}</b>{ui('proofLangs', lang)}</span>
-        </button>
         <button className="startbig" data-start aria-label={t(meeting ? 'resume' : 'start', lang)} onClick={meeting ? resume : onStart}>
           <span className="sbcircle" aria-hidden="true"><Icon name="play" size={44} /></span>
           <Bi text={t(meeting ? 'resume' : 'start', lang)} en={t(meeting ? 'resume' : 'start', 'en')} lang={lang} />

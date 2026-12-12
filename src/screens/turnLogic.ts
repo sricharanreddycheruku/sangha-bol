@@ -1,7 +1,7 @@
 import type { Expected, Lang, TurnValues } from '../ledger';
 import { PURPOSES, chooseAlternative, harmlessYes, hasCmd, knownWord, matchName, normalise, parseLoanRequest, parseNumber, parseUtterance, phon, tokenize, transliterate, type Field, type Parsed } from '../parser';
 import { MAX_MISSES } from '../app/auto';
-import { t, inr, type LabelKey } from '../i18n';
+import { t, inr, turnHint, type LabelKey } from '../i18n';
 import { str, strT } from './strings';
 import { LANGS } from '../lang';
 import { ui } from '../app/uiStrings';
@@ -437,6 +437,24 @@ export function missReply(said: string, p: Parsed, due: Partial<Record<Field, nu
   return { texts: strT('missGuess', { said: s }), heard };
 }
 
+// "how much should she pay", "entha kattali", "kitna dena hai": a question about this month's dues, with no amount in it
+const DUE_Q = /ఎంత|कितना|कितनी|कितने|\b(how much|what(?:'s| is)? (?:due|owed|her dues?)|owe|owes|dues?|should (?:she|i|we) pay|to pay|entha|enta|kitna|kitni|kitne)\b/i;
+export const asksDue = (text: string, p: Parsed) =>
+  DUE_Q.test(normalise(text)) && !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length;
+// "all paid", "paid in full", "same as usual", "sab de diya", "anni kattindi": she paid everything due, read back before a yes
+const ALL_PAID = /అన్నీ కట్టింది|అన్నీ కట్టారు|అన్ని కట్టింది|सब दे दिया|सब दिया|पूरा दे दिया|पूरा दिया|हमेशा की तरह|\b(all paid|all dues paid|dues paid|paid all|paid everything|everything paid|paid in full|paid full|full paid|full payment|same as usual|as usual|like always|like every month|sab de diya|sab diya|poora de diya|pura de diya|poora diya|pura diya|anni kattindi|anni kattaru|anni kattesindi|anni ichindi)\b/i;
+export const saysAllPaid = (text: string, p: Parsed) =>
+  ALL_PAID.test(normalise(text)) && !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length && !hasCmd(text, 'no');
+/** The dues of the member on screen, said back to a question, then the usual "all as due? say yes" ending of each language. */
+export function dueAnswer(name: string, e: { savings: number; instalment: number; interest: number }): Record<Lang, string> {
+  return everyLang((l) => {
+    const g = str('missGuess', l), i = g.indexOf('"{said}"');
+    const rest = i < 0 ? '' : g.slice(i + 8);
+    const stop = /^\s*([.।])/.exec(rest)?.[1] ?? '.';
+    return `${name}: ${turnHint(l, e).slice(1, -1)}${stop} ${rest.replace(/^[\s.।]+/, '')}`.trim();
+  });
+}
+
 /** The words inside a hint, which may be plain text or a small element, for a button's spoken label. */
 export function textOf(x: unknown): string {
   if (x === null || x === undefined || typeof x === 'boolean') return '';
@@ -649,3 +667,7 @@ export function manyDue(text: string, names: string[]): string[] | null {
   }
   return out.length >= 2 ? out : null;
 }
+
+/** "next", "tarvati", "agla": only a word to move on, with no amount, yes or no in it. */
+export const isNextOnly = (p: Parsed): boolean =>
+  p.cmds.includes('next') && !p.cmds.includes('yes') && !p.cmds.includes('no') && !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length;

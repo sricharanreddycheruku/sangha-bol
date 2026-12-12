@@ -5,7 +5,7 @@ import { chooseAlternative, hasCmd, parseLoanRequest, parseLoanSentence, parseMo
 import { fmtPct } from '../app/setup';
 import { t, say, inr, quoted, purposeName, decisionName } from '../i18n';
 import { params, type Ctx, type Texts } from '../app/ctx';
-import { hasQuorum, loanSay, loanWarnings, APPROVERS, isLeader, canApprove, saysObject, OBJECT_MS } from '../loanRules';
+import { hasQuorum, loanSay, loanWarnings, APPROVERS, isLeader, canApprove, saysObject, OBJECT_MS, voteCount } from '../loanRules';
 import { nameSaid } from '../sarvam';
 import { Dock, Keypad, Empty, buzz, showAboveDock } from '../app/ui';
 import { Icon } from '../app/icons';
@@ -326,6 +326,14 @@ export default function Loan({ ctx }: { ctx: Ctx }) {
           ctx.speakT(Object.fromEntries(LANGS.map((l) => [l, ui('leaderOk', l, { names }) + ' ' + (next.length >= APPROVERS ? pickText(strT('sayGive'), l) : ui('leaderNeed', l, { name: nameOfId(who ?? ''), n: next.length }))])) as Texts);
           return;
         }
+      }
+      // "ఎనిమిది మంది అవును": the yes votes counted by the group go on the counter, never into the amount
+      const vc = !pend ? voteCount(a) : null;
+      if (vc !== null) {
+        const n = Math.min(present.length, vc); setVotes(n);
+        const ok = loanVoteCarried(n, present.length);
+        ctx.speakT(Object.fromEntries(LANGS.map((l) => [l, ui('voteYes', l) + ': ' + n + '. ' + (ok ? pickText(strT('sayGive'), l) : ui('voteShort', l))])) as Texts);
+        return;
       }
       // "12 months" or "make it 6000" before the decision changes that field; another member's name does not
       const other = parseLoanSentence(a, allNames).name;

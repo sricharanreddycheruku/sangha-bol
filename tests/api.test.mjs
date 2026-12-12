@@ -22,6 +22,15 @@ const post = (base, path, body, headers = {}) => fetch(base + path, {
 const fakeJson = (obj, status = 200) => vi.fn(async () => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } }));
 
 describe('/api/caps', () => {
+  it('says phone only when the phone review list is served, and never shows its token', async () => {
+    let base = await start({ key: '', phoneAdmin: '' });
+    expect((await (await fetch(base + '/api/caps')).json()).phone).toBeUndefined();
+    await new Promise((r) => server.close(r));
+    base = await start({ key: '', phoneAdmin: 'admin_secret_9876' });
+    const txt = await (await fetch(base + '/api/caps')).text();
+    expect(JSON.parse(txt).phone).toBe(true);
+    expect(txt).not.toContain('admin_secret_9876');
+  });
   it('says off without a key and on with one, and never shows the key', async () => {
     let base = await start({ key: '' });
     expect(await (await fetch(base + '/api/caps')).json()).toEqual({ sarvam: false, voices: [], parse: null });

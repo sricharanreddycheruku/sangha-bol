@@ -300,6 +300,8 @@ function parsePrompt(fields, members, c) {
  */
 export function makeApi(opts = {}) {
   const key = opts.key ?? process.env.SARVAM_API_KEY ?? '';
+  // the phone line's review list (phone.mjs) is served only with this token; caps tells the app whether to show it
+  const phoneAdmin = !!(opts.phoneAdmin ?? process.env.PHONE_ADMIN_TOKEN);
   const doFetch = opts.fetch ?? globalThis.fetch;
   const now = opts.now ?? Date.now;
   const perMinute = opts.perMinute ?? 120;
@@ -667,7 +669,7 @@ export function makeApi(opts = {}) {
     try {
       if (name === 'caps') {
         if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method');
-        send(res, 200, { sarvam: !!key && !capped(), voices: key && !capped() ? VOICES : [], parse: parserNow(), ...(sttNow() === 'gemini' ? { stt: 'gemini' } : {}), ...(ttsNow() === 'gemini' ? { tts: 'gemini' } : {}), ...(cacheOffered() ? { ttsCache: true } : {}), ...(wisprOn() ? { wispr: true } : {}) });
+        send(res, 200, { sarvam: !!key && !capped(), voices: key && !capped() ? VOICES : [], parse: parserNow(), ...(sttNow() === 'gemini' ? { stt: 'gemini' } : {}), ...(ttsNow() === 'gemini' ? { tts: 'gemini' } : {}), ...(cacheOffered() ? { ttsCache: true } : {}), ...(wisprOn() ? { wispr: true } : {}), ...(phoneAdmin ? { phone: true } : {}) });
         return true;
       }
       if (name === 'wispr-token' && wisprKey) {

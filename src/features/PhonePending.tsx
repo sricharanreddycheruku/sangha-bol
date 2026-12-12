@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { aloud } from '../app/prefs';
 import type { Ctx } from '../app/ctx';
 import { Icon } from '../app/icons';
@@ -6,6 +6,7 @@ import { inr } from '../i18n';
 import type { Texts } from '../lang';
 import { ph } from './phoneStrings';
 import { phoneStill, phoneTurn, type PhoneLine } from './phoneTurn';
+import { loadCaps, onCaps, phoneLineOn } from '../sarvam';
 
 const KEY = 'sangha-phone-key';
 
@@ -15,6 +16,9 @@ export function PhonePending({ ctx }: { ctx: Ctx }) {
   const [key, setKey] = useState(() => localStorage.getItem(KEY) ?? '');
   const [lines, setLines] = useState<PhoneLine[] | null>(null);
   const [msg, setMsg] = useState('');
+  // shown only when /api/caps says the server has the phone line
+  const [on, setOn] = useState(phoneLineOn);
+  useEffect(() => { const off = onCaps(() => setOn(phoneLineOn())); void loadCaps(); return off; }, []);
   // lines being saved: a second tap on Yes does nothing until the first one is done
   const busy = useRef(new Set<string>());
   const [, setBusyN] = useState(0);
@@ -47,6 +51,7 @@ export function PhonePending({ ctx }: { ctx: Ctx }) {
       setMsg(ph('saved', lang));
     } finally { busy.current.delete(l.id); setBusyN((n) => n + 1); }
   };
+  if (!on) return null;
   return (
     <div className="card phonepend">
       <div className="lbl">{ph('title', lang)}</div>

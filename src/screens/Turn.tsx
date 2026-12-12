@@ -3,8 +3,8 @@ import { aloud, privateOn } from '../app/prefs';
 import { privacyAnswer, privacyAsk, privacyDeclined, privateBalanceText } from '../features/privateBalance';
 import { LANGS, pickText } from '../lang';
 import { type TurnValues, type Flag, type Lang, appliedOf, expectedFor, sourceOf, SOURCE_KEY, flagsFor, withoutTodayLoans, outOfRange, dueValues, owedOf, loanLeftTurn } from '../ledger';
-import { chooseAlternative, correctAtConfirm, hasCmd, isLoanRequest, matchName, type Field, type Parsed } from '../parser';
-import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, sameAsDue, bigOf, foldDoubts, movesOn, toLast, saysUndo, saysNo, saysPrevious, saysSkip, saysRepeat, dropsAsk, dropsPick, amountChoice, soundAlike, heardRule, type HeardRule, noneOf, plainCmd, lastSaveKept, savedLineOf, saveAge, missCount, missReply, leftLine, turnRisk, SURE_RISK, allAsDue, shortReadBack, manyDue, focusLost, closesLoan, withAlias, loadAliases, rememberAlias, turnLead, type Applied, type Fix, type LastSave, type Alike } from './turnLogic';
+import { backAsk, backToWho, cancelAsk, withoutName, chooseAlternative, heardAsk, correctAtConfirm, hasCmd, isLoanRequest, matchName, type Field, type Parsed } from '../parser';
+import { applyUtterance, amountsOf, overpayOf, namedIn, onlyDue, loneToDue, sameAsDue, bigOf, foldDoubts, movesOn, toLast, saysUndo, saysNo, saysPrevious, saysSkip, saysRepeat, dropsAsk, dropsPick, amountChoice, soundAlike, heardRule, type HeardRule, noneOf, plainCmd, lastSaveKept, savedLineOf, saveAge, missCount, missReply, asksDue, saysAllPaid, dueAnswer, isNextOnly, leftLine, turnRisk, SURE_RISK, allAsDue, shortReadBack, manyDue, focusLost, closesLoan, withAlias, loadAliases, rememberAlias, turnLead, type Applied, type Fix, type LastSave, type Alike } from './turnLogic';
 import StopSpeak from './StopSpeak';
 import { clearHeard, speechIn, type TakeLevel } from '../speech';
 import { t, say, inr, quoted, turnHint, shortfalls, type LabelKey } from '../i18n';
@@ -40,6 +40,12 @@ const readLast = (): LastSave | null => { try { return JSON.parse(sessionStorage
 const keepLast = (v: LastSave | null) => { try { if (v) sessionStorage.setItem(FIX_KEY, JSON.stringify(v)); else sessionStorage.removeItem(FIX_KEY); } catch { /* memory only */ } };
 // time since the save, by the page's own clock while on the same page, so a wall clock step does not move the window
 const ageOf = (k: LastSave) => saveAge(k, Date.now(), performance.timeOrigin, performance.now());
+
+// the members opened in this meeting, newest last
+const visited: { meeting: string; ids: string[] } = { meeting: '', ids: [] };
+
+/** A bare "next" this soon after a member's screen opens is the one that left the screen before, so it does not skip her. */
+const NEXT_GRACE_MS = 2500;
 
 export default function Turn({ ctx }: { ctx: Ctx }) {
   const { group, meeting, lang, members } = ctx;
@@ -123,6 +129,9 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   // the member on screen now, so an AI answer that comes back late never goes to the next member
   const curId = useRef(m?.id);
   curId.current = m?.id;
+  // when this member's screen opened: a bare "next" right after it was meant for the screen before (roll call), not to skip her
+  const shownAt = useRef({ id: m?.id, at: Date.now() });
+  if (shownAt.current.id !== m?.id) shownAt.current = { id: m?.id, at: Date.now() };
   const [whoAsk, setWhoAsk] = useState<{ names: string[]; alts: string[]; said: string } | null>(null);
   // "Padma vachindi" or "Rani velipoyindi" read back, waiting for a yes before the attendance line is written
   const [evAsk, setEvAsk] = useState<{ kind: 'late' | 'left'; id: string; name: string; alts: string[]; text: string; prev: Texts | null } | null>(null);
@@ -163,6 +172,12 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
   useEffect(() => {
     const t = setTimeout(() => { if (focusLost(document.activeElement, document.body)) nameRef.current?.focus({ preventScroll: true }); });
     return () => clearTimeout(t);
+  }, [m?.id]);
+  // the members opened this meeting, in order, so "go back" returns to the one before even when the list went round
+  useEffect(() => {
+    if (!m) return;
+    if (visited.meeting !== meeting!.id) { visited.meeting = meeting!.id; visited.ids = []; }
+    if (visited.ids[visited.ids.length - 1] !== m.id) visited.ids.push(m.id);
   }, [m?.id]);
   // run after the reset above has re-rendered, so the sentence sees this member's state, not the previous one's
   useEffect(() => {
@@ -279,7 +294,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     sure.current = turnRisk(a, best.parsed) < SURE_RISK;
     const p0 = loneToDue(correctAtConfirm(best.parsed, onlySaid), asked ? undefined : onlyDue(exp!) ?? sameAsDue(exp!, best.parsed.loose));
     // "vayida ledu" or "emi kattaledu": those amounts are 0 and are read back like any other
-    const none = best.ambiguous ? null : noneOf(best.text);
+    // her own name in the sentence ("Padma podupu kattaledu") is left out first
+    const none = best.ambiguous ? null : noneOf(withoutName(best.text, m.name));
     const p1 = none ? { ...p0, fields: none, loose: [], corrections: [], cmds: [], doubt: [], words: [] } : p0;
     // "appu motham kattesindi": the instalment is all she owes by the books, with this month's interest, and it is read back first
     const payOff = owed > 0 && !best.ambiguous && closesLoan(best.text) && p1.fields.instalment === undefined && !p1.loose.length && !p1.corrections.length;
@@ -307,6 +323,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       const tx = evT(arr.kind === 'late' ? 'lateAsk' : 'leftAsk', { name: am.name });
       setEvAsk({ kind: arr.kind, id: am.id, name: am.name, alts: a, text: best.text, prev: readBackT }); setReadBack(tx); speak(tx); return;
     }
+    // "what did you hear": the words heard last are said back; nothing changes
+    if (heardAsk(best.text)) { const tx = take ? strT('missHeard', { said: take.text }) : say.rollName(m.name); setReadBack(tx); speak(tx); return; }
     // which engine read this sentence: the rules, or the AI backup whose answer came back as a plain sentence
     const via = ctx.fromAi(a) ? lastAiVia() : 'rules';
     setLat({ listen: listenMs, understand: performance.now() - t0, ...(via ? { engine: via } : {}) });
@@ -334,8 +352,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       setNotice(str('pickNo', lang)); speak(strT('pickNo')); return;
     }
     setPaused(false); setPick([]); setTie(null); setNotice(''); setLooseAsk(null); setSoft('ok'); setRetry(false); setSteer(false);
-    // "aagu": stop the read-back and the mic; nothing is saved and nothing changes
-    if (p.cmds.includes('pause')) {
+    // "aagu": stop the read-back and the mic; nothing is saved and nothing changes. "savings 100, no wait, 200" is not a pause
+    if (p.cmds.includes('pause') && !Object.keys(p.fields).length && !p.loose.length && !p.corrections.length) {
       window.speechSynthesis?.cancel(); speechIn.stop();
       setPaused(true); setLat({ listen: listenMs, understand: performance.now() - t0 });
       return;
@@ -375,6 +393,49 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     if (many) { startMany(many, a, best.text); return; }
     // "naaku padi vela appu kavali": a loan for the member on screen; her turn waits until it is decided
     if (isLoanRequest(best.text)) { ctx.openLoan(best.text, m.id); return; }
+    // "absent", "she is not here" on her own turn, with no other member named: written as leaving, only after a yes
+    if (stage === 'idle' && !showDone && !correcting && !Object.keys(heard).length && hasCmd(best.text, 'absent') && !hasCmd(best.text, 'present') && !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length
+      && meeting!.attendance[m.id] === 'present' && !meeting!.left?.[m.id]) {
+      const other = p.words.length ? matchName(p.words.join(' '), group.members.map((x) => x.name)).best : null;
+      if (!other || other === m.name) {
+        const tx = evT('leftAsk', { name: m.name });
+        setEvAsk({ kind: 'left', id: m.id, name: m.name, alts: a, text: best.text, prev: readBackT }); setReadBack(tx); speak(tx); return;
+      }
+    }
+    // "all paid", "same as usual": everything as due, read back and saved only after a yes
+    if (stage === 'idle' && !showDone && !correcting && saysAllPaid(best.text, p)) {
+      const h = full(heard);
+      setAlts(a); setChosen(best.text); setTracked(true);
+      setHeard(h); doReadBack(h); return;
+    }
+    // "how much should she pay": this month's dues are said, and a yes then reads them back to save
+    if (stage === 'idle' && !showDone && !correcting && asksDue(best.text, p)) {
+      const tx = dueAnswer(m.name, exp!); setReadBack(tx); speak(tx); return;
+    }
+    // "go back", "venakki vellu", "vapas jao": the member before this one, her saved turn open for correcting;
+    // "go back to Lakshmi": that member; "undo that" on a saved turn opens it, elsewhere it is the last save
+    const bk = backAsk(best.text);
+    const backName = bk ? null : backToWho(best.text);
+    const backHit = backName ? matchName(backName, queue.map((x) => x.name)) : null;
+    if (bk || (backHit?.best && !backHit.ambiguous)) {
+      if (bk === 'undo' && showDone) { openFix(); return; }
+      const ls = lastSaved.current;
+      const named = backHit?.best ? queue.find((x) => x.name === backHit.best) : undefined;
+      const savedLast = ls && ls.id !== m.id ? queue.find((x) => x.id === ls.id) : undefined;
+      while (visited.ids.length && visited.ids[visited.ids.length - 1] === m.id) visited.ids.pop();
+      const seen = named ? undefined : queue.find((x) => x.id === visited.ids.pop());
+      const before = queue.indexOf(m) > 0 ? queue[queue.indexOf(m) - 1] : undefined;
+      const to = named ?? (bk === 'undo' ? savedLast ?? seen : seen ?? savedLast) ?? before;
+      if (!to) { ctx.back(); return; }
+      if (to === m) { if (done) openFix(); else speak(readBackT ?? say.rollName(m.name)); return; }
+      lastSaved.current = null; keepLast(null);
+      if (meeting!.turns[to.id]) carry.current = { id: to.id, alts: ['kaadu'] };
+      goTo(queue.indexOf(to)); return;
+    }
+    // "cancel", "vaddu": what was heard is dropped and her amounts are asked again; on a saved turn it opens for correcting
+    if (cancelAsk(best.text)) { if (showDone && stage !== 'saved') openFix(); else refuse(); return; }
+    // "next", "tarvati" on her turn with nothing heard yet: the same as the Next button, she stays on the list
+    if (stage === 'idle' && !showDone && !correcting && Object.keys(heard).length === 0 && isNextOnly(p) && pendingAfter() >= 0) { if (Date.now() - shownAt.current.at >= NEXT_GRACE_MS) skip(); return; }
     // "tarvata chuddam" or "skip": the same as the Skip button; on a saved turn the meeting just moves on
     if (saysSkip(best.text) && !p.corrections.length && !Object.keys(p.fields).length && !p.loose.length) {
       if (done) { next(); return; }
@@ -436,7 +497,8 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
     }
     // "next" at the read-back is not a miss: the turn is saved only on a yes
     if (stage === 'confirm' && p.cmds.includes('next')) { setNotice(str('sayYesToSave', lang)); speak(strT('sayYesToSave')); return; }
-    if (stage === 'confirm' && saysNo(best.text)) { refuse(); return; }
+    // a bare "ledu" to the read-back is a no, not "she is not here"
+    if (stage === 'confirm' && (saysNo(best.text) || /^(?:ledu|ledhu|లేదు|లేదండి|లేదమ్మా)$/.test(best.text.trim().toLowerCase()))) { refuse(); return; }
     if (tryAi(a, listenMs)) return;
     if (tryIntent(best.text, a, prior)) return;
     missed(best.text, p, a, prior);

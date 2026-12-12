@@ -406,7 +406,8 @@ class SpeechIn {
         noticeDone();
         (path === 'wispr' ? import('./wisprStream').then((m) => m.wisprTranscribe(blob, lang))
           : path === 'pack' ? import('./voicepack/listen').then((m) => m.packTranscribe(blob, lang))
-          : transcribe(blob, lang)).then((text) => {
+          // Gemini alone answers in 1-3 s; a take still waiting after 7 s goes to the browser recogniser
+          : transcribe(blob, lang, sttVia() === 'gemini' ? 7000 : 12000)).then((text) => {
           if (this.rec !== token) return;
           const l2 = this.l; this.cleanup();
           if (!l2) return;
