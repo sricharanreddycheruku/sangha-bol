@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { g, id, meeting } from './features.helpers';
-import { groupDigest } from '../src/chain';
+import { groupDigest, seal } from '../src/chain';
 import { goodGroup } from '../src/validate';
 import { LANGS, pickText } from '../src/lang';
-import type { Entry } from '../src/ledger';
+import { expectedFor, replay, type Entry, type Group } from '../src/ledger';
 import { gradeOf, groupGrade } from '../src/features/grade';
 import { defaultWatch, watchSpoken } from '../src/features/defaultWatch';
 import { asClosed } from '../src/features/closeView';
@@ -154,6 +154,37 @@ describe('UPI pay link', () => {
     expect(await groupDigest({ ...g, upi: 'sangham@okbank' })).toBe(await groupDigest(g));
     expect(goodGroup({ ...g, upi: 'sangham@okbank' })).toBe(true);
     expect(goodGroup({ ...g, upi: 5 })).toBe(false);
+  });
+});
+
+describe('absent member reminder amount', () => {
+  const absentGroup = (loan: number): Group => ({
+    name: 'Sri Lakshmi Sangham', lang: 'en', savingsAmount: 100, rate: 0.01, absenceFine: 0,
+    members: [{ id: 'm1', name: 'Padma', code: 'P1', openingSavings: 0, openingLoan: loan, instalment: loan ? 100 : 0 }],
+    upi: 'sangham@okbank',
+  });
+  const absentLog = async (group: Group) => {
+    const log: Entry[] = [];
+    const add = async (entry: Omit<Entry, 'hash' | 'prevHash' | 'seq'>) => { log.push(await seal(log, entry)); };
+    const base = { alternatives: [], chosenText: '', mode: 'voice' as const, corrects: null };
+    await add({ ...base, id: 'start', time: 't1', meetingId: 'm1', type: 'start', member: null, values: { date: '2026-12-01' } });
+    await add({ ...base, id: 'absent', time: 't2', meetingId: 'm1', type: 'attendance', member: 'm1', values: { status: 'absent' } });
+    await add({ ...base, id: 'close', time: 't3', meetingId: 'm1', type: 'close', member: null, values: {} });
+    return log;
+  };
+
+  it.each([{ loan: 1000, due: 210 }, { loan: 0, due: 100 }])('uses the ledger total for a $loan loan', async ({ loan, due }) => {
+    const group = absentGroup(loan);
+    const log = await absentLog(group);
+    const member = replay(group, log).members.m1;
+    const expected = expectedFor(group, member);
+    const total = expected.savings + expected.instalment + expected.interest + expected.fine;
+    const reminder = reminders(group, log, 'm1', 'en').find((x) => x.memberId === 'm1')!;
+    expect(total).toBe(due);
+    expect(reminder.amount).toBe(total);
+    expect(reminder.text).toContain(String(total));
+    expect(reminder.upi).toContain(`&am=${total}&`);
+    expect(qrPath(reminder.upi!).d).toBe(qrPath(upiLink(group, total)!).d);
   });
 });
 
