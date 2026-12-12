@@ -1,8 +1,7 @@
 # Accuracy and checks
 
 What we measured, how to re-run it, and what we have not measured yet.
-All numbers below were re-run on 30 Nov 2026 by the commands in "How to
-re-run" (synthetic-voice audio runs are from 27 Nov 2026; the AI half of the AI backup run is from 30 Nov 2026 and was not re-run because it needs paid keys).
+Dates beside each result identify its run. Synthetic-voice audio results shown as 27 Nov 2026 are from that run. The AI half of the AI backup run is from 30 Nov 2026 and was not re-run because it needs paid keys.
 Nothing here is estimated.
 
 ## Read this first

@@ -65,7 +65,7 @@ None of these is a result from real users. No real SHG member has used the app y
 | Number | Where it comes from |
 |---|---|
 | 1,600 tests in 106 files | `npx vitest run`, 12 Dec 2026 |
-| 18,680 lines of TypeScript in 138 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 12 Dec 2026 |
+| 21,642 lines of TypeScript in 145 `.ts` and `.tsx` files under `src/` | `wc -l` over those files, 12 Dec 2026 |
 | Offline read-back voice heard back by the offline pack: 41 of 45 amount phrases (5 read-backs x 3), 97.3% letters right; synthetic | `tests/piper_roundtrip.test.ts` with `VOICEPACK_DIR`, 11 Dec 2026; `docs/EVAL.md`, "Offline read-back voice" |
 | Offline voice pack on held-out set 5 Telugu and Hindi member turns spoken by Gemini speech (one voice): 32 of 33 right money fields (te 18/19, hi 14/14); synthetic voice, tuned on this set | `tests/voicepack_model.test.ts` with `VOICEPACK_DIR`, 11 Dec 2026; `docs/EVAL.md`, "Offline voice pack" |
 | Offline voice pack on Google FLEURS test (first 30 clips per language, one untuned run): Telugu 24.5% word errors (7.0% letters), Hindi 11.5% (4.1%) | `scripts/pack-wer.mjs`, 11 Dec 2026; `docs/EVAL.md`, "Offline voice pack on public recordings" |
