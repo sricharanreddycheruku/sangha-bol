@@ -34,20 +34,33 @@ export function rememberSlot(id: string, name: string) {
   if (i >= 0) all[i] = { id, name }; else all.push({ id, name });
   write(LIST, JSON.stringify(all));
 }
+function registerSlot(name: string, now: number): string {
+  const selected = currentSlot();
+  const id = now.toString(36);
+  rememberSlot(selected, listSlots().find((s) => s.id === selected)?.name ?? '');
+  rememberSlot(id, name);
+  return id;
+}
 /** A fresh slot for a new group; it becomes the current one. */
 export function addSlot(name: string, now = Date.now()): string {
-  const id = now.toString(36);
-  rememberSlot(currentSlot(), listSlots().find((s) => s.id === currentSlot())?.name ?? '');
-  rememberSlot(id, name);
+  const id = registerSlot(name, now);
   write(CUR, id);
   return id;
 }
-/** Writes a new group into the current slot's empty books (used right after addSlot, before the page reopens). */
-export async function seedSlot(g: Group) {
-  const d = await openDB(currentDb(), 1, { upgrade(x) { x.createObjectStore('kv'); x.createObjectStore('log', { keyPath: 'seq' }); } });
+async function seedDatabase(id: string, g: Group) {
+  const d = await openDB(dbName(id), 1, { upgrade(x) { x.createObjectStore('kv'); x.createObjectStore('log', { keyPath: 'seq' }); } });
   try { await d.put('kv', g, 'group'); } finally { d.close(); }
 }
+/** Writes a new group into the selected slot's empty books. */
+export async function seedSlot(g: Group) { await seedDatabase(currentSlot(), g); }
 export const chooseSlot = (id: string) => write(CUR, id);
+/** Adds a group and selects it only after its separate books contain the setup. */
+export async function addSeededSlot(name: string, g: Group, now = Date.now()): Promise<string> {
+  const id = registerSlot(name, now);
+  await seedDatabase(id, g);
+  chooseSlot(id);
+  return id;
+}
 
 /** One line per group for the cluster resource person: read straight from each group's own books. */
 export interface SlotSummary {
