@@ -1,6 +1,6 @@
 // E4: one WhatsApp message per member who was absent or paid short. Nothing is sent from here;
 // the link opens WhatsApp with the text ready and the secretary presses send.
-import { expectedFor, replay, type Entry, type Group, type TurnValues } from '../ledger';
+import { expectedFor, replay, type Entry, type Group, type Lang, type TurnValues } from '../ledger';
 import { WA, waLink } from '../reports/minutes';
 import { fs, say } from './strings';
 import { more } from './moreStrings';
@@ -24,6 +24,22 @@ export function reminderUrl(text: string, phone?: string): string {
 }
 
 const FIELDS = ['savings', 'principal', 'interest', 'fine'] as const;
+const absentText = (g: string, name: string, date: string, amount: number, lang: string) => {
+  const due = amount.toLocaleString('en-IN');
+  const messages: Record<Lang, string> = {
+    te: `${name}, ${date} ${g} సమావేశానికి రాలేదు. మొత్తం బాకీ ₹${due}. దయచేసి చెల్లించండి.`,
+    hi: `${name}, ${date} की ${g} बैठक में आप नहीं आईं। कुल बकाया ₹${due}। कृपया दें।`,
+    en: `${name}, you missed ${g} on ${date}. Total due: ₹${due}. Please pay.`,
+    bn: `${name}, ${date}-এ ${g} সভায় আসেননি। মোট বাকি ₹${due}। দয়া করে দিন।`,
+    gu: `${name}, ${date}ની ${g} બેઠકમાં આવ્યા નહોતા. કુલ બાકી ₹${due}. કૃપા કરીને ચૂકવો.`,
+    kn: `${name}, ${date}ರ ${g} ಸಭೆಗೆ ಬರಲಿಲ್ಲ. ಒಟ್ಟು ಬಾಕಿ ₹${due}. ದಯವಿಟ್ಟು ಪಾವತಿಸಿ.`,
+    ml: `${name}, ${date}ലെ ${g} യോഗത്തിൽ വന്നില്ല. ആകെ നൽകേണ്ടത് ₹${due}. ദയവായി നൽകൂ.`,
+    mr: `${name}, ${date} च्या ${g} बैठकीला आला नाहीत. एकूण देय ₹${due}. कृपया भरा.`,
+    od: `${name}, ${date}ର ${g} ବୈଠକକୁ ଆସିନଥିଲେ। ମୋଟ ବାକି ₹${due}। ଦୟାକରି ଦିଅନ୍ତୁ।`,
+    ta: `${name}, ${date} ${g} கூட்டத்திற்கு வரவில்லை. மொத்தம் செலுத்த வேண்டியது ₹${due}. தயவுசெய்து செலுத்துங்கள்.`,
+  };
+  return messages[(lang in messages ? lang : 'en') as Lang];
+};
 
 /** Reminders for a meeting. phones is optional (member id to number); without it the link lets her pick the contact. */
 export function reminders(g: Group, log: Entry[], meetingId: string, lang: string, phones: Record<string, string> = {}): Reminder[] {
@@ -38,8 +54,8 @@ export function reminders(g: Group, log: Entry[], meetingId: string, lang: strin
     const t = M.turns[m.id];
     if (att === 'absent' && !t) {
       const x = expectedFor(g, members[m.id]);
-      const amount = x.savings + x.instalment;
-      if (amount > 0) out.push(mk(m.id, m.name, 'absent', amount, pay(say(fs.remindAbsent(g.name, m.name, M.date, amount), lang), amount), phones[m.id], upiLink(g, amount)));
+      const amount = x.savings + x.instalment + x.interest + x.fine;
+      if (amount > 0) out.push(mk(m.id, m.name, 'absent', amount, pay(absentText(g.name, m.name, M.date, amount, lang), amount), phones[m.id], upiLink(g, amount)));
     } else if (att === 'present' && t) {
       const v = t.values as unknown as TurnValues;
       const e = (t.values.expected ?? null) as { savings: number; instalment: number; interest: number; fine: number } | null;

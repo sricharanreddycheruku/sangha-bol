@@ -18,7 +18,7 @@ const CORE_WORDS: Record<'te' | 'hi' | 'en', string[]> = {
 };
 /** Words the recogniser should favour: the fixed list for te / hi / en, the field words from the language pack for the others. */
 const meetingWords = (l: Lang): string[] => (isExtra(l) ? (['savings', 'instalment', 'interest', 'fine', 'loan', 'no', 'yes'] as const).map((k) => t(k, l)) : CORE_WORDS[l]);
-import { currentSlot, rememberSlot, addSlot, seedSlot } from './groups';
+import { currentSlot, rememberSlot, addSeededSlot } from './groups';
 import { loadAll, putKV, delKV, appendLog, appendEntryWithSession, onOtherTab, replaceAll, tamperOne, beginSampleBooks, restoreSampleBooks, BooksChangedError, StorageFullError, type Session, type Settings } from './store';
 import { sampleGroup } from './sample';
 import { seedDemo } from './demo';
@@ -44,7 +44,18 @@ const Setup = lazy(() => import('./screens/Setup'));
 const Records = lazy(() => import('./screens/Records'));
 const Loan = lazy(() => import('./screens/Loan'));
 const Close = lazy(() => import('./screens/Close'));
+const Live = lazy(() => import('./screens/Live'));
 import { type Auto, newAuto, canAutoStart, newMember, tapped, byHand, autoError } from './app/auto';
+import { createEar } from './live/ear';
+import { liveMicReturnAction } from './live/return';
+import type { Ear, EarState, Heard } from './live/types';
+import type { LiveRunner } from './live/run';
+
+const LIVE_LOST: Record<Lang, string> = {
+  te: 'వినలేకపోయాను, మళ్లీ చెప్పండి', hi: 'समझ नहीं आया, फिर कहें', en: "Didn't catch that, say it again",
+  bn: 'শুনতে পাইনি, আবার বলুন', mr: 'ऐकू आले नाही, पुन्हा सांगा', ta: 'கேட்கவில்லை, மீண்டும் சொல்லுங்கள்',
+  kn: 'ಕೇಳಿಸಲಿಲ್ಲ, ಮತ್ತೆ ಹೇಳಿ', od: 'ଶୁଣିପାରିଲି ନାହିଁ, ପୁଣି କୁହନ୍ତୁ', ml: 'കേട്ടില്ല, വീണ്ടും പറയൂ', gu: 'સાંભળ્યું નહીં, ફરી કહો',
+};
 
 /** Replay that never takes the app down: if edited data trips it, the screens get an empty book and the chain warning stays. */
 function safeReplay(g: Group, log: Entry[]): ReturnType<typeof replay> {
@@ -54,6 +65,7 @@ function safeReplay(g: Group, log: Entry[]): ReturnType<typeof replay> {
 /** A write that did not reach the phone's storage; the screen has already shown why. */
 class SaveError extends Error {}
 const MEETING_SCREENS: Screen[] = ['rollcall', 'turn', 'loan', 'close'];
+const OPEN_MEETING_SCREENS: Screen[] = [...MEETING_SCREENS, 'live'];
 
 export default function App() {
   // crypto.subtle and randomUUID exist only on https or localhost
@@ -95,6 +107,21 @@ function Main() {
   const [online, setOnline] = useState(navigator.onLine);
   const [installEv, setInstallEv] = useState<any>(null);
   const talkRef = useRef<(() => void) | null>(null);
+  const liveEar = useRef<Ear | null>(null);
+  const liveRunner = useRef<LiveRunner | null>(null);
+  const earlyHeard = useRef<Heard[]>([]);
+  const [earState, setEarState] = useState<EarState>('off');
+  const earLevel = useRef(0);
+  const liveLevelSubscribers = useRef(new Set<(value: number) => void>());
+  const [earInterim, setEarInterim] = useState('');
+  const [liveFixMember, setLiveFixMember] = useState<string | null>(null);
+  const [liveNotice, setLiveNotice] = useState<Texts | null>(null);
+  const liveNoticeTimer = useRef<number | undefined>(undefined);
+  const lastLostAt = useRef(Number.NEGATIVE_INFINITY);
+  const lostHandler = useRef<() => void>(() => {});
+  const liveReturn = useRef<{ micOpen: boolean; started: boolean } | null>(null);
+  const legacyClosePending = useRef(false);
+  const returningLive = useRef(false);
   // true while the latest input came from the typed box (or a sample phrase), so new entries are marked via: 'text'
   const viaText = useRef(false);
   // the sentence the AI backup made from the last thing heard; an entry saved from it is marked via: 'ai'
@@ -111,6 +138,32 @@ function Main() {
   const queue = useRef(Promise.resolve<unknown>(null));
   const starting = useRef(false); // a double tap or a spoken "start" during a tap must not open two meetings
   const wake = useRef<any>(null);
+  const getLiveEar = () => {
+    if (!liveEar.current) liveEar.current = createEar({
+      onHeard: (heard) => {
+        if (liveRunner.current) liveRunner.current.enqueue(heard);
+        else earlyHeard.current.push(heard);
+      },
+      onState: (state) => setEarState(state),
+      onInterim: (text) => setEarInterim(text),
+      onLevel: (level) => { earLevel.current = level; liveLevelSubscribers.current.forEach((subscriber) => subscriber(level)); },
+      onLost: () => lostHandler.current(),
+      onBargeIn: () => {
+        window.speechSynthesis?.cancel();
+        liveEar.current?.speaking(null);
+      },
+    });
+    return liveEar.current;
+  };
+  const bindLiveRunner = (runner: LiveRunner | null) => {
+    liveRunner.current = runner;
+    if (runner) for (const heard of earlyHeard.current.splice(0)) runner.enqueue(heard);
+  };
+  const subscribeLiveLevel = useCallback((subscriber: (value: number) => void) => {
+    liveLevelSubscribers.current.add(subscriber);
+    subscriber(earLevel.current);
+    return () => { liveLevelSubscribers.current.delete(subscriber); };
+  }, []);
   // set while the sample meeting is on screen: speech output stays silent
   const demoRef = useRef<{ stopped: boolean; owner: string } | null>(null);
   // the last thing the phone said, so "slower" can say it again at the new speed
@@ -212,10 +265,10 @@ function Main() {
       const at = d.group && open ? resumeAt(d.group, open, d.session, ms) : null;
       // a reload keeps the history entry: a records or reports screen that was open comes back too
       const was = history.state?.sb === 'top' ? SCREENS.find((s) => s === history.state.screen && ['records', 'reports', 'about'].includes(s)) : undefined;
-      if (scr && (open || !MEETING_SCREENS.includes(scr))) setScreen(scr);
+      if (scr && (open ? true : !OPEN_MEETING_SCREENS.includes(scr))) setScreen(scr);
       else if (!d.group) setScreen('setup');
+      else if (open) setScreen('live');
       else if (was) setScreen(was);
-      else if (at) setScreen(at.screen);
       else setScreen('home');
       setSessionS(at?.session ?? null);
       if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) && !SIM) { setMode('keypad'); addBanner('unsupported'); }
@@ -242,16 +295,39 @@ function Main() {
   const { members, meetings } = useMemo(() => (group ? safeReplay(group, log) : { members: {}, meetings: [] as MeetingView[] }), [group, log]);
   const meeting = meetings.find((m) => !m.locked);
 
-  const speakT = useCallback((x: Texts | Texts[], onStart?: () => void) => {
+  const speakT = useCallback((x: Texts | Texts[], onStart?: () => void, onEnd?: () => void) => {
     if (demoRef.current) return;
+    const closeLegacyAfterEnd = legacyClosePending.current;
+    if (closeLegacyAfterEnd) legacyClosePending.current = false;
     lastSaid.current = x;
     if (capOn.current) setSaid(Array.isArray(x) ? x.map((t) => t.en).join(' ') : x.en);
     // the mic never stays open while the phone speaks
-    if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); }
-    // a short pause first, so the end of the phone's own speech is not heard as an answer
-    const used = speak(x, lang, hasVoice(lang) ? undefined : voiceFb ?? undefined, onStart, () => { setTimeout(() => autoRef.current(), 300); });
+    const live = screenRef.current === 'live';
+    if (!live && speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); }
+    const spokenText = Array.isArray(x) ? x.map((line) => line[lang] ?? line.en).join(' ') : x[lang] ?? x.en;
+    const start = () => { if (live) liveEar.current?.speaking(spokenText); onStart?.(); };
+    // Outside Live a short pause keeps the phone's own line out of the next one-shot take.
+    const end = () => {
+      if (live) liveEar.current?.speaking(null); else setTimeout(() => autoRef.current(), 300);
+      onEnd?.();
+      if (closeLegacyAfterEnd) { getLiveEar().stop(); closeLiveAfterLine(); }
+    };
+    const used = speak(x, lang, hasVoice(lang) ? undefined : voiceFb ?? undefined, start, end);
     if (!used && !voiceFb && voiceState(lang) === 'no') addBanner('novoice');
   }, [lang, voiceFb]);
+
+  const speakLive = (x: Texts, onEnd?: () => void) => speakT(x, undefined, onEnd);
+  lostHandler.current = () => {
+    const now = performance.now();
+    if (now - lastLostAt.current < 8000) return;
+    lastLostAt.current = now;
+    const line = Object.fromEntries(LANGS.map((l) => [l, LIVE_LOST[l]])) as Texts;
+    setLiveNotice(line);
+    window.clearTimeout(liveNoticeTimer.current);
+    liveNoticeTimer.current = window.setTimeout(() => setLiveNotice(null), 5000);
+    speakT(line);
+  };
+  useEffect(() => () => window.clearTimeout(liveNoticeTimer.current), []);
 
   const chooseVoice = (l: Lang) => { setVoiceFb(l); putKV('voiceFb', l); setBanners((x) => x.filter((b) => b !== 'novoice')); };
 
@@ -266,6 +342,11 @@ function Main() {
       ? { ...entry, alternatives: dueHeard.current, chosenText: dueHeard.current[0] } : entry;
     const viaAi = !!aiText.current && b0.mode !== 'keypad' && b0.alternatives[0] === aiText.current;
     const b = viaAi ? { ...b0, values: { ...b0.values, via: 'ai', heard: aiHeard.current } } : viaText.current && b0.mode !== 'keypad' ? { ...b0, values: { ...b0.values, via: 'text' } } : b0;
+    const pendingReturn = liveReturn.current;
+    if (pendingReturn && pendingReturn.micOpen && !pendingReturn.started && screenRef.current !== 'live') {
+      pendingReturn.started = true;
+      void getLiveEar().start(lang).then(setEarState).catch(() => setEarState('denied'));
+    }
     const p = queue.current.then(async () => {
       const before = logRef.current;
       if (still && !still(before)) throw new SaveError('stale');
@@ -280,20 +361,26 @@ function Main() {
         // a new meeting carries the group fingerprint, so the opening balances are covered from here on
         if (e.type === 'start' && typeof e.values.groupHash === 'string') setCovered(true);
         if (next !== undefined) { newMember(auto.current); setSessionS(next); }
+        if (e.type === 'close' && liveReturn.current && screenRef.current !== 'live') legacyClosePending.current = true;
+        if (liveReturn.current && screenRef.current !== 'live') returnToLive();
       } catch (err) {
+        if (liveReturn.current?.started) { getLiveEar().stop(); liveReturn.current.started = false; }
         // nothing was saved: take the entry back out, show why, and show what the phone really holds
         logRef.current = before; setLog(before);
         if (err instanceof BooksChangedError && sampleOwner) finishSample(sampleOwner);
         // another tab or a synced phone moved the books on: say that, not a disk failure
-        else if (err instanceof BooksChangedError) { addBanner('booksChanged'); speakT({ te: ui('booksChanged', 'te'), hi: ui('booksChanged', 'hi'), en: ui('booksChanged', 'en') }); }
-        else if (err instanceof StorageFullError) { addBanner('storage'); speakT(say.exportNow()); }
-        else { addBanner('saveFail'); speakT({ te: str('saveFail', 'te'), hi: str('saveFail', 'hi'), en: str('saveFail', 'en') }); }
+        else if (err instanceof BooksChangedError) { addBanner('booksChanged'); if (screenRef.current !== 'live') speakT({ te: ui('booksChanged', 'te'), hi: ui('booksChanged', 'hi'), en: ui('booksChanged', 'en') }); }
+        else if (err instanceof StorageFullError) { addBanner('storage'); if (screenRef.current !== 'live') speakT(say.exportNow()); }
+        else { addBanner('saveFail'); if (screenRef.current !== 'live') speakT({ te: str('saveFail', 'te'), hi: str('saveFail', 'hi'), en: str('saveFail', 'en') }); }
         await loadBooks().catch(() => {});
         throw new SaveError('not saved');
       }
       return e;
     });
-    queue.current = p.catch(() => null);
+    queue.current = p.catch(() => {
+      if (liveReturn.current?.started) { getLiveEar().stop(); liveReturn.current.started = false; }
+      return null;
+    });
     return p;
   };
 
@@ -305,6 +392,7 @@ function Main() {
   };
 
   const listen: Ctx['listen'] = (onResult, onFail) => {
+    if (screenRef.current === 'live') return;
     const a = auto.current;
     const isAuto = a.next; a.next = false;
     if (!typing.current) viaText.current = false;
@@ -395,13 +483,44 @@ function Main() {
 
   const setSession = (s: Session | null) => { newMember(auto.current); setSessionS(s); s ? putKV('session', s) : delKV('session'); };
 
+  function closeLiveAfterLine() {
+    setSession(null);
+    wake.current?.release?.();
+    wake.current = null;
+  }
+
+  function returnToLive() {
+    const returning = liveReturn.current;
+    if (!returning) return;
+    liveReturn.current = null;
+    returningLive.current = true;
+    window.setTimeout(() => { returningLive.current = false; }, 0);
+    setLiveFixMember(null);
+    setSession(null);
+    const ear = getLiveEar();
+    const micAction = liveMicReturnAction(returning.micOpen, returning.started);
+    if (micAction === 'start') void ear.start(lang).then(setEarState).catch(() => setEarState('denied'));
+    else if (micAction === 'stop') ear.stop();
+    screenRef.current = 'live';
+    setScreen('live'); setPbStart(null); setRecSel(null); setSaid('');
+  }
+
   const [loanFrom, setLoanFrom] = useState<Ctx['loanFrom']>(null);
   const go = (s: Screen) => {
+    if (returningLive.current && s !== 'live') return;
+    screenRef.current = s;
     setScreen(s); setPbStart(null); setRecSel(null); setSaid('');
+    if (s !== 'turn') setLiveFixMember(null);
+    if (s === 'live' && speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); }
     if (s !== 'loan') setLoanFrom(null);
-    if (s === 'rollcall' && 'wakeLock' in navigator) (navigator as any).wakeLock.request('screen').then((w: any) => (wake.current = w)).catch(() => {});
-    if (s === 'records' || s === 'home') { wake.current?.release?.(); wake.current = null; }
   };
+  useEffect(() => {
+    if (!ready) return;
+    if ((screen === 'rollcall' || screen === 'live') && 'wakeLock' in navigator && !wake.current) {
+      (navigator as any).wakeLock.request('screen').then((w: any) => (wake.current = w)).catch(() => {});
+    }
+    if (screen === 'records' || screen === 'home') { wake.current?.release?.(); wake.current = null; }
+  }, [ready, screen]);
 
   // the phone's Back button moves inside the app: while away from Home one history entry sits above the page,
   // and Back takes it off, does the in-app back step and puts it back; at Home Back leaves as on any site
@@ -469,6 +588,7 @@ function Main() {
   // typed text goes through the same handler as speech
   const runSim = (text: string) => {
     if (!text.trim()) return;
+    if (screenRef.current === 'live') { getLiveEar().type(text); return; }
     // typed text needs no mic and no network: it reaches the screen's handler even when speech is blocked or offline
     typing.current = true;
     const forced = speechIn.forcedError; speechIn.forcedError = null;
@@ -613,8 +733,7 @@ function Main() {
           // a real group already here keeps its books: the new one gets its own, and the page reopens on it
           if (group && !group.sample) {
             rememberSlot(currentSlot(), group.name);
-            addSlot(g.name);
-            try { await seedSlot(g); } catch { addBanner('saveFail'); return; }
+            try { await addSeededSlot(g.name, g); } catch { addBanner('saveFail'); return; }
             location.replace(location.pathname + '?added=1');
             return;
           }
@@ -625,8 +744,6 @@ function Main() {
     </Shell>;
   }
 
-  // while the sample plays or has just played, the demo bar already says it is sample data
-  const onOwn = group.sample && demo === 'off' ? () => setScreen('setup') : undefined;
   // the group's language, from Home or from a meeting step: screen words, read-back voice and the recogniser all follow it,
   // and the step and the member on screen stay; the group fingerprint leaves the language out, so the books stay sealed
   const changeLang = async (l: Lang) => {
@@ -650,7 +767,7 @@ function Main() {
   );
 
   // back on a meeting step: the previous member or step; saved entries are not touched
-  const onBack = screen === 'loan' && loanFrom ? () => { loanBack(); return loanFrom.from; } : meeting && MEETING_SCREENS.includes(screen) ? () => {
+  const onBack = liveReturn.current && screen !== 'live' ? () => { returnToLive(); return 'live' as Screen; } : screen === 'loan' && loanFrom ? () => { loanBack(); return loanFrom.from; } : meeting && MEETING_SCREENS.includes(screen) ? () => {
     const b = backStep(screen, session, meeting.id, group.members.filter((m) => meeting.attendance[m.id] === 'present').length);
     if (b.session !== session) setSession(b.session);
     go(b.screen);
@@ -675,37 +792,68 @@ function Main() {
   // the loan step tapped in the middle of the turns is a loan for someone now; the turns wait for it
   const onJump = meeting ? (s: Screen) => { if (s === 'loan' && screen === 'turn') { openLoan(''); return; } setSession({ meetingId: meeting.id, step: STEP_OF[s]!, index: 0 }); go(s); } : undefined;
 
-  const startMeeting = async () => {
+  const startMeeting = async (listenNow = false) => {
     if (starting.current) return;
     starting.current = true;
+    let startedEar = false;
     try {
+      if (listenNow) {
+        if (speechIn.listening) { speechIn.stop(); auto.current.live = false; setListening(false); setInterim(''); }
+        startedEar = true;
+        void getLiveEar().start(lang).then(setEarState).catch(() => setEarState('denied'));
+      }
       await queue.current.catch(() => {});
       const books = safeReplay(group, logRef.current);
-      if (books.meetings.some((m) => !m.locked)) return;
+      if (books.meetings.some((m) => !m.locked)) { go(demoRef.current ? 'rollcall' : 'live'); return; }
       const id = crypto.randomUUID();
       // the roll call starts at the first member still in the group
       const first = Math.max(0, group.members.findIndex((m) => !books.members[m.id]?.exited));
       try {
         await append({ meetingId: id, type: 'start', member: null, values: { date: localDate(), groupHash: await groupDigest(group), ...(logRef.current.some((e) => e.type === 'start' && e.values.consent) ? {} : { consent: true }) }, alternatives: [], chosenText: '', mode, corrects: null },
           { meetingId: id, step: 'rollcall', index: first });
-      } catch { return; } // the failure note is already on screen
-      go('rollcall');
+      } catch { if (startedEar) getLiveEar().stop(); return; }
+      go(demoRef.current ? 'rollcall' : 'live');
+    } catch {
+      if (startedEar) getLiveEar().stop();
     } finally { starting.current = false; }
   };
   // the Meeting tab goes back to the open meeting's step, or starts one as the Start button does
   const onTab = (k: 'home' | 'meeting' | 'records' | 'reports') => {
     if (k !== 'meeting') { go(k); return; }
-    if (!meeting) { void startMeeting(); return; }
-    go(session?.step === 'turns' ? 'turn' : session?.step === 'loans' ? 'loan' : session?.step === 'close' ? 'close' : 'rollcall');
+    void startMeeting(true);
   };
 
+  const openLegacy = (target: Screen) => {
+    if (!meeting) return;
+    const state = getLiveEar().state();
+    liveReturn.current = { micOpen: state === 'opening' || state === 'listening' || state === 'hearing' || state === 'reconnecting', started: false };
+    const at = resumeAt(group, meeting, session, members);
+    setSession(at.session);
+    go(target === 'live' ? at.screen : target);
+  };
+  const fixMember = (id: string) => {
+    if (!meeting) return;
+    const state = getLiveEar().state();
+    liveReturn.current = { micOpen: state === 'opening' || state === 'listening' || state === 'hearing' || state === 'reconnecting', started: false };
+    const queue = group.members.filter((m) => (meeting.attendance[m.id] === 'present' || m.id === id) && !members[m.id]?.exited);
+    const index = queue.findIndex((m) => m.id === id);
+    if (index < 0) return;
+    setLiveFixMember(id);
+    setSession({ meetingId: meeting.id, step: 'turns', index });
+    go('turn');
+  };
+  const turnCtx: Ctx = liveFixMember && meeting ? {
+    ...ctx,
+    meeting: { ...meeting, attendance: { ...meeting.attendance, [liveFixMember]: 'present' } },
+  } : ctx;
+
   return (
-    <Shell tabs={(screen === 'home' || screen === 'records' || screen === 'reports') && demo === 'off' && <TabBar lang={lang} screen={screen} reportsLabel={rt('title', lang)} onTab={onTab} />} top={demoBar} onOwn={screen === 'home' ? onOwn : undefined} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} captions={captions} setCaptions={setCaptions} bare={screen === 'speechtest'} onLang={MEETING_SCREENS.includes(screen) && meeting && demo === 'off' ? changeLang : undefined} onVoice={chooseVoice} onDismiss={dismissBanner} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
+    <Shell tabs={(screen === 'records' || screen === 'reports') && demo === 'off' && <TabBar lang={lang} screen={screen} reportsLabel={rt('title', lang)} onTab={onTab} />} top={demoBar} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} captions={captions} setCaptions={setCaptions} bare={screen === 'speechtest' || screen === 'live' || screen === 'home'} onLang={(MEETING_SCREENS.includes(screen) || screen === 'live') && meeting && demo === 'off' ? changeLang : undefined} onVoice={chooseVoice} onDismiss={dismissBanner} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
-      {thinking && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>{AI_TEXT.thinking[lang]}</div>}
+      {thinking && screen !== 'live' && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>{AI_TEXT.thinking[lang]}</div>}
       {firstLang && <FirstLang onPick={(l) => { setFirstLang(false); void changeLang(l); }} />}
-      {!MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
-      <SyncReview lang={lang} />
+      {screen !== 'live' && screen !== 'home' && !MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
+      {screen !== 'live' && screen !== 'home' && <SyncReview lang={lang} />}
       {screen === 'home' && <Home ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} settings={settings}
         onInstall={installEv ? async () => { installEv.prompt(); await installEv.userChoice?.catch(() => {}); setInstallEv(null); } : undefined}
         onTamper={async () => {
@@ -728,7 +876,8 @@ function Main() {
         onStart={startMeeting} />}
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       <Suspense fallback={null}>
-      {screen === 'turn' && meeting && <Turn ctx={ctx} />}
+      {screen === 'live' && <Live ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} interim={earInterim} notice={liveNotice} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onLegacy={openLegacy} onFixMember={fixMember} onRecords={(id) => ctx.openRecords(id)} />}
+      {screen === 'turn' && meeting && <Turn ctx={turnCtx} />}
       {screen === 'loan' && meeting && <Loan ctx={ctx} />}
       {screen === 'close' && meeting && <Close ctx={ctx} chainOk={chainOk} />}
       {screen === 'records' && <Records ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} verify={async () => { const r = await verifyBooks(group, logRef.current);

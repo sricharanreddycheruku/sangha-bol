@@ -32,8 +32,6 @@ export function Shell(p: {
   /** pick the voice to use when the phone has none for the group's language */
   onVoice?(l: Lang): void;
   onDismiss?(b: BannerKind): void;
-  /** set while the sample group is loaded: shows the sample note; onOwn goes to the setup screen */
-  onOwn?(): void;
   /** meeting screens get the step bar, a home button and the voice / keypad switch */
   screen?: Screen; onHome?(): void;
   /** meeting steps: back to the previous member or step, nothing saved is lost */
@@ -49,7 +47,6 @@ export function Shell(p: {
   /** the phone tab bar, kept outside main */
   tabs?: React.ReactNode;
 }) {
-  const [ask, setAsk] = useState(false);
   // the no-voice note can be closed for this visit
   const [hideVoice, setHideVoice] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
@@ -123,7 +120,7 @@ export function Shell(p: {
   };
   return (
     <TypeBox.Provider value={{ open: sim, toggle: () => setTypeOpen((x) => !x), dictate }}>
-    <div className={'app' + (sim ? ' withsim' : '') + (sim && !dev ? ' typehint' : '')} style={simH ? { ['--simh' as string]: simH + 'px' } : undefined}>
+    <div className={'app' + (sim ? ' withsim' : '') + (sim && !dev ? ' typehint' : '') + (p.screen === 'live' ? ' live-shell' : '')} style={simH ? { ['--simh' as string]: simH + 'px' } : undefined}>
       {(p.top || step >= 0) && (
         <div className="topstick" ref={topRef}>
           {p.top}
@@ -158,22 +155,9 @@ export function Shell(p: {
         </nav>
       )}
       {step >= 0 && <div className="now">{str(NOW[step], p.lang)}</div>}
-      {p.onOwn && (
-        <div className="sampleban" role="note">
-          <span>{str('sampleBanner', p.lang)}</span>
-          {!ask && <button className="mini" onClick={() => setAsk(true)}>{str('ownGroup', p.lang)}</button>}
-          {ask && (
-            <div className="sbask">
-              <span>{str('ownAsk', p.lang)}</span>
-              <button className="mini" onClick={() => { setAsk(false); p.onOwn!(); }}><Icon name="check" size={16} /> {t('yes', p.lang)}</button>
-              <button className="mini" onClick={() => setAsk(false)}>{t('cancel', p.lang)}</button>
-            </div>
-          )}
-        </div>
-      )}
-      {!p.chainOk && <div className="banner red" role="alert"><Icon name="alert" /> {t('banTampered', p.lang)}</div>}
-      {p.offline && <OfflineBanner lang={p.lang} />}
-      {p.banners.filter((b) => b !== 'novoice' || (!hideVoice && (!p.screen || p.screen === 'home' || p.screen === 'setup'))).map((b) => (
+      {p.screen !== 'live' && !p.chainOk && <div className="banner red" role="alert"><Icon name="alert" /> {t('banTampered', p.lang)}</div>}
+      {p.screen !== 'live' && p.offline && <OfflineBanner lang={p.lang} />}
+      {p.screen !== 'live' && p.banners.filter((b) => b !== 'novoice' || (!hideVoice && (!p.screen || p.screen === 'home' || p.screen === 'setup'))).map((b) => (
         <div key={b} role={b === 'novoice' ? 'status' : 'alert'} className={'banner ' + (b === 'storage' || b === 'saveFail' || b === 'booksChanged' ? 'red' : b === 'novoice' && quiet ? 'quiet' : 'amber') + (b === 'novoice' ? ' compact' : '')}>
           {b === 'novoice' ? <span>{quiet ? str('noVoiceQuiet', p.lang) : text[b]}</span> : <><Icon name="alert" /> <span>{text[b]}</span></>}
           {b === 'novoice' && p.onVoice && (
