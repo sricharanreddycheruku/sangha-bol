@@ -6,7 +6,9 @@ export { wasmUrl };
 
 export type PackLang = Exclude<Lang, 'en'>;
 export const MODEL_BYTES = 137677313;
+export const WASM_BYTES = 14848852;
 export const WASM_KEY = '/__voice-pack/runtime.wasm';
+export const packMb = (runtimeStored = false) => Math.round((MODEL_BYTES + (runtimeStored ? 0 : WASM_BYTES)) / 1e6);
 
 // Hugging Face repo name and the commit each file is pinned to
 const REVISION: Record<PackLang, [string, string]> = {
@@ -64,6 +66,15 @@ export async function keep(c: Cache, key: string, url: string, onBytes?: (n: num
   return n;
 }
 
+export async function promoteDownloaded(c: Cache, tempKey: string, finalKey: string, size: number): Promise<void> {
+  const part = await c.match(tempKey);
+  if (!part) throw new Error('storage');
+  await c.delete(tempKey);
+  await c.delete(finalKey);
+  try { await c.put(finalKey, new Response(part.body, { headers: { 'X-Size': String(size) } })); }
+  catch (e) { await c.delete(finalKey); throw e; }
+}
+
 /** Downloads this language's pack; progress is 0..1. Throws when the download fails or is cut short. */
 export async function downloadPack(l: PackLang, progress?: (f: number) => void): Promise<void> {
   const c = await caches.open(CACHE);
@@ -72,11 +83,7 @@ export async function downloadPack(l: PackLang, progress?: (f: number) => void):
   const tmp = modelKey(l) + '.part';
   const got = await keep(c, tmp, base(l) + 'model.int8.onnx', (n) => progress?.(Math.min(0.99, n / MODEL_BYTES)));
   if (got !== MODEL_BYTES) { await c.delete(tmp); throw new Error('download cut short'); }
-  // marked complete only once every byte is in
-  const part = await c.match(tmp);
-  if (!part) throw new Error('storage');
-  await c.put(modelKey(l), new Response(part.body, { headers: { 'X-Size': String(MODEL_BYTES) } }));
-  await c.delete(tmp);
+  await promoteDownloaded(c, tmp, modelKey(l), MODEL_BYTES);
   ready.add(l); changed();
   progress?.(1);
 }

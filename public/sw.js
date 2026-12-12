@@ -4,7 +4,7 @@ const VERSION = '9';
 const PREFIX = 'sangha-bol-v';
 const buildId = BUILD_ASSETS.join('|').split('').reduce((hash, char) => (Math.imul(hash, 31) + char.charCodeAt(0)) | 0, 0);
 const CACHE = PREFIX + VERSION + '-' + buildId.toString(36);
-const SHELL = ['/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable.png'];
+const SHELL = ['/manifest.webmanifest', '/ear-worklet.js', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable.png'];
 
 // keep the page, its script/style assets, and lazy screen chunks so the first visit works offline
 async function precache() {

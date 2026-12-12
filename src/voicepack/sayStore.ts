@@ -4,15 +4,27 @@ import type { Lang } from '../ledger';
 import phonemizeWasmUrl from '@diffusionstudio/piper-wasm/build/piper_phonemize.wasm?url';
 import phonemizeDataUrl from '@diffusionstudio/piper-wasm/build/piper_phonemize.data?url';
 import { VOICE_REPO, VOICES } from './piper';
-import { CACHE, keep, packStorage, WASM_KEY, wasmUrl } from './store';
+import { CACHE, keep, packStorage, promoteDownloaded, WASM_BYTES, WASM_KEY, wasmUrl } from './store';
 
 const PHON_WASM = '/__voice-pack/phonemize.wasm';
 const PHON_DATA = '/__voice-pack/phonemize.data';
 const voiceKey = (l: Lang) => `/__voice-pack/${l}/voice.onnx`;
+const PHON_WASM_BYTES = 635212;
+const PHON_DATA_BYTES = 18077249;
 
 export const hasVoicePack = (l: Lang) => !!VOICES[l];
 /** Megabytes downloaded for this language's voice: the model and, once for all languages, the sound rules. */
-export const voiceMb = (l: Lang) => Math.round(((VOICES[l]?.bytes ?? 0) + 18_077_249 + 635_212) / 1e6);
+export const voiceMb = (l: Lang, runtimeStored = true, phonemizerStored = false) =>
+  Math.round(((VOICES[l]?.bytes ?? 0) + (runtimeStored ? 0 : WASM_BYTES)
+    + (phonemizerStored ? 0 : PHON_DATA_BYTES + PHON_WASM_BYTES)) / 1e6);
+
+export async function voiceSharedReady(): Promise<{ runtime: boolean; phonemizer: boolean }> {
+  try {
+    const c = await caches.open(CACHE);
+    const [runtime, wasm, data] = await Promise.all([c.match(WASM_KEY), c.match(PHON_WASM), c.match(PHON_DATA)]);
+    return { runtime: !!runtime, phonemizer: !!wasm && !!data };
+  } catch { return { runtime: false, phonemizer: false }; }
+}
 
 const ready = new Set<Lang>();
 const subs = new Set<() => void>();
@@ -45,11 +57,7 @@ export async function downloadVoicePack(l: Lang, progress?: (f: number) => void)
   const tmp = voiceKey(l) + '.part';
   const got = await keep(c, tmp, VOICE_REPO + v.path + '.onnx', (n) => progress?.(Math.min(0.99, n / v.bytes)));
   if (got !== v.bytes) { await c.delete(tmp); throw new Error('download cut short'); }
-  // marked complete only once every byte is in
-  const part = await c.match(tmp);
-  if (!part) throw new Error('storage');
-  await c.put(voiceKey(l), new Response(part.body, { headers: { 'X-Size': String(v.bytes) } }));
-  await c.delete(tmp);
+  await promoteDownloaded(c, tmp, voiceKey(l), v.bytes);
   ready.add(l); changed();
   progress?.(1);
 }

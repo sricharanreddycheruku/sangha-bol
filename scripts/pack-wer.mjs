@@ -5,7 +5,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as ort from 'onnxruntime-web';
-import { ctcDecode, melFeatures, MEL_BANDS, parseVocab, toModelRate } from '../src/voicepack/features.ts';
+import ts from 'typescript';
+
+const featureSource = readFileSync(new URL('../src/voicepack/features.ts', import.meta.url), 'utf8');
+const featureModule = ts.transpile(featureSource, { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 });
+const features = await import('data:text/javascript;base64,' + Buffer.from(featureModule).toString('base64'));
+const { ctcDecode, melFeatures, MEL_BANDS, parseVocab, toModelRate } = features;
 
 const [packDir, dataDir, outFile] = process.argv.slice(2);
 if (!packDir || !dataDir) { console.log('usage: node scripts/pack-wer.mjs <packDir> <fleursDir> [out.json]'); process.exit(2); }
