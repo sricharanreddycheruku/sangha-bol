@@ -44,6 +44,8 @@ const BARGE_MS = 350;
 const RESTART_MIN = 150;
 const RESTART_MAX = 2000;
 const POLL_MS = 2000;
+// a recogniser that has said nothing for this long may have frozen without an end event (seen on phones): start a new one
+const STALL_MS = 12000;
 
 const wordsOf = (s: string) => s.toLowerCase().replace(/[.,!?।|;:"']/g, ' ').split(/\s+/).filter(Boolean);
 const prefixOf = (longer: string[], shorter: string[]) => shorter.length <= longer.length && shorter.every((w, i) => longer[i] === w);
@@ -415,7 +417,11 @@ export function createEar(events: EarEvents, deps: EarDeps = {}): Ear {
 
   const check = () => {
     if (!running) return;
-    if (mode === 'browser') { if (!rec && !restartTimer && phase === 'open') scheduleRestart(false); return; }
+    if (mode === 'browser') {
+      if (rec && d.now() - lastAct > STALL_MS) { flushPend(); stopRec(); }
+      if (!rec && !restartTimer && phase === 'open') scheduleRestart(false);
+      return;
+    }
     const c = cap;
     if (!c || reopening) return;
     const ended = c.stream.getAudioTracks().some((t) => t.readyState === 'ended');
@@ -432,6 +438,7 @@ export function createEar(events: EarEvents, deps: EarDeps = {}): Ear {
 
   // ---- browser path ----
   let rec: any = null;
+  let lastAct = 0;
   let restartTimer: unknown = null;
   let rDelay = RESTART_MIN;
   let canReturn = false;
@@ -486,6 +493,7 @@ export function createEar(events: EarEvents, deps: EarDeps = {}): Ear {
     let r: any;
     try { r = new d.Recognizer(); } catch { scheduleRestart(true); return; }
     const startedAt = d.now();
+    lastAct = startedAt;
     let seen = 0, interim = '', got = false, over = false, err = '';
     r.lang = webLocale(lang);
     r.continuous = true;
@@ -505,6 +513,7 @@ export function createEar(events: EarEvents, deps: EarDeps = {}): Ear {
     };
     r.onresult = (ev: any) => {
       if (rec !== r || over) return;
+      lastAct = d.now();
       const res = ev.results;
       let i = seen;
       for (; i < res.length; i++) {
@@ -535,7 +544,7 @@ export function createEar(events: EarEvents, deps: EarDeps = {}): Ear {
       finish();
     };
     r.onend = () => { if (rec === r) finish(); };
-    r.onspeechstart = () => { if (rec === r) { hearing = true; events.onLevel?.(0.4); show(); } };
+    r.onspeechstart = () => { if (rec === r) { lastAct = d.now(); hearing = true; events.onLevel?.(0.4); show(); } };
     r.onspeechend = () => { if (rec === r) { events.onLevel?.(0); } };
     rec = r;
     try { r.start(); } catch { err = 'start'; finish(); }

@@ -854,6 +854,20 @@ describe('ear on the browser path', () => {
     r.ear.stop();
   });
 
+  it('a recogniser that freezes with no end event is replaced, and the next sentence is heard', async () => {
+    const r = brow();
+    await r.ear.start('te');
+    await wait(r, 10000);
+    expect(r.recs.length).toBe(1);
+    await wait(r, 6000);
+    expect(r.recs[0].aborted).toBe(true);
+    expect(r.recs.length).toBe(2);
+    r.recs[1].say([{ final: true, alts: ['padma paid'] }]);
+    await wait(r, 400);
+    expect(r.words()).toEqual(['padma paid']);
+    r.ear.stop();
+  });
+
   it('words spanning a restart: the half-heard sentence is delivered, then the rest', async () => {
     const r = brow();
     await r.ear.start('te');
