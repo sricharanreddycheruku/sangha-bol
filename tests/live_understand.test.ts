@@ -141,7 +141,7 @@ const TABLE: [string, string, string?][] = [
   ['100 savings', 'pay:Lakshmi:100/0/0/0', 'Lakshmi'],
   ['1000 instalment', 'pay:Lakshmi:0/1000/0/0', 'Lakshmi'],
   ['paid all', L_, 'Lakshmi'],
-  ['200', 'ask:amount', 'Lakshmi'],
+  ['200', 'pay:Lakshmi:0/200/0/0', 'Lakshmi'],
   ['everything', NONE],
   // doubtful amounts
   ['Lakshmi savings 1000', 'ask:amount'],
@@ -149,9 +149,9 @@ const TABLE: [string, string, string?][] = [
   ['Lakshmi interest nahi', 'ask:amount'],
   ['Lakshmi vaddi ledu', 'ask:amount'],
   ['Lakshmi paid nothing', 'ask:amount'],
-  ['Rani gave 500', 'ask:amount'],
+  ['Rani gave 500', 'pay:Rani:60/400/40/0'],
   ['Rani 540', R_],
-  ['Rani 14', 'ask:amount'],
+  ['Rani 14', 'pay:Rani:0/14/0/0'],
   ['Saraswathi 50000', 'ask:amount'],
   ['Rani 10000 savings', 'ask:amount'],
   ['Mary 7000 instalment', 'ask:amount'],
@@ -757,12 +757,10 @@ describe('asks are never a trap', () => {
     const o = await r.say('Rani 100 savings');
     expect(r.sum(o)).toBe('pay:Rani:100/0/0/0');
   });
-  it('amount: a bare number answers a pick question', async () => {
+  it('amount: one amount for a member with a loan pays the instalment first', async () => {
     const r = await room();
-    const o1 = await r.say('Rani 500');
-    expect(o1.ask?.kind).toBe('amount');
-    const o = await r.say('100 savings');
-    expect(r.sum(o)).toBe('pay:Rani:100/0/0/0');
+    const o = await r.say('Rani 500');
+    expect(r.sum(o)).toBe('pay:Rani:60/400/40/0');
   });
   it('which: the right name resolves it', async () => {
     const r = await room();

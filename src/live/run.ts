@@ -1,6 +1,6 @@
 import { activeMembers, absentUnpaid, appliedOf, canGiveLoan, expectedFor, flagsFor, instalmentFor, isHere, loanOk, owedOf, outOfRange, replay, withoutTodayLoans, type Entry, type Expected, type Flag, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
 import type { Ctx } from '../app/ctx';
-import { inr } from '../i18n';
+import { inr, t } from '../i18n';
 import { amountsOf } from '../screens/turnLogic';
 import { understand as defaultUnderstand, checkAbsentPayments, dueAsk, fromReading, shouldRead } from './understand';
 import type { Act, Heard, LiveState, Reader, Understand, Understood } from './types';
@@ -108,13 +108,24 @@ function expectedForTurn(state: LiveState, id: string, done: Entry | undefined):
   return { expected: expectedFor(state.group, before), owed: owedOf(before) };
 }
 
+/** the words heard are only a member's name: her card stays, nothing is "not written down" */
+function justName(heard: string, state: LiveState): boolean {
+  const w = heard.toLowerCase().replace(/[.!?,]/g, ' ').replace(/\b(garu|gaaru|amma garu)\b|గారు/g, ' ').trim().replace(/\s+/g, ' ');
+  return !!w && state.group.members.some((m) => m.name.toLowerCase() === w);
+}
+
 function outcomeLine(acts: Act[], state: LiveState): Texts {
   const nameOf = (id: string) => state.group.members.find((m) => m.id === id)?.name ?? id;
   const parts: Texts[] = [];
   const payments = acts.filter((act): act is Extract<Act, { do: 'pay' }> => act.do === 'pay');
   if (payments.length === 1) {
     const act = payments[0];
-    parts.push(every((l) => text('paid', l, { name: nameOf(act.member), amount: inr(amountOf(act.values)) })));
+    // only one kind of money: say which ("Anjamma fine ₹100"), so a fine never sounds like savings
+    const kinds = (['savings', 'principal', 'interest', 'fine'] as const).filter((k) => Number(act.values[k] ?? 0) > 0);
+    const label = kinds.length === 1 ? (kinds[0] === 'principal' ? 'instalment' : kinds[0]) : null;
+    parts.push(every((l) => label && label !== 'savings'
+      ? `${nameOf(act.member)} ${t(label, l)} ₹${inr(amountOf(act.values))}`
+      : text('paid', l, { name: nameOf(act.member), amount: inr(amountOf(act.values)) })));
     const { expected, owed } = expectedForTurn(state, act.member, state.meeting.turns[act.member]);
     if (act.values.principal > 0 && flagsFor(expected, act.values, owed).includes('instalment_short')) {
       parts.push(every((l) => text('short', l, { amount: inr(expected.instalment - act.values.principal) })));
@@ -356,7 +367,8 @@ export function createLiveRun(options: LiveRunOptions) {
           viewState = { ...viewState, current: item.understood.needsName ? null : item.understood.current, ask: item.understood.ask };
           acts = item.understood.acts;
           reason = item.understood.ignored ? 'ignored' : item.understood.acts.length ? 'acts' : item.understood.ask ? 'question' : 'no action';
-          say = !item.understood.ignored ? item.understood.say : item.understood.ask ? say : every((l) => text('nothing', l));
+          // a bare name of a member whose card is open is not "no book entry": her card simply stays
+          say = !item.understood.ignored ? item.understood.say : item.understood.ask ? say : justName(item.heard.alts[0] ?? '', viewState) ? null : every((l) => text('nothing', l));
           options.onTrace?.(item.heard, item.understood.acts, reason);
           emit();
         }
