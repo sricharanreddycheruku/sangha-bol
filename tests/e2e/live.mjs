@@ -90,7 +90,6 @@ try {
   await page.waitForSelector('[data-start]', { timeout: 15000 });
   await page.waitForTimeout(900);
   await shot('home');
-  if (!(await page.evaluate(() => window.__open()))) await page.locator('.home-voice').first().click().catch(() => {});
   await page.waitForTimeout(900);
   await say(W.start);
   if (!(await page.locator('.live-screen').count())) { check('meeting started by voice', false, 'still on Home'); await page.locator('[data-start]').click(); await page.waitForTimeout(1500); }

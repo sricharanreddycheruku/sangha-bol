@@ -34,10 +34,10 @@ Target setup for recording: open `http://localhost:8080/?lang=en` in Chrome at p
 - **On screen:** The steps: heard, read, checked against dues, sealed (entry number, previous hash to new hash). Then a message that in a copy of the books one amount was changed and the hash check caught it at that entry, while the real book has all entries intact.
 - **Say:** "Every answer shows who heard it, who read it and what was sealed. This button changes one number in a copy, never in the real book, and the same chain check Records uses catches it."
 
-### 1:50 to 2:15 | Try to break it, AI on and off
+### 1:50 to 2:15 | Try to break it
 
-- **Do:** Tap **Keyboard**. On the **Try to break it** card tap `Padma savings 80 90`, then `Give Lakshmi a loan of fifty thousand`. Flip **AI on / AI off**.
-- **On screen:** Two figures: the app asks which one. The big loan is refused because an old loan is still open. With AI off the rules alone read the line.
+- **Do:** Tap **Keyboard**. Type `Padma savings 80 90`, then `Give Lakshmi a loan of fifty thousand`.
+- **On screen:** Two figures: the app asks which one. The big loan is refused because an old loan is still open.
 - **Say:** "These are the lines that trip a voice app. If the AI reader is off or missing, plain rules decide, so the meeting still runs. Money maths is plain tested code, never an LLM."
 
 ### 2:15 to 2:40 | Loan and close always ask first
@@ -58,7 +58,7 @@ Target setup for recording: open `http://localhost:8080/?lang=en` in Chrome at p
 
 | # | Do this | You see | Checked by |
 |---|---|---|---|
-| 1 | Open `http://localhost:8080`. Tap **English** at the top of Home if you do not read Telugu. | Home: **Sri Lakshmi Podupu Sangham**, `🔒 Records intact`, the green card "You talk. The book writes itself.", one big white mic, "Just say" chips, `▶ Play sample meeting`, three steps, "Ask the book / Who is overdue?", and four tiles (Records, Reports, All groups, Settings). | `robust.test.ts` (books state); `tests/e2e/firstvisit.mjs` |
+| 1 | Open `http://localhost:8080`. Tap **English** at the top of Home if you do not read Telugu. | Home: **Sri Lakshmi Podupu Sangham**, `🔒 Records intact`, the green card "You talk. The book writes itself.", one big white mic, `▶ Play sample meeting`, and four tiles (Records, Reports, All groups, Settings). | `robust.test.ts` (books state); `tests/e2e/firstvisit.mjs` |
 | 2 | Tap `▶ నమూనా మీటింగ్ ప్లే చేయండి (Play sample meeting)` on Home (or open `/?play&lang=en` or `/?play`). | A bar `▶ Demo playing, tap to stop` over the Live screen. For about 35 seconds it speaks for itself, read by the phone's own rules: "Everyone is present except Rani and Mary" (marks all 12), Lakshmi's three amounts, Anjamma's fix (`150` saved), Padma's short payment (her row keeps `due Rs 50` in amber), "Everyone else paid in full", Venkayamma's Rs 10,000 goat loan for ten months (then yes), and "Meeting is over" (then yes). It ends on the end card with `Cash to withdraw Rs 4,850`, a receipt code and a **Records** button; the bar turns green (`✔ Sample meeting done ... Tap to go back to your books`). Do not tap the green bar until step 8. | `tests/e2e/firstvisit.mjs` (done bar, 0 page errors); `parser.test.ts`; `ledger.test.ts`; `rollcall.test.ts` |
 | 3 | Tap **Records** on the end card. There look at the cash box, minutes, and export buttons: `⬇ ఫోన్‌లో దాచు (Download CSV)`, `📤 ఫైల్ పంపండి (Send file (CSV))`, `💾 పూర్తి బ్యాకప్ (JSON backup)`. | Cash box says `Cash to withdraw` `₹4,850` with no minus sign. | `tests/e2e/firstvisit.mjs` (Rs 4,850 on Records); `ledger.test.ts`; `books.test.ts` |
 | 4 | Scroll to **పాస్‌బుక్ (Passbook)**, tap **Bhavani**, copy her **చివరి రసీదు (Latest receipt)** code (6 characters, e.g. `7K2-9QF`), and tap `← రికార్డులు (Records)`. | Her savings, loan left, and entry history table. | `receipts.test.ts` (one code per paying member) |
@@ -73,7 +73,7 @@ Target setup for recording: open `http://localhost:8080/?lang=en` in Chrome at p
 - **Try your microphone:** Open `http://localhost:8080` (no `?play`, `?sim`, `?say=`, or `?screen=`) in Chrome or Edge with a microphone and internet, allow the mic, tap the green mic button (`🎤`), and say `meeting modalu pettu`. On the live screen the mic stays open and re-opens after each read-back.
 - **Guided tour:** open `?play&tour&lang=en`; the sample meeting plays on the Live screen with a `Tour n of 8` coach line saying what to watch.
 - **Mic blocked:** if the browser blocks the mic, the keyboard opens by itself and the screen says how to allow the mic.
-- **Money rows:** on the Live screen each member row shows `due Rs X` until she pays, then the amount paid; a loan with no months shows buttons 5 / 10 / 12 months; "Just say" chips offer the next line.
+- **Money rows:** on the Live screen each member row shows `due Rs X` until she pays, then the amount paid; a loan with no months shows buttons 5 / 10 / 12 months. Tap a member for a small card: Paid, other amount, Absent.
 - **Two amounts heard:** on a turn, type `savings 40 | savings 140` in `?sim` (two recogniser guesses); the app asks "40 or 140?" and takes either number.
 - **Spoken help:** on any turn, say `emi cheppali` (or `help`); the app says what can be said here.
 - **Private balance:** in Settings tick "Do not say balances aloud, show them on screen only", then on a turn say `naa balance entha`; the balance shows on screen and the app only says "Shown on the screen".
@@ -89,7 +89,5 @@ Target setup for recording: open `http://localhost:8080/?lang=en` in Chrome at p
 
 - `?play` (plays on the Live screen; add `&tour` for coach lines), `?sim`, `?say=`, and `?screen=` (`home`, `rollcall`, `turn`, `loan`, `close`, `records`, `reports`, `about`, `speechtest`, `setup`) use simulated speech and sample data. `?screen=` replaces the books in that browser profile, so test it in a fresh profile.
 - Try `/?error=network`, `/?error=mic`, `/?error=storage`, or `/?error=novoice` to inspect fallback banners.
-- On the old step screens (a turn), a visible `ఆపు (Stop)` button cuts read-back speech (the mic stays closed while the phone speaks). While listening, saying or typing `aagu` pauses the turn without saving.
-- On the old step screens, after input is heard, chips show green `heard` or grey `due` tags; with demo tools on, the timing strip shows `Listening`, `Understanding`, and `Speaking` milliseconds measured in the browser (simulated in headless runs, so real-phone times are NOT VERIFIED YET).
 - We do not claim offline Telugu speech recognition. Both browser speech recognition and optional Sarvam Saaras require internet; without a network, the typed box and numeric keypad complete the entire meeting offline.
 - With `SARVAM_API_KEY` set on the server, `/api/tts` and `/api/stt` use Sarvam Bulbul v3 and Saaras v4; with `GEMINI_API_KEY` (or `SARVAM_API_KEY` chat fallback), `/api/parse` rescues sentences the rules parser misses, always reading them back for confirmation.

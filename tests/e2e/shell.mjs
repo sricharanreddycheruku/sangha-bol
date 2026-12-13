@@ -171,12 +171,6 @@ const run = async (browser, lang) => {
   await back();
   s = await look(page);
   check(s.scr === 'home', `${lang}: Back from the passbook goes Home (on ${s.scr})`);
-  await page.click('[data-loanfor]'); await page.waitForTimeout(500);
-  s = await look(page);
-  check(s.scr === 'loan' && await page.isVisible('.namegrid'), `${lang}: Home's loan button opens the member list (on ${s.scr})`);
-  await back();
-  s = await look(page);
-  check(s.scr === 'home', `${lang}: Back from that loan goes Home (on ${s.scr})`);
   await back();
   check(!page.url().startsWith(base), `${lang}: Back at Home leaves the site (${page.url()})`);
 
