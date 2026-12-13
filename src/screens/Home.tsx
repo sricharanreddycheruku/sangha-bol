@@ -1,7 +1,7 @@
 import { asksCluster, clusterRow, cw, sampleNeighbours, type ClusterRow } from '../cluster';
 import { allBooks, chooseSlot, currentSlot } from '../groups';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { es } from '../app/endStrings';
+import { dropSaid, endSaid, es } from '../app/endStrings';
 import { gs } from '../features/groupStrings';
 import { aloud, privateOn } from '../app/prefs';
 import { privacyAnswer, privacyAsk, privacyDeclined, privateBalanceText } from '../features/privateBalance';
@@ -32,7 +32,9 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
   const [showSet, setShowSet] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
   // 0: nothing asked, 1: close the meeting?, 2: delete everything from it?
-  const [endStep, setEndStep] = useState(0);
+  const [endStep, setEndStepS] = useState(0);
+  const endRef = useRef(0);
+  const setEndStep = (n: number) => { endRef.current = n; setEndStepS(n); };
   const [which, setWhich] = useState<string[]>([]);
   const [miss, setMiss] = useState('');
   const [answer, setAnswer] = useState('');
@@ -48,6 +50,14 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
       const tx = ans === 'yes' ? privateBalanceText(group, ctx.log, who) : ans === 'no' ? privacyDeclined() : null;
       if (tx) { setAnswer(pickText(tx, lang)); ctx.speakT(tx); ctx.openPassbook(who); return; }
     }
+    // the end-meeting question answers by voice and typing as well as by its buttons
+    if (meeting && alts.some(dropSaid)) { setEndStep(2); return; }
+    if (meeting && endRef.current) {
+      const step = endRef.current;
+      if (hasCmd(a, 'no')) { setEndStep(step === 2 ? 1 : 0); return; }
+      if (hasCmd(a, 'yes')) { setEndStep(0); void (step === 2 ? onDiscard?.() : onEnd?.()); return; }
+    }
+    if (meeting && alts.some(endSaid)) { setEndStep(1); return; }
     if (alts.some(asksCluster)) { setGroupsOpen(true); return; }
     const q = groupAsk(alts[0] ?? '');
     if (q) { const tx = groupAnswer(q, group, ctx.log, meeting?.id); setAnswer(pickText(tx, lang)); ctx.speakT(q === 'overdue' ? aloud(tx) : tx); return; }
