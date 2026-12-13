@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { absentUnpaid, activeMembers, type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
+import { absentUnpaid, activeMembers, type Entry, type Group, type Lang, type MeetingView, type Mode, replay, dropDiscarded } from './ledger';
 import { groupDigest, seal, verifyBooks } from './chain';
 import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNames, voiceAsk, langAsk, backAsk } from './parser';
 import { helpSay } from './app/help';
@@ -296,7 +296,8 @@ function Main() {
     return () => window.clearTimeout(task);
   }, [ready]);
 
-  const { members, meetings } = useMemo(() => (group ? safeReplay(group, log) : { members: {}, meetings: [] as MeetingView[] }), [group, log]);
+  const shown = useMemo(() => dropDiscarded(log), [log]);
+  const { members, meetings } = useMemo(() => (group ? safeReplay(group, shown) : { members: {}, meetings: [] as MeetingView[] }), [group, shown]);
   const meeting = meetings.find((m) => !m.locked);
 
   const speakT = useCallback((x: Texts | Texts[], onStart?: () => void, onEnd?: () => void) => {
@@ -762,7 +763,7 @@ function Main() {
     queue.current = p.catch(() => null);
     await p.catch(() => addBanner('saveFail'));
   };
-  const ctx: Ctx = { lang, group, log, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, understand, fromAi, heardOf, typed: () => viaText.current, back: () => { backRef.current(); }, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
+  const ctx: Ctx = { lang, group, log: shown, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, understand, fromAi, heardOf, typed: () => viaText.current, back: () => { backRef.current(); }, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>
@@ -806,8 +807,9 @@ function Main() {
   // close without saving: the books go back to how they were before this meeting
   const discardMeeting = async () => {
     if (!meeting || !group) return;
-    await replaceAll(group, logRef.current.filter((e) => e.meetingId !== meeting.id));
-    await loadBooks(); setScreen('home');
+    // an added entry, not a deletion: sync only accepts books that grow, so a deletion would come back from the server
+    await ctx.append({ meetingId: meeting.id, type: 'close', member: null, values: { discarded: true }, alternatives: [], chosenText: '', mode: 'keypad', corrects: null }, null);
+    setScreen('home');
   };
 
   const startMeeting = async (listenNow = false) => {

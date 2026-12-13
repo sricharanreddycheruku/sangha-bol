@@ -209,7 +209,14 @@ export interface MeetingView {
 }
 
 /** Replay the whole log from opening balances. */
-export function replay(g: Group, log: Entry[]) {
+/** A meeting closed without saving keeps its entries in the chain (so sync can carry it), but the books skip all of them. */
+export function dropDiscarded(log: Entry[]): Entry[] {
+  const gone = new Set(log.filter((e) => e.type === 'close' && e.values?.discarded === true).map((e) => e.meetingId));
+  return gone.size ? log.filter((e) => !gone.has(e.meetingId)) : log;
+}
+
+export function replay(g: Group, all: Entry[]) {
+  const log = dropDiscarded(all);
   const members: Record<string, MemberState> = {};
   const flat = isFlat(g);
   for (const m of g.members) {
