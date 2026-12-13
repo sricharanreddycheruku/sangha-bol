@@ -17,7 +17,11 @@
 .live-one-rows div { display: flex; justify-content: space-between; gap: 16px; }
 .live-one-rows dt { color: var(--muted); }
 .live-one-rows dd { margin: 0; font-weight: 750; }
-.live-one-rows + .live-one-sum { padding-top: 4px; border-top: 1px solid var(--line); width: min(100%, 320px); margin: 0 auto; }
+.live-one-rows div.is-zero { opacity: .55; }
+.live-one-rows div.is-total { margin-top: 4px; padding-top: 6px; border-top: 2px solid var(--ink, #1d2b25); font-size: 22px; }
+.live-one-rows div.is-total dt { color: inherit; font-weight: 850; }
+.live-one-rows div.is-total dd { font-weight: 850; }
+.live-one-sum:empty { display: none; }
 .live-one-sum { margin: 0; color: var(--muted); font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .live-one-sum.is-paid { color: var(--green); font-size: 28px; font-weight: 850; }
 .live-one-sum.is-absent { color: var(--red); }
@@ -185,3 +189,4 @@
 @media (prefers-reduced-motion: reduce) {
   .live-circle, .live-ring, .live-member, .live-member.just-saved, .live-one.just-saved { transition: none; animation: none; }
 }
+.live-answer:has(> span:first-child:empty):not(:has(.live-parts, .live-choices)) { display: none; }

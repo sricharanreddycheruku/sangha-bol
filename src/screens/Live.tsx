@@ -162,6 +162,7 @@ const MONTHS: Record<Lang, string> = { te: 'నెలలు', hi: 'महीन�
 const PAID: Record<Lang, string> = { te: 'కట్టింది', hi: 'दे दिया', en: 'Paid', bn: 'দিয়েছেন', mr: 'दिले', ta: 'கட்டினார்', kn: 'ಕಟ್ಟಿದ್ದಾರೆ', od: 'ଦେଲେ', ml: 'അടച്ചു', gu: 'આપ્યા' };
 const OTHER: Record<Lang, string> = { te: 'వేరే మొత్తం', hi: 'दूसरी रकम', en: 'Other amount', bn: 'অন্য পরিমাণ', mr: 'वेगळी रक्कम', ta: 'வேறு தொகை', kn: 'ಬೇರೆ ಮೊತ್ತ', od: 'ଅନ୍ୟ ରାଶି', ml: 'മറ്റൊരു തുക', gu: 'બીજી રકમ' };
 
+const TOTAL: Record<Lang, string> = { te: 'మొత్తం', hi: 'कुल', en: 'Total', bn: 'মোট', mr: 'एकूण', ta: 'மொத்தம்', kn: 'ಒಟ್ಟು', od: 'ମୋଟ', ml: 'ആകെ', gu: 'કુલ' };
 const NEW_LOAN: Partial<Record<Lang, string>> = { te: 'కొత్త అప్పు', hi: 'नया कर्ज़', en: 'New loan' };
 const ALL_HERE: Record<Lang, string> = { te: 'అందరూ ఉన్నారు', hi: 'सब हाज़िर', en: 'All present', bn: 'সবাই উপস্থিত', mr: 'सर्व हजर', ta: 'அனைவரும் உள்ளனர்', kn: 'ಎಲ್ಲರೂ ಹಾಜರು', od: 'ସମସ୍ତେ ଉପସ୍ଥିତ', ml: 'എല്ലാവരും ഹാജർ', gu: 'બધા હાજર' };
 const BACK: Record<Lang, string> = { te: 'వెనక్కి', hi: 'पीछे', en: 'Back', bn: 'পিছনে', mr: 'मागे', ta: 'பின்', kn: 'ಹಿಂದೆ', od: 'ପଛକୁ', ml: 'പിന്നോട്ട്', gu: 'પાછળ' };
@@ -426,7 +427,6 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
   const onePaid = oneTurn && !undone(oneTurn) ? oneTurn : undefined;
   const oneOwes = (onePaid?.values.expected as Expected | undefined) ?? (one && oneBooks ? expectedFor(group, withoutTodayLoans(oneBooks, meeting?.loans ?? [], one.id)) : null);
   const oneDue = oneOwes ? oneOwes.savings + oneOwes.instalment + oneOwes.interest + oneOwes.fine : 0;
-  const hasLoan = !!oneOwes && ((oneBooks ? owedOf(oneBooks) > 0 : false) || oneOwes.instalment > 0 || oneOwes.interest > 0);
   const oneLeft = Math.max(0, oneDue - (onePaid && oneOwes ? paidDue(onePaid, oneOwes) : 0));
   const oneLoan = one && meeting?.loans.find((x) => x.member === one.id && x.values.decision === 'given');
   // what she can do now: the parts she still owes, a new loan only when she has none, a fine after a missed instalment
@@ -497,7 +497,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
         <form onSubmit={submitTyped}><input aria-label={label('typeWords', lang)} placeholder={label('typeWords', lang)} value={typed} onChange={(e) => setTyped(e.target.value)} /></form>
       </div>}
       <div className={'live-answer' + (runView?.failed ? ' answer-failed' : runView?.reason === 'ignored' ? ' is-quiet' : '') + (earState === 'hearing' ? ' is-old' : '')} aria-live="polite">
-        <span>{sayLine || (untouched && pickText(line('whoHere'), lang))}</span>
+        <span>{(one && sayLine && sayLine.replace(/[.!?,\s]+/g, ' ').trim().toLowerCase() === one.name.toLowerCase() ? '' : sayLine) || (untouched && pickText(line('whoHere'), lang))}</span>
         {savedParts.length > 0 && <span className="live-parts">{savedParts.map((part) => <b key={part}>{part}</b>)}</span>}
         {asking && <div className="live-choices" role="group" aria-label={choiceLabel}>
           {choices.map((choice) => <button key={choice.text} className={choice.drop ? 'is-drop' : undefined} disabled={playing} onClick={() => { tapped.current = choice.text; typeLiveChoice(getEar(), choice); }}>{choice.label}</button>)}
@@ -509,14 +509,12 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
         {one && <>
           <h2>{one.name}</h2>
           {oneMark === 'present' && oneOwes && !onePaid && !loanSum && <dl className="live-one-rows">
-            {([['savings', oneOwes.savings, true],
-              ['instalment', oneOwes.instalment, hasLoan],
-              ['interest', oneOwes.interest, hasLoan],
-              ['fine', oneOwes.fine, oneOwes.fine > 0]] as const).filter(([, , show]) => show).map(([key, n]) =>
-              <div key={key}><dt>{t(key, lang)}</dt><dd>₹{inr(n)}</dd></div>)}
+            {([['savings', oneOwes.savings], ['instalment', oneOwes.instalment], ['interest', oneOwes.interest], ['fine', oneOwes.fine]] as const).map(([key, n], i) =>
+              <div key={key} className={n ? undefined : 'is-zero'}><dt>{i > 0 ? '+ ' : ''}{t(key, lang)}</dt><dd>₹{inr(n)}</dd></div>)}
+            <div className="is-total"><dt>= {TOTAL[lang]}</dt><dd>₹{inr(oneDue)}</dd></div>
           </dl>}
           <p className={'live-one-sum' + (onePaid ? ' is-paid' : oneMark === 'absent' ? ' is-absent' : '')}>
-            {onePaid ? `✓ ${PAID[lang]} ${paidLabel(onePaid, lang)}` : oneMark === 'absent' ? detail[lang].absent : oneMark === 'present' ? STEPS[lang].due.replace('{n}', inr(oneDue)) : detail[lang].unmarked}
+            {onePaid ? `✓ ${PAID[lang]} ${paidLabel(onePaid, lang)}` : oneMark === 'absent' ? detail[lang].absent : oneMark === 'present' ? (oneOwes && !loanSum ? '' : STEPS[lang].due.replace('{n}', inr(oneDue))) : detail[lang].unmarked}
             {onePaid && oneLeft > 0 && <small>{STEPS[lang].due.replace('{n}', inr(oneLeft))}</small>}
             {oneLoan && <small>{t('loan', lang)} ₹{inr(Number(oneLoan.values.amount))}</small>}
           </p>
