@@ -889,6 +889,17 @@ describe('ear on the browser path', () => {
     r.ear.stop();
   });
 
+  it('the same word said again for the next member is a new sentence', async () => {
+    const r = brow();
+    await r.ear.start('en');
+    r.recs[0].say([{ final: true, alts: ['paid'] }]);
+    await wait(r, 2500);
+    r.recs[0].say([{ final: true, alts: ['paid'] }, { final: true, alts: ['paid'] }]);
+    await wait(r, 600);
+    expect(r.words()).toEqual(['paid', 'paid']);
+    r.ear.stop();
+  });
+
   it('keeps restarting through errors with growing waits, up to 2 s, and resets once it hears; silence ends nothing', async () => {
     const r = brow();
     await r.ear.start('te');

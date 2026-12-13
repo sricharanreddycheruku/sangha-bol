@@ -1,10 +1,11 @@
 // Short and half-heard lines a room really says. Each must move the meeting on, and none may save a wrong amount.
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { seal } from '../src/chain';
 import type { Entry } from '../src/ledger';
 import { createLiveRun } from '../src/live/run';
 import { sampleGroup } from '../src/sample';
-import { nextStepFor } from '../src/screens/Live';
+import { nextPayer } from '../src/live/understand';
+import { shownAfter } from '../src/screens/Live';
 
 const ALL = 'everyone is present';
 async function meeting(lang: 'en' | 'te' | 'hi', lines: string[]) {
@@ -19,10 +20,10 @@ async function meeting(lang: 'en' | 'te' | 'hi', lines: string[]) {
     run.enqueue({ id: ++n, alts: [text], via: 'typed', from: n * 1000, to: n * 1000 + 800 });
     for (let i = 0; i < 400 && (i < 4 || run.view().thinking || run.view().reason === 'acts'); i++) await new Promise(r => setTimeout(r, 5));
   }
-  const { state } = run.view();
+  const view = run.view(), { state } = view;
   const id = (name: string) => group.members.find(m => m.name === name)!.id;
   const sum = (name: string) => { const v = state.meeting.turns[id(name)]?.values; return v ? Number(v.savings) + Number(v.principal) + Number(v.interest) + Number(v.fine) : null; };
-  return { state, sum, id, here: Object.values(state.meeting.attendance).filter(a => a === 'present').length, turns: Object.keys(state.meeting.turns).length,
+  return { run, view, state, sum, id, here: Object.values(state.meeting.attendance).filter(a => a === 'present').length, turns: Object.keys(state.meeting.turns).length,
     loans: log.filter(e => e.type === 'loan'), closed: log.some(e => e.type === 'close') };
 }
 
@@ -58,24 +59,49 @@ test.each(['finish', 'we are done', "that's all", 'close', 'stop the meeting'])(
   const m = await meeting('en', [ALL, x]); expect(m.closed).toBe(false); expect(m.state.ask?.kind).toBe('close');
   expect((await meeting('en', [ALL, x, 'yes'])).closed).toBe(true);
 });
-describe('the next step is always on the screen', () => {
-  const step = async (lang: 'en' | 'te' | 'hi', lines: string[]) => nextStepFor((await meeting(lang, lines)).state, lang);
-  test('roll call first, then each woman who still owes, then the close', async () => {
-    expect((await step('en', []))?.text).toBe('everyone is present');
-    expect(await step('en', [ALL])).toMatchObject({ text: 'Saraswathi paid in full' });
-    expect(await step('en', [ALL, 'Saraswathi savings 100'])).toEqual({ label: 'Next: Lakshmi ✓ ₹1,170', text: 'Lakshmi paid in full' });
-    expect((await step('en', [ALL, 'everyone paid 100']))?.text).toBe('close the meeting');
-    expect(await step('en', [ALL, 'close the meeting'])).toBeNull();
+describe('one member at a time on the screen', () => {
+  const shown = async (lines: string[]) => { const m = await meeting('en', lines); const at = shownAfter(m.view); return at === 'end' ? at : m.state.group.members.find((x) => x.id === at)?.name ?? null; };
+  test('the screen follows what was said', async () => {
+    expect(await shown([ALL])).toBe('Saraswathi');
+    expect(await shown([ALL, 'Lakshmi paid in full'])).toBe('Lakshmi');
+    expect(await shown([ALL, 'Padma savings 100 and Lakshmi savings 50'])).toBe('Lakshmi');
+    expect(await shown([ALL, 'Saraswathi savings 100', 'next'])).toBe('Lakshmi');
+    expect(await shown(['Padma is present'])).toBe('Padma');
+    expect(await shown([ALL, 'close the meeting'])).toBe('end');
   });
-  test('an absent woman is passed over, and a payment taken back comes up again', async () => {
-    expect((await step('en', ['everyone is present except Lakshmi', 'Saraswathi savings 100']))?.text).toBe('Padma paid in full');
-    expect((await step('en', [ALL, 'Saraswathi savings 100', 'undo', 'next', 'Lakshmi paid in full']))?.text).toBe('Saraswathi paid in full');
+  test('after stepping to a member by hand, words without a name are about her', async () => {
+    const m = await meeting('en', [ALL]);
+    m.run.look(m.id('Padma'));
+    expect(m.run.view()).toMatchObject({ heard: '', say: null });
+    m.run.enqueue({ id: 50, alts: ['paid'], via: 'typed', from: 9000, to: 9800 });
+    await vi.waitFor(() => expect(Object.keys(m.run.view().state.meeting.turns)).toEqual([m.id('Padma')]));
   });
-  test.each(['en', 'te', 'hi'] as const)('pressing it all the way ends the meeting: %s', async (lang) => {
-    const lines: string[] = [];
-    for (let i = 0; i < 16; i++) { const s = await step(lang, lines); if (!s) break; lines.push(s.text); }
-    expect(lines).toHaveLength(14); expect(lines.at(-1)).toBe('close the meeting');
-    expect((await meeting(lang, [...lines, 'yes'])).closed).toBe(true);
+  test.each([['en', 'paid', 'no, 75'], ['te', 'కట్టింది', 'కాదు 75'], ['hi', 'दे दिया', 'नहीं 75']] as const)('%s: the screen moves on by itself, "%s" is the next one, "%s" the one before', async (lang, paid, fix) => {
+    const m = await meeting(lang, [ALL, 'Saraswathi paid in full']);
+    const say = async (text: string, id: number) => { m.run.enqueue({ id, alts: [text], via: 'browser', from: id * 1000, to: id * 1000 + 800 }); await new Promise((r) => setTimeout(r, 300)); };
+    const sum = (name: string) => (['savings', 'principal', 'interest', 'fine'] as const).reduce((a, k) => a + Number(m.run.view().state.meeting.turns[m.id(name)]?.values[k] ?? 0), 0);
+    m.run.look(m.id('Lakshmi'), false);
+    await say('the weather is nice today', 50);
+    expect(sum('Lakshmi')).toBe(0);
+    m.run.look(m.id('Lakshmi'), false);
+    await say(fix, 51);
+    expect(sum('Saraswathi')).toBe(75); expect(sum('Lakshmi')).toBe(0);
+    m.run.look(m.id('Lakshmi'), false);
+    await say(paid, 120);
+    expect(sum('Lakshmi')).toBe(1170);
+  });
+  test('stepping away drops the open question, so a late yes saves nothing', async () => {
+    const m = await meeting('en', [ALL, 'close the meeting']);
+    m.run.look(m.id('Padma'));
+    m.run.enqueue({ id: 50, alts: ['yes'], via: 'typed', from: 9000, to: 9800 });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(m.run.view().closed).toBeNull();
+  });
+  test.each(['en', 'te', 'hi'] as const)('the buttons alone end the meeting: %s', async (lang) => {
+    const names = sampleGroup().members.map((m) => m.name);
+    const m = await meeting(lang, [...names.map((n) => `${n} is present`), ...names.map((n) => `${n} paid in full`)]);
+    expect(m.here).toBe(12); expect(m.turns).toBe(12); expect(nextPayer(m.state)).toBeNull();
+    expect((await meeting(lang, [ALL, 'close the meeting', 'yes'])).closed).toBe(true);
   }, 60000);
 });
 test.each([['en', 'paid', 'yes'], ['te', 'కట్టింది', 'అవును'], ['hi', 'दे दिया', 'हाँ']] as const)('%s: "%s" with no name asks for the next woman before saving', async (lang, a, b) => {
