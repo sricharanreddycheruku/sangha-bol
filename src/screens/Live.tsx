@@ -153,6 +153,7 @@ export function liveAskLine(ask: LiveState['ask'], lang: Lang) {
     return label('amountQuestion', lang);
   }
   if (ask.kind === 'loan') return label('loanQuestion', lang);
+  if (ask.kind === 'drop') return es('sure', lang);
   return label('closeQuestion', lang);
 }
 
@@ -167,7 +168,7 @@ const BACK: Record<Lang, string> = { te: 'వెనక్కి', hi: 'पीछ
 const NEXT: Record<Lang, string> = { te: 'తర్వాత', hi: 'अगली', en: 'Next', bn: 'এরপর', mr: 'पुढे', ta: 'அடுத்து', kn: 'ಮುಂದೆ', od: 'ପରେ', ml: 'അടുത്തത്', gu: 'હવે' };
 const END: Record<Lang, string> = { te: 'సమావేశం ముగించండి', hi: 'बैठक बंद करें', en: 'Close meeting', bn: 'সভা বন্ধ করুন', mr: 'बैठक बंद करा', ta: 'கூட்டத்தை முடிக்கவும்', kn: 'ಸಭೆ ಮುಚ್ಚಿ', od: 'ବୈଠକ ବନ୍ଦ କରନ୍ତୁ', ml: 'യോഗം അവസാനിപ്പിക്കുക', gu: 'સભા બંધ કરો' };
 
-type LiveChoice = { label: string; text: string };
+type LiveChoice = { label: string; text: string; drop?: boolean };
 
 export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] {
   if (!ask) return [];
@@ -181,14 +182,15 @@ export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] 
   }
   if (ask.kind === 'loan' && ask.member && ask.amount !== null && ask.months === null) return [5, 10, 12].map((n) => ({ label: `${n} ${MONTHS[lang]}`, text: `${n} ${MONTHS[lang]}` }));
   if (ask.kind === 'loan' && ask.amount !== null && ask.months !== null) return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
-  if (ask.kind === 'close') return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
+  if (ask.kind === 'close') return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }, { label: es('discard', lang), text: es('discard', lang), drop: true }];
+  if (ask.kind === 'drop') return [{ label: t('yes', lang), text: t('yes', lang), drop: true }, { label: t('no', lang), text: t('no', lang) }];
   return [];
 }
 
 /** Which member the screen shows after a sentence: the one it was about, else the next who has to pay. 'end' is the closing step. */
 export function shownAfter(view: Pick<LiveRunView, 'state' | 'acts' | 'reason'>): string | null {
   const { state, acts, reason } = view;
-  if (state.ask?.kind === 'close') return 'end';
+  if (state.ask?.kind === 'close' || state.ask?.kind === 'drop') return 'end';
   if (reason === 'saved' && acts.length && acts.every((act) => act.do === 'mark')) {
     const marked = savedMembers(acts);
     return marked.length === 1 ? marked[0] : nextPayer(state) ?? 'end';
@@ -256,6 +258,8 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
   const closeRef = useRef(onCloseSpoken);
   speakRef.current = speak;
   closeRef.current = onCloseSpoken;
+  const dropRef = useRef(onDiscard);
+  dropRef.current = onDiscard;
   const [runView, setRunView] = useState<LiveRunView | null>(null);
   const [keyboard, setKeyboard] = useState(false);
   const [typed, setTyped] = useState('');
@@ -277,7 +281,6 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
   const then = useRef<string | null>(null);
   const [sum, setSum] = useState('');
   const [fining, setFining] = useState(false);
-  const [dropAsk, setDropAsk] = useState(false);
   const aiRef = useRef(true);
   aiRef.current = !playing; // the sample meeting runs on the phone's own rules, so it plays the same with no network
   const hasVoiceLog = useMemo(() => new URLSearchParams(location.search).has('voicelog'), []);
@@ -305,6 +308,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
       },
       speak: (text, onEnd) => speakRef.current(text, onEnd),
       onCloseSpoken: () => { getEar().stop(); closeRef.current(); },
+      onDiscard: () => { getEar().stop(); void dropRef.current?.(); },
       onTrace: (heard, acts, reason) => {
         if (!hasVoiceLog) return;
         setVoiceLog((old) => {
@@ -495,14 +499,8 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
       <div className={'live-answer' + (runView?.failed ? ' answer-failed' : runView?.reason === 'ignored' ? ' is-quiet' : '') + (earState === 'hearing' ? ' is-old' : '')} aria-live="polite">
         <span>{sayLine || (untouched && pickText(line('whoHere'), lang))}</span>
         {savedParts.length > 0 && <span className="live-parts">{savedParts.map((part) => <b key={part}>{part}</b>)}</span>}
-        {asking && !dropAsk && <div className="live-choices" role="group" aria-label={choiceLabel}>
-          {choices.map((choice) => <button key={choice.text} disabled={playing} onClick={() => { tapped.current = choice.text; typeLiveChoice(getEar(), choice); }}>{choice.label}</button>)}
-          {question?.kind === 'close' && onDiscard && !playing && <button type="button" className="is-drop" onClick={() => setDropAsk(true)}>{es('discard', lang)}</button>}
-        </div>}
-        {asking && dropAsk && question?.kind === 'close' && <div className="live-choices live-drop" role="group" aria-label={es('sure', lang)}>
-          <p>{es('sure', lang)}</p>
-          <button type="button" className="is-drop" onClick={() => { setDropAsk(false); void onDiscard?.(); }}>{t('yes', lang)}</button>
-          <button type="button" onClick={() => setDropAsk(false)}>{t('no', lang)}</button>
+        {asking && <div className="live-choices" role="group" aria-label={choiceLabel}>
+          {choices.map((choice) => <button key={choice.text} className={choice.drop ? 'is-drop' : undefined} disabled={playing} onClick={() => { tapped.current = choice.text; typeLiveChoice(getEar(), choice); }}>{choice.label}</button>)}
         </div>}
       </div>
       {untouched && !playing && <button type="button" className="live-main" onClick={() => tap('everyone is present')}>✓ {ALL_HERE[lang]}</button>}
