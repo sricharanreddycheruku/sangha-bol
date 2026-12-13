@@ -80,6 +80,16 @@ label.check input { width: 24px; height: 24px; flex: none; accent-color: var(--b
 .home-clean { width: min(100%, 600px); margin: 0 auto; min-height: calc(100dvh - 48px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 .home-clean-head { width: 100%; display: flex; align-items: center; gap: 10px; }
 .home-clean-head h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: clamp(18px, 2.2vw, 26px); line-height: 1.15; }
+.home-pick { position: relative; flex: 1; min-width: 0; }
+.home-pick-btn { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: 48px; padding: 4px 10px 4px 0; background: none; color: var(--ink); text-align: left; }
+.home-pick-btn h1 { margin: 0; overflow-wrap: anywhere; font-size: clamp(18px, 2.2vw, 26px); line-height: 1.15; }
+.home-pick-btn > span { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface2); color: var(--brand-d); font-size: 16px; }
+.home-pick-btn:hover > span { background: var(--brand2); }
+.home-pick-menu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: min(360px, 92vw); max-height: 60dvh; overflow: auto; margin: 0; padding: 6px; list-style: none; border: 1px solid var(--line2); border-radius: 16px; background: var(--card); box-shadow: 0 12px 32px rgba(0,0,0,.14); }
+.home-pick-menu button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; border-radius: 12px; background: none; color: var(--ink); font-size: 18px; font-weight: 700; text-align: left; }
+.home-pick-menu button:hover, .home-pick-menu button[aria-selected="true"] { background: var(--surface2); }
+.home-pick-menu .ic { color: var(--brand); }
+.home-pick-menu .home-pick-new { justify-content: flex-start; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; color: var(--brand-d); }
 .home-clean-head select { flex: none; width: auto; max-width: 134px; min-height: 48px; padding: 6px 8px; font-size: 15px; }
 .home-card { width: 100%; display: grid; justify-items: center; gap: 8px; padding: 18px 18px 12px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); box-shadow: var(--sh1); text-align: center; }
 .home-line { margin: 0; font-size: clamp(22px, 4vh, 30px); font-weight: 800; line-height: 1.25; text-wrap: balance; }

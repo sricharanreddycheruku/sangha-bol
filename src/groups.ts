@@ -1,5 +1,6 @@
 import { openDB } from 'idb';
 import { replay, type Entry, type Group } from './ledger';
+import { seal } from './chain';
 import { groupGrade, type Grade } from './features/grade';
 import { defaultWatch } from './features/defaultWatch';
 
@@ -58,6 +59,29 @@ export const chooseSlot = (id: string) => write(CUR, id);
 export async function addSeededSlot(name: string, g: Group, now = Date.now()): Promise<string> {
   const id = registerSlot(name, now);
   await seedDatabase(id, g);
+  chooseSlot(id);
+  return id;
+}
+
+/** Every group saved on this phone, the sample one included, for the switcher beside the group name. */
+export async function phoneGroups(): Promise<Slot[]> {
+  const out: Slot[] = [];
+  for (const id of [MAIN, ...listSlots().map((s) => s.id).filter((x) => x !== MAIN)]) {
+    try {
+      const d = await openDB(dbName(id), 1, { upgrade(x) { x.createObjectStore('kv'); x.createObjectStore('log', { keyPath: 'seq' }); } });
+      try { const g = (await d.get('kv', 'group')) as Group | undefined; if (g) out.push({ id, name: g.name }); } finally { d.close(); }
+    } catch { /* unreadable books stay out of the list */ }
+  }
+  return out;
+}
+
+/** Saves a ready group with its past meetings as a new slot, sealed into a fresh chain, and selects it. */
+export async function addBooksSlot(g: Group, past: Entry[], now = Date.now()): Promise<string> {
+  const log: Entry[] = [];
+  for (const { hash: _h, prevHash: _p, seq: _s, ...body } of past) log.push(await seal(log, body));
+  const id = registerSlot(g.name, now);
+  const d = await openDB(dbName(id), 1, { upgrade(x) { x.createObjectStore('kv'); x.createObjectStore('log', { keyPath: 'seq' }); } });
+  try { await d.put('kv', g, 'group'); for (const e of log) await d.put('log', e); } finally { d.close(); }
   chooseSlot(id);
   return id;
 }

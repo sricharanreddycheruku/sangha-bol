@@ -1,5 +1,5 @@
 import { asksCluster, clusterRow, cw, sampleNeighbours, type ClusterRow } from '../cluster';
-import { allBooks, chooseSlot, currentSlot } from '../groups';
+import { addBooksSlot, allBooks, chooseSlot, currentSlot, phoneGroups, type Slot } from '../groups';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { dropSaid, endSaid, es } from '../app/endStrings';
 import { gs } from '../features/groupStrings';
@@ -111,7 +111,7 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
 
   return <section className="home-clean">
     <div className="home-clean-head">
-      <h1>{group.name}</h1>
+      <GroupPick ctx={ctx} />
       <select aria-label={t('language', lang)} value={lang} onChange={(event) => onLang(event.target.value as Lang)}>
         {LANGS.map((l) => <option key={l} value={l} lang={l === 'od' ? 'or' : l}>{LANG_NAMES[l]}</option>)}
       </select>
@@ -122,7 +122,7 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
         <span className="home-mic" aria-hidden="true"><Icon name="mic" size={52} /></span>
         <span className="home-go">{t(meeting ? 'resume' : 'start', lang)}</span>
       </button>
-      {group.sample && onPlay && <button className="home-sample" onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>}
+      {group.sample && onPlay && !meeting && <button className="home-sample" onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>}
       {meeting && onEnd && endStep === 0 && <button className="home-end" onClick={() => setEndStep(1)}>{es('end', lang)}</button>}
       {meeting && endStep === 1 && <div className="home-end-ask" role="group" aria-label={es('ask', lang)}>
         <p>{es('ask', lang)}</p>
@@ -148,6 +148,40 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
     </nav>
     <GroupsBox ctx={ctx} open={groupsOpen} setOpen={setGroupsOpen} />
   </section>;
+}
+
+/** The group name with a drop-down: switch to another group on this phone, or start a new one. */
+function GroupPick({ ctx }: { ctx: Ctx }) {
+  const { lang, group } = ctx;
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<Slot[]>([]);
+  const cur = currentSlot();
+  const box = useRef<HTMLDivElement>(null);
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  // the demo neighbours become real books the first time they are picked
+  const demo = group.sample ? sampleNeighbours(today).filter((n) => !list.some((s) => s.name === n.group.name)) : [];
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void phoneGroups().then((l) => { if (live) setList(l); });
+    const shut = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', shut);
+    return () => { live = false; document.removeEventListener('pointerdown', shut); };
+  }, [open]);
+  const go = (id: string) => { setOpen(false); if (id === cur) return; chooseSlot(id); location.assign(location.pathname); };
+  return <div className="home-pick" ref={box}>
+    <button className="home-pick-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <h1>{group.name}</h1><span aria-hidden="true">{open ? '▴' : '▾'}</span>
+    </button>
+    {open && <ul className="home-pick-menu" role="listbox" aria-label={cw('title', lang)}>
+      {list.map((s) => <li key={s.id}><button role="option" aria-selected={s.id === cur} onClick={() => go(s.id)}>{s.name}{s.id === cur && <Icon name="check" size={18} />}</button></li>)}
+      {demo.map((n) => <li key={n.id}><button role="option" aria-selected={false} onClick={() => {
+        setOpen(false);
+        void addBooksSlot({ ...n.group, sample: false, lang: group.lang }, n.log).then(() => location.assign(location.pathname));
+      }}>{n.group.name}</button></li>)}
+      <li><button className="home-pick-new" onClick={() => { setOpen(false); ctx.go('setup'); }}><Icon name="plus" size={18} /> {t('newGroup', lang)}</button></li>
+    </ul>}
+  </div>;
 }
 
 /** Every group on this phone: open the list, tap a group for its overview, switch to it from there. */
