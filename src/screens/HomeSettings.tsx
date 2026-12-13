@@ -18,8 +18,11 @@ import { ui } from '../app/uiStrings';
 import { GetWispr } from '../features/GetWispr';
 import { OfflineVoice } from '../features/OfflineVoice';
 import { GroupSwitch } from '../features/GroupSwitch';
+import { tab as tabName } from '../app/tabStrings';
 
 /** The settings card under Home; loaded only when Settings is opened. */
+const SET_TABS = ['voice', 'group', 'words', 'help'] as const;
+
 export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTamper, onReset, onPlay }: {
   ctx: Ctx; settings: Settings; onSettings(s: Settings): void; onGroup?(g: Group): Promise<void>;
   onTamper(): Promise<boolean>; onReset(): Promise<void>; onPlay?(): void;
@@ -45,11 +48,21 @@ export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTam
   useEffect(() => setVoice(getVoiceChoice(lang) ?? 'auto'), [lang]);
   const voices = listVoices(lang);
   const synMsgRef = useRef<HTMLDivElement>(null);
+  // one part of the settings at a time, picked from the tabs
+  const [part, setPart] = useState<(typeof SET_TABS)[number]>('voice');
+  const sec = (k: string) => 'set-sec' + (part === k ? '' : ' off');
   return (
+    <div className="settings-wrap">
+    <div className="tabs set-tabs" role="tablist" aria-label={t('settings', lang)}>
+      {SET_TABS.map((k) => <button key={k} role="tab" aria-selected={part === k} className={part === k ? 'on' : ''} onClick={() => setPart(k)}>{tabName(k, lang)}</button>)}
+    </div>
     <div className="card settings">
+      <div className={sec('voice')}>
       <div className="vstat" role="status">{micPath() === 'wispr' ? str('micBrowser', lang).split(':')[0] + ': Wispr Flow' : str(micPath() === 'sarvam' ? (sttVia() === 'gemini' ? 'micGemini' : 'micSarvam') : 'micBrowser', lang)} · {VOICE_PATH_TEXT[voicePath(lang)][lang]}{voicePath(lang) !== 'sarvam' && voiceState(lang) === 'no' ? ' · ' + str('noVoiceQuiet', lang) : ''}</div>
       <GetWispr lang={lang} />
       <OfflineVoice lang={lang} />
+      </div>
+      <div className={sec('group')}>
       <h3>{str('groupSet', lang)}</h3>
       <button className="secondary" aria-label={t('newGroup', lang)} onClick={() => ctx.go('setup')}><Icon name="plus" /> {t('newGroup', lang)}</button>
       <GroupSwitch lang={lang} name={group.name} />
@@ -68,6 +81,8 @@ export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTam
         </div>
       )}
       <SyncPanel lang={lang} />
+      </div>
+      <div className={sec('voice')}>
       <label className="check"><input type="checkbox" checked={ctx.easy} onChange={(e) => ctx.setEasy(e.target.checked)} /> {str('easyRead', lang)}</label>
       <label className="check"><input type="checkbox" checked={ctx.hands} onChange={(e) => ctx.setHands(e.target.checked)} /> {t('handsFree', lang)}</label>
       <label htmlFor="vpick">{str('voicePick', lang)}</label>
@@ -85,6 +100,8 @@ export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTam
       <select id="rpick" value={rate} onChange={(e) => { const r = Number(e.target.value); setRateS(r); setRate(r); }}>
         {RATES.map((r, i) => <option key={r} value={r}>{ui((['rateNormal', 'rateSlow', 'rateSlower'] as const)[i], lang)}</option>)}
       </select>
+      </div>
+      <div className={sec('words')}>
       <label htmlFor="syntxt">{t('synonyms', lang)}</label>
       <textarea id="syntxt" rows={4} value={syn} onChange={(e) => setSyn(e.target.value)} placeholder={'podhupu = savings\nvaddi = interest'} />
       <button className="mini" onClick={() => {
@@ -95,6 +112,8 @@ export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTam
         requestAnimationFrame(() => synMsgRef.current?.focus({ preventScroll: true }));
       }}>{t('save', lang)}</button>
       {synMsg && <div ref={synMsgRef} tabIndex={-1} className="note" role="status">{synMsg}</div>}
+      </div>
+      <div className={sec('help')}>
       <h3>{str('demoHelp', lang)}</h3>
       <label className="check"><input type="checkbox" checked={dev} onChange={(e) => setDev(e.target.checked)} /> {str('devTools', lang)}</label>
       <div className="row wrap">
@@ -109,6 +128,8 @@ export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTam
         </div>
       ) : <div className="note">{str('demoSampleOnly', lang)}</div>)}
       {demoMsg && <div className="note" role="status">{demoMsg}</div>}
+      </div>
+    </div>
     </div>
   );
 }

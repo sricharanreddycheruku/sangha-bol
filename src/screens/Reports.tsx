@@ -21,6 +21,7 @@ import { GradeCard } from '../features/GradeCard';
 import { fs, say } from '../features/strings';
 import { localDate } from '../app/prefs';
 import { ui } from '../app/uiStrings';
+import { tab as tabName } from '../app/tabStrings';
 import { savingsRegister } from '../reports/register';
 import { printDoc } from '../features/PrintSheet';
 import { ps } from '../features/printStrings';
@@ -127,17 +128,26 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   }, [pending, err]);
   const repay = health.repaymentPct === null ? rt('repayNone', lang) : health.repaymentPct + '%';
   const [bank, setBank] = useState(false);
+  // one part of the report at a time, picked from the tabs, so the page fits the screen; printing still shows every part
+  const TABS = ['today', 'loans', 'health', 'share', 'reg', 'minutes', 'restore'] as const;
+  const [picked, setTab] = useState<(typeof TABS)[number]>('today');
+  const tab = picked === 'today' && !M ? 'loans' : picked;
+  const sec = (k: string) => 'rp-sec' + (tab === k ? '' : ' off');
   if (bank) return <BankView group={group} log={log} chainOk={chainOk} lang={lang} date={localDate()} onBack={() => { setBank(false); window.scrollTo(0, 0); }} />;
 
   return (
     <section className="rp">
       <div className="innav">
         <button className="back" aria-label={rt('back', lang)} onClick={onBack}><Icon name="back" size={18} /> {rt('back', lang)}</button>
+        <h1>{rt('title', lang)}</h1>
         <button className="mini" aria-label={t('records', lang)} onClick={() => ctx.go('records')}><Icon name="book" size={16} /> {t('records', lang)} <Icon name="fwd" size={16} /></button>
       </div>
-      <h1>{rt('title', lang)}</h1>
       <button className="secondary bv-open" onClick={() => { setBank(true); window.scrollTo(0, 0); }}><Icon name="book" /> {say(fs.bv.title, lang)}</button>
+      <div className="tabs" role="tablist" aria-label={rt('title', lang)}>
+        {TABS.filter((k) => k !== 'today' || M).map((k) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{tabName(k, lang)}</button>)}
+      </div>
 
+      <div className={sec('today')}>
       {M && (
         <>
           <div className="row wrap">
@@ -182,6 +192,8 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         </>
       )}
 
+      </div>
+      <div className={sec('loans')}>
       <h2>{rt('loanBook', lang)}</h2>
       {activeLoans.length > 0 && (
         <div className="card rp-duebox">
@@ -236,6 +248,8 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         </div></>
       )}
 
+      </div>
+      <div className={sec('health')}>
       <h2>{rt('health', lang)}</h2>
       <div className="grid2">
         <div className="card"><div className="lbl">{rt('pool', lang)}</div><div className="num sm">₹{inr(health.savingsPool)}</div></div>
@@ -267,6 +281,8 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
       <BankReadinessCard group={group} log={log} chainOk={chainOk} lang={lang} date={localDate()}
         onSpeak={(x) => ctx.speakT({ te: x, hi: x, en: x })} />
 
+      </div>
+      <div className={sec('share')}>
       <h2>{rt('shareTitle', lang)}</h2>
       <p className="muted">{rt('shareHint', lang)}</p>
       <div className="grid2">
@@ -283,6 +299,8 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         ))}
       </div>
 
+      </div>
+      <div className={sec('reg')}>
       <div className="rp-reg">
         <h2>{ui('regTitle', lang)} <span className="printonly-inline">· {group.name}</span></h2>
         <p className="muted">{ui('regHint', lang)}</p>
@@ -300,6 +318,8 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         {reg.dates.length > 0 && <button className="secondary noprint" onClick={printReg}><Icon name="print" /> {ui('regPrint', lang)}</button>}
       </div>
 
+      </div>
+      <div className={sec('minutes')}>
       <h2>{rt('minutes', lang)}</h2>
       {!M ? <div className="muted">{rt('noMeeting', lang)}</div> : (
         <>
@@ -321,6 +341,8 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
         </>
       )}
 
+      </div>
+      <div className={sec('restore')}>
       <h2>{rt('restore', lang)}</h2>
       <p className="muted">{rt('restoreHint', lang)}</p>
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => pick(e.target.files?.[0])} data-testid="restore-file" />
@@ -336,6 +358,7 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
           </div>
         </div>
       )}
+      </div>
       <div className="muted rp-foot">{rt(chainOk ? 'chainOk' : 'chainBad', lang)}</div>
     </section>
   );
