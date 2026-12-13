@@ -73,36 +73,26 @@ label.check input { width: 24px; height: 24px; flex: none; accent-color: var(--b
 .back { background: none; color: var(--brand); font-weight: 700; font-size: 17px; padding: 6px 10px 6px 0; min-height: var(--tap); min-width: var(--tap); }
 .mini.sample { display: flex; margin: 0 auto 8px; padding: 8px 16px; font-size: 15px; background: transparent; }
 
-/* A quiet Home: meeting action first, then three text links. */
-.home-clean { width: 100%; min-height: calc(100dvh - 48px); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 0; }
-.home-clean-head { width: 100%; display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
-.home-clean-head h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: clamp(20px, 3vw, 26px); }
+/* Home looks like the live screen: one centred column, one white card, one green button. */
+.app:has(.home-clean) { max-width: 632px; }
+.home-clean { width: min(100%, 600px); margin: 0 auto; min-height: calc(100dvh - 48px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.home-clean-head { width: 100%; display: flex; align-items: center; gap: 10px; }
+.home-clean-head h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: clamp(18px, 2.2vw, 26px); line-height: 1.15; }
 .home-clean-head select { flex: none; width: auto; max-width: 134px; min-height: 48px; padding: 6px 8px; font-size: 15px; }
-.home-hero { position: relative; width: 100%; padding: 26px 22px 22px; border-radius: 26px; overflow: hidden; text-align: center; color: #fff;
-  background: radial-gradient(120% 90% at 50% 0%, #17806a 0%, #0d5c4c 48%, #08453a 100%); box-shadow: 0 14px 34px rgba(8, 69, 58, .24); }
-.home-line { margin: 0; font-size: clamp(25px, 4.4vw, 38px); font-weight: 850; line-height: 1.28; letter-spacing: -0.01em; text-wrap: balance; }
-.home-sub { margin: 8px 0 0; color: #d3e9e2; font-size: clamp(15px, 1.8vw, 18px); text-wrap: balance; }
-.home-hero .home-start { width: auto; min-width: min(100%, 260px); min-height: 0; margin: 16px auto 12px; padding: 12px 18px 8px; gap: 16px; border-radius: 22px; background: none; color: #fff; font-size: 23px; }
-.home-hero .sbcircle { width: 104px; height: 104px; background: #fff; color: var(--brand-d); box-shadow: 0 0 0 9px rgba(255, 255, 255, .2), 0 12px 28px rgba(0, 0, 0, .28); }
-.home-hero .sbcircle .ic { margin: 0; }
-.home-hero .startbig:hover .sbcircle { background: #f2fbf7; }
-.home-hero .sbcircle { position: relative; }
-.home-hero .sbcircle::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .6); animation: homering 2.4s ease-out infinite; }
-@keyframes homering { from { transform: scale(1); opacity: .8; } to { transform: scale(1.55); opacity: 0; } }
-.home-sample { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin: 16px auto 0; padding: 8px 20px; border: 1.5px solid rgba(255, 255, 255, .55); border-radius: 999px; background: transparent; color: #fff; font-size: 16px; font-weight: 700; }
-.home-sample:hover { background: rgba(255, 255, 255, .13); }
-.home-clean-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; width: 100%; margin: 12px 0 0; }
-.home-clean-links button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 60px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.25; text-align: left; box-shadow: var(--sh1); }
+.home-card { width: 100%; display: grid; justify-items: center; gap: 8px; padding: 18px 18px 12px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); box-shadow: var(--sh1); text-align: center; }
+.home-line { margin: 0; font-size: clamp(22px, 4vh, 30px); font-weight: 800; line-height: 1.25; text-wrap: balance; }
+.home-start { width: 100%; display: grid; justify-items: center; gap: 18px; padding: 10px 0 0; background: none; }
+.home-mic { display: grid; place-items: center; width: clamp(112px, 19vh, 160px); height: clamp(112px, 19vh, 160px); border-radius: 50%; background: var(--brand2); color: var(--brand-d); box-shadow: 0 0 0 1px var(--line2); }
+.home-mic .ic { margin: 0; }
+.home-go { width: 100%; display: grid; place-items: center; min-height: 64px; padding: 8px 16px; border-radius: 16px; background: var(--brand); color: #fff; font-size: 23px; font-weight: 800; overflow-wrap: anywhere; }
+.home-start:hover .home-go { background: var(--brand-d); }
+.home-sample { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 4px 14px; background: none; color: var(--muted); font-size: 15px; font-weight: 700; }
+.home-sample:hover { color: var(--brand-d); }
+.home-clean-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; width: 100%; }
+.home-clean-links button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 58px; padding: 8px 10px; border: 1.5px solid var(--line2); border-radius: 16px; background: var(--card); color: var(--ink); font-size: 16px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
 .home-clean-links button .ic { flex: none; color: var(--brand); }
-.home-clean-links button:hover { border-color: var(--brand); background: #fbfdfb; }
-@media (max-width: 519px) {
-  .home-hero { padding: 20px 14px 16px; border-radius: 22px; }
-  .home-hero .home-start { margin: 14px auto 10px; font-size: 21px; }
-  .home-clean-head h1 { font-size: 18px; }
-  .home-clean-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-clean-links button { padding: 8px 12px; gap: 9px; font-size: 15px; }
-}
-.home-clean-message { width: min(100%, 520px); margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface2); color: var(--ink); font-size: 16px; line-height: 1.4; text-align: center; }
+.home-clean-links button:hover { border-color: var(--brand); }
+.home-clean-message { width: 100%; padding: 10px 12px; border-radius: 12px; background: var(--surface2); color: var(--ink); font-size: 16px; line-height: 1.4; text-align: center; }
 .home-who { display: flex; justify-content: center; gap: 8px; }
 .home-who button { min-height: 48px; padding: 8px 12px; border: 1px solid var(--line2); background: var(--card); font-weight: 650; }
 .home-settings-wrap { width: min(100%, 680px); max-height: min(60dvh, 620px); overflow: auto; margin-top: 20px; padding-bottom: 16px; }

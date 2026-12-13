@@ -92,12 +92,11 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
         {LANGS.map((l) => <option key={l} value={l} lang={l === 'od' ? 'or' : l}>{LANG_NAMES[l]}</option>)}
       </select>
     </div>
-    <div className="home-hero">
+    <div className="home-card">
       <p className="home-line">{homeWord('line', lang)}</p>
-      <p className="home-sub">{homeWord('sub', lang)}</p>
-      <button className="startbig home-start" data-start aria-label={t(meeting ? 'resume' : 'start', lang)} onClick={() => onStart(true)}>
-        <span className="sbcircle" aria-hidden="true"><Icon name="mic" size={46} /></span>
-        <span>{t(meeting ? 'resume' : 'start', lang)}</span>
+      <button className="home-start" data-start aria-label={t(meeting ? 'resume' : 'start', lang)} onClick={() => onStart(true)}>
+        <span className="home-mic" aria-hidden="true"><Icon name="mic" size={52} /></span>
+        <span className="home-go">{t(meeting ? 'resume' : 'start', lang)}</span>
       </button>
       {group.sample && onPlay && <button className="home-sample" onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>}
     </div>
