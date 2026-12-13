@@ -8,7 +8,8 @@ import { say, t } from './i18n';
 import { isExtra, browserLang } from './lang';
 import { loanFor } from './loanIntent';
 import { aiRescue, sarvamUp, setKeyterms, AI_TEXT } from './sarvam';
-import { askIntent, intentSentence } from './intent';
+import { answerAsk, askIntent, intentHint, intentSentence, type Intent, type TabName } from './intent';
+import { isNav, navAsk, pageOfTab, pageWords, type NavAct } from './app/voiceNav';
 import { offlineEars, useOfflineEars } from './offlineEars';
 
 const CORE_WORDS: Record<'te' | 'hi' | 'en', string[]> = {
@@ -27,7 +28,7 @@ import { seedDemo } from './demo';
 import { playScript, TOUR_STEPS } from './app/play';
 import { ui, type UiKey } from './app/uiStrings';
 import { params, SIM, SCREENS, LANGS, type BannerKind, type Ctx, type Screen, type Texts } from './app/ctx';
-import { Shell, Empty, HttpsNote, FirstLang, TabBar } from './app/ui';
+import { Shell, Empty, HttpsNote, FirstLang, TabBar, PageMic } from './app/ui';
 import { rt } from './reports/strings';
 import { Icon } from './app/icons';
 import { backStep, fwdStep, resumeAt } from './app/back';
@@ -69,6 +70,10 @@ function safeReplay(g: Group, log: Entry[]): ReturnType<typeof replay> {
 class SaveError extends Error {}
 const MEETING_SCREENS: Screen[] = ['rollcall', 'turn', 'loan', 'close'];
 const STEP_LINK = typeof location !== 'undefined' && MEETING_SCREENS.includes(new URLSearchParams(location.search).get('screen') as Screen);
+/** pages that keep an ear open, so a page command needs no tap */
+const EAR_SCREENS: Screen[] = ['home', 'settings', 'records', 'reports', 'about', 'groups'];
+/** a page command the app carries out itself; the loan and close steps belong to the meeting screen */
+const pageAct = (a: Intent): a is NavAct => isNav(a) && !(a.action === 'open' && (a.screen === 'loan' || a.screen === 'close'));
 const OPEN_MEETING_SCREENS: Screen[] = [...MEETING_SCREENS, 'live'];
 
 export default function App() {
@@ -137,6 +142,12 @@ function Main() {
   // bumped by every listen: an AI answer that comes back after something new was said is dropped
   const listenGen = useRef(0);
   const [thinking, setThinking] = useState(false);
+  // an AI answer is on its way: the mic must not open by itself, a new listen would drop that answer
+  const aiBusy = useRef(false);
+  const navRef = useRef<(act: NavAct) => void>(() => {});
+  const subBack = useRef<(() => boolean) | null>(null);
+  const [wantTab, setWantTab] = useState<{ tab: TabName; n: number } | null>(null);
+  const [navNote, setNavNote] = useState<Texts | null>(null);
   const typing = useRef(false);
   const queue = useRef(Promise.resolve<unknown>(null));
   const starting = useRef(false); // a double tap or a spoken "start" during a tap must not open two meetings
@@ -268,7 +279,7 @@ function Main() {
       // the place in an open meeting comes from the books, so a reload or a reopen lands on the same name
       const at = d.group && open ? resumeAt(d.group, open, d.session, ms) : null;
       // a reload keeps the history entry: a records or reports screen that was open comes back too
-      const was = history.state?.sb === 'top' ? SCREENS.find((s) => s === history.state.screen && ['records', 'reports', 'about', 'groups'].includes(s)) : undefined;
+      const was = history.state?.sb === 'top' ? SCREENS.find((s) => s === history.state.screen && ['records', 'reports', 'about', 'groups', 'settings'].includes(s)) : undefined;
       if (scr && (open ? true : !OPEN_MEETING_SCREENS.includes(scr))) setScreen(scr);
       else if (!d.group) setScreen('setup');
       else if (open) setScreen('live');
@@ -410,11 +421,24 @@ function Main() {
     let done = false;
     const names = group?.members.map((m) => m.name) ?? [];
     if (group) setKeyterms(meetingKeyterms(group.members, lang));
-    aiTried.current = ''; listenGen.current++; setThinking(false);
+    aiTried.current = ''; listenGen.current++; aiBusy.current = false; setThinking(false);
+    const reopen = () => { if (EAR_SCREENS.includes(screenRef.current)) setTimeout(() => autoRef.current(), 400); };
     const finish = (alts: string[]) => {
       if (done) return;
       done = true; a.silent = 0; setSending(false);
       if (alts.includes('all as due')) dueHeard.current = [];
+      const on = screenRef.current;
+      // a page command is the same on every page: "go to settings", "venakki vellu", "resume meeting"
+      const said = demoRef.current || (typeof alts[0] !== 'string') ? null : navAsk(alts[0], on);
+      const leave = said?.action === 'back' || (said?.action === 'open' && said.screen === 'home');
+      if (on === 'setup') { if (leave && group) { setScreen('home'); return; } }
+      // on the single-step meeting screens "back" is the member before, and "start" is not a page
+      else if (said && (!MEETING_SCREENS.includes(on) || said.action === 'open')) { navRef.current(said); reopen(); return; }
+      // words heard with no tap away from Home may only change the page, so talk in the room never reads a balance out
+      if (isAuto && EAR_SCREENS.includes(on) && on !== 'home') {
+        if (!pageWords(alts[0] ?? '') || !pageAsk(alts[0])) reopen();
+        return;
+      }
       // "nemmadiga" / "dheere bolo": slow the voice and say the last line again; "emi cheppali" / "madad": say what works here
       const va = screenRef.current !== 'setup' ? voiceAsk(alts[0] ?? '') : null;
       if (va === 'slower') { slowDown(); speakT(lastSaid.current ?? helpSay(screenRef.current)); return; }
@@ -438,9 +462,12 @@ function Main() {
         if (own) { openLoan(own, curM.id); return; }
       }
       const loan = screenRef.current === 'turn' && alts.find(isLoanRequest);
-      onResult(loan ? [loan] : alts, performance.now() - t0);
-      // home listens again after every phrase; if the phone is speaking, it re-opens when the voice ends
-      if (isAuto && screenRef.current === 'home') setTimeout(() => autoRef.current(), 400);
+      const ms = performance.now() - t0;
+      // a sentence that names a page in other words: the AI says which page; anything else goes on to the screen
+      if (EAR_SCREENS.includes(on) && !demoRef.current && pageWords(alts[0] ?? '') && pageAsk(alts[0], () => onResult(alts, ms))) return;
+      onResult(loan ? [loan] : alts, ms);
+      // these pages listen again after every phrase; if the phone is speaking, the mic re-opens when the voice ends
+      reopen();
     };
     a.live = isAuto;
     const l: Listener = {
@@ -449,7 +476,7 @@ function Main() {
         setSending(false);
         // nothing said on an auto listen: try once more, then leave the tap button; a refused start goes quiet
         // on home, silence just means nobody spoke yet: keep listening
-        if (isAuto && screenRef.current === 'home' && e === 'no-speech') { a.silent = 0; setTimeout(() => autoRef.current(), 300); return; }
+        if (isAuto && EAR_SCREENS.includes(screenRef.current) && e === 'no-speech') { a.silent = 0; setTimeout(() => autoRef.current(), 300); return; }
         if (isAuto) {
           const act = autoError(a, e);
           if (act === 'retry') setTimeout(() => autoRef.current(), 300);
@@ -474,8 +501,9 @@ function Main() {
   const AUTO_SCREENS: Screen[] = ['rollcall', 'turn'];
   const autoListen = () => {
     const a = auto.current;
-    // the home screen keeps an ear open too, so "start meeting" works without a tap
-    const homeEar = screen === 'home' && !!group;
+    // the pages outside the meeting keep an ear open too, so "start meeting" or "go back" works without a tap
+    const homeEar = EAR_SCREENS.includes(screen) && !!group;
+    if (aiBusy.current) return;
     if (!hands || !canAutoStart(a) || SIM || demoRef.current || mode === 'keypad' || !(homeEar || (AUTO_SCREENS.includes(screen) && meeting))) return;
     if (banners.some((b) => b === 'network' || b === 'mic' || b === 'unsupported')) return;
     if (speechIn.listening || !speechIdle() || !talkRef.current) return;
@@ -486,9 +514,15 @@ function Main() {
   autoRef.current = autoListen;
   const stopAuto = (manual?: boolean) => { if (manual) byHand(auto.current); else auto.current.off = true; stopLive(); };
   // leaving the meeting screens closes an auto listen
-  useEffect(() => { if (!AUTO_SCREENS.includes(screen) && screen !== 'home') stopLive(); }, [screen]);
+  useEffect(() => { if (EAR_SCREENS.includes(screen)) stopMic(); else if (!AUTO_SCREENS.includes(screen)) stopLive(); }, [screen]);
+  useEffect(() => { setWantTab((w) => (w && pageOfTab(w.tab) !== screen ? null : w)); }, [screen]);
   useEffect(() => {
-    if (screen !== 'home') return;
+    if (!navNote) return;
+    const id = setTimeout(() => setNavNote(null), 4000);
+    return () => clearTimeout(id);
+  }, [navNote]);
+  useEffect(() => {
+    if (!EAR_SCREENS.includes(screen)) return;
     const id = setTimeout(() => autoRef.current(), 600);
     return () => clearTimeout(id);
   }, [screen, group?.name]);
@@ -639,14 +673,34 @@ function Main() {
     return true;
   };
   // a sentence nothing else could read: the server names one action; the screen still reads it back for a yes
+  const pageAsk = (text: string, other?: (a: Intent) => void): boolean => {
+    if (demoRef.current || !group || !sarvamUp('parse') || !text.trim()) return false;
+    const gen = listenGen.current, scr = screenRef.current;
+    setThinking(true); aiBusy.current = true;
+    void askIntent(text, { screen: scr, members: group.members.map((m) => m.name), lang }).then((a) => {
+      if (gen !== listenGen.current) return;
+      aiBusy.current = false; setThinking(false);
+      if (screenRef.current !== scr || demoRef.current) return;
+      if (pageAct(a)) navRef.current(a); else other?.(a);
+      setTimeout(() => autoRef.current(), 400);
+    });
+    return true;
+  };
+  // pages with no voice questions of their own: a page command, or a question about the group
+  const pageListen = () => listen((alts) => {
+    const unclear = (a?: Intent) => speakT(a?.action === 'ask' && group ? answerAsk(a.kind, group, logRef.current, meeting?.id, a.member) : intentHint(a?.action === 'none' ? a.reason : 'unclear'));
+    if (!pageAsk(alts[0] ?? '', unclear)) unclear();
+  });
   const understand: Ctx['understand'] = (heard, c, done) => {
     if (demoRef.current || !group || !sarvamUp('parse') || !heard.trim() || heard === aiText.current) return false;
     const gen = listenGen.current, scr = screen;
-    setThinking(true);
+    setThinking(true); aiBusy.current = true;
     askIntent(heard, { ...c, members: group.members.map((m) => m.name), lang }).then((a) => {
-      if (gen !== listenGen.current || demoRef.current) return;
-      setThinking(false);
-      if (screenRef.current !== scr) return;
+      if (gen !== listenGen.current) return;
+      aiBusy.current = false; setThinking(false);
+      if (demoRef.current || screenRef.current !== scr) return;
+      setTimeout(() => autoRef.current(), 400);
+      if (pageAct(a)) { navRef.current(a); return; }
       const s = intentSentence(a, c.stage);
       if (s) { aiText.current = s; aiHeard.current = heard; }
       done(a, s);
@@ -774,7 +828,7 @@ function Main() {
     queue.current = p.catch(() => null);
     await p.catch(() => addBanner('saveFail'));
   };
-  const ctx: Ctx = { lang, group, log: shown, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, understand, fromAi, heardOf, typed: () => viaText.current, back: () => { backRef.current(); }, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
+  const ctx: Ctx = { nav: (a) => navRef.current(a), micAuto: () => auto.current.live, subBack, wantTab, lang, group, log: shown, mode, meeting, members, setMode, go, append, listen, listening, sending, missed, talkRef, speakT, session, setSession, interim, take: () => takeRef.current, easy, setEasy, hands, setHands, autoListen, stopAuto, stopMic, pauseMic, paused, openPassbook, pbStart, openRecords, recSel, runSim, rescue, understand, fromAi, heardOf, typed: () => viaText.current, back: () => { backRef.current(); }, openLoan, loanFrom, loanBack, caption: captions && lang !== 'en' ? said : '' };
 
   const demoBar = demo !== 'off' && (
     <button className={'demobar' + (demo === 'done' ? ' done' : '')} onClick={stopDemo}>
@@ -849,6 +903,45 @@ function Main() {
       if (startedEar) getLiveEar().stop();
     } finally { starting.current = false; }
   };
+  const noMeeting = () => {
+    const line = Object.fromEntries(LANGS.map((l) => [l, str('emptyMeeting', l)])) as Texts;
+    setNavNote(line); speakT(line);
+  };
+  const scrollPage = (to: 'up' | 'down') => {
+    const by = (to === 'down' ? 0.7 : -0.7) * window.innerHeight;
+    const box = [...document.querySelectorAll<HTMLElement>('.app main *')].find((e) => e.scrollHeight > e.clientHeight + 8 && e.clientHeight > 120 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+    (box ?? window).scrollBy({ top: by, behavior: 'smooth' });
+  };
+  // one way in for every page command, whether it was spoken, typed or named by the AI
+  navRef.current = (a) => {
+    if (demoRef.current) return;
+    const on = screenRef.current;
+    if (a.action === 'scroll') { scrollPage(a.to); return; }
+    if (a.action === 'lang') {
+      void changeLang(a.lang).then(() => { if (on === 'live') { getLiveEar().stop(); void getLiveEar().start(a.lang).then(setEarState).catch(() => setEarState('denied')); } });
+      return;
+    }
+    if (a.action === 'tab') { if (pageOfTab(a.tab) !== on) go(pageOfTab(a.tab)); setWantTab({ tab: a.tab, n: Date.now() }); return; }
+    if (a.action === 'start') { if (on !== 'live' || !meeting) void startMeeting(true); return; }
+    if (a.action === 'back') {
+      if (subBack.current?.() || on === 'home') return;
+      // the meeting's way back is Home; the books are saved line by line, so it opens again where it was
+      if (on === 'live' && !liveReturn.current) { go('home'); return; }
+      if (backRef.current() === 'live') void startMeeting(true);
+      return;
+    }
+    if (a.screen === 'meeting' || a.screen === 'loan' || a.screen === 'close') {
+      if (on === 'live' && meeting) return;
+      if (meeting) void startMeeting(true); else noMeeting();
+      return;
+    }
+    if (a.screen === on) { subBack.current?.(); return; }
+    go(a.screen);
+  };
+  // each page sets these again as it draws; the pages below have no voice questions of their own
+  subBack.current = null;
+  if (screen === 'settings' || screen === 'reports' || screen === 'about') talkRef.current = pageListen;
+
   // the Meeting tab goes back to the open meeting's step, or starts one as the Start button does
   const onTab = (k: 'home' | 'meeting' | 'records' | 'reports') => {
     if (k !== 'meeting') { go(k); return; }
@@ -861,13 +954,15 @@ function Main() {
   } : ctx;
 
   return (
-    <Shell tabs={(screen === 'records' || screen === 'reports') && demo === 'off' && <TabBar lang={lang} screen={screen} reportsLabel={rt('title', lang)} onTab={onTab} />} top={demoBar} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} captions={captions} setCaptions={setCaptions} bare={screen === 'speechtest' || screen === 'live' || screen === 'home'} onLang={(MEETING_SCREENS.includes(screen) || screen === 'live') && meeting && demo === 'off' ? changeLang : undefined} onVoice={chooseVoice} onDismiss={dismissBanner} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
+    <Shell tabs={(screen === 'records' || screen === 'reports') && demo === 'off' && <TabBar lang={lang} screen={screen} reportsLabel={rt('title', lang)} onTab={onTab} />} top={demoBar} screen={screen} onHome={() => go('home')} onBack={onBack} onFwd={onFwd} onJump={onJump} jumpMax={rollDone ? 3 : 0} chip={MEETING_SCREENS.includes(screen) ? <SyncChip lang={lang} /> : undefined} captions={captions} setCaptions={setCaptions} bare={screen === 'speechtest' || screen === 'live' || screen === 'home' || screen === 'settings'} typeable={screen === 'home' || screen === 'settings'} onLang={(MEETING_SCREENS.includes(screen) || screen === 'live') && meeting && demo === 'off' ? changeLang : undefined} onVoice={chooseVoice} onDismiss={dismissBanner} banners={banners} lang={lang} chainOk={chainOk} mode={mode} setMode={changeMode}
       simText={simText} setSimText={setSimText} runSim={runSim} offline={!online}>
       {thinking && screen !== 'live' && <div className="note" role="status" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100% - 32px)' }}>{AI_TEXT.thinking[lang]}</div>}
+      {navNote && <div className="note nav-note" role="status">{navNote[lang] ?? navNote.en}</div>}
+      {(screen === 'settings' || screen === 'reports' || screen === 'about') && demo === 'off' && <PageMic ctx={ctx} />}
       {firstLang && <FirstLang onPick={(l) => { setFirstLang(false); void changeLang(l); }} />}
-      {screen !== 'live' && screen !== 'home' && !MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
-      {screen !== 'live' && screen !== 'home' && <SyncReview lang={lang} />}
-      {screen === 'home' && <Home ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} settings={settings}
+      {screen !== 'live' && screen !== 'home' && screen !== 'settings' && !MEETING_SCREENS.includes(screen) && <SyncChip lang={lang} />}
+      {screen !== 'live' && screen !== 'home' && screen !== 'settings' && <SyncReview lang={lang} />}
+      {(screen === 'home' || screen === 'settings') && <Home showSet={screen === 'settings'} ctx={ctx} meetings={meetings} chainOk={chainOk} covered={covered} settings={settings}
         onInstall={installEv ? async () => { installEv.prompt(); await installEv.userChoice?.catch(() => {}); setInstallEv(null); } : undefined}
         onTamper={async () => {
           if (!group.sample || !(await tamperOne())) return false; // demo tool: sample data only
@@ -890,7 +985,7 @@ function Main() {
         onStart={startMeeting} />}
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       <Suspense fallback={null}>
-      {screen === 'live' && <Live playing={demo === 'playing'} ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} notice={liveNotice} offline={!online && !offlineEars(lang)} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onRecords={(id) => ctx.openRecords(id)} onDiscard={discardMeeting} />}
+      {screen === 'live' && <Live playing={demo === 'playing'} ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} notice={liveNotice} offline={!online && !offlineEars(lang)} speak={speakLive} onCloseSpoken={closeLiveAfterLine} onNav={(a) => navRef.current(a)} onPageWords={(words) => { pageAsk(words); }} bindRunner={bindLiveRunner} onRecords={(id) => ctx.openRecords(id)} onDiscard={discardMeeting} />}
       {screen === 'turn' && meeting && <Turn ctx={turnCtx} />}
       {screen === 'loan' && meeting && <Loan ctx={ctx} />}
       {screen === 'close' && meeting && <Close ctx={ctx} chainOk={chainOk} />}

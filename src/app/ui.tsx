@@ -46,13 +46,15 @@ export function Shell(p: {
   captions?: boolean; setCaptions?(v: boolean): void;
   /** the phone tab bar, kept outside main */
   tabs?: React.ReactNode;
+  /** a page without the top bar where Alt+M still opens the typed box */
+  typeable?: boolean;
 }) {
   // the no-voice note can be closed for this visit
   const [hideVoice, setHideVoice] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [p.screen]);
   const dev = useDev();
-  const sim = !p.bare && (dev || typeOpen);
+  const sim = p.bare ? !!p.typeable && typeOpen : dev || typeOpen;
   // a dictation tool (Wispr Flow, a keyboard mic) drops a whole phrase in at once; such a burst is sent after a short pause.
   // Typing one letter at a time never starts it, and the read-back still waits for a yes before anything is saved.
   const burst = useRef<{ timer?: number; text: string }>({ text: '' });
@@ -69,11 +71,11 @@ export function Shell(p: {
   // Alt+M on any screen: the typed box opens with the cursor in it, ready for Wispr Flow (or any dictation) to fill
   const dictate = () => { setTypeOpen(true); window.setTimeout(() => simRef.current?.querySelector('input')?.focus(), 50); };
   useEffect(() => {
-    if (p.bare) return;
+    if (p.bare && !p.typeable) return;
     const key = (e: KeyboardEvent) => { if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyM') { e.preventDefault(); dictate(); } };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [p.bare]);
+  }, [p.bare, p.typeable]);
   // the dock sits on top of the typed box, so it needs the box's real height (the hint lines wrap differently per language)
   const simRef = useRef<HTMLFormElement>(null);
   const [simH, setSimH] = useState(0);
@@ -448,4 +450,15 @@ function OfflineBanner({ lang }: { lang: Lang }) {
       <Icon name="offline" /> {ears ? os('banner', lang) : t('offlineVoice', lang) + (hasPack(lang) ? ' ' + os('getHint', lang) : '')}
     </div>
   );
+}
+
+/** A tap always listens for a command; a second tap on the same listen stops it. An ear the app opened by itself is taken over. */
+export const micTap = (ctx: Ctx, listen: () => void) => { if (ctx.listening && !ctx.micAuto()) ctx.stopMic(); else listen(); };
+
+/** The small corner mic on pages with no voice step of their own: says where to go, or asks about the group. */
+export function PageMic({ ctx }: { ctx: Ctx }) {
+  return <div className="page-mic">
+    {ctx.interim && <span role="status">{ctx.interim}</span>}
+    <button className={ctx.listening ? 'on' : ''} aria-label={t('talk', ctx.lang)} aria-pressed={ctx.listening} onClick={() => micTap(ctx, () => ctx.talkRef.current?.())}><Icon name="mic" size={28} /></button>
+  </div>;
 }

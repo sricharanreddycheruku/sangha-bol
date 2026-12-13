@@ -4,10 +4,11 @@ import type { Session } from '../store';
 import { useSyncExternalStore } from 'react';
 import { setSimulated, type TakeLevel } from '../speech';
 import type { AiContext } from '../sarvam';
-import type { Intent, Money } from '../intent';
+import type { Intent, Money, TabName } from '../intent';
+import type { NavAct } from './voiceNav';
 
-export type Screen = 'setup' | 'home' | 'live' | 'rollcall' | 'turn' | 'loan' | 'close' | 'records' | 'reports' | 'speechtest' | 'about' | 'groups';
-export const SCREENS: Screen[] = ['setup', 'home', 'live', 'rollcall', 'turn', 'loan', 'close', 'records', 'reports', 'speechtest', 'about', 'groups'];
+export type Screen = 'setup' | 'home' | 'live' | 'rollcall' | 'turn' | 'loan' | 'close' | 'records' | 'reports' | 'speechtest' | 'about' | 'groups' | 'settings';
+export const SCREENS: Screen[] = ['setup', 'home', 'live', 'rollcall', 'turn', 'loan', 'close', 'records', 'reports', 'speechtest', 'about', 'groups', 'settings'];
 export { LANGS } from '../lang';
 export type BannerKind = 'network' | 'mic' | 'unsupported' | 'storage' | 'novoice' | 'saveFail' | 'booksChanged' | 'groupAdded';
 import type { Texts } from '../lang';
@@ -30,6 +31,14 @@ export const setDev = (v: boolean) => {
 export const useDev = () => useSyncExternalStore((f) => { devSubs.add(f); return () => { devSubs.delete(f); }; }, () => dev);
 
 export interface Ctx {
+  /** carries out a page command: spoken, typed or read by the AI */
+  nav(act: NavAct): void;
+  /** true while the open mic was opened by the app and not by a tap */
+  micAuto(): boolean;
+  /** what "back" closes first on this page (an open passbook, the bank view); returns false when nothing is open */
+  subBack: { current: (() => boolean) | null };
+  /** the tab asked for by voice, until its page has shown it */
+  wantTab: { tab: TabName; n: number } | null;
   lang: Lang; group: Group; log: Entry[]; mode: Mode; meeting: MeetingView | undefined;
   members: ReturnType<typeof replay>['members'];
   setMode(m: Mode): void; go(s: Screen): void;
