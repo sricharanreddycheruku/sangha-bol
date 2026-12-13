@@ -1,0 +1,98 @@
+/* Soft surfaces: one cool grey page, raised cards, pressed-in wells, blue for action.
+   Loaded last. Only colour, border and shadow live here; sizes and layout stay in the other files. */
+:root:not(.easy) {
+  --soft-shadow: #d1d9e6; --soft-light: #ffffff;
+  --bg: #f0f4f8; --card: #f0f4f8; --surface2: #f0f4f8; --paper2: #e6ecf3;
+  --ink: #1f2937; --muted: #4b5563; --line: rgba(209, 217, 230, .6); --line2: #d1d9e6; --edge: #7b8aa1;
+  --brand: #2563eb; --brand-d: #1d4ed8; --brand2: #e3ecfc;
+  --green: #15803d; --green2: #e9f7ee; --red: #b42318; --red2: #fcebe9;
+  --amber: #b83c0a; --amber2: #fdf1e8; --amber3: #ea580c; --blue: #1d4ed8; --blue2: #e3ecfc;
+  --onink2: #d1d9e6;
+  --raise: -6px -6px 15px var(--soft-light), 6px 6px 15px var(--soft-shadow);
+  --raise-s: -4px -4px 10px var(--soft-light), 4px 4px 10px var(--soft-shadow);
+  --raise-h: -6px -6px 14px var(--soft-light), 6px 6px 14px var(--soft-shadow);
+  --press: inset -3px -3px 8px var(--soft-light), inset 3px 3px 8px var(--soft-shadow);
+  --well: inset -2px -2px 6px var(--soft-light), inset 2px 2px 6px var(--soft-shadow);
+  --sh1: var(--raise);
+  --sh2: 0 -6px 24px rgba(100, 116, 139, .22);
+}
+.easy { --edge: #000; --raise: none; --raise-s: none; --raise-h: none; --press: none; --well: none; --sh1: none; }
+
+/* things sit close together here, so the light stays small and never falls on the next button */
+:root:not(.easy) .live-shell, :root:not(.easy) .mem, :root:not(.easy) .home-pick-menu {
+  --raise: -3px -3px 8px var(--soft-light), 3px 3px 8px var(--soft-shadow);
+  --raise-s: -1px -1px 3px var(--soft-light), 2px 2px 6px var(--soft-shadow);
+  --raise-h: -2px -2px 4px var(--soft-light), 3px 3px 8px var(--soft-shadow);
+}
+.app .mem { box-shadow: -6px -6px 15px var(--soft-light), 6px 6px 15px var(--soft-shadow); }
+.easy .app .mem { box-shadow: none; }
+.app a.secondary { border-radius: 12px; }
+
+/* raised cards */
+.app .home-card, .app .card, .app .hero, .app .who, .app .duecard, .app .rp-duebox, .app .live-one,
+.app .live-endcard, .app .totals, .app .minutes, .app .rp-lcard, .app .cashcount, .app .home-groups-head { box-shadow: var(--raise); }
+
+/* pressed-in wells for grouped figures */
+.app .mem-tiles div, .app .home-clean-message, .app .live-proof, .app .kpval, .app .heard, .app .empty { box-shadow: var(--well); }
+
+/* raised buttons */
+.app .secondary, .app .pill, .app .mini, .app .back, .app .no, .app .tbtn, .app .hbtn, .app .keypad button, .app .live-icon, .app .live-count,
+.app .live-plain, .app .live-can button, .app .live-nav button, .app .live-choices button, .app .live-member, .app .live-copy,
+.app .home-clean-links button, .app .home-end, .app .home-end-ask button, .app .mem-head button, .app .mem-list button,
+.app .mem-amts button, .app .home-pick-btn > span, .app .home-groups-name, .app .home-who button, .app .nchip, .app .chip {
+  box-shadow: var(--raise-s);
+  transition: box-shadow .25s ease, transform .25s ease, background-color .25s ease, border-color .25s ease;
+}
+.app .primary, .app .yes, .app .live-main, .app .live-nav .is-go, .app .home-groups-use {
+  box-shadow: var(--raise-s);
+  transition: box-shadow .25s ease, transform .25s ease, background-color .25s ease;
+}
+.app .primary:hover:not(:disabled), .app .yes:hover:not(:disabled), .app .live-main:hover:not(:disabled),
+.app .live-nav .is-go:hover:not(:disabled), .app .home-groups-use:hover { background: var(--brand-d); }
+@media (hover: hover) {
+  .app :is(.primary, .yes, .secondary, .pill, .mini, .back, .no, .live-main, .live-plain, .live-icon):hover:not(:disabled),
+  .app :is(.home-clean-links, .mem-list, .mem-amts, .mem-head, .live-can, .live-nav, .live-choices, .home-end-ask, .keypad) button:hover:not(:disabled) {
+    box-shadow: var(--raise-h); transform: translateY(-1px);
+  }
+}
+.app :is(.primary, .yes, .secondary, .pill, .mini, .back, .no, .live-main, .live-plain, .live-icon, .home-end, .live-member):active:not(:disabled),
+.app :is(.home-clean-links, .mem-list, .mem-amts, .mem-head, .live-can, .live-nav, .live-choices, .home-end-ask, .keypad) button:active:not(:disabled) {
+  transform: none; filter: brightness(.97);
+}
+.app :is(.secondary, .pill, .mini, .back, .live-plain, .live-icon, .home-end):active:not(:disabled),
+.app :is(.home-clean-links, .mem-list, .mem-head) button:active:not(:disabled) { box-shadow: var(--press); }
+.app .mini:hover { background: var(--brand2); }
+.app .mini.on:hover { background: var(--brand-d); }
+.app .primary:disabled, .app .yes:disabled { background: #64748b; box-shadow: none; }
+.app .live-member.is-current { box-shadow: var(--well); }
+
+/* text boxes sit into the page, with an edge that can be seen */
+.app .field, .app textarea, .app select, .app .live-one input, .app .live-keyboard-panel input, .app .sim input, .app .smcols input,
+.app .st-field input, .app .st-type { border-color: var(--edge); box-shadow: var(--well); }
+
+/* the mic */
+.app .home-mic:not(.on), .app .page-mic button:not(.on) { background: var(--bg); color: var(--brand); box-shadow: var(--raise); transition: box-shadow .25s ease; }
+.app .home-mic:not(.on):active, .app .page-mic button:not(.on):active { box-shadow: var(--press); }
+.app .live-circle { box-shadow: var(--raise); }
+.app .live-circle.ear-hearing { box-shadow: 0 0 0 5px var(--brand2), var(--raise); }
+.app .live-parts b { color: var(--brand-d); }
+
+/* easy read keeps its plain black rings round the mic */
+.easy .app .page-mic button:not(.on), .easy .app .home-mic:not(.on) { box-shadow: 0 0 0 2px #000; }
+
+/* filled blocks that carried the old green or brown */
+:root:not(.easy) .cashbox { box-shadow: var(--raise); }
+:root:not(.easy) .cashbox.out { background: #c2410c; }
+:root:not(.easy) .talk, :root:not(.easy) .sbcircle { box-shadow: 0 0 0 6px var(--brand2), var(--raise-s); }
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app button, .app .home-mic, .app .page-mic button { transition: none !important; }
+  .app button:hover { transform: none !important; }
+}
+@media print {
+  :root:not(.easy) { --bg: #fff; --card: #fff; --surface2: #fff; --raise: none; --raise-s: none; --raise-h: none; --press: none; --well: none; --sh1: none; }
+}
+
+.app .live-how:not(:hover) { background: transparent; }

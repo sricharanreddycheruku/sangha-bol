@@ -3,6 +3,7 @@ import App from './App';
 import ErrorBoundary, { CrashTest } from './app/ErrorBoundary';
 import { deviceOf, innerUrl } from './app/device';
 import './styles.css';
+import './soft.css';
 
 let store: Storage | null = null;
 try { store = window.localStorage; } catch { /* private window */ }
