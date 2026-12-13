@@ -112,6 +112,8 @@ export type Reading =
   | { kind: 'loan'; loan: { member: string; amount: number | null; months: number | null; purpose: string } }
   | { kind: 'due' | 'balance'; member?: string }
   | { kind: 'chat'; unknown?: string }
+  /** a page command said in the meeting; it never touches the books */
+  | { kind: 'open'; screen: 'home' | 'settings' | 'records' | 'reports' | 'groups' | 'about' | 'back' }
   | { kind: 'collected' | 'left' | 'undo' | 'close' | 'yes' | 'no' };
 
 export type Reader = (heard: Heard, state: LiveState, signal: AbortSignal) => Promise<Reading | null>;

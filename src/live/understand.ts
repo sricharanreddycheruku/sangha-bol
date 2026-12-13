@@ -1,5 +1,6 @@
 // What was said, and what to do about it. A pure function: no clock, storage, network or screen.
 // Money is saved only when the sentence is clear; anything doubtful becomes one short question.
+import { pageWords } from '../app/voiceNav';
 import type { Entry, Expected, Group, TurnValues } from '../ledger';
 import { dropSaid } from '../app/endStrings';
 import { activeMembers, appliedOf, canGiveLoan, cashView, dueValues, expectedFor, isHere, meetingGaps, outOfRange, owedOf, withoutTodayLoans, type MemberState } from '../ledger';
@@ -1670,6 +1671,7 @@ export function shouldRead(h: Heard, s: LiveState, rules: Understood): boolean {
   if (s.meeting.locked || !text || MODEL_INSTRUCTION.test(text)) return false;
   const hits = scan(text, C, true);
   if (complete(C, text, rules, hits)) return false;
+  if (pageWords(text)) return true;
   if (s.ask || hits.length || rules.acts.length || rules.ask || MEETING.test(text) || MONEY_WORD.test(text)
     || PAYMENT_ACTION.test(text) || RUPEES.test(text) || COLLECTION.test(text) || WHO_LEFT_RE.test(text) || ALL_RE.test(text)) return true;
   return tokenize(text).some(t => t.t === 'field' || t.t === 'num' || t.t === 'mult'
@@ -1792,6 +1794,8 @@ function applyReading(heard: Heard, s: LiveState, rules: Understood, reading: Re
     case 'left':
       // "everyone else except Rani paid in full" is a payment the rules already have
       return rules.acts.filter(a => a.do === 'pay').length > 1 && REST_ALL.test(normalise(heard.alts[0] ?? '')) ? rules : whoLeft(C);
+    // the meeting loop opens the page itself; nothing here for the book
+    case 'open': return ignore(C);
     case 'collected': return collectedAnswer(C);
     case 'balance':
     case 'due': {

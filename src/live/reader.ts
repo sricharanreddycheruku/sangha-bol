@@ -1,6 +1,7 @@
 import { hasUnsafeAmount, normalise, parseUtterance } from '../parser';
 import { capsKnown, sarvamUp } from '../sarvam';
 import { expectedFor, withoutTodayLoans } from '../ledger';
+import { pageWords } from '../app/voiceNav';
 import { figures, readerWords } from './understand';
 import type { LiveState, Reader, Reading } from './types';
 
@@ -33,6 +34,7 @@ function valid(r: Reading, members: string[], text: string): boolean {
         ? !absent.length || distinct(absent) : distinct([...present, ...absent]));
   }
   if (r.kind === 'due' || r.kind === 'balance') return only(r, ['kind', 'member']) && (r.member === undefined || named(r.member));
+  if (r.kind === 'open') return only(r, ['kind', 'screen']) && ['home', 'settings', 'records', 'reports', 'groups', 'about', 'back'].includes(r.screen) && pageWords(text);
   if (r.kind === 'chat') return only(r, ['kind', 'unknown']) && (r.unknown === undefined ||
     (typeof r.unknown === 'string' && r.unknown.length <= 60 && !named(r.unknown) && /^[\p{L}\p{M}]+(?:[ '-][\p{L}\p{M}]+){0,2}$/u.test(r.unknown)));
   if (r.kind !== 'payment' && r.kind !== 'loan') {

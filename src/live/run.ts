@@ -1,3 +1,4 @@
+import { navAsk, pageWords, type NavAct } from '../app/voiceNav';
 import { activeMembers, absentUnpaid, appliedOf, canGiveLoan, expectedFor, flagsFor, instalmentFor, isHere, loanOk, owedOf, outOfRange, replay, withoutTodayLoans, type Entry, type Expected, type Flag, type Group, type Lang, type MeetingView, type TurnValues } from '../ledger';
 import type { Ctx } from '../app/ctx';
 import { inr, t } from '../i18n';
@@ -43,6 +44,10 @@ export interface LiveRunOptions {
   understand?: Understand;
   reader?: Reader;
   onTrace?(heard: Heard, acts: Act[], reason: string): void;
+  /** a page command said in the meeting; everything said before it is already in the book */
+  onNav?(act: NavAct): void;
+  /** once the meeting is closed: words about a page that are not one of the fixed phrases */
+  onPageWords?(text: string): void;
 }
 
 export interface LiveRunner {
@@ -314,6 +319,16 @@ export function createLiveRun(options: LiveRunOptions) {
     try {
       while (queue.length && !stopped) {
         const item = queue[0];
+        if (!item.understood) {
+          const words = item.heard.alts[0] ?? '';
+          const act = options.onNav ? navAsk(words, 'live', !closed) : null;
+          if (act || closed) {
+            queue.shift();
+            if (act) { heardText = ''; heardId = null; reason = 'page'; options.onTrace?.(item.heard, [], 'page'); emit(); options.onNav!(act); }
+            else if (pageWords(words)) options.onPageWords?.(words);
+            continue;
+          }
+        }
         if (!item.understood) turnToTapped();
         heardText = item.heard.alts[0] ?? '';
         heardId = item.heard.id;
@@ -356,6 +371,14 @@ export function createLiveRun(options: LiveRunOptions) {
               break;
             }
             viewState = { ...viewState, moved: asked.moved };
+            if (reading?.kind === 'open' && options.onNav) {
+              queue.shift();
+              heardText = ''; heardId = null; reason = 'page';
+              options.onTrace?.(item.heard, [], 'page');
+              emit();
+              options.onNav(reading.screen === 'back' ? { action: 'back' } : { action: 'open', screen: reading.screen });
+              continue;
+            }
             rules = understand(line, viewState);
             rules = fromReading(line, viewState, rules, reading);
             how = { via: line.via, read: reading ? 'ai' : 'fallback' };
@@ -424,7 +447,6 @@ export function createLiveRun(options: LiveRunOptions) {
         if (say && !interpreted.ignored) options.speak(say, interpreted.acts.some((act) => act.do === 'close') ? options.onCloseSpoken : undefined);
         emit();
         queue.shift();
-        if (closed) { queue = []; break; }
       }
     } finally {
       busy = false;
