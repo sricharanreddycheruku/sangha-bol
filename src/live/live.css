@@ -13,6 +13,11 @@
 .live-one:empty { display: none; }
 .live-one h2 { margin: 0; font-size: clamp(30px, 5vh, 40px); line-height: 1.1; overflow-wrap: anywhere; }
 .live-one.just-saved { animation: live-saved 1.55s ease-out; }
+.live-one-rows { display: grid; gap: 2px; width: min(100%, 320px); margin: 0 auto; font-size: 18px; font-variant-numeric: tabular-nums; }
+.live-one-rows div { display: flex; justify-content: space-between; gap: 16px; }
+.live-one-rows dt { color: var(--muted); }
+.live-one-rows dd { margin: 0; font-weight: 750; }
+.live-one-rows + .live-one-sum { padding-top: 4px; border-top: 1px solid var(--line); width: min(100%, 320px); margin: 0 auto; }
 .live-one-sum { margin: 0; color: var(--muted); font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .live-one-sum.is-paid { color: var(--green); font-size: 28px; font-weight: 850; }
 .live-one-sum.is-absent { color: var(--red); }

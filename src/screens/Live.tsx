@@ -418,6 +418,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
   const onePaid = oneTurn && !undone(oneTurn) ? oneTurn : undefined;
   const oneOwes = (onePaid?.values.expected as Expected | undefined) ?? (one && oneBooks ? expectedFor(group, withoutTodayLoans(oneBooks, meeting?.loans ?? [], one.id)) : null);
   const oneDue = oneOwes ? oneOwes.savings + oneOwes.instalment + oneOwes.interest + oneOwes.fine : 0;
+  const hasLoan = !!oneOwes && ((oneBooks ? owedOf(oneBooks) > 0 : false) || oneOwes.instalment > 0 || oneOwes.interest > 0);
   const oneLeft = Math.max(0, oneDue - (onePaid && oneOwes ? paidDue(onePaid, oneOwes) : 0));
   const oneLoan = one && meeting?.loans.find((x) => x.member === one.id && x.values.decision === 'given');
   // what she can do now: the parts she still owes, a new loan only when she has none, a fine after a missed instalment
@@ -499,6 +500,13 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
         {!one && !asking && <button type="button" className="live-main" disabled={playing} onClick={() => tap('close the meeting')}>{END[lang]}</button>}
         {one && <>
           <h2>{one.name}</h2>
+          {oneMark === 'present' && oneOwes && !onePaid && !loanSum && <dl className="live-one-rows">
+            {([['savings', oneOwes.savings, true],
+              ['instalment', oneOwes.instalment, hasLoan],
+              ['interest', oneOwes.interest, hasLoan],
+              ['fine', oneOwes.fine, oneOwes.fine > 0]] as const).filter(([, , show]) => show).map(([key, n]) =>
+              <div key={key}><dt>{t(key, lang)}</dt><dd>₹{inr(n)}</dd></div>)}
+          </dl>}
           <p className={'live-one-sum' + (onePaid ? ' is-paid' : oneMark === 'absent' ? ' is-absent' : '')}>
             {onePaid ? `✓ ${PAID[lang]} ${paidLabel(onePaid, lang)}` : oneMark === 'absent' ? detail[lang].absent : oneMark === 'present' ? STEPS[lang].due.replace('{n}', inr(oneDue)) : detail[lang].unmarked}
             {onePaid && oneLeft > 0 && <small>{STEPS[lang].due.replace('{n}', inr(oneLeft))}</small>}
@@ -511,7 +519,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
             </div>}
             {oneMark === 'present' && !loanSum && !onePaid && oneDue > 0 && <button type="button" className="live-main" disabled={!!runView?.thinking} onClick={() => tap(`${one.name} paid in full`)}>✓ {can.parts.length > 1 ? PAID[lang] : t('savings', lang)} ₹{inr(oneDue)}</button>}
             {oneMark === 'present' && !loanSum && <div className="live-can">
-              {(onePaid || can.parts.length > 1) && can.parts.map((part) => <button key={part.key} type="button" disabled={!!runView?.thinking} onClick={() => tap(`${one.name} ${part.key} ${part.due}`)}><small>{t(part.key, lang)}</small>₹{inr(part.left)}</button>)}
+              {onePaid && can.parts.map((part) => <button key={part.key} type="button" disabled={!!runView?.thinking} onClick={() => tap(`${one.name} ${part.key} ${part.due}`)}><small>{t(part.key, lang)}</small>₹{inr(part.left)}</button>)}
               {can.fine && <button type="button" className={'is-fine' + (fining ? ' on' : '')} aria-pressed={fining} onClick={() => { setFining((on) => !on); setSum(''); }}>{t('fine', lang)}</button>}
               {can.loan && <button type="button" disabled={!!runView?.thinking} onClick={() => tap(`loan for ${one.name}`)}>{NEW_LOAN[lang] ?? `+ ${t('loan', lang)}`}</button>}
             </div>}
