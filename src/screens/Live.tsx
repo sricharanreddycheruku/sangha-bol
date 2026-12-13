@@ -173,6 +173,8 @@ type LiveChoice = { label: string; text: string; drop?: boolean };
 
 export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] {
   if (!ask) return [];
+  // one name: the question already says it and the card shows it, so the button just says yes
+  if (ask.kind === 'which' && ask.names.length === 1) return [{ label: `✓ ${t('yes', lang)}`, text: ask.names[0] }];
   if (ask.kind === 'which') return ask.names.map((name) => ({ label: name, text: name }));
   if (ask.kind === 'amount' && ask.why.includes('due')) return [{ label: `✓ ${PAID[lang]}`, text: 'paid in full' }];
   if (ask.kind === 'amount' && ask.why.some((why) => why.startsWith('pick:'))) {
@@ -192,6 +194,8 @@ export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] 
 export function shownAfter(view: Pick<LiveRunView, 'state' | 'acts' | 'reason'>): string | null {
   const { state, acts, reason } = view;
   if (state.ask?.kind === 'close' || state.ask?.kind === 'drop') return 'end';
+  // "Is it Venkayamma?": show her card while asking, not the member before
+  if (state.ask?.kind === 'which' && state.ask.names.length === 1) return state.ask.names[0];
   if (reason === 'saved' && acts.length && acts.every((act) => act.do === 'mark')) {
     const marked = savedMembers(acts);
     return marked.length === 1 ? marked[0] : nextPayer(state) ?? 'end';
@@ -498,7 +502,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
       </div>}
       <div className={'live-answer' + (runView?.failed ? ' answer-failed' : runView?.reason === 'ignored' ? ' is-quiet' : '') + (earState === 'hearing' ? ' is-old' : '')} aria-live="polite">
         <span>{(one && sayLine && sayLine.replace(/[.!?,\s]+/g, ' ').trim().toLowerCase() === one.name.toLowerCase() ? '' : sayLine) || (untouched && pickText(line('whoHere'), lang))}</span>
-        {savedParts.length > 0 && <span className="live-parts">{savedParts.map((part) => <b key={part}>{part}</b>)}</span>}
+        {(savedParts.length > 1 || (savedParts.length === 1 && !(sayLine ?? '').includes(savedParts[0]))) && <span className="live-parts">{savedParts.map((part) => <b key={part}>{part}</b>)}</span>}
         {asking && <div className="live-choices" role="group" aria-label={choiceLabel}>
           {choices.map((choice) => <button key={choice.text} className={choice.drop ? 'is-drop' : undefined} disabled={playing} onClick={() => { tapped.current = choice.text; typeLiveChoice(getEar(), choice); }}>{choice.label}</button>)}
         </div>}
@@ -513,9 +517,15 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
               <div key={key} className={n ? undefined : 'is-zero'}><dt>{i > 0 ? '+ ' : ''}{t(key, lang)}</dt><dd>₹{inr(n)}</dd></div>)}
             <div className="is-total"><dt>= {TOTAL[lang]}</dt><dd>₹{inr(oneDue)}</dd></div>
           </dl>}
+          {oneMark === 'present' && oneOwes && onePaid && !loanSum && <dl className="live-one-rows is-done">
+            {([['savings', 'savings'], ['instalment', 'principal'], ['interest', 'interest'], ['fine', 'fine']] as const).map(([key, vk]) => {
+              const got = Number(onePaid.values[vk] ?? 0), owe = oneOwes[key];
+              return <div key={key} className={!got && !owe ? 'is-zero' : got >= owe ? 'is-ok' : 'is-left'}><dt>{got && got >= owe ? '✓ ' : ''}{t(key, lang)}</dt><dd>₹{inr(got)}{owe > got && <small> / ₹{inr(owe)}</small>}</dd></div>;
+            })}
+          </dl>}
           <p className={'live-one-sum' + (onePaid ? ' is-paid' : oneMark === 'absent' ? ' is-absent' : '')}>
             {onePaid ? `✓ ${PAID[lang]} ${paidLabel(onePaid, lang)}` : oneMark === 'absent' ? detail[lang].absent : oneMark === 'present' ? (oneOwes && !loanSum ? '' : STEPS[lang].due.replace('{n}', inr(oneDue))) : detail[lang].unmarked}
-            {onePaid && oneLeft > 0 && <small>{STEPS[lang].due.replace('{n}', inr(oneLeft))}</small>}
+            {onePaid && oneLeft > 0 && !oneOwes && <small>{STEPS[lang].due.replace('{n}', inr(oneLeft))}</small>}
             {oneLoan && <small>{t('loan', lang)} ₹{inr(Number(oneLoan.values.amount))}</small>}
           </p>
           {!asking && !playing && <>

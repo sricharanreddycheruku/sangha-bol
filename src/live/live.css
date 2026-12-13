@@ -190,3 +190,6 @@
   .live-circle, .live-ring, .live-member, .live-member.just-saved, .live-one.just-saved { transition: none; animation: none; }
 }
 .live-answer:has(> span:first-child:empty):not(:has(.live-parts, .live-choices)) { display: none; }
+
+.live-one-rows.is-done div.is-ok dt { color: var(--ok, #1f7a4d); }
+.live-one-rows.is-done div.is-left dd small { opacity: .6; font-weight: 600; }
