@@ -1278,7 +1278,12 @@ const yesOf = (text: string) => hasCmd(text, 'yes');
 function resolved(heard: string, chosen: string, names: string[]): string {
   const words = normalise(heard).split(' ').filter(Boolean);
   const k = words.findIndex((w) => !/\d/.test(w) && !FILLER.has(w) && !knownWord(w) && (matchName(w, names).ambiguous || (matchName(w, names).best && !strong(w, matchName(w, names).best as string))));
-  if (k >= 0) { words[k] = chosen; return words.join(' '); }
+  if (k >= 0) {
+    words[k] = chosen;
+    // "venky amma", "venkaya ma": the name was heard as two words, so the second half goes too
+    if (/amma$/i.test(chosen) && /^(amma|ama|ma|mma|yamma|amaa|ammaa|అమ్మ|మ్మ|अम्मा)$/.test(words[k + 1] ?? '')) words.splice(k + 1, 1);
+    return words.join(' ');
+  }
   return `${chosen} ${words.join(' ')}`;
 }
 
@@ -1289,6 +1294,10 @@ function answerWhich(alts: string[], C: C, ask: Extract<Ask, { kind: 'which' }>,
   const pickedName = chosen.length === 1 && hits.some((h) => h.strong) ? chosen[0] : null;
   if (pickedName && ask.names.length !== 1 && ask.names.length !== 0 || (pickedName && ask.names.includes(pickedName))) {
     const again = fresh([resolved(ask.heard, pickedName as string, C.names), ...alts.slice(1).map(() => '')].filter(Boolean), C);
+    if (again && again.ask?.kind !== 'which') return again;
+    // the name itself was said: open her turn even if the first sentence still cannot be read
+    const direct = fresh([pickedName as string], C);
+    if (direct) return direct;
     if (again) return again;
   }
   if (!ask.names.length && pickedName) {
@@ -1297,6 +1306,9 @@ function answerWhich(alts: string[], C: C, ask: Extract<Ask, { kind: 'which' }>,
   }
   if (yes && ask.names.length === 1) {
     const again = fresh([resolved(ask.heard, ask.names[0], C.names)], C);
+    if (again && again.ask?.kind !== 'which') return again;
+    const direct = fresh([ask.names[0]], C);
+    if (direct) return direct;
     if (again) return again;
   }
   if (yes && ask.names.length > 1) return out(C, { say: line('whichName', { names: ask.names.join(', ') }) });
