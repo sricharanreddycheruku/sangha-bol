@@ -435,14 +435,27 @@ function planFrom(C: C, id: string, m: Pick<Money, 'fixes' | 'H' | 'loose' | 'al
       Object.assign(H, done && n !== allDue ? rest : due);
     } else {
       const fields = KEYS.filter((k) => due[k] > 0 && due[k] === n);
-      if (fields.length !== 1) return askPick(C, id, n, base);
-      H[fields[0]] = n;
+      if (fields.length === 1) H[fields[0]] = n;
+      else if (n > 0) Object.assign(H, payInOrder(n, due, base));
+      else return askPick(C, id, n, base);
     }
   }
   if (!Object.keys(H).length && !m.all && !m.money) {
     return askAgain(C, id, base);
   }
   return planPay(C, id, H, { base, doubt: m.doubt });
+}
+
+/** One amount for several dues: instalment first, then interest, savings and fine; anything over goes to savings. */
+function payInOrder(n: number, due: TurnValues, base: TurnValues): Partial<TurnValues> {
+  const H: Partial<TurnValues> = {};
+  let left = n;
+  for (const k of ['principal', 'interest', 'savings', 'fine'] as const) {
+    const take = Math.min(left, Math.max(0, due[k] - base[k]));
+    if (take > 0) { H[k] = base[k] + take; left -= take; }
+  }
+  if (left > 0) H.savings = (H.savings ?? base.savings) + left;
+  return H;
 }
 
 function spokenFields(text: string): Key[] {
