@@ -92,9 +92,9 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
       <div className="pane">
         <div className="innav">
           <button className="back" aria-label={t('home', lang)} onClick={() => ctx.go('home')}><Icon name="back" size={18} /> {t('home', lang)}</button>
+          <h1>{t('records', lang)}</h1>
           <button className="mini" aria-label={rt('title', lang)} onClick={() => ctx.go('reports')}><Icon name="chart" size={16} /> {rt('title', lang)} <Icon name="fwd" size={16} /></button>
         </div>
-        <h1>{t('records', lang)}</h1>
         {meetings.length === 0 && <Empty icon="book" text={str('emptyPast', lang)} />}
         <div className="row wrap" ref={datesRef}>{meetings.map((x) => <button key={x.id} className={'pill' + (x.id === sel ? ' on' : '')} aria-pressed={x.id === sel} onClick={() => setSel(x.id)}>{x.date}{x.locked ? <Icon name="lock" size={14} /> : ' …'}</button>)}</div>
         <div className="row phone">
@@ -170,7 +170,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
           return (
             <button key={m.id} className="pill pbtile" onClick={() => setPb(m.id)}>
               <span className="pbname">{m.name}</span><span className="sr-only">, {t('savingsTotal', lang)}</span>
-              <small className="pbmoney">₹{inr(ms.savingsTotal)}{ms.loanOutstanding > 0 ? ` · ${t('loanLeft', lang)} ₹${inr(ms.loanOutstanding)}` : ''}</small>
+              <small className="pbmoney">₹{inr(ms.savingsTotal)}</small>{ms.loanOutstanding > 0 && <small className="pbloan">{t('loanLeft', lang)} ₹{inr(ms.loanOutstanding)}</small>}
             </button>
           );
         })}</div>
