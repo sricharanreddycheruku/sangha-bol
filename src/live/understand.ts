@@ -1,6 +1,7 @@
 // What was said, and what to do about it. A pure function: no clock, storage, network or screen.
 // Money is saved only when the sentence is clear; anything doubtful becomes one short question.
 import type { Entry, Expected, Group, TurnValues } from '../ledger';
+import { dropSaid } from '../app/endStrings';
 import { activeMembers, appliedOf, canGiveLoan, cashView, dueValues, expectedFor, isHere, meetingGaps, outOfRange, owedOf, withoutTodayLoans, type MemberState } from '../ledger';
 import { hasQuorum, isLeader } from '../loanRules';
 import {
@@ -1494,6 +1495,8 @@ function answer(alts: string[], C: C, ask: Ask): Understood | null {
       if (yes) return out(C, { acts: [{ do: 'close' }], ask: null, say: line('closed') });
       if (no) return out(C, { ask: null, say: line('ok') });
       return null;
+    case 'drop':
+      return null;
     case 'which':
       return answerWhich(alts, C, ask, text, yes, no);
     case 'amount': {
@@ -1533,6 +1536,13 @@ const byRules: Understand = (heard: Heard, s: LiveState): Understood => {
   const h = inPlain(heard, C);
   const alts = h.alts.filter((a) => a && a.trim());
   if (!alts.length || s.meeting.locked || MODEL_INSTRUCTION.test(alts[0])) return ignore(C);
+  const said = chooseAlternative(alts, {}, undefined, C.names).text;
+  if (s.ask?.kind === 'drop') {
+    if (saysNo2(said) || cancelReply(said)) return out(C, { ask: null, say: line('ok') });
+    if (yesReply(said) || yesOf(said)) return out(C, { acts: [{ do: 'discard' }], ask: null, say: line('dropped') });
+    return out(C, { ask: s.ask, say: line('dropAsk') });
+  }
+  if (dropSaid(normalise(said)) || dropSaid(said)) return out(C, { ask: { kind: 'drop' }, say: line('dropAsk') });
   if (s.ask) {
     const best = chooseAlternative(alts, {}, undefined, C.names);
     // the screen opened this question without saying it, so "ok" or a bare "not there" from the room answers nothing

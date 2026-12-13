@@ -38,6 +38,8 @@ export interface LiveRunOptions {
   onChange(view: LiveRunView): void;
   speak(text: Texts, onEnd?: () => void): void;
   onCloseSpoken?(): void;
+  /** close without saving: nothing from this meeting is kept */
+  onDiscard?(): void;
   understand?: Understand;
   reader?: Reader;
   onTrace?(heard: Heard, acts: Act[], reason: string): void;
@@ -364,6 +366,7 @@ export function createLiveRun(options: LiveRunOptions) {
         let wrote = false;
         while (item.index < interpreted.acts.length && !stopped) {
           const act = interpreted.acts[item.index];
+          if (act.do === 'discard') { options.onDiscard?.(); item.index++; continue; }
           try {
             await saveAct(options.getCtx(), viewState, act, item.heard, (entry, savedAct) => {
               wrote = true;

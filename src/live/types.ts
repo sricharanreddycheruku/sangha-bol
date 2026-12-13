@@ -53,7 +53,9 @@ export type Ask =
   | { kind: 'which'; names: string[]; heard: string }
   | { kind: 'amount'; member: string; values: TurnValues; why: string[]; batch?: { member: string; values: TurnValues; why: string[] }[] }
   | { kind: 'loan'; member: string | null; amount: number | null; months: number | null; purpose: string; checkPresent?: boolean }
-  | { kind: 'close' };
+  | { kind: 'close' }
+  /** close without saving: one more yes before the meeting is thrown away */
+  | { kind: 'drop' };
 
 export interface LiveState {
   group: Group;
@@ -75,7 +77,8 @@ export type Act =
   | { do: 'mark'; present: string[]; absent: string[]; event?: 'late' | 'left' }
   | { do: 'pay'; member: string; values: TurnValues; corrects: string | null }
   | { do: 'loan'; member: string; amount: number; months: number; purpose: string }
-  | { do: 'close' };
+  | { do: 'close' }
+  | { do: 'discard' };
 
 export interface Understood {
   /** saved in this order */
