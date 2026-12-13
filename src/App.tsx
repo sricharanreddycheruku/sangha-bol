@@ -68,6 +68,7 @@ function safeReplay(g: Group, log: Entry[]): ReturnType<typeof replay> {
 /** A write that did not reach the phone's storage; the screen has already shown why. */
 class SaveError extends Error {}
 const MEETING_SCREENS: Screen[] = ['rollcall', 'turn', 'loan', 'close'];
+const STEP_LINK = typeof location !== 'undefined' && MEETING_SCREENS.includes(new URLSearchParams(location.search).get('screen') as Screen);
 const OPEN_MEETING_SCREENS: Screen[] = [...MEETING_SCREENS, 'live'];
 
 export default function App() {
@@ -510,7 +511,9 @@ function Main() {
   }
 
   const [loanFrom, setLoanFrom] = useState<Ctx['loanFrom']>(null);
-  const go = (s: Screen) => {
+  const go = (to: Screen) => {
+    // one meeting screen for everyone; the single-step screens open only from a ?screen= link
+    const s: Screen = MEETING_SCREENS.includes(to) && !STEP_LINK ? 'live' : to;
     if (returningLive.current && s !== 'live') return;
     screenRef.current = s;
     setScreen(s); setPbStart(null); setRecSel(null); setSaid('');
@@ -829,25 +832,6 @@ function Main() {
     void startMeeting(true);
   };
 
-  const openLegacy = (target: Screen) => {
-    if (!meeting) return;
-    const state = getLiveEar().state();
-    liveReturn.current = { micOpen: state === 'opening' || state === 'listening' || state === 'hearing' || state === 'reconnecting', started: false };
-    const at = resumeAt(group, meeting, session, members);
-    setSession(at.session);
-    go(target === 'live' ? at.screen : target);
-  };
-  const fixMember = (id: string) => {
-    if (!meeting) return;
-    const state = getLiveEar().state();
-    liveReturn.current = { micOpen: state === 'opening' || state === 'listening' || state === 'hearing' || state === 'reconnecting', started: false };
-    const queue = group.members.filter((m) => (meeting.attendance[m.id] === 'present' || m.id === id) && !members[m.id]?.exited);
-    const index = queue.findIndex((m) => m.id === id);
-    if (index < 0) return;
-    setLiveFixMember(id);
-    setSession({ meetingId: meeting.id, step: 'turns', index });
-    go('turn');
-  };
   const turnCtx: Ctx = liveFixMember && meeting ? {
     ...ctx,
     meeting: { ...meeting, attendance: { ...meeting.attendance, [liveFixMember]: 'present' } },
@@ -882,7 +866,7 @@ function Main() {
         onStart={startMeeting} />}
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       <Suspense fallback={null}>
-      {screen === 'live' && <Live playing={demo === 'playing'} ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} interim={earInterim} notice={liveNotice} offline={!online && !offlineEars(lang)} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onLegacy={openLegacy} onFixMember={fixMember} onRecords={(id) => ctx.openRecords(id)} />}
+      {screen === 'live' && <Live playing={demo === 'playing'} ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} interim={earInterim} notice={liveNotice} offline={!online && !offlineEars(lang)} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onRecords={(id) => ctx.openRecords(id)} />}
       {screen === 'turn' && meeting && <Turn ctx={turnCtx} />}
       {screen === 'loan' && meeting && <Loan ctx={ctx} />}
       {screen === 'close' && meeting && <Close ctx={ctx} chainOk={chainOk} />}

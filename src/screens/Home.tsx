@@ -77,7 +77,7 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
     if (x.action === 'ask') reply(answerAsk(x.kind, group, ctx.log, meeting?.id, x.member), x.kind === 'overdue' || x.kind === 'member_balance');
     else if (x.action === 'loan_request' && meeting) ctx.openLoan(sentence!, group.members.find((m) => m.name === x.member)?.id);
     else if (x.action === 'open' && (x.screen === 'records' || x.screen === 'reports')) ctx.go(x.screen);
-    else if (x.action === 'open' && (x.screen === 'loan' || x.screen === 'close') && meeting) { if (x.screen === 'loan') ctx.openLoan(''); else ctx.go('live'); }
+    else if (x.action === 'open' && (x.screen === 'loan' || x.screen === 'close') && meeting) ctx.go('live');
     else if (x.action === 'pick_member') reply(myBalance(group, ctx.log, x.name).text, true);
     else reply(intentHint(x.action === 'none' ? x.reason : 'unclear'));
   };
@@ -101,18 +101,8 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
         <span className="sbcircle" aria-hidden="true"><Icon name="mic" size={46} /></span>
         <span>{t(meeting ? 'resume' : 'start', lang)}</span>
       </button>
-      {group.sample && <div className="home-say"><b>{homeWord('say', lang)}</b>
-        {(['all', 'pay', 'loan'] as const).map((k) => <span key={k}>{homeWord(k, lang)}</span>)}</div>}
       {group.sample && onPlay && <button className="home-sample" onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>}
     </div>
-    <ol className="home-steps">
-      <li><Icon name="mic" size={18} />{homeWord('s1', lang)}</li>
-      <li><Icon name="check" size={18} />{homeWord('s2', lang)}</li>
-      <li><Icon name="lock" size={18} />{homeWord('s3', lang)}</li>
-    </ol>
-    <button className="home-voice" onClick={quickListen} aria-label={t('talk', lang)} title={t('talk', lang)}>
-      <Icon name="chat" size={20} /><b>{homeWord('ask', lang)}</b><span>{homeWord('askEg', lang)}</span><i aria-hidden="true"><Icon name="mic" size={18} /></i>
-    </button>
     {miss && <div className="home-clean-message" role="status">{miss}</div>}
     {answer && <div className="home-clean-message" role="status">{answer}</div>}
     {which.length > 0 && <div className="home-clean-message home-who" role="group" aria-label={t('whichOne', lang)}>
@@ -126,7 +116,6 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
     </nav>
     {showSet && <div className="home-settings-wrap" ref={setBox}>
       <Suspense fallback={null}><HomeSettings ctx={ctx} settings={settings} onSettings={onSettings} onGroup={onGroup} onTamper={onTamper} onReset={onReset} onPlay={group.sample ? onPlay : undefined} /></Suspense>
-      {meeting && group.members.some((m) => meeting.attendance[m.id] === 'present') && <button className="secondary" data-loanfor onClick={() => ctx.openLoan('')}><Icon name="plus" /> {t('loanFor', lang)}</button>}
       {onInstall && <button className="secondary" aria-label={str('install', lang)} onClick={onInstall}><Icon name="download" /> {str('install', lang)}</button>}
     </div>}
   </section>;
