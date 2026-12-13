@@ -439,6 +439,8 @@ function Main() {
       }
       const loan = screenRef.current === 'turn' && alts.find(isLoanRequest);
       onResult(loan ? [loan] : alts, performance.now() - t0);
+      // home listens again after every phrase; if the phone is speaking, it re-opens when the voice ends
+      if (isAuto && screenRef.current === 'home') setTimeout(() => autoRef.current(), 400);
     };
     a.live = isAuto;
     const l: Listener = {
@@ -446,6 +448,8 @@ function Main() {
       onError: (e) => {
         setSending(false);
         // nothing said on an auto listen: try once more, then leave the tap button; a refused start goes quiet
+        // on home, silence just means nobody spoke yet: keep listening
+        if (isAuto && screenRef.current === 'home' && e === 'no-speech') { a.silent = 0; setTimeout(() => autoRef.current(), 300); return; }
         if (isAuto) {
           const act = autoError(a, e);
           if (act === 'retry') setTimeout(() => autoRef.current(), 300);
@@ -470,7 +474,9 @@ function Main() {
   const AUTO_SCREENS: Screen[] = ['rollcall', 'turn'];
   const autoListen = () => {
     const a = auto.current;
-    if (!hands || !canAutoStart(a) || SIM || demoRef.current || mode === 'keypad' || !AUTO_SCREENS.includes(screen) || !meeting) return;
+    // the home screen keeps an ear open too, so "start meeting" works without a tap
+    const homeEar = screen === 'home' && !!group;
+    if (!hands || !canAutoStart(a) || SIM || demoRef.current || mode === 'keypad' || !(homeEar || (AUTO_SCREENS.includes(screen) && meeting))) return;
     if (banners.some((b) => b === 'network' || b === 'mic' || b === 'unsupported')) return;
     if (speechIn.listening || !speechIdle() || !talkRef.current) return;
     a.next = true;
@@ -480,7 +486,12 @@ function Main() {
   autoRef.current = autoListen;
   const stopAuto = (manual?: boolean) => { if (manual) byHand(auto.current); else auto.current.off = true; stopLive(); };
   // leaving the meeting screens closes an auto listen
-  useEffect(() => { if (!AUTO_SCREENS.includes(screen)) stopLive(); }, [screen]);
+  useEffect(() => { if (!AUTO_SCREENS.includes(screen) && screen !== 'home') stopLive(); }, [screen]);
+  useEffect(() => {
+    if (screen !== 'home') return;
+    const id = setTimeout(() => autoRef.current(), 600);
+    return () => clearTimeout(id);
+  }, [screen, group?.name]);
   // a failed write belongs to the screen it happened on; the Close screen lists any member still missing
   useEffect(() => { setBanners((x) => x.filter((b) => b !== 'saveFail' && b !== 'booksChanged')); }, [screen]);
   const dismissBanner = (b: BannerKind) => setBanners((x) => x.filter((k) => k !== b));

@@ -79,8 +79,8 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
         ctx.openPassbook(b?.kind === 'ok' ? b.balance.memberId : null);
       }
     } else if (!ctx.understand(alts[0] ?? '', { screen: 'home' }, onIntent)) {
+      // shown, not spoken: the home mic stays open, so talk in the room must not set the phone talking
       setMiss(str('homeMean', lang, { said: alts[0] ?? '' }));
-      ctx.speakT(say.meanStart());
     }
   };
 
