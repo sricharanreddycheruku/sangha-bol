@@ -251,9 +251,12 @@ export function createLiveRun(options: LiveRunOptions) {
   let queue: QueueItem[] = [];
   let savedAt = 0;
   let moved = false;
-  // whose payment question the screen opened by itself, and who was on it just before
-  let onScreen: string | null = null;
+  // whose payment question the screen opened by itself (null once everyone has paid,
+  // undefined when it did not move by itself), and who was on it just before
+  let onScreen: string | null | undefined;
   let before: string | null = null;
+  // a member tapped while a sentence was still being read: her card counts from the next sentence
+  let tappedOn: { member: string | null } | null = null;
 
   const emit = () => options.onChange({ state: viewState, heard: heardText, heardId, say, thinking, failed, closed, acts, reason, how });
   const closeCard = (entry: Entry, before: LiveState) => {
@@ -272,12 +275,33 @@ export function createLiveRun(options: LiveRunOptions) {
   const initialClose = closeForMeeting(viewState);
   if (initialClose) closeCard(initialClose, viewState);
 
+  const turnTo = (member: string | null, byHand: boolean) => {
+    const turn = member ? viewState.meeting.turns[member] : undefined;
+    // a payment that was taken back is owed again
+    const owes = !!member && isHere(viewState.meeting, member) &&
+      (!turn || (!!turn.corrects && amountOf(amountsOf(turn.values)) === 0));
+    // the member just paid, even if the room said something while her tick was still showing
+    const last = log.find((e) => e.id === viewState.last);
+    if (!byHand && last?.type === 'turn' && last.member !== member) before = last.member;
+    if (byHand) before = null;
+    const due = owes ? dueAsk(member) : null;
+    viewState = { ...viewState, current: member, ask: due?.kind === 'amount' ? { ...due, why: [...due.why, 'screen'] } : null };
+    onScreen = owes || (!byHand && member === null) ? member : undefined;
+  };
+  const turnToTapped = () => {
+    if (!tappedOn || stopped || closed) return false;
+    turnTo(tappedOn.member, true);
+    tappedOn = null;
+    return true;
+  };
+
   const drain = async () => {
     if (busy || stopped) return;
     busy = true;
     try {
       while (queue.length && !stopped) {
         const item = queue[0];
+        if (!item.understood) turnToTapped();
         heardText = item.heard.alts[0] ?? '';
         heardId = item.heard.id;
         failed = false;
@@ -288,7 +312,7 @@ export function createLiveRun(options: LiveRunOptions) {
           // "no, 75" right after the screen moved on is still about the member who just paid
           // chatter in between closes the question but the screen is still on the next member
           const untouched = !viewState.ask || (viewState.ask.kind === 'amount' && viewState.ask.member === onScreen && viewState.ask.why.includes('screen'));
-          const fix = onScreen && before && viewState.current === onScreen && untouched ? fixWords(heardText) : null;
+          const fix = onScreen !== undefined && before && viewState.current === onScreen && untouched ? fixWords(heardText) : null;
           if (fix) viewState = { ...viewState, current: before, ask: null };
           // the rules read the trimmed words; the book keeps what was said
           const line = fix ? { ...item.heard, alts: [fix, ...item.heard.alts.slice(1)] } : item.heard;
@@ -325,8 +349,8 @@ export function createLiveRun(options: LiveRunOptions) {
           }
           item.understood = checkAbsentPayments(line, viewState, rules);
           // a correction that changed nothing leaves the member on the screen in place
-          if (fix && item.understood.ignored) item.understood = { ...item.understood, current: onScreen, ask: null };
-          if (!item.understood.ignored) onScreen = null;
+          if (fix && item.understood.ignored) item.understood = { ...item.understood, current: onScreen ?? null, ask: null };
+          if (!item.understood.ignored) onScreen = undefined;
           viewState = { ...viewState, current: item.understood.needsName ? null : item.understood.current, ask: item.understood.ask };
           acts = item.understood.acts;
           reason = item.understood.ignored ? 'ignored' : item.understood.acts.length ? 'acts' : item.understood.ask ? 'question' : 'no action';
@@ -389,6 +413,7 @@ export function createLiveRun(options: LiveRunOptions) {
       }
     } finally {
       busy = false;
+      if (turnToTapped()) emit();
     }
   };
 
@@ -408,15 +433,9 @@ export function createLiveRun(options: LiveRunOptions) {
     },
     refresh() { refresh(); emit(); },
     look(member, byHand = true) {
-      if (busy || stopped || closed) return;
-      const owes = !!member && isHere(viewState.meeting, member) && !viewState.meeting.turns[member];
-      // the member just paid, even if the room said something while her tick was still showing
-      const last = log.find((e) => e.id === viewState.last);
-      if (!byHand && last?.type === 'turn' && last.member !== member) before = last.member;
-      if (byHand) before = null;
-      const due = owes ? dueAsk(member) : null;
-      viewState = { ...viewState, current: member, ask: due?.kind === 'amount' ? { ...due, why: [...due.why, 'screen'] } : null };
-      onScreen = owes ? member : null;
+      if (stopped || closed) return;
+      if (busy) { if (byHand) tappedOn = { member }; return; }
+      turnTo(member, byHand);
       if (byHand) { heardText = ''; heardId = null; say = null; acts = []; reason = ''; how = null; failed = false; }
       emit();
     },

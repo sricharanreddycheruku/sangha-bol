@@ -416,7 +416,12 @@ function planFrom(C: C, id: string, m: Pick<Money, 'fixes' | 'H' | 'loose' | 'al
     if (r.kind === 'tie') return askPick(C, id, to, amountsOf(done.values));
     return askAgain(C, id, base);
   }
-  const H: Partial<TurnValues> = m.all ? { ...due } : { ...m.H };
+  // a fine the group already took stays when the rest is paid
+  if (done) due.fine = Math.max(due.fine, base.fine);
+  // paying the rest never takes away what she already gave
+  const rest = { ...due };
+  for (const k of KEYS) rest[k] = Math.max(due[k], base[k]);
+  const H: Partial<TurnValues> = m.all ? { ...(done ? rest : due) } : { ...m.H };
   let loose = m.loose.slice();
   if (m.fixes.length && !done) loose = [...loose, ...m.fixes.map((f) => f.to)];
   if (loose.length && (Object.keys(H).length || loose.length > 1)) {
@@ -427,7 +432,7 @@ function planFrom(C: C, id: string, m: Pick<Money, 'fixes' | 'H' | 'loose' | 'al
     const allDue = total(due);
     const leftDue = KEYS.reduce((sum, k) => sum + Math.max(0, due[k] - base[k]), 0);
     if (n > 0 && (n === allDue || n === leftDue)) {
-      Object.assign(H, due);
+      Object.assign(H, done && n !== allDue ? rest : due);
     } else {
       const fields = KEYS.filter((k) => due[k] > 0 && due[k] === n);
       if (fields.length !== 1) return askPick(C, id, n, base);
@@ -541,6 +546,8 @@ const CLOSE_SHORT = /^(?:(?:ok|okay|so|yes|please) )*(?:close(?: it| now)?|finis
 const AGREED = /^(?:(?:ok|okay|yes|yeah|sare|సరే|అవును|हाँ|हां|ठीक है) )*(?:approved?|approve it|sanction(?:ed)?|agreed?|(?:everyone|everybody|all|we|we all|all of us) (?:agrees?|agreed|approves?|approved|okay|ok|said yes|says yes)|give it|give her|go ahead|yes|ok|okay|అవును|సరే|हाँ|हां|ठीक है|ఇవ్వండి|ఇచ్చేయండి|ఇవ్వు|ఇద్దాం|అందరూ ఒప్పుకున్నారు|ఒప్పుకున్నాం|दे दो|दे दीजिए|दीजिए|सब राज़ी हैं|सब राजी हैं|मंज़ूर|मंजूर)$/i;
 const JUST_PAID = /^(?:(?:ok|okay|yes|yeah|she|has|have|సరే|అవును|हाँ|हां) )*(?:paid(?: it)?(?: (?:in )?full| all| everything| fully)?|full|full paid|fully|everything|కట్టింది|కట్టేసింది|కట్టారు|ఇచ్చింది|ఇచ్చారు|మొత్తం(?: కట్టింది| ఇచ్చింది)?|दे दिया|दिया|पूरा(?: दिया| दे दिया)?|जमा किया)$/i;
 
+const NEW_LOAN = /^(?:(?:give (?:her )?)?(?:a )?new loan(?: please)?|(?:she )?(?:wants|needs) a (?:new )?loan|give (?:her )?a (?:new )?loan|(?:ఆమెకి |ఆమెకు |ఈమెకి |ఈమెకు )?(?:కొత్త (?:అప్పు|లోన్|రుణం)(?: కావాలి| ఇవ్వండి| ఇవ్వాలి)?|(?:అప్పు|లోన్|రుణం) (?:కావాలి|ఇవ్వండి|ఇవ్వాలి))|(?:इसको |इसे |उसको |उसे )?(?:नया (?:कर्ज़|कर्ज|लोन|ऋण)(?: चाहिए| दो| देना है)?|(?:कर्ज़|कर्ज|लोन|ऋण) (?:चाहिए|दो|देना है)))$/i;
+
 /** Small ways of saying it that the rules below would miss, written the way they know. Amounts are never changed. */
 function plainer(text: string, C: C): string {
   const s = C.s, n = normalise(text).replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -551,6 +558,22 @@ function plainer(text: string, C: C): string {
     if (t.length === 1 && t[0].t === 'num' && t[0].v >= 1 && t[0].v <= 60) return `${t[0].v} months`;
   }
   if (ask?.kind === 'amount' && (ask.why.includes('undone') && JUST_PAID.test(n) || ask.why.includes('due') && !ask.why.includes('screen') && AGREED.test(n))) return `${C.nameOf[ask.member]} paid in full`;
+  // "paid" after a part payment is the rest of it, for her by name or for the member on the screen
+  const asked = QUESTION.test(text) || /^(?:has|have|is) /.test(n);
+  if (!asked && (!ask || (ask.kind === 'amount' && ask.why.includes('due')))) {
+    const hits = scan(n, C).filter((h) => h.strong && h.name), words = normalise(n).split(' ').filter((w) => w && w !== ',');
+    const payer = hits.length ? (distinct(hits).length === 1 ? C.idOf[hits[0].name!] : null) : s.current;
+    const said = words.filter((_, i) => !hits.some((h) => h.i === i)).join(' ').replace(/^(?:ने|ne|గారు|garu) /, '');
+    const done = payer ? s.meeting.turns[payer] : undefined;
+    if (payer && done && JUST_PAID.test(said)) {
+      const due = dueValues(before(C, payer).exp), paid = amountsOf(done.values);
+      if (total(paid) > 0 && KEYS.some((k) => paid[k] < due[k])) return `${C.nameOf[payer]} paid in full`;
+    }
+  }
+  // "new loan" is for the member on the screen
+  const onScreen = ask?.kind === 'amount' && (ask.why.includes('due') || ask.why.includes('undone')) ? ask.member : !ask ? C.s.current : null;
+  if (onScreen && !asked && NEW_LOAN.test(n)) return `loan for ${C.nameOf[onScreen]}`;
+  if ((!ask || ask.kind === 'amount') && CLOSE_SHORT.test(n)) return 'close the meeting';
   // "she is absent" is about the member on the screen
   if (ask?.kind === 'amount' && ask.why.includes('screen')) {
     const name = C.nameOf[ask.member];
@@ -559,7 +582,6 @@ function plainer(text: string, C: C): string {
     if (/^(?:वह|वो|ये) नहीं आई(?: है)?$/.test(n)) return `${name} नहीं आई`;
   }
   if (ask) return text;
-  if (CLOSE_SHORT.test(n)) return 'close the meeting';
   const unmarked = C.g.members.some((m) => !s.members[m.id]?.exited && !s.meeting.attendance[m.id]);
   if (unmarked && NOT_PRESENT_WORD.test(n)) return 'everyone is present';
   const thrift = C.g.savingsAmount;
