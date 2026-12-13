@@ -34,7 +34,7 @@ describe('live meeting screen', () => {
     let html = '';
     try {
       html = renderToStaticMarkup(<Live ctx={ctx} getEar={() => ear} earState="off" subscribeLevel={() => () => {}} interim="" speak={() => {}} onCloseSpoken={() => {}} bindRunner={() => {}}
-        onLegacy={() => {}} onFixMember={() => {}} onRecords={() => {}} />);
+        onRecords={() => {}} />);
     } finally {
       if (priorLocation) Object.defineProperty(globalThis, 'location', priorLocation);
       else delete (globalThis as { location?: Location }).location;
@@ -42,9 +42,11 @@ describe('live meeting screen', () => {
 
     expect(html).toContain(group.name);
     expect(html).toContain('demo');
-    expect(html).toContain('Say: “Saraswathi is here”');
+    expect(html).not.toContain('Say:');
+    expect(html).toContain('Who is here today?');
+    expect(html).not.toContain('#old-steps');
     expect(html.match(/class="live-member"/g)).toHaveLength(group.members.length);
-    expect(html).toMatch(/class="live-stop"[^>]*>[\s\S]*?Stop<\/button>/);
+    expect(html).toMatch(/class="live-stop live-again"/);
     expect(html).toMatch(/class="live-keyboard-toggle"[^>]*>[\s\S]*?Keyboard<\/button>/);
     expect(html).not.toContain('Sample group, not real data');
     expect(html).not.toContain('tips');
@@ -109,7 +111,7 @@ describe('live meeting screen', () => {
     let html = '';
     try {
       html = renderToStaticMarkup(<Live ctx={ctx} getEar={() => ({ start: async () => 'listening', stop: () => {}, setLang: () => {}, state: () => 'off', speaking: () => {}, type: () => {} })} earState="off" subscribeLevel={() => () => {}} interim="" speak={() => {}} onCloseSpoken={() => {}} bindRunner={() => {}}
-        onLegacy={() => {}} onFixMember={() => {}} onRecords={() => {}} />);
+        onRecords={() => {}} />);
     } finally {
       if (priorLocation) Object.defineProperty(globalThis, 'location', priorLocation);
       else delete (globalThis as { location?: Location }).location;
