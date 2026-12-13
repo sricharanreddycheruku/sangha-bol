@@ -21,7 +21,6 @@ import { ui } from '../app/uiStrings';
 import type { Group } from '../ledger';
 
 const HomeSettings = lazy(() => import('./HomeSettings'));
-const demoText: Record<Lang, string> = { te: 'డెమో', hi: 'डेमो', en: 'demo', bn: 'ডেমো', mr: 'डेमो', ta: 'டெமோ', kn: 'ಡೆಮೊ', od: 'ଡେମୋ', ml: 'ഡെമോ', gu: 'ડેમો' };
 
 export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, covered: _covered, settings, onInstall, onStart, onSettings, onLang, onGroup, onTamper, onReset, onPlay }: {
   ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; settings: Settings; onInstall?(): void; onStart(listenNow?: boolean): void; onSettings(s: Settings): void; onLang(l: Lang): void; onGroup?(g: Group): Promise<void>;
@@ -89,7 +88,6 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
   return <section className="home-clean">
     <div className="home-clean-head">
       <h1>{group.name}</h1>
-      {group.sample && <span className="home-demo">{demoText[lang]}</span>}
       <select aria-label={t('language', lang)} value={lang} onChange={(event) => onLang(event.target.value as Lang)}>
         {LANGS.map((l) => <option key={l} value={l} lang={l === 'od' ? 'or' : l}>{LANG_NAMES[l]}</option>)}
       </select>

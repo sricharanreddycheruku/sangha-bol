@@ -78,7 +78,6 @@ label.check input { width: 24px; height: 24px; flex: none; accent-color: var(--b
 .home-clean-head { width: 100%; display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
 .home-clean-head h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; font-size: clamp(20px, 3vw, 26px); }
 .home-clean-head select { flex: none; width: auto; max-width: 134px; min-height: 48px; padding: 6px 8px; font-size: 15px; }
-.home-demo { flex: none; padding: 2px 7px; border-radius: 999px; color: var(--muted); background: var(--paper2); font-size: 11px; font-weight: 750; line-height: 1.4; text-transform: lowercase; }
 .home-hero { position: relative; width: 100%; padding: 26px 22px 22px; border-radius: 26px; overflow: hidden; text-align: center; color: #fff;
   background: radial-gradient(120% 90% at 50% 0%, #17806a 0%, #0d5c4c 48%, #08453a 100%); box-shadow: 0 14px 34px rgba(8, 69, 58, .24); }
 .home-line { margin: 0; font-size: clamp(25px, 4.4vw, 38px); font-weight: 850; line-height: 1.28; letter-spacing: -0.01em; text-wrap: balance; }
