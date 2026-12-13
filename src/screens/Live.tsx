@@ -10,6 +10,7 @@ import { cashView, expectedFor, owedOf, type Entry, type Expected, type Lang, ty
 import { inr, t } from '../i18n';
 import type { Ctx, Screen } from '../app/ctx';
 import type { Texts } from '../lang';
+import type { NavAct } from '../app/voiceNav';
 import { Icon } from '../app/icons';
 import { resumeAt } from '../app/back';
 import { receiptCode } from '../reports/receipts';
@@ -83,6 +84,8 @@ export interface LiveProps {
   onCloseSpoken(): void;
   bindRunner(runner: LiveRunner | null): void;
   onRecords(meetingId: string): void;
+  onNav?(act: NavAct): void;
+  onPageWords?(text: string): void;
   /** close the meeting and keep nothing from it */
   onDiscard?(): Promise<void>;
   /** the sample meeting is speaking its own lines */
@@ -254,7 +257,7 @@ function endRows(totals: Totals, lang: Lang) {
   return rows;
 }
 
-export default function Live({ ctx, getEar, earState, subscribeLevel, notice, offline = false, speak, onCloseSpoken, bindRunner, onRecords, onDiscard, playing = false }: LiveProps) {
+export default function Live({ ctx, getEar, earState, subscribeLevel, notice, offline = false, speak, onCloseSpoken, bindRunner, onNav, onPageWords, onRecords, onDiscard, playing = false }: LiveProps) {
   const latestCtx = useRef(ctx);
   latestCtx.current = ctx;
   const runnerRef = useRef<LiveRunner | null>(null);
@@ -263,6 +266,8 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
   const closeRef = useRef(onCloseSpoken);
   speakRef.current = speak;
   closeRef.current = onCloseSpoken;
+  const navRef = useRef({ onNav, onPageWords });
+  navRef.current = { onNav, onPageWords };
   const dropRef = useRef(onDiscard);
   dropRef.current = onDiscard;
   const [runView, setRunView] = useState<LiveRunView | null>(null);
@@ -312,7 +317,10 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
         }
       },
       speak: (text, onEnd) => speakRef.current(text, onEnd),
-      onCloseSpoken: () => { getEar().stop(); closeRef.current(); },
+      // the mic stays open on the closed card, for page commands only
+      onCloseSpoken: () => closeRef.current(),
+      onNav: (act) => navRef.current.onNav?.(act),
+      onPageWords: (words) => navRef.current.onPageWords?.(words),
       onDiscard: () => { getEar().stop(); void dropRef.current?.(); },
       onTrace: (heard, acts, reason) => {
         if (!hasVoiceLog) return;
@@ -482,6 +490,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
           <button type="button" className="live-records" onClick={() => onRecords(closed.meetingId)}><Icon name="book" size={22} /> {t('records', lang)}</button>
         </div>
       </div>
+      {!playing && <div className="page-mic"><button className={open ? 'on' : ''} aria-label={label(open ? 'stop' : 'listen', lang)} aria-pressed={open} onClick={tapListen}><Icon name={noMic ? 'alert' : 'mic'} size={28} /></button></div>}
     </section>;
   }
 

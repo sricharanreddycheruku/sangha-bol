@@ -19,9 +19,9 @@ import { GetWispr } from '../features/GetWispr';
 import { OfflineVoice } from '../features/OfflineVoice';
 import { GroupSwitch } from '../features/GroupSwitch';
 import { tab as tabName } from '../app/tabStrings';
+import { SET_TABS } from '../app/voiceNav';
 
 /** The settings card under Home; loaded only when Settings is opened. */
-const SET_TABS = ['voice', 'group', 'words', 'help'] as const;
 
 export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTamper, onReset, onPlay }: {
   ctx: Ctx; settings: Settings; onSettings(s: Settings): void; onGroup?(g: Group): Promise<void>;
@@ -50,6 +50,7 @@ export default function HomeSettings({ ctx, settings, onSettings, onGroup, onTam
   const synMsgRef = useRef<HTMLDivElement>(null);
   // one part of the settings at a time, picked from the tabs
   const [part, setPart] = useState<(typeof SET_TABS)[number]>('voice');
+  useEffect(() => { const k = SET_TABS.find((x) => x === ctx.wantTab?.tab); if (k) setPart(k); }, [ctx.wantTab]);
   const sec = (k: string) => 'set-sec' + (part === k ? '' : ' off');
   return (
     <div className="settings-wrap">

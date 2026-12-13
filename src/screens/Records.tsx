@@ -72,7 +72,8 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     if (hasCmd(a, 'sendfile')) { share(); return; }
     const r = matchName(a, group.members.map((m) => m.name));
     if (r.best) { const id = group.members.find((m) => m.name === r.best)!.id; setPb(id); readPb(id); }
-    else { setMsg(r.close.join(', ')); ctx.speakT(say.closest(r.close)); }
+    // no name in it: a page asked for in other words goes to the AI, which opens it
+    else if (r.close.length || !ctx.understand(alts[0] ?? '', { screen: 'records' }, () => ctx.speakT(say.closest(r.close)))) { setMsg(r.close.join(', ')); ctx.speakT(say.closest(r.close)); }
   };
 
   const runReceiptCheck = async (c: string) => {
@@ -80,6 +81,7 @@ export default function Records({ ctx, meetings, chainOk, covered, verify }: { c
     setRc(await checkReceipt(log, c));
   };
 
+  ctx.subBack.current = pb ? () => { setPb(null); return true; } : null;
   if (pb) {
     return (
       <Passbook ctx={ctx} meetings={meetings} id={pb} chainOk={chainOk} onBack={() => setPb(null)} onSelect={(id) => setPb(id)}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { REPORT_TABS as TABS } from '../app/voiceNav';
 import { cashView, inMeeting, type Expected, type Lang, type MeetingView, type TurnValues } from '../ledger';
 import type { Ctx } from '../app/ctx';
 import { Icon } from '../app/icons';
@@ -129,8 +130,9 @@ export default function Reports({ ctx, meetings, onBack }: { ctx: Ctx; meetings:
   const repay = health.repaymentPct === null ? rt('repayNone', lang) : health.repaymentPct + '%';
   const [bank, setBank] = useState(false);
   // one part of the report at a time, picked from the tabs, so the page fits the screen; printing still shows every part
-  const TABS = ['today', 'loans', 'health', 'share', 'reg', 'minutes', 'restore'] as const;
   const [picked, setTab] = useState<(typeof TABS)[number]>('today');
+  useEffect(() => { const k = TABS.find((x) => x === ctx.wantTab?.tab); if (k) { setBank(false); setTab(k); } }, [ctx.wantTab]);
+  ctx.subBack.current = bank ? () => { setBank(false); return true; } : null;
   const tab = picked === 'today' && !M ? 'loans' : picked;
   const sec = (k: string) => 'rp-sec' + (tab === k ? '' : ' off');
   if (bank) return <BankView group={group} log={log} chainOk={chainOk} lang={lang} date={localDate()} onBack={() => { setBank(false); window.scrollTo(0, 0); }} />;

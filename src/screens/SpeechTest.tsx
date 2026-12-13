@@ -1,3 +1,4 @@
+import { navAsk } from '../app/voiceNav';
 import { useEffect, useRef, useState } from 'react';
 import type { MeetingView } from '../ledger';
 import { SIM, type Ctx } from '../app/ctx';
@@ -47,7 +48,12 @@ export default function SpeechTest({ ctx, onBack }: { ctx: Ctx; meetings?: Meeti
     const engine = SIM ? '' : path === 'browser' && navigator.onLine === false && localReady('te') ? 'on-phone' : path;
     speechIn.start('te', {
       // typed answers have no listening or understanding time to report
-      onResult: (alts) => put({ ...evaluate(no, alts, SIM ? null : performance.now() - t0, tries), ...(engine ? { engine } : {}) }),
+      onResult: (alts) => {
+        // leaving by voice works here too; every other line is an answer to the test
+        const act = navAsk(alts[0] ?? '', 'speechtest');
+        if (act?.action === 'back' || act?.action === 'open') { ctx.nav(act); return; }
+        put({ ...evaluate(no, alts, SIM ? null : performance.now() - t0, tries), ...(engine ? { engine } : {}) });
+      },
       onError: (e) => setProblem(e),
       onInterim: setLive,
       onEnd: () => { setListening(false); setLive(''); },

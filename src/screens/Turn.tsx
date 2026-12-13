@@ -516,7 +516,7 @@ export default function Turn({ ctx }: { ctx: Ctx }) {
       if (x.action === 'open') {
         if (x.screen === 'close') { ctx.setSession({ meetingId: meeting!.id, step: 'close', index: 0 }); ctx.go('close'); }
         else if (x.screen === 'loan') ctx.openLoan('', m.id);
-        else ctx.go(x.screen === 'settings' ? 'home' : x.screen);
+        else ctx.nav(x);
         return;
       }
       const hint = intentHint(x.action === 'none' ? x.reason : 'unclear');
