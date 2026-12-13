@@ -15,19 +15,6 @@ export const HOW: Record<Lang, Record<HowKey, string>> = {
   gu: { server: 'ઓનલાઇન સાંભળ્યું', browser: 'ફોને સાંભળ્યું', typed: 'લખેલું', rules: 'નિયમોથી વાંચ્યું', ai: 'AI એ વાંચ્યું, નિયમોએ તપાસ્યું', fallback: 'આ ફોનમાં જ નિયમોથી વાંચ્યું', saved: 'સીલ', asked: 'હજી સાચવ્યું નથી', none: 'કંઈ સાચવ્યું નથી' },
 };
 
-export const TRY: Record<Lang, { title: string; on: string; off: string }> = {
-  te: { title: 'తప్పు పట్టించి చూడండి', on: 'AI ఉంది', off: 'AI లేదు' },
-  hi: { title: 'इसे गलत कराकर देखें', on: 'AI चालू', off: 'AI बंद' },
-  en: { title: 'Try to break it', on: 'AI on', off: 'AI off' },
-  bn: { title: 'ভুল করিয়ে দেখুন', on: 'AI চালু', off: 'AI বন্ধ' },
-  mr: { title: 'चूक करून पाहा', on: 'AI चालू', off: 'AI बंद' },
-  ta: { title: 'தவறு செய்ய வைத்துப் பாருங்கள்', on: 'AI இயங்குகிறது', off: 'AI நிறுத்தம்' },
-  kn: { title: 'ತಪ್ಪು ಮಾಡಿಸಿ ನೋಡಿ', on: 'AI ಆನ್', off: 'AI ಆಫ್' },
-  od: { title: 'ଭୁଲ କରାଇ ଦେଖନ୍ତୁ', on: 'AI ଚାଲୁ', off: 'AI ବନ୍ଦ' },
-  ml: { title: 'തെറ്റിച്ചു നോക്കൂ', on: 'AI ഓൺ', off: 'AI ഓഫ്' },
-  gu: { title: 'ભૂલ કરાવી જુઓ', on: 'AI ચાલુ', off: 'AI બંધ' },
-};
-
 /** Hard sentences for the sample group, in order, each with what should happen. */
 export const TRY_LINES: Partial<Record<Lang, [string, string][]>> = {
   te: [

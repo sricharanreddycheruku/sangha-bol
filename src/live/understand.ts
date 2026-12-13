@@ -505,6 +505,62 @@ function whoLeft(C: C): Understood {
   return out(C, { say });
 }
 
+/** "next", "next step", "who is next": asked on its own, it brings up the first member who still has to pay. "next month" is a date. */
+const NEXT_RE = /\b(?:next (?:step|one|person|member|woman|lady|name|turn|entry|please)|(?:who|whos|who s|what|whats|what s|go|move|go to|move to|move to the|go to the) next|whats the next|move on|go ahead|go forward|proceed|what (?:do|should|can) (?:i|we) (?:do|say)(?: now| next)?|(?:agla|agli) (?:kaun|kon|naam|sadasya)|aage (?:badho|chalo|kya|kaun)|tarvat(?:a|i) (?:evaru|enti|emiti|step|peru))\b|^(?:ok |okay )?(?:next|agla|aage|tarvat[ai]|taruvat[ai])$|(?:తర్వాత|తరువాత|తర్వాతి|తదుపరి|నెక్స్ట్) (?:ఎవరు|ఏంటి|ఏమిటి|ఏం|స్టెప్|పేరు|సభ్యురాలు|మెంబర్)|^(?:తర్వాత|తరువాత|తర్వాతి|తదుపరి|నెక్స్ట్)$|ముందుకు|(?:अगला|अगली|नेक्स्ट) (?:कौन|क्या|स्टेप|नाम|सदस्य|कदम)|^(?:अगला|अगली|नेक्स्ट|आगे)$|आगे (?:बढ़|बढ|चल|क्या|कौन)/i;
+
+const HELP_RE = /^(?:help|help me|what (?:can|should|do) (?:i|we|you) (?:say|do)(?: now| here)?|ఏం చెప్పాలి|ఏమి చెప్పాలి|సహాయం|क्या बोलूं|क्या बोलना है|मदद)$/i;
+
+/** Waits for what this member pays; anything about someone else simply moves on. */
+const waitFor = (C: C, id: string): Understood => ({ ...memberAnswer(C, id, false), current: id,
+  ask: { kind: 'amount', member: id, values: { savings: 0, principal: 0, interest: 0, fine: 0 }, why: ['undone', 'due'] } });
+
+function nextUp(C: C): Understood {
+  const M = standing(C);
+  if (!Object.keys(M.attendance).length && !Object.keys(M.turns).length) return out(C, { ask: null, say: line('whoHere') });
+  const id = C.g.members.map((m) => m.id).find((m) => !C.s.members[m]?.exited && M.attendance[m] !== 'absent' && !M.left?.[m] && !M.turns[m]);
+  return id ? waitFor(C, id) : closeAsk(C);
+}
+
+const NEXT_TAIL = /[\s,.]+(?:(?:and|so|then|ok|now) )*(?:(?:go|move) (?:to|on to) )?(?:the )?(?:next(?: step| one| person| member)?|నెక్స్ట్(?: స్టెప్)?|తర్వాత|నెక్స్ట్ ఎవరు|अगला|नेक्स्ट)[\s.!?]*$/i;
+const EVERYONE = /^(?:(?:ok|okay|so|yes|and|mark) )*(?:everyone|everybody|all(?: of (?:them|us))?(?: the)?(?: members| women| ladies)?|అందరూ|అందరు|सब|सभी|सबने|सब ने|सभी ने)(?= |$)/i;
+// what a phone writes when it hears "present"
+const NOT_PRESENT_WORD = /^(?:ok |okay |yes )?(?:everyone|everybody|all)(?: members)?(?: (?:are|is|our|r|were))? (?:president|presidents|presents|percent|press end|pressent|pressing|pleasant|prison|prisons|reasons?|crescent|brazen|1000|1 000)$/i;
+const CLOSE_SHORT = /^(?:(?:ok|okay|so|yes|please) )*(?:close(?: it| now)?|finish(?: it| now)?|finished|we (?:are|re) (?:all )?(?:done|finished)|stop (?:the )?meeting|complete (?:the )?meeting|meeting (?:is )?complete(?:d)?|(?:that|thats|that s)(?: is)? (?:all|it)|ముగించండి|ముగించు|ముగించేయండి|అయిపోయింది|ఇంతే|क्लोज|खत्म करो|ख़त्म करो|बंद करो|बस इतना ही)$/i;
+const AGREED = /^(?:(?:ok|okay|yes|yeah|sare|సరే|అవును|हाँ|हां|ठीक है) )*(?:approved?|approve it|sanction(?:ed)?|agreed?|(?:everyone|everybody|all|we|we all|all of us) (?:agrees?|agreed|approves?|approved|okay|ok|said yes|says yes)|give it|give her|go ahead|yes|ok|okay|ఇవ్వండి|ఇచ్చేయండి|ఇవ్వు|ఇద్దాం|అందరూ ఒప్పుకున్నారు|ఒప్పుకున్నాం|दे दो|दे दीजिए|दीजिए|सब राज़ी हैं|सब राजी हैं|मंज़ूर|मंजूर)$/i;
+const JUST_PAID = /^(?:(?:ok|okay|yes|yeah|she|has|have|సరే|అవును|हाँ|हां) )*(?:paid(?: it)?(?: (?:in )?full| all| everything| fully)?|full|full paid|fully|everything|కట్టింది|కట్టేసింది|కట్టారు|ఇచ్చింది|ఇచ్చారు|మొత్తం(?: కట్టింది| ఇచ్చింది)?|दे दिया|दिया|पूरा(?: दिया| दे दिया)?|जमा किया)$/i;
+
+/** Small ways of saying it that the rules below would miss, written the way they know. Amounts are never changed. */
+function plainer(text: string, C: C): string {
+  const s = C.s, n = normalise(text).replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
+  const { ask } = s;
+  if (ask?.kind === 'loan' && ask.member && ask.amount !== null && ask.months !== null && !ask.checkPresent && AGREED.test(n)) return 'yes';
+  if (ask?.kind === 'loan' && ask.amount !== null && ask.months === null) {
+    const t = tokenize(n).filter((x) => x.t !== 'sep');
+    if (t.length === 1 && t[0].t === 'num' && t[0].v >= 1 && t[0].v <= 60) return `${t[0].v} months`;
+  }
+  if (ask?.kind === 'amount' && (ask.why.includes('undone') && JUST_PAID.test(n) || ask.why.includes('due') && AGREED.test(n))) return `${C.nameOf[ask.member]} paid in full`;
+  if (ask) return text;
+  if (CLOSE_SHORT.test(n)) return 'close the meeting';
+  const unmarked = C.g.members.some((m) => !s.members[m.id]?.exited && !s.meeting.attendance[m.id]);
+  if (unmarked && NOT_PRESENT_WORD.test(n)) return 'everyone is present';
+  const thrift = C.g.savingsAmount;
+  const figures = tokenize(n).filter((x) => x.t === 'num' || x.t === 'mult');
+  const asks = QUESTION.test(text) || NOT_PAID.test(n) || EXCEPT_RE.test(text) || /\b(?:not|will|if|last|tomorrow|should|must)\b/.test(n);
+  if (!asks && EVERYONE.test(n) && PAID_RE.test(n) && !scan(text, C).length) {
+    const p = parseUtterance(clean(text, C));
+    if (!/\b(?:gave|given|give)\b/.test(n) && p.loose.length === 1 && p.loose[0] === thrift && !Object.keys(p.fields).length) return `everyone paid ${thrift} savings`;
+    if (!figures.length && /^(?:\S+ ){1,4}(?:their )?(?:savings?|thrift)$/.test(n)) return `everyone paid ${thrift} savings`;
+  }
+  if (!asks && scan(text, C).length) {
+    // "Saraswathi saved 100", "Bhavani paid 100 fine 10"
+    const m = text.match(/\b(?:saved?|saves|saving)\s+(?=(?:rs\.?\s*|₹\s*|rupees\s+)?\d|(?:one |two )?hundred\b)/i);
+    if (m) return text.replace(m[0], 'savings ');
+    const f = text.match(new RegExp(`^(\\S+) (?:paid|gave|deposited) (?:rs\\.? ?|₹ ?)?${thrift}(?: rupees)?,? (?:and |with |plus )?(?:a )?((?:fine|penalty) (?:of )?(?:rs\\.? ?|₹ ?)?\\d+(?: rupees)?)$`, 'i'));
+    if (f) return `${f[1]} savings ${thrift} ${f[2].replace(/\bof /i, '')}`;
+  }
+  return text;
+}
+
 // ---------- attendance ----------
 
 function markFrom(C: C, presentIds: string[], absentIds: string[], event?: 'late' | 'left'): Understood | null {
@@ -1417,7 +1473,7 @@ function keepAsk(s: LiveState, text: string, u: Understood): Understood {
   return s.ask && (whoLeftAsked || (u.ask === s.ask && QUESTION.test(text))) && !u.acts.length && u.say ? { ...u, ask: s.ask, current: s.current, ignored: false } : u;
 }
 
-export const understand: Understand = (heard: Heard, s: LiveState): Understood => {
+const byRules: Understand = (heard: Heard, s: LiveState): Understood => {
   const C = ctx(s);
   const h = inPlain(heard, C);
   const alts = h.alts.filter((a) => a && a.trim());
@@ -1442,6 +1498,34 @@ export const understand: Understand = (heard: Heard, s: LiveState): Understood =
   if (!f) return ignore(C);
   if (!f.acts.length && !f.say && f.ask === s.ask && f.current === s.current) return ignore(C);
   return f;
+};
+
+export const understand: Understand = (heard: Heard, s: LiveState): Understood => {
+  const C = ctx(s);
+  if (s.meeting.locked || !heard.alts.length) return byRules(heard, s);
+  const first = heard.alts[0] ?? '';
+  const read = (alts: string[]) => byRules({ ...heard, alts: alts.map((a) => plainer(a, C)) }, s);
+  const done = (u: Understood) => !u.ignored && (u.acts.length > 0 || !!u.say);
+  const r = read(heard.alts);
+  if (s.ask && s.ask.kind !== 'amount') return r;
+  const cut = first.replace(NEXT_TAIL, '');
+  if (cut && cut !== first && !done(r)) {
+    const u = read([cut]);
+    if (done(u)) return u;
+  }
+  if (!done(r)) {
+    // the phone's second guess counts only for the whole roll call, which is read back at once
+    for (const alt of heard.alts.slice(1)) if (EVERYONE.test(normalise(alt))) {
+      const u = read([alt]);
+      if (u.acts.length && u.acts.every((a) => a.do === 'mark')) return u;
+    }
+    const n = normalise(first).replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
+    if ((NEXT_RE.test(n) || HELP_RE.test(n)) && !scan(first, C).length) return nextUp(C);
+    const hits = distinct(scan(first, C).filter((x) => x.strong));
+    if (hits.length === 1 && !r.ask && !r.ignored && PAID_RE.test(n) && !QUESTION.test(first) && !C.s.meeting.turns[C.idOf[hits[0]]]
+      && n.split(' ').length <= 3) return waitFor(C, C.idOf[hits[0]]);
+  }
+  return r;
 };
 
 // Strip names before checking spoken figures. Some names sound like number words.

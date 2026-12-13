@@ -25,12 +25,10 @@
 .ear-denied .live-ring, .ear-unsupported .live-ring { border-color: var(--red); border-style: double; opacity: 1; }
 .live-heard { min-height: 62px; max-height: 86px; overflow: hidden; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px; font-size: clamp(20px, 2.7vw, 27px); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
 .live-heard.has-words { color: var(--ink); }
-.live-heard .live-empty { color: #68736d; font-size: 15px; font-weight: 500; }
 .live-heard small { color: var(--muted); font-size: 14px; font-weight: 550; }
 .live-answer { min-height: 30px; text-align: center; font-size: 17px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
 .live-answer.answer-failed { color: var(--red); }
 .live-how { margin: 0 auto; min-height: 32px; padding: 4px 10px; border-radius: 10px; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 2px 0; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.35; }
-.live-how span + span::before { content: '\2192'; margin: 0 6px; }
 .live-how b { color: var(--ink); letter-spacing: .04em; white-space: nowrap; }
 .live-how::after { content: ''; width: 7px; height: 7px; margin: -3px 0 0 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .live-how[aria-expanded='true']::after { margin-top: 4px; transform: rotate(225deg); }
@@ -46,17 +44,7 @@
 .live-proof button { width: 100%; min-height: 48px; margin-top: 6px; border: 1.5px solid var(--line2); border-radius: 12px; background: var(--paper2); font-size: 15px; font-weight: 700; }
 .live-proof p { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; font-weight: 650; }
 .live-proof .is-caught { color: var(--green); background: var(--green2); }
-/* the tamper result needs the room: the next-line hints come back when the panel closes or a new line is said */
-.live-stage:has(.live-proof p) .live-next { display: none; }
 .live-proof .is-broken { color: var(--red); background: var(--red2); }
-.live-try { width: 100%; min-width: 0; }
-.live-try-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
-.live-try-head button { min-height: 48px; padding: 6px 14px; border: 1.5px solid var(--line2); border-radius: 999px; font-size: 14px; font-weight: 750; background: var(--paper2); }
-.live-try-head button[aria-checked='true'] { color: var(--brand-d); border-color: var(--brand); background: var(--brand2); }
-.live-try ul { list-style: none; margin: 4px 0 0; padding: 0 0 4px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; scroll-snap-type: x proximity; }
-.live-try li { flex: 0 0 min(230px, 70vw); display: grid; scroll-snap-align: start; }
-.live-try li button { width: 100%; min-height: 48px; display: grid; gap: 1px; align-content: start; border: 1px solid var(--line); text-align: left; padding: 5px 8px; border-radius: 9px; background: var(--card); font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
-.live-try li small { color: var(--muted); font-size: 13px; font-weight: 550; }
 .live-choices { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 7px auto 0; }
 .live-choices button { min-width: min(136px, 30%); min-height: 48px; padding: 8px 12px; border: 1.5px solid var(--line2); background: var(--card); border-radius: 14px; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
 .live-choices button:hover { border-color: var(--brand); background: var(--brand2); }
@@ -64,10 +52,10 @@
 .live-nonet { margin: 0; font-size: 16px; font-weight: 650; }
 .live-keyboard-panel form, .live-keyboard-panel input { width: 100%; }
 .live-keyboard-panel input { min-height: 48px; padding: 8px 12px; border: 1.5px solid var(--line2); border-radius: 12px; font-size: 18px; background: var(--card); }
-.live-keyboard-panel a { display: inline-flex; align-items: center; min-height: 48px; padding: 4px 8px; color: var(--brand-d); font-size: 15px; font-weight: 650; text-underline-offset: 3px; }
 .live-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .live-controls button { min-height: 48px; display: inline-flex; justify-content: center; align-items: center; gap: 7px; border-radius: 14px; font-size: 16px; font-weight: 750; }
 .live-stop { border: 1.5px solid var(--line2); color: var(--ink); background: var(--card); }
+.live-again { border-color: var(--brand); color: #fff; background: var(--brand); }
 .live-keyboard-toggle { border: 1.5px solid var(--line2); color: var(--ink); background: var(--card); }
 .live-keyboard-toggle.on { border-color: var(--brand); color: var(--brand-d); background: var(--brand2); }
 .live-member-list { min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(48px, auto); align-content: start; gap: 3px 6px; padding: 2px; border-radius: 14px; scrollbar-width: thin; }
@@ -85,9 +73,17 @@
 .live-member-name small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.2; }
 .live-member-name small.is-short { color: var(--amber); font-weight: 750; }
 .live-member-name small.is-loan { color: var(--brand-d); font-weight: 750; }
-.live-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
-.live-next span { flex-basis: 100%; text-align: center; color: var(--muted); font-size: 13px; font-weight: 650; }
-.live-next button { min-height: 48px; padding: 6px 14px; border: 1.5px solid var(--brand); border-radius: 999px; color: var(--brand-d); background: var(--brand2); font-size: 16px; font-weight: 700; }
+.live-card-back { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(10, 30, 24, .45); }
+.live-card { position: relative; width: min(100%, 380px); display: grid; gap: 12px; padding: 22px 20px 20px; border-radius: 22px; background: var(--card); box-shadow: 0 16px 48px rgba(0, 0, 0, .3); }
+.live-card h2 { margin: 0 44px; font-size: 28px; text-align: center; overflow-wrap: anywhere; }
+.live-card-x { position: absolute; top: 12px; right: 12px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--surface2); font-size: 18px; }
+.live-card-main, .live-card-no { min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; font-size: 20px; font-weight: 750; }
+.live-card-main { border: 0; color: #fff; background: var(--brand); }
+.live-card-no { min-height: 52px; border: 1.5px solid var(--line2); color: var(--red); background: var(--card); font-size: 17px; }
+.live-card form { display: grid; grid-template-columns: minmax(0, 1fr) 60px; gap: 8px; }
+.live-card input { min-height: 52px; padding: 8px 14px; border: 1.5px solid var(--line2); border-radius: 14px; font-size: 18px; background: var(--card); }
+.live-card form button { display: grid; place-items: center; border: 0; border-radius: 14px; color: #fff; background: var(--brand); }
+.live-card form button:disabled { opacity: .35; }
 .live-cash { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 12px 0 0; padding: 12px 16px; border-radius: 14px; color: var(--brand-d); background: var(--brand2); font-size: 17px; font-weight: 750; }
 .live-cash b { font-size: 26px; font-variant-numeric: tabular-nums; }
 .live-log { flex: none; max-height: 150px; overflow: auto; border-top: 1px solid var(--line); padding-top: 4px; font-size: 13px; }
@@ -134,7 +130,6 @@
   .live-member-name { font-size: 14px; }
   .live-paid { font-size: 12px; }
   .live-head h1 { font-size: 17px; white-space: normal; }
-  .live-next button { font-size: 14px; padding: 6px 10px; }
   .live-choices button { min-width: 30%; padding: 6px 8px; font-size: 15px; }
 }
 /* on a phone the steps sit over the lower part of the member list, with their own close button */
