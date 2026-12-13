@@ -1,13 +1,15 @@
-import { asksCluster, cw } from '../cluster';
-import { listSlots } from '../groups';
-import { useCallback, lazy, Suspense, useRef, useState } from 'react';
+import { asksCluster, clusterRow, cw, sampleNeighbours, type ClusterRow } from '../cluster';
+import { allBooks, chooseSlot, currentSlot } from '../groups';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { es } from '../app/endStrings';
+import { gs } from '../features/groupStrings';
 import { aloud, privateOn } from '../app/prefs';
 import { privacyAnswer, privacyAsk, privacyDeclined, privateBalanceText } from '../features/privateBalance';
 import { LANGS, LANG_NAMES, pickText, type Texts } from '../lang';
 import { answerAsk, intentHint, type Intent } from '../intent';
 import type { Lang, MeetingView } from '../ledger';
 import { hasCmd, matchName } from '../parser';
-import { t, say } from '../i18n';
+import { inr, t, say } from '../i18n';
 import { rt } from '../reports/strings';
 import type { Settings } from '../store';
 import type { Ctx } from '../app/ctx';
@@ -22,14 +24,15 @@ import type { Group } from '../ledger';
 
 const HomeSettings = lazy(() => import('./HomeSettings'));
 
-export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, covered: _covered, settings, onInstall, onStart, onSettings, onLang, onGroup, onTamper, onReset, onPlay }: {
+export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, covered: _covered, settings, onInstall, onStart, onSettings, onLang, onGroup, onTamper, onReset, onPlay, onEnd, onDiscard }: {
   ctx: Ctx; meetings: MeetingView[]; chainOk: boolean; covered: boolean; settings: Settings; onInstall?(): void; onStart(listenNow?: boolean): void; onSettings(s: Settings): void; onLang(l: Lang): void; onGroup?(g: Group): Promise<void>;
-  onTamper(): Promise<boolean>; onReset(): Promise<void>; onPlay?(): void;
+  onTamper(): Promise<boolean>; onReset(): Promise<void>; onPlay?(): void; onEnd?(): Promise<void>; onDiscard?(): Promise<void>;
 }) {
   const { lang, group, meeting } = ctx;
   const [showSet, setShowSet] = useState(false);
-  // Settings opens below the tiles: bring it into view
-  const setBox = useCallback((el: HTMLDivElement | null) => { el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); }, []);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  // 0: nothing asked, 1: close the meeting?, 2: delete everything from it?
+  const [endStep, setEndStep] = useState(0);
   const [which, setWhich] = useState<string[]>([]);
   const [miss, setMiss] = useState('');
   const [answer, setAnswer] = useState('');
@@ -45,7 +48,7 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
       const tx = ans === 'yes' ? privateBalanceText(group, ctx.log, who) : ans === 'no' ? privacyDeclined() : null;
       if (tx) { setAnswer(pickText(tx, lang)); ctx.speakT(tx); ctx.openPassbook(who); return; }
     }
-    if (alts.some(asksCluster)) { ctx.go('groups'); return; }
+    if (alts.some(asksCluster)) { setGroupsOpen(true); return; }
     const q = groupAsk(alts[0] ?? '');
     if (q) { const tx = groupAnswer(q, group, ctx.log, meeting?.id); setAnswer(pickText(tx, lang)); ctx.speakT(q === 'overdue' ? aloud(tx) : tx); return; }
     const asked = meeting && alts.find((x) => loanFor(x, group.members.map((m) => m.name)));
@@ -85,6 +88,13 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
   // typed words and the sample meeting reach this screen the same way speech does
   ctx.talkRef.current = quickListen;
 
+  if (showSet) return <section className="home-set-page">
+    <button className="back" onClick={() => setShowSet(false)}><Icon name="back" /> {str('back', lang)}</button>
+    <h1>{t('settings', lang)}</h1>
+    <Suspense fallback={null}><HomeSettings ctx={ctx} settings={settings} onSettings={onSettings} onGroup={onGroup} onTamper={onTamper} onReset={onReset} onPlay={group.sample ? onPlay : undefined} /></Suspense>
+    {onInstall && <button className="secondary" aria-label={str('install', lang)} onClick={onInstall}><Icon name="download" /> {str('install', lang)}</button>}
+  </section>;
+
   return <section className="home-clean">
     <div className="home-clean-head">
       <h1>{group.name}</h1>
@@ -99,6 +109,18 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
         <span className="home-go">{t(meeting ? 'resume' : 'start', lang)}</span>
       </button>
       {group.sample && onPlay && <button className="home-sample" onClick={onPlay}><Icon name="play" size={16} /> {str('demoPlay', lang)}</button>}
+      {meeting && onEnd && endStep === 0 && <button className="home-end" onClick={() => setEndStep(1)}>{es('end', lang)}</button>}
+      {meeting && endStep === 1 && <div className="home-end-ask" role="group" aria-label={es('ask', lang)}>
+        <p>{es('ask', lang)}</p>
+        <button onClick={() => { setEndStep(0); void onEnd?.(); }}>{t('yes', lang)}</button>
+        <button onClick={() => setEndStep(0)}>{t('no', lang)}</button>
+        {onDiscard && <button className="is-drop" onClick={() => setEndStep(2)}>{es('discard', lang)}</button>}
+      </div>}
+      {meeting && endStep === 2 && <div className="home-end-ask is-drop" role="group" aria-label={es('sure', lang)}>
+        <p>{es('sure', lang)}</p>
+        <button className="is-drop" onClick={() => { setEndStep(0); void onDiscard?.(); }}>{t('yes', lang)}</button>
+        <button onClick={() => setEndStep(1)}>{t('no', lang)}</button>
+      </div>}
     </div>
     {miss && <div className="home-clean-message" role="status">{miss}</div>}
     {answer && <div className="home-clean-message" role="status">{answer}</div>}
@@ -108,12 +130,49 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
     <nav className="home-clean-links" aria-label={t('home', lang)}>
       <button onClick={() => ctx.go('records')}><Icon name="book" size={22} />{t('records', lang)}</button>
       <button onClick={() => ctx.go('reports')}><Icon name="chart" size={22} />{rt('title', lang)}</button>
-      {(group.sample || listSlots().length > 1) && <button data-groups onClick={() => ctx.go('groups')}><Icon name="users" size={22} />{cw('title', lang)}</button>}
-      <button aria-expanded={showSet} onClick={() => setShowSet((v) => !v)}><Icon name="gear" size={22} />{t('settings', lang)}</button>
+      <button onClick={() => setShowSet(true)}><Icon name="gear" size={22} />{t('settings', lang)}</button>
     </nav>
-    {showSet && <div className="home-settings-wrap" ref={setBox}>
-      <Suspense fallback={null}><HomeSettings ctx={ctx} settings={settings} onSettings={onSettings} onGroup={onGroup} onTamper={onTamper} onReset={onReset} onPlay={group.sample ? onPlay : undefined} /></Suspense>
-      {onInstall && <button className="secondary" aria-label={str('install', lang)} onClick={onInstall}><Icon name="download" /> {str('install', lang)}</button>}
-    </div>}
+    <GroupsBox ctx={ctx} open={groupsOpen} setOpen={setGroupsOpen} />
   </section>;
+}
+
+/** Every group on this phone: open the list, tap a group for its overview, switch to it from there. */
+function GroupsBox({ ctx, open, setOpen }: { ctx: Ctx; open: boolean; setOpen(v: boolean): void }) {
+  const { lang, group, log } = ctx;
+  const [rows, setRows] = useState<{ row: ClusterRow; names: string[] }[] | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
+  const cur = currentSlot();
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    const now = new Date();
+    const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+    void allBooks().then((saved) => {
+      if (!live) return;
+      const books = saved.length ? saved : [{ id: cur, group, log }, ...(group.sample ? sampleNeighbours(today) : [])];
+      setRows(books.map((b) => ({ row: clusterRow(b.id, b.group, b.log, today), names: b.group.members.map((m) => m.name) })));
+    });
+    return () => { live = false; };
+  }, [open, group, log]);
+  return <aside className="home-groups">
+    <button className="home-groups-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Icon name="users" size={22} />{cw('title', lang)}<span aria-hidden="true">{open ? '▴' : '▾'}</span>
+    </button>
+    {open && rows && <ul>
+      {rows.map(({ row, names }) => <li key={row.id}>
+        <button className={'home-groups-name' + (pick === row.id ? ' on' : '')} aria-expanded={pick === row.id} onClick={() => setPick(pick === row.id ? null : row.id)}>
+          <b>{row.name}</b>{row.id === cur && <Icon name="check" size={18} />}
+        </button>
+        {pick === row.id && <div className="home-groups-info">
+          <dl>
+            <div><dt>{gs('members', lang)}</dt><dd>{row.members}</dd></div>
+            <div><dt>{gs('savings', lang)}</dt><dd>₹{inr(row.savings)}</dd></div>
+            <div><dt>{gs('loansOut', lang)}</dt><dd>₹{inr(row.loansOut)}</dd></div>
+          </dl>
+          <p>{names.join(', ')}</p>
+          {!row.sample && row.id !== cur && <button className="home-groups-use" onClick={() => { chooseSlot(row.id); location.assign(location.pathname); }}>{es('use', lang)}</button>}
+        </div>}
+      </li>)}
+    </ul>}
+  </aside>;
 }
