@@ -99,10 +99,14 @@ export default function Home({ ctx, meetings: _meetings, chainOk: _chainOk, cove
   ctx.talkRef.current = quickListen;
 
   if (showSet) return <section className="home-set-page">
-    <button className="back" onClick={() => setShowSet(false)}><Icon name="back" /> {str('back', lang)}</button>
-    <h1>{t('settings', lang)}</h1>
+    <div className="home-set-head">
+      <button className="back" onClick={() => setShowSet(false)}><Icon name="back" /> {str('back', lang)}</button>
+      <h1>{t('settings', lang)}</h1>
+    </div>
+    <div className="home-set-body">
     <Suspense fallback={null}><HomeSettings ctx={ctx} settings={settings} onSettings={onSettings} onGroup={onGroup} onTamper={onTamper} onReset={onReset} onPlay={group.sample ? onPlay : undefined} /></Suspense>
     {onInstall && <button className="secondary" aria-label={str('install', lang)} onClick={onInstall}><Icon name="download" /> {str('install', lang)}</button>}
+    </div>
   </section>;
 
   return <section className="home-clean">
