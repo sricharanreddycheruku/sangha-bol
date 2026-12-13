@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { es } from '../app/endStrings';
 import type { Ear, EarState, LiveState } from '../live/types';
 import { createLiveRun, type LiveRunView, type LiveRunner } from '../live/run';
 import { readSentence } from '../live/reader';
@@ -82,6 +83,8 @@ export interface LiveProps {
   onCloseSpoken(): void;
   bindRunner(runner: LiveRunner | null): void;
   onRecords(meetingId: string): void;
+  /** close the meeting and keep nothing from it */
+  onDiscard?(): Promise<void>;
   /** the sample meeting is speaking its own lines */
   playing?: boolean;
 }
@@ -244,7 +247,7 @@ function endRows(totals: Totals, lang: Lang) {
   return rows;
 }
 
-export default function Live({ ctx, getEar, earState, subscribeLevel, notice, offline = false, speak, onCloseSpoken, bindRunner, onRecords, playing = false }: LiveProps) {
+export default function Live({ ctx, getEar, earState, subscribeLevel, notice, offline = false, speak, onCloseSpoken, bindRunner, onRecords, onDiscard, playing = false }: LiveProps) {
   const latestCtx = useRef(ctx);
   latestCtx.current = ctx;
   const runnerRef = useRef<LiveRunner | null>(null);
@@ -274,6 +277,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
   const then = useRef<string | null>(null);
   const [sum, setSum] = useState('');
   const [fining, setFining] = useState(false);
+  const [dropAsk, setDropAsk] = useState(false);
   const aiRef = useRef(true);
   aiRef.current = !playing; // the sample meeting runs on the phone's own rules, so it plays the same with no network
   const hasVoiceLog = useMemo(() => new URLSearchParams(location.search).has('voicelog'), []);
@@ -491,8 +495,14 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, notice, of
       <div className={'live-answer' + (runView?.failed ? ' answer-failed' : runView?.reason === 'ignored' ? ' is-quiet' : '') + (earState === 'hearing' ? ' is-old' : '')} aria-live="polite">
         <span>{sayLine || (untouched && pickText(line('whoHere'), lang))}</span>
         {savedParts.length > 0 && <span className="live-parts">{savedParts.map((part) => <b key={part}>{part}</b>)}</span>}
-        {asking && <div className="live-choices" role="group" aria-label={choiceLabel}>
+        {asking && !dropAsk && <div className="live-choices" role="group" aria-label={choiceLabel}>
           {choices.map((choice) => <button key={choice.text} disabled={playing} onClick={() => { tapped.current = choice.text; typeLiveChoice(getEar(), choice); }}>{choice.label}</button>)}
+          {question?.kind === 'close' && onDiscard && !playing && <button type="button" className="is-drop" onClick={() => setDropAsk(true)}>{es('discard', lang)}</button>}
+        </div>}
+        {asking && dropAsk && question?.kind === 'close' && <div className="live-choices live-drop" role="group" aria-label={es('sure', lang)}>
+          <p>{es('sure', lang)}</p>
+          <button type="button" className="is-drop" onClick={() => { setDropAsk(false); void onDiscard?.(); }}>{t('yes', lang)}</button>
+          <button type="button" onClick={() => setDropAsk(false)}>{t('no', lang)}</button>
         </div>}
       </div>
       {untouched && !playing && <button type="button" className="live-main" onClick={() => tap('everyone is present')}>✓ {ALL_HERE[lang]}</button>}
