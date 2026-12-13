@@ -117,7 +117,6 @@ function Main() {
   const [earState, setEarState] = useState<EarState>('off');
   const earLevel = useRef(0);
   const liveLevelSubscribers = useRef(new Set<(value: number) => void>());
-  const [earInterim, setEarInterim] = useState('');
   const [liveFixMember, setLiveFixMember] = useState<string | null>(null);
   const [liveNotice, setLiveNotice] = useState<Texts | null>(null);
   const liveNoticeTimer = useRef<number | undefined>(undefined);
@@ -149,7 +148,6 @@ function Main() {
         else earlyHeard.current.push(heard);
       },
       onState: (state) => setEarState(state),
-      onInterim: (text) => setEarInterim(text),
       onLevel: (level) => { earLevel.current = level; liveLevelSubscribers.current.forEach((subscriber) => subscriber(level)); },
       onLost: () => lostHandler.current(),
       onBargeIn: () => {
@@ -866,7 +864,7 @@ function Main() {
         onStart={startMeeting} />}
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       <Suspense fallback={null}>
-      {screen === 'live' && <Live playing={demo === 'playing'} ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} interim={earInterim} notice={liveNotice} offline={!online && !offlineEars(lang)} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onRecords={(id) => ctx.openRecords(id)} />}
+      {screen === 'live' && <Live playing={demo === 'playing'} ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} notice={liveNotice} offline={!online && !offlineEars(lang)} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onRecords={(id) => ctx.openRecords(id)} />}
       {screen === 'turn' && meeting && <Turn ctx={turnCtx} />}
       {screen === 'loan' && meeting && <Loan ctx={ctx} />}
       {screen === 'close' && meeting && <Close ctx={ctx} chainOk={chainOk} />}
