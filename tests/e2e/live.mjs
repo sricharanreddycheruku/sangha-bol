@@ -78,8 +78,8 @@ const fits = async (where) => {
       if (i && r.top < rows[i - 1][1].bottom - 1) bad.push(name + ' over ' + rows[i - 1][0]);
       if (e.scrollWidth > e.clientWidth + 1) bad.push(name + ' too wide');
     });
-    const list = document.querySelector('.live-member-list')?.getBoundingClientRect();
-    if (list && list.height < 60) bad.push('member list only ' + Math.round(list.height) + 'px');
+    const stage = document.querySelector('.live-stage');
+    if (stage && stage.getBoundingClientRect().bottom > innerHeight + 1) bad.push('needs scrolling');
     return bad;
   });
   check('layout ' + where, !bad.length, bad.join(', '));
@@ -98,7 +98,7 @@ try {
   check('mic is open without another tap', await page.evaluate(() => window.__open()));
   await shot('live'); await fits('empty');
   await say(W.all);
-  check('everyone present', (await page.locator('.live-mark.present').count()) === 12);
+  check('everyone present', await page.locator('.live-mark.present').count() === 12);
   await shot('present');
   const savings = async () => (await log()).filter((e) => e.type === 'turn').reduce((o, e) => ({ ...o, [e.member]: e.values.savings }), {});
   await say(W.two);
@@ -115,7 +115,7 @@ try {
   await page.waitForTimeout(400);
   check('a changed number is caught, the book stays as it was', (await page.locator('.live-proof .is-caught').count()) === 1 && (await log()).length === size && (await savings()).m10 === 70, await text('.live-proof p'));
   await shot('caught'); await fits('caught');
-  if (+w < 1100) await page.locator('.live-proof-close').click();
+  await page.locator(+w < 700 ? '.live-proof-close' : '.live-how').click();
   await say(W.fix);
   got = await savings();
   check('correction changes the last payment only', got.m3 === 80 && got.m10 === 75, JSON.stringify(got));

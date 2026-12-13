@@ -14,7 +14,7 @@ import { t } from '../src/i18n';
 import type { Entry } from '../src/ledger';
 
 describe('live meeting screen', () => {
-  it('starts with one quiet instruction, the member list, and the two meeting controls', async () => {
+  it('starts with one question, one member, and Back and Next', async () => {
     const group = sampleGroup();
     const log = [await seal([], {
       id: 'start-1', time: '2026-12-12T10:00:00.000Z', meetingId: 'meeting-1', type: 'start', member: null,
@@ -45,9 +45,14 @@ describe('live meeting screen', () => {
     expect(html).not.toContain('Say:');
     expect(html).toContain('Who is here today?');
     expect(html).not.toContain('#old-steps');
-    expect(html.match(/class="live-member"/g)).toHaveLength(group.members.length);
-    expect(html).toMatch(/class="live-stop live-again"/);
-    expect(html).toMatch(/class="live-keyboard-toggle"[^>]*>[\s\S]*?Keyboard<\/button>/);
+    expect(html).toContain(`<h2>${group.members[0].name}</h2>`);
+    expect(html).toContain('class="live-member-list"');
+    expect(html).toContain('1 / 12');
+    expect(html).toMatch(/disabled="">‹ Back</);
+    expect(html).toContain('Next ›');
+    expect(html.match(/aria-label="Listen"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Home"');
+    expect(html).toContain('aria-label="Keyboard"');
     expect(html).not.toContain('Sample group, not real data');
     expect(html).not.toContain('tips');
   });
@@ -117,7 +122,7 @@ describe('live meeting screen', () => {
       else delete (globalThis as { location?: Location }).location;
     }
     expect(html).not.toContain('₹0');
-    expect(html).toContain('aria-label="Unmarked"');
+    expect(html).toContain('Unmarked');
     expect(paidLabel(undefined)).toBe('');
     const saved = { values: { savings: 100, principal: 0, interest: 0, fine: 0 } } as unknown as Entry;
     expect(paidLabel(saved)).toBe('₹100');
