@@ -2,7 +2,7 @@
 // checks it again and hands it to the screen. The model never decides an amount, rule or answer; the
 // screen reads every action back and waits for yes before anything is saved.
 import { inr } from './i18n';
-import type { Texts } from './lang';
+import { LANGS, type Texts } from './lang';
 import { replay, type Entry, type Group, type Lang } from './ledger';
 import { daysSinceClose, groupAnswer, groupSay } from './groupAsk';
 import { balanceOf, monthSummary } from './features/summary';
@@ -12,13 +12,15 @@ import { sarvamUp, setAiVia } from './sarvam';
 export const MONEY = ['savings', 'instalment', 'interest', 'fine'] as const;
 export const INTENT_CMDS = ['next', 'back', 'undo', 'repeat', 'skip', 'yes', 'no', 'done'] as const;
 export const ASK_KINDS = ['unpaid', 'overdue', 'member_balance', 'total_savings', 'cash', 'last_meeting'] as const;
-export const SCREENS = ['records', 'reports', 'loan', 'close', 'settings', 'home'] as const;
+export const SCREENS = ['records', 'reports', 'loan', 'close', 'settings', 'home', 'groups', 'about', 'speechtest', 'setup', 'meeting'] as const;
+export const TAB_NAMES = ['voice', 'group', 'words', 'help', 'today', 'loans', 'health', 'share', 'reg', 'minutes', 'restore'] as const;
 export const LOAN_PURPOSES = ['goats', 'buffalo', 'cow', 'education', 'medical', 'wedding', 'business', 'farming'] as const;
 
 export type Money = typeof MONEY[number];
 export type IntentCmd = typeof INTENT_CMDS[number];
 export type AskKind = typeof ASK_KINDS[number];
 export type Screen = typeof SCREENS[number];
+export type TabName = typeof TAB_NAMES[number];
 export type NoneReason = 'off_topic' | 'unclear';
 
 export type Intent =
@@ -28,6 +30,10 @@ export type Intent =
   | { action: 'loan_request'; amount: number; member?: string; months?: number; purpose?: string }
   | { action: 'ask'; kind: AskKind; member?: string }
   | { action: 'open'; screen: Screen }
+  | { action: 'back' } | { action: 'start' }
+  | { action: 'tab'; tab: TabName }
+  | { action: 'scroll'; to: 'up' | 'down' }
+  | { action: 'lang'; lang: Lang }
   | { action: 'none'; reason: NoneReason };
 
 export interface IntentContext {
@@ -134,6 +140,10 @@ export function checkIntent(obj: unknown, members: string[]): Intent {
       return out;
     }
     case 'open': return has(SCREENS, o.screen) ? { action: 'open', screen: o.screen } : NONE();
+    case 'back': case 'start': return { action: o.action };
+    case 'tab': return has(TAB_NAMES, o.tab) ? { action: 'tab', tab: o.tab } : NONE();
+    case 'scroll': return o.to === 'up' || o.to === 'down' ? { action: 'scroll', to: o.to } : NONE();
+    case 'lang': return has(LANGS, o.lang) ? { action: 'lang', lang: o.lang } : NONE();
     case 'none': return NONE(o.reason === 'off_topic' ? 'off_topic' : 'unclear');
     default: return NONE();
   }
@@ -220,6 +230,8 @@ export function runIntent(a: Intent, h: IntentHandlers): boolean {
     case 'ask': return h.ask ? (h.ask(a.kind, a.member), true) : false;
     case 'open': return call(h.open, a.screen);
     case 'none': return call(h.none, a.reason);
+    // page commands are carried out by the app before a screen sees them
+    default: return false;
   }
 }
 function call<T>(f: ((v: T) => void) | undefined, v: T): boolean {

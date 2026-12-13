@@ -23,9 +23,9 @@ export interface LoanRow {
  * Rows plus principal due and collected over closed meetings (for the repayment rate), and for each member
  * how many instalments in a row, up to the last closed meeting, were missed or short.
  */
-export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number; got: number; lateRun: Record<string, number> } {
+export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number; got: number; lateRun: Record<string, number>; dues: Record<string, number>; lates: Record<string, number> } {
   let dueAll = 0, gotAll = 0;
-  const lateRun: Record<string, number> = {};
+  const lateRun: Record<string, number> = {}, dues: Record<string, number> = {}, lates: Record<string, number> = {};
   const { meetings } = replay(g, log);
   const rows = new Map<string, LoanRow & { since: number }>();
   // amt: the full amount of the current loan, which a flat group charges interest on
@@ -50,7 +50,10 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
         dueAll += due; gotAll += Math.min(v?.principal ?? 0, due);
         if (!(v && v.principal > 0)) r.missed++;
         const short = ((t?.values as { flags?: string[] } | undefined)?.flags ?? []).includes('instalment_short');
-        lateRun[m.id] = !(v && v.principal > 0) || short ? (lateRun[m.id] ?? 0) + 1 : 0;
+        const late = !(v && v.principal > 0) || short;
+        lateRun[m.id] = late ? (lateRun[m.id] ?? 0) + 1 : 0;
+        dues[m.id] = (dues[m.id] ?? 0) + 1;
+        if (late) lates[m.id] = (lates[m.id] ?? 0) + 1;
       }
       if (v) {
         // cash paid beyond the balance is not counted as repayment
@@ -79,7 +82,7 @@ export function loanWalk(g: Group, log: Entry[]): { rows: LoanRow[]; due: number
     const { since: _s, ...row } = r;
     out.push(row);
   }
-  return { rows: out, due: dueAll, got: gotAll, lateRun };
+  return { rows: out, due: dueAll, got: gotAll, lateRun, dues, lates };
 }
 
 export const loanBook = (g: Group, log: Entry[]): LoanRow[] => loanWalk(g, log).rows;
