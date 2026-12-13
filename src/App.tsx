@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { activeMembers, type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
+import { absentUnpaid, activeMembers, type Entry, type Group, type Lang, type MeetingView, type Mode, replay } from './ledger';
 import { groupDigest, seal, verifyBooks } from './chain';
 import { hasCmd, isLoanRequest, parseSynonymLines, setExtraSynonyms, setMemberNames, voiceAsk, langAsk, backAsk } from './parser';
 import { helpSay } from './app/help';
@@ -798,6 +798,18 @@ function Main() {
   // the loan step tapped in the middle of the turns is a loan for someone now; the turns wait for it
   const onJump = meeting ? (s: Screen) => { if (s === 'loan' && screen === 'turn') { openLoan(''); return; } setSession({ meetingId: meeting.id, step: STEP_OF[s]!, index: 0 }); go(s); } : undefined;
 
+  // close from the home page: the same close entry the meeting screen writes
+  const endMeeting = async () => {
+    if (!meeting) return;
+    await ctx.append({ meetingId: meeting.id, type: 'close', member: null, values: { totals: meeting.totals, absentUnpaid: absentUnpaid(meeting) }, alternatives: [], chosenText: '', mode: 'keypad', corrects: null }, null);
+  };
+  // close without saving: the books go back to how they were before this meeting
+  const discardMeeting = async () => {
+    if (!meeting || !group) return;
+    await replaceAll(group, logRef.current.filter((e) => e.meetingId !== meeting.id));
+    await loadBooks(); setScreen('home');
+  };
+
   const startMeeting = async (listenNow = false) => {
     if (starting.current) return;
     starting.current = true;
@@ -861,10 +873,11 @@ function Main() {
         onSettings={async (s) => { setSettings(s); await putKV('settings', s); setExtraSynonyms(parseSynonymLines(s.synonyms)); }}
         onLang={changeLang}
         onGroup={async (g) => { setGroup(g); await putKV('group', g); }}
+        onEnd={endMeeting} onDiscard={discardMeeting}
         onStart={startMeeting} />}
       {screen === 'rollcall' && meeting && <RollCall ctx={ctx} />}
       <Suspense fallback={null}>
-      {screen === 'live' && <Live playing={demo === 'playing'} ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} notice={liveNotice} offline={!online && !offlineEars(lang)} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onRecords={(id) => ctx.openRecords(id)} />}
+      {screen === 'live' && <Live playing={demo === 'playing'} ctx={ctx} getEar={getLiveEar} earState={earState} subscribeLevel={subscribeLiveLevel} notice={liveNotice} offline={!online && !offlineEars(lang)} speak={speakLive} onCloseSpoken={closeLiveAfterLine} bindRunner={bindLiveRunner} onRecords={(id) => ctx.openRecords(id)} onDiscard={discardMeeting} />}
       {screen === 'turn' && meeting && <Turn ctx={turnCtx} />}
       {screen === 'loan' && meeting && <Loan ctx={ctx} />}
       {screen === 'close' && meeting && <Close ctx={ctx} chainOk={chainOk} />}
