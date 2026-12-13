@@ -514,10 +514,17 @@ const HELP_RE = /^(?:help|help me|what (?:can|should|do) (?:i|we|you) (?:say|do)
 const waitFor = (C: C, id: string): Understood => ({ ...memberAnswer(C, id, false), current: id,
   ask: { kind: 'amount', member: id, values: { savings: 0, principal: 0, interest: 0, fine: 0 }, why: ['undone', 'due'] } });
 
+/** Who pays next: the first woman here who still owes today, then anyone not marked yet. */
+export function nextPayer(s: LiveState): string | null {
+  const C = ctx(s), M = standing(C);
+  const left = C.g.members.map((m) => m.id).filter((m) => s.members[m] && !s.members[m].exited && M.attendance[m] !== 'absent' && !M.left?.[m] && !M.turns[m]);
+  return left.find((m) => M.attendance[m] === 'present') ?? left[0] ?? null;
+}
+
 function nextUp(C: C): Understood {
   const M = standing(C);
   if (!Object.keys(M.attendance).length && !Object.keys(M.turns).length) return out(C, { ask: null, say: line('whoHere') });
-  const id = C.g.members.map((m) => m.id).find((m) => !C.s.members[m]?.exited && M.attendance[m] !== 'absent' && !M.left?.[m] && !M.turns[m]);
+  const id = nextPayer(C.s);
   return id ? waitFor(C, id) : closeAsk(C);
 }
 
@@ -526,7 +533,7 @@ const EVERYONE = /^(?:(?:ok|okay|so|yes|and|mark) )*(?:everyone|everybody|all(?:
 // what a phone writes when it hears "present"
 const NOT_PRESENT_WORD = /^(?:ok |okay |yes )?(?:everyone|everybody|all)(?: members)?(?: (?:are|is|our|r|were))? (?:president|presidents|presents|percent|press end|pressent|pressing|pleasant|prison|prisons|reasons?|crescent|brazen|1000|1 000)$/i;
 const CLOSE_SHORT = /^(?:(?:ok|okay|so|yes|please) )*(?:close(?: it| now)?|finish(?: it| now)?|finished|we (?:are|re) (?:all )?(?:done|finished)|stop (?:the )?meeting|complete (?:the )?meeting|meeting (?:is )?complete(?:d)?|(?:that|thats|that s)(?: is)? (?:all|it)|ముగించండి|ముగించు|ముగించేయండి|అయిపోయింది|ఇంతే|क्लोज|खत्म करो|ख़त्म करो|बंद करो|बस इतना ही)$/i;
-const AGREED = /^(?:(?:ok|okay|yes|yeah|sare|సరే|అవును|हाँ|हां|ठीक है) )*(?:approved?|approve it|sanction(?:ed)?|agreed?|(?:everyone|everybody|all|we|we all|all of us) (?:agrees?|agreed|approves?|approved|okay|ok|said yes|says yes)|give it|give her|go ahead|yes|ok|okay|ఇవ్వండి|ఇచ్చేయండి|ఇవ్వు|ఇద్దాం|అందరూ ఒప్పుకున్నారు|ఒప్పుకున్నాం|दे दो|दे दीजिए|दीजिए|सब राज़ी हैं|सब राजी हैं|मंज़ूर|मंजूर)$/i;
+const AGREED = /^(?:(?:ok|okay|yes|yeah|sare|సరే|అవును|हाँ|हां|ठीक है) )*(?:approved?|approve it|sanction(?:ed)?|agreed?|(?:everyone|everybody|all|we|we all|all of us) (?:agrees?|agreed|approves?|approved|okay|ok|said yes|says yes)|give it|give her|go ahead|yes|ok|okay|అవును|సరే|हाँ|हां|ठीक है|ఇవ్వండి|ఇచ్చేయండి|ఇవ్వు|ఇద్దాం|అందరూ ఒప్పుకున్నారు|ఒప్పుకున్నాం|दे दो|दे दीजिए|दीजिए|सब राज़ी हैं|सब राजी हैं|मंज़ूर|मंजूर)$/i;
 const JUST_PAID = /^(?:(?:ok|okay|yes|yeah|she|has|have|సరే|అవును|हाँ|हां) )*(?:paid(?: it)?(?: (?:in )?full| all| everything| fully)?|full|full paid|fully|everything|కట్టింది|కట్టేసింది|కట్టారు|ఇచ్చింది|ఇచ్చారు|మొత్తం(?: కట్టింది| ఇచ్చింది)?|दे दिया|दिया|पूरा(?: दिया| दे दिया)?|जमा किया)$/i;
 
 /** Small ways of saying it that the rules below would miss, written the way they know. Amounts are never changed. */
@@ -1521,6 +1528,8 @@ export const understand: Understand = (heard: Heard, s: LiveState): Understood =
     }
     const n = normalise(first).replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
     if ((NEXT_RE.test(n) || HELP_RE.test(n)) && !scan(first, C).length) return nextUp(C);
+    // "paid" with no name after a saved payment: it asks for the next woman and saves nothing until that is answered
+    if (!s.ask && Object.keys(standing(C).turns).length && JUST_PAID.test(n)) return nextUp(C);
     const hits = distinct(scan(first, C).filter((x) => x.strong));
     if (hits.length === 1 && !r.ask && !r.ignored && PAID_RE.test(n) && !QUESTION.test(first) && !C.s.meeting.turns[C.idOf[hits[0]]]
       && n.split(' ').length <= 3) return waitFor(C, C.idOf[hits[0]]);

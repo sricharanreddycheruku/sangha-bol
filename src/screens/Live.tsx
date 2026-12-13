@@ -11,44 +11,45 @@ import { Icon } from '../app/icons';
 import { resumeAt } from '../app/back';
 import { receiptCode } from '../reports/receipts';
 import { HOW } from '../live/proof';
+import { nextPayer } from '../live/understand';
 import { line } from '../live/words';
 import ProofPanel, { STEPS } from '../live/ProofPanel';
 import '../live/live.css';
 
 type CopyKey = 'listening' | 'hearing' | 'thinking' | 'reconnecting' | 'blocked' | 'opening' | 'listen' | 'stop' | 'keyboard'
-  | 'oldSteps' | 'members' | 'typeWords' | 'example' | 'demo' | 'copyLog' | 'copied' | 'noWords' | 'closeQuestion'
+  | 'oldSteps' | 'members' | 'typeWords' | 'example' | 'copyLog' | 'copied' | 'noWords' | 'closeQuestion'
   | 'whichQuestion' | 'amountQuestion' | 'loanQuestion' | 'endTitle' | 'receipt' | 'legacyOpen';
 
 const copy: Record<Lang, Record<CopyKey, string>> = {
   te: {
-    listening: 'వింటోంది', hearing: 'మాట', thinking: 'ఆలోచన', reconnecting: 'మళ్లీ', blocked: 'ఆగింది', opening: 'తెరుస్తోంది', listen: 'విను', stop: 'ఆపు', keyboard: 'కీబోర్డ్', oldSteps: 'పాత దశలు', members: 'సభ్యులు', typeWords: 'ఇక్కడ టైప్ చేయండి', example: 'ఇలా చెప్పండి: {name} వచ్చింది', demo: 'డెమో', copyLog: 'లాగ్ కాపీ', copied: 'కాపీ అయింది', noWords: 'మాటలు ఇంకా వినలేదు', closeQuestion: 'సమావేశం ముగించాలా?', whichQuestion: 'ఎవరిని?', amountQuestion: 'ఏ మొత్తం?', loanQuestion: 'ఎవరి కోసం అప్పు?', endTitle: 'సమావేశం ముగిసింది', receipt: 'రసీదు కోడ్', legacyOpen: 'పాత దశలు తెరువు',
+    listening: 'వింటోంది', hearing: 'మాట', thinking: 'ఆలోచన', reconnecting: 'మళ్లీ', blocked: 'ఆగింది', opening: 'తెరుస్తోంది', listen: 'విను', stop: 'ఆపు', keyboard: 'కీబోర్డ్', oldSteps: 'పాత దశలు', members: 'సభ్యులు', typeWords: 'ఇక్కడ టైప్ చేయండి', example: 'ఇలా చెప్పండి: {name} వచ్చింది', copyLog: 'లాగ్ కాపీ', copied: 'కాపీ అయింది', noWords: 'మాటలు ఇంకా వినలేదు', closeQuestion: 'సమావేశం ముగించాలా?', whichQuestion: 'ఎవరిని?', amountQuestion: 'ఏ మొత్తం?', loanQuestion: 'ఎవరి కోసం అప్పు?', endTitle: 'సమావేశం ముగిసింది', receipt: 'రసీదు కోడ్', legacyOpen: 'పాత దశలు తెరువు',
   },
   hi: {
-    listening: 'सुन रहा', hearing: 'बोली', thinking: 'सोच रहा', reconnecting: 'जुड़ रहा', blocked: 'रुका', opening: 'खुल रहा', listen: 'सुनें', stop: 'रोकें', keyboard: 'कीबोर्ड', oldSteps: 'पुराने चरण', members: 'सदस्य', typeWords: 'यहाँ लिखें', example: 'ऐसे कहें: {name} आईं', demo: 'डेमो', copyLog: 'लॉग कॉपी करें', copied: 'कॉपी हुआ', noWords: 'अभी कुछ नहीं सुना', closeQuestion: 'बैठक बंद करें?', whichQuestion: 'कौन?', amountQuestion: 'कौन सी रकम?', loanQuestion: 'किसके लिए कर्ज़?', endTitle: 'बैठक बंद हुई', receipt: 'रसीद कोड', legacyOpen: 'पुराने चरण खोलें',
+    listening: 'सुन रहा', hearing: 'बोली', thinking: 'सोच रहा', reconnecting: 'जुड़ रहा', blocked: 'रुका', opening: 'खुल रहा', listen: 'सुनें', stop: 'रोकें', keyboard: 'कीबोर्ड', oldSteps: 'पुराने चरण', members: 'सदस्य', typeWords: 'यहाँ लिखें', example: 'ऐसे कहें: {name} आईं', copyLog: 'लॉग कॉपी करें', copied: 'कॉपी हुआ', noWords: 'अभी कुछ नहीं सुना', closeQuestion: 'बैठक बंद करें?', whichQuestion: 'कौन?', amountQuestion: 'कौन सी रकम?', loanQuestion: 'किसके लिए कर्ज़?', endTitle: 'बैठक बंद हुई', receipt: 'रसीद कोड', legacyOpen: 'पुराने चरण खोलें',
   },
   en: {
-    listening: 'Listening', hearing: 'Speaking', thinking: 'Thinking', reconnecting: 'Retrying', blocked: 'Blocked', opening: 'Opening', listen: 'Listen', stop: 'Stop', keyboard: 'Keyboard', oldSteps: 'Old steps', members: 'Members', typeWords: 'Type here', example: 'Say: “{name} is here”', demo: 'demo', copyLog: 'Copy log', copied: 'Copied', noWords: 'Nothing heard yet', closeQuestion: 'Close the meeting?', whichQuestion: 'Who?', amountQuestion: 'Which amount?', loanQuestion: 'Who is the loan for?', endTitle: 'Meeting closed', receipt: 'Receipt code', legacyOpen: 'Open old step screens',
+    listening: 'Listening', hearing: 'Speaking', thinking: 'Thinking', reconnecting: 'Retrying', blocked: 'Blocked', opening: 'Opening', listen: 'Listen', stop: 'Stop', keyboard: 'Keyboard', oldSteps: 'Old steps', members: 'Members', typeWords: 'Type here', example: 'Say: “{name} is here”', copyLog: 'Copy log', copied: 'Copied', noWords: 'Nothing heard yet', closeQuestion: 'Close the meeting?', whichQuestion: 'Who?', amountQuestion: 'Which amount?', loanQuestion: 'Who is the loan for?', endTitle: 'Meeting closed', receipt: 'Receipt code', legacyOpen: 'Open old step screens',
   },
   bn: {
-    listening: 'শুনছে', hearing: 'কথা', thinking: 'ভাবছে', reconnecting: 'আবার', blocked: 'বন্ধ', opening: 'খুলছে', listen: 'শুনুন', stop: 'থামান', keyboard: 'কীবোর্ড', oldSteps: 'পুরনো ধাপ', members: 'সদস্য', typeWords: 'এখানে লিখুন', example: 'বলুন: {name} এসেছেন', demo: 'ডেমো', copyLog: 'লগ কপি', copied: 'কপি হয়েছে', noWords: 'এখনও কিছু শোনা যায়নি', closeQuestion: 'সভা বন্ধ করবেন?', whichQuestion: 'কোন সদস্য?', amountQuestion: 'কোন পরিমাণ?', loanQuestion: 'কার জন্য ঋণ?', endTitle: 'সভা শেষ', receipt: 'রসিদ কোড', legacyOpen: 'পুরনো ধাপ খুলুন',
+    listening: 'শুনছে', hearing: 'কথা', thinking: 'ভাবছে', reconnecting: 'আবার', blocked: 'বন্ধ', opening: 'খুলছে', listen: 'শুনুন', stop: 'থামান', keyboard: 'কীবোর্ড', oldSteps: 'পুরনো ধাপ', members: 'সদস্য', typeWords: 'এখানে লিখুন', example: 'বলুন: {name} এসেছেন', copyLog: 'লগ কপি', copied: 'কপি হয়েছে', noWords: 'এখনও কিছু শোনা যায়নি', closeQuestion: 'সভা বন্ধ করবেন?', whichQuestion: 'কোন সদস্য?', amountQuestion: 'কোন পরিমাণ?', loanQuestion: 'কার জন্য ঋণ?', endTitle: 'সভা শেষ', receipt: 'রসিদ কোড', legacyOpen: 'পুরনো ধাপ খুলুন',
   },
   mr: {
-    listening: 'ऐकत आहे', hearing: 'बोलणे', thinking: 'विचार', reconnecting: 'पुन्हा', blocked: 'थांबले', opening: 'उघडत आहे', listen: 'ऐका', stop: 'थांबवा', keyboard: 'कीबोर्ड', oldSteps: 'जुन्या पायऱ्या', members: 'सदस्य', typeWords: 'इथे लिहा', example: 'असे सांगा: {name} आल्या', demo: 'डेमो', copyLog: 'लॉग कॉपी', copied: 'कॉपी झाले', noWords: 'अजून काही ऐकले नाही', closeQuestion: 'बैठक बंद करायची?', whichQuestion: 'कोणती सदस्य?', amountQuestion: 'कोणती रक्कम?', loanQuestion: 'कर्ज कोणासाठी?', endTitle: 'बैठक बंद झाली', receipt: 'पावती कोड', legacyOpen: 'जुन्या स्क्रीन उघडा',
+    listening: 'ऐकत आहे', hearing: 'बोलणे', thinking: 'विचार', reconnecting: 'पुन्हा', blocked: 'थांबले', opening: 'उघडत आहे', listen: 'ऐका', stop: 'थांबवा', keyboard: 'कीबोर्ड', oldSteps: 'जुन्या पायऱ्या', members: 'सदस्य', typeWords: 'इथे लिहा', example: 'असे सांगा: {name} आल्या', copyLog: 'लॉग कॉपी', copied: 'कॉपी झाले', noWords: 'अजून काही ऐकले नाही', closeQuestion: 'बैठक बंद करायची?', whichQuestion: 'कोणती सदस्य?', amountQuestion: 'कोणती रक्कम?', loanQuestion: 'कर्ज कोणासाठी?', endTitle: 'बैठक बंद झाली', receipt: 'पावती कोड', legacyOpen: 'जुन्या स्क्रीन उघडा',
   },
   ta: {
-    listening: 'கேட்கிறது', hearing: 'பேச்சு', thinking: 'சிந்திக்கிறது', reconnecting: 'மீண்டும்', blocked: 'நின்றது', opening: 'திறக்கிறது', listen: 'கேள்', stop: 'நிறுத்து', keyboard: 'விசைப்பலகை', oldSteps: 'பழைய படிகள்', members: 'உறுப்பினர்கள்', typeWords: 'இங்கே எழுதுங்கள்', example: 'இப்படிச் சொல்லுங்கள்: {name} வந்தார்', demo: 'டெமோ', copyLog: 'பதிவை நகலெடு', copied: 'நகலெடுக்கப்பட்டது', noWords: 'இன்னும் எதுவும் கேட்கவில்லை', closeQuestion: 'கூட்டத்தை முடிக்கவா?', whichQuestion: 'யார்?', amountQuestion: 'எந்தத் தொகை?', loanQuestion: 'யாருக்குக் கடன்?', endTitle: 'கூட்டம் முடிந்தது', receipt: 'ரசீது குறியீடு', legacyOpen: 'பழைய திரைகளைத் திற',
+    listening: 'கேட்கிறது', hearing: 'பேச்சு', thinking: 'சிந்திக்கிறது', reconnecting: 'மீண்டும்', blocked: 'நின்றது', opening: 'திறக்கிறது', listen: 'கேள்', stop: 'நிறுத்து', keyboard: 'விசைப்பலகை', oldSteps: 'பழைய படிகள்', members: 'உறுப்பினர்கள்', typeWords: 'இங்கே எழுதுங்கள்', example: 'இப்படிச் சொல்லுங்கள்: {name} வந்தார்', copyLog: 'பதிவை நகலெடு', copied: 'நகலெடுக்கப்பட்டது', noWords: 'இன்னும் எதுவும் கேட்கவில்லை', closeQuestion: 'கூட்டத்தை முடிக்கவா?', whichQuestion: 'யார்?', amountQuestion: 'எந்தத் தொகை?', loanQuestion: 'யாருக்குக் கடன்?', endTitle: 'கூட்டம் முடிந்தது', receipt: 'ரசீது குறியீடு', legacyOpen: 'பழைய திரைகளைத் திற',
   },
   kn: {
-    listening: 'ಕೇಳುತ್ತಿದೆ', hearing: 'ಮಾತು', thinking: 'ಯೋಚನೆ', reconnecting: 'ಮತ್ತೆ', blocked: 'ನಿಂತಿದೆ', opening: 'ತೆರೆಯುತ್ತಿದೆ', listen: 'ಕೇಳು', stop: 'ನಿಲ್ಲಿಸು', keyboard: 'ಕೀಬೋರ್ಡ್', oldSteps: 'ಹಳೆಯ ಹಂತಗಳು', members: 'ಸದಸ್ಯರು', typeWords: 'ಇಲ್ಲಿ ಬರೆಯಿರಿ', example: 'ಹೀಗೆ ಹೇಳಿ: {name} ಬಂದಿದ್ದಾರೆ', demo: 'ಡೆಮೊ', copyLog: 'ಲಾಗ್ ನಕಲಿಸಿ', copied: 'ನಕಲಾಗಿದೆ', noWords: 'ಇನ್ನೂ ಏನೂ ಕೇಳಿಲ್ಲ', closeQuestion: 'ಸಭೆ ಮುಚ್ಚಬೇಕೇ?', whichQuestion: 'ಯಾವ ಸದಸ್ಯರು?', amountQuestion: 'ಯಾವ ಮೊತ್ತ?', loanQuestion: 'ಯಾರಿಗೆ ಸಾಲ?', endTitle: 'ಸಭೆ ಮುಗಿದಿದೆ', receipt: 'ರಸೀದಿ ಕೋಡ್', legacyOpen: 'ಹಳೆಯ ಪರದೆ ತೆರೆಯಿರಿ',
+    listening: 'ಕೇಳುತ್ತಿದೆ', hearing: 'ಮಾತು', thinking: 'ಯೋಚನೆ', reconnecting: 'ಮತ್ತೆ', blocked: 'ನಿಂತಿದೆ', opening: 'ತೆರೆಯುತ್ತಿದೆ', listen: 'ಕೇಳು', stop: 'ನಿಲ್ಲಿಸು', keyboard: 'ಕೀಬೋರ್ಡ್', oldSteps: 'ಹಳೆಯ ಹಂತಗಳು', members: 'ಸದಸ್ಯರು', typeWords: 'ಇಲ್ಲಿ ಬರೆಯಿರಿ', example: 'ಹೀಗೆ ಹೇಳಿ: {name} ಬಂದಿದ್ದಾರೆ', copyLog: 'ಲಾಗ್ ನಕಲಿಸಿ', copied: 'ನಕಲಾಗಿದೆ', noWords: 'ಇನ್ನೂ ಏನೂ ಕೇಳಿಲ್ಲ', closeQuestion: 'ಸಭೆ ಮುಚ್ಚಬೇಕೇ?', whichQuestion: 'ಯಾವ ಸದಸ್ಯರು?', amountQuestion: 'ಯಾವ ಮೊತ್ತ?', loanQuestion: 'ಯಾರಿಗೆ ಸಾಲ?', endTitle: 'ಸಭೆ ಮುಗಿದಿದೆ', receipt: 'ರಸೀದಿ ಕೋಡ್', legacyOpen: 'ಹಳೆಯ ಪರದೆ ತೆರೆಯಿರಿ',
   },
   od: {
-    listening: 'ଶୁଣୁଛି', hearing: 'କଥା', thinking: 'ଭାବୁଛି', reconnecting: 'ପୁଣି', blocked: 'ଅଟକିଛି', opening: 'ଖୋଲୁଛି', listen: 'ଶୁଣନ୍ତୁ', stop: 'ବନ୍ଦ', keyboard: 'କୀବୋର୍ଡ', oldSteps: 'ପୁରୁଣା ପଦକ୍ଷେପ', members: 'ସଦସ୍ୟ', typeWords: 'ଏଠାରେ ଲେଖନ୍ତୁ', example: 'ଏମିତି କୁହନ୍ତୁ: {name} ଆସିଛନ୍ତି', demo: 'ଡେମୋ', copyLog: 'ଲଗ୍ କପି', copied: 'କପି ହେଲା', noWords: 'ଏଯାଏଁ କିଛି ଶୁଣିନାହିଁ', closeQuestion: 'ବୈଠକ ବନ୍ଦ କରିବେ?', whichQuestion: 'କେଉଁ ସଦସ୍ୟ?', amountQuestion: 'କେଉଁ ରାଶି?', loanQuestion: 'କାହା ପାଇଁ ଋଣ?', endTitle: 'ବୈଠକ ବନ୍ଦ ହେଲା', receipt: 'ରସିଦ କୋଡ୍', legacyOpen: 'ପୁରୁଣା ପରଦା ଖୋଲନ୍ତୁ',
+    listening: 'ଶୁଣୁଛି', hearing: 'କଥା', thinking: 'ଭାବୁଛି', reconnecting: 'ପୁଣି', blocked: 'ଅଟକିଛି', opening: 'ଖୋଲୁଛି', listen: 'ଶୁଣନ୍ତୁ', stop: 'ବନ୍ଦ', keyboard: 'କୀବୋର୍ଡ', oldSteps: 'ପୁରୁଣା ପଦକ୍ଷେପ', members: 'ସଦସ୍ୟ', typeWords: 'ଏଠାରେ ଲେଖନ୍ତୁ', example: 'ଏମିତି କୁହନ୍ତୁ: {name} ଆସିଛନ୍ତି', copyLog: 'ଲଗ୍ କପି', copied: 'କପି ହେଲା', noWords: 'ଏଯାଏଁ କିଛି ଶୁଣିନାହିଁ', closeQuestion: 'ବୈଠକ ବନ୍ଦ କରିବେ?', whichQuestion: 'କେଉଁ ସଦସ୍ୟ?', amountQuestion: 'କେଉଁ ରାଶି?', loanQuestion: 'କାହା ପାଇଁ ଋଣ?', endTitle: 'ବୈଠକ ବନ୍ଦ ହେଲା', receipt: 'ରସିଦ କୋଡ୍', legacyOpen: 'ପୁରୁଣା ପରଦା ଖୋଲନ୍ତୁ',
   },
   ml: {
-    listening: 'കേൾക്കുന്നു', hearing: 'സംസാരം', thinking: 'ചിന്തിക്കുന്നു', reconnecting: 'വീണ്ടും', blocked: 'നിർത്തി', opening: 'തുറക്കുന്നു', listen: 'കേൾക്കുക', stop: 'നിർത്തുക', keyboard: 'കീബോർഡ്', oldSteps: 'പഴയ ഘട്ടങ്ങൾ', members: 'അംഗങ്ങൾ', typeWords: 'ഇവിടെ എഴുതുക', example: 'ഇങ്ങനെ പറയൂ: {name} വന്നു', demo: 'ഡെമോ', copyLog: 'ലോഗ് പകർത്തുക', copied: 'പകർത്തി', noWords: 'ഇതുവരെ ഒന്നും കേട്ടില്ല', closeQuestion: 'യോഗം അവസാനിപ്പിക്കണോ?', whichQuestion: 'ഏത് അംഗം?', amountQuestion: 'ഏത് തുക?', loanQuestion: 'ആർക്കാണ് വായ്പ?', endTitle: 'യോഗം അവസാനിച്ചു', receipt: 'രസീത് കോഡ്', legacyOpen: 'പഴയ സ്ക്രീനുകൾ തുറക്കുക',
+    listening: 'കേൾക്കുന്നു', hearing: 'സംസാരം', thinking: 'ചിന്തിക്കുന്നു', reconnecting: 'വീണ്ടും', blocked: 'നിർത്തി', opening: 'തുറക്കുന്നു', listen: 'കേൾക്കുക', stop: 'നിർത്തുക', keyboard: 'കീബോർഡ്', oldSteps: 'പഴയ ഘട്ടങ്ങൾ', members: 'അംഗങ്ങൾ', typeWords: 'ഇവിടെ എഴുതുക', example: 'ഇങ്ങനെ പറയൂ: {name} വന്നു', copyLog: 'ലോഗ് പകർത്തുക', copied: 'പകർത്തി', noWords: 'ഇതുവരെ ഒന്നും കേട്ടില്ല', closeQuestion: 'യോഗം അവസാനിപ്പിക്കണോ?', whichQuestion: 'ഏത് അംഗം?', amountQuestion: 'ഏത് തുക?', loanQuestion: 'ആർക്കാണ് വായ്പ?', endTitle: 'യോഗം അവസാനിച്ചു', receipt: 'രസീത് കോഡ്', legacyOpen: 'പഴയ സ്ക്രീനുകൾ തുറക്കുക',
   },
   gu: {
-    listening: 'સાંભળે છે', hearing: 'વાત', thinking: 'વિચારે છે', reconnecting: 'ફરી', blocked: 'અટક્યું', opening: 'ખૂલે છે', listen: 'સાંભળો', stop: 'રોકો', keyboard: 'કીબોર્ડ', oldSteps: 'જૂનાં પગલાં', members: 'સભ્યો', typeWords: 'અહીં લખો', example: 'આમ કહો: {name} આવ્યા', demo: 'ડેમો', copyLog: 'લૉગ કૉપી', copied: 'કૉપી થયું', noWords: 'હજુ કંઈ સાંભળ્યું નથી', closeQuestion: 'સભા બંધ કરવી?', whichQuestion: 'કયા સભ્ય?', amountQuestion: 'કઈ રકમ?', loanQuestion: 'કોના માટે લોન?', endTitle: 'સભા પૂરી થઈ', receipt: 'રસીદ કોડ', legacyOpen: 'જૂની સ્ક્રીન ખોલો',
+    listening: 'સાંભળે છે', hearing: 'વાત', thinking: 'વિચારે છે', reconnecting: 'ફરી', blocked: 'અટક્યું', opening: 'ખૂલે છે', listen: 'સાંભળો', stop: 'રોકો', keyboard: 'કીબોર્ડ', oldSteps: 'જૂનાં પગલાં', members: 'સભ્યો', typeWords: 'અહીં લખો', example: 'આમ કહો: {name} આવ્યા', copyLog: 'લૉગ કૉપી', copied: 'કૉપી થયું', noWords: 'હજુ કંઈ સાંભળ્યું નથી', closeQuestion: 'સભા બંધ કરવી?', whichQuestion: 'કયા સભ્ય?', amountQuestion: 'કઈ રકમ?', loanQuestion: 'કોના માટે લોન?', endTitle: 'સભા પૂરી થઈ', receipt: 'રસીદ કોડ', legacyOpen: 'જૂની સ્ક્રીન ખોલો',
   },
 };
 
@@ -156,6 +157,10 @@ const MONTHS: Record<Lang, string> = { te: 'నెలలు', hi: 'महीन�
 const PAID: Record<Lang, string> = { te: 'కట్టింది', hi: 'दे दिया', en: 'Paid', bn: 'দিয়েছেন', mr: 'दिले', ta: 'கட்டினார்', kn: 'ಕಟ್ಟಿದ್ದಾರೆ', od: 'ଦେଲେ', ml: 'അടച്ചു', gu: 'આપ્યા' };
 const OTHER: Record<Lang, string> = { te: 'వేరే మొత్తం', hi: 'दूसरी रकम', en: 'Other amount', bn: 'অন্য পরিমাণ', mr: 'वेगळी रक्कम', ta: 'வேறு தொகை', kn: 'ಬೇರೆ ಮೊತ್ತ', od: 'ଅନ୍ୟ ରାଶି', ml: 'മറ്റൊരു തുക', gu: 'બીજી રકમ' };
 
+const ALL_HERE: Record<Lang, string> = { te: 'అందరూ ఉన్నారు', hi: 'सब हाज़िर', en: 'All present', bn: 'সবাই উপস্থিত', mr: 'सर्व हजर', ta: 'அனைவரும் உள்ளனர்', kn: 'ಎಲ್ಲರೂ ಹಾಜರು', od: 'ସମସ୍ତେ ଉପସ୍ଥିତ', ml: 'എല്ലാവരും ഹാജർ', gu: 'બધા હાજર' };
+const NEXT: Record<Lang, string> = { te: 'తర్వాత', hi: 'अगली', en: 'Next', bn: 'এরপর', mr: 'पुढे', ta: 'அடுத்து', kn: 'ಮುಂದೆ', od: 'ପରେ', ml: 'അടുത്തത്', gu: 'હવે' };
+const END: Record<Lang, string> = { te: 'సమావేశం ముగించండి', hi: 'बैठक बंद करें', en: 'Close meeting', bn: 'সভা বন্ধ করুন', mr: 'बैठक बंद करा', ta: 'கூட்டத்தை முடிக்கவும்', kn: 'ಸಭೆ ಮುಚ್ಚಿ', od: 'ବୈଠକ ବନ୍ଦ କରନ୍ତୁ', ml: 'യോഗം അവസാനിപ്പിക്കുക', gu: 'સભા બંધ કરો' };
+
 type LiveChoice = { label: string; text: string };
 
 export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] {
@@ -172,6 +177,19 @@ export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] 
   if (ask.kind === 'loan' && ask.amount !== null && ask.months !== null) return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
   if (ask.kind === 'close') return [{ label: t('yes', lang), text: t('yes', lang) }, { label: t('no', lang), text: t('no', lang) }];
   return [];
+}
+
+/** With no question open there is always one next step: the roll call, the next woman who has to pay, then the close. */
+export function nextStepFor(state: LiveState, lang: Lang): LiveChoice | null {
+  const { meeting, group, members } = state;
+  if (state.ask || meeting.locked) return null;
+  if (!Object.keys(meeting.attendance).length && !Object.keys(meeting.turns).length) return { label: `✓ ${ALL_HERE[lang]}`, text: 'everyone is present' };
+  const id = nextPayer(state);
+  if (!id) return { label: END[lang], text: 'close the meeting' };
+  const { name } = group.members.find((m) => m.id === id)!;
+  if (meeting.attendance[id] !== 'present') return { label: `${NEXT[lang]}: ${name} ✓ ${detail[lang].present}`, text: `${name} is present` };
+  const due = expectedFor(group, members[id]);
+  return { label: `${NEXT[lang]}: ${name} ✓ ₹${inr(due.savings + due.instalment + due.interest + due.fine)}`, text: `${name} paid in full` };
 }
 
 export function typeLiveChoice(ear: Ear, choice: LiveChoice) { ear.type(choice.text); }
@@ -323,6 +341,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   };
   const question = liveState?.ask ?? null;
   const choices = liveChoicesFor(question, lang);
+  const nextStep = liveState && !playing ? nextStepFor(liveState, lang) : null;
   const sayLine = notice ? pickText(notice, lang) : runView?.say ? pickText(runView.say, lang) : question ? liveAskLine(question, lang) : '';
   const how = runView?.how && !runView.thinking ? runView.how : null;
   const lastSaved = runView?.reason === 'saved' ? liveState?.log.find((e) => e.id === liveState.last) : undefined;
@@ -338,7 +357,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   const cardDue = cardOwes ? cardOwes.savings + cardOwes.instalment + cardOwes.interest + cardOwes.fine : 0;
   const cardLoan = !!cardOwes && cardDue > cardOwes.savings;
   const fromCard = (words: string) => { if (cardFor) getEar().type(`${cardFor.name} ${words}`); setCard(null); };
-  const header = <header className="live-head"><h1>{group.name}</h1>{group.sample && <span className="live-demo">{label('demo', lang)}</span>}<span className={'live-state state-' + earState + (runView?.thinking ? ' state-thinking' : '')} aria-live="polite">{listenStatus}</span></header>;
+  const header = <header className="live-head"><h1>{group.name}</h1></header>;
 
   const cash = closed ? cashView(closed.totals.cash) : null;
 
@@ -376,6 +395,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
             {choices.map((choice) => <button key={choice.text} onClick={() => typeLiveChoice(getEar(), choice)}>{choice.label}</button>)}
           </div>}
         </div>
+        {nextStep && <button type="button" className="live-next" disabled={!!runView?.thinking} onClick={() => typeLiveChoice(getEar(), nextStep)}>{nextStep.label}</button>}
         {how && lastSaved && <button type="button" className="live-how" aria-expanded={proofOpen} onClick={() => setProofOpen((open) => !open)}>
           <span>{HOW[lang].saved} <b>{receiptCode(lastSaved)}</b></span>
         </button>}
