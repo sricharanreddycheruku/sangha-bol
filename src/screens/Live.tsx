@@ -3,7 +3,7 @@ import type { Ear, EarState, LiveState } from '../live/types';
 import { createLiveRun, type LiveRunView, type LiveRunner } from '../live/run';
 import { readSentence } from '../live/reader';
 import { pickText } from '../lang';
-import { cashView, expectedFor, type Entry, type Expected, type Lang, type Totals } from '../ledger';
+import { cashView, expectedFor, type Entry, type Expected, type Lang, type Totals, withoutTodayLoans } from '../ledger';
 import { inr, t } from '../i18n';
 import type { Ctx, Screen } from '../app/ctx';
 import type { Texts } from '../lang';
@@ -158,6 +158,7 @@ const PAID: Record<Lang, string> = { te: 'కట్టింది', hi: 'दे
 const OTHER: Record<Lang, string> = { te: 'వేరే మొత్తం', hi: 'दूसरी रकम', en: 'Other amount', bn: 'অন্য পরিমাণ', mr: 'वेगळी रक्कम', ta: 'வேறு தொகை', kn: 'ಬೇರೆ ಮೊತ್ತ', od: 'ଅନ୍ୟ ରାଶି', ml: 'മറ്റൊരു തുക', gu: 'બીજી રકમ' };
 
 const ALL_HERE: Record<Lang, string> = { te: 'అందరూ ఉన్నారు', hi: 'सब हाज़िर', en: 'All present', bn: 'সবাই উপস্থিত', mr: 'सर्व हजर', ta: 'அனைவரும் உள்ளனர்', kn: 'ಎಲ್ಲರೂ ಹಾಜರು', od: 'ସମସ୍ତେ ଉପସ୍ଥିତ', ml: 'എല്ലാവരും ഹാജർ', gu: 'બધા હાજર' };
+const BACK: Record<Lang, string> = { te: 'వెనక్కి', hi: 'पीछे', en: 'Back', bn: 'পিছনে', mr: 'मागे', ta: 'பின்', kn: 'ಹಿಂದೆ', od: 'ପଛକୁ', ml: 'പിന്നോട്ട്', gu: 'પાછળ' };
 const NEXT: Record<Lang, string> = { te: 'తర్వాత', hi: 'अगली', en: 'Next', bn: 'এরপর', mr: 'पुढे', ta: 'அடுத்து', kn: 'ಮುಂದೆ', od: 'ପରେ', ml: 'അടുത്തത്', gu: 'હવે' };
 const END: Record<Lang, string> = { te: 'సమావేశం ముగించండి', hi: 'बैठक बंद करें', en: 'Close meeting', bn: 'সভা বন্ধ করুন', mr: 'बैठक बंद करा', ta: 'கூட்டத்தை முடிக்கவும்', kn: 'ಸಭೆ ಮುಚ್ಚಿ', od: 'ବୈଠକ ବନ୍ଦ କରନ୍ତୁ', ml: 'യോഗം അവസാനിപ്പിക്കുക', gu: 'સભા બંધ કરો' };
 
@@ -179,18 +180,22 @@ export function liveChoicesFor(ask: LiveState['ask'], lang: Lang): LiveChoice[] 
   return [];
 }
 
-/** With no question open there is always one next step: the roll call, the next woman who has to pay, then the close. */
-export function nextStepFor(state: LiveState, lang: Lang): LiveChoice | null {
-  const { meeting, group, members } = state;
-  if (state.ask || meeting.locked) return null;
-  if (!Object.keys(meeting.attendance).length && !Object.keys(meeting.turns).length) return { label: `✓ ${ALL_HERE[lang]}`, text: 'everyone is present' };
-  const id = nextPayer(state);
-  if (!id) return { label: END[lang], text: 'close the meeting' };
-  const { name } = group.members.find((m) => m.id === id)!;
-  if (meeting.attendance[id] !== 'present') return { label: `${NEXT[lang]}: ${name} ✓ ${detail[lang].present}`, text: `${name} is present` };
-  const due = expectedFor(group, members[id]);
-  return { label: `${NEXT[lang]}: ${name} ✓ ₹${inr(due.savings + due.instalment + due.interest + due.fine)}`, text: `${name} paid in full` };
+/** Which member the screen shows after a sentence: the one it was about, else the next who has to pay. 'end' is the closing step. */
+export function shownAfter(view: Pick<LiveRunView, 'state' | 'acts' | 'reason'>): string | null {
+  const { state, acts, reason } = view;
+  if (state.ask?.kind === 'close') return 'end';
+  if (reason === 'saved' && acts.length && acts.every((act) => act.do === 'mark')) {
+    const marked = savedMembers(acts);
+    return marked.length === 1 ? marked[0] : nextPayer(state) ?? 'end';
+  }
+  return state.current ?? (reason === 'saved' ? savedMembers(acts).at(-1) ?? null : null);
 }
+
+const paidUp = ({ state, acts }: LiveRunView, id: string) => {
+  const turn = state.meeting.turns[id], due = turn?.values.expected as Expected | undefined;
+  return acts.length > 0 && acts.every((act) => act.do === 'pay') && !!due && paidSum(turn) >= due.savings + due.instalment + due.interest + due.fine;
+};
+const nextPayerOrEnd = (state: LiveState) => nextPayer(state) ?? 'end';
 
 export function typeLiveChoice(ear: Ear, choice: LiveChoice) { ear.type(choice.text); }
 
@@ -249,8 +254,17 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   const [copied, setCopied] = useState(false);
   // the steps behind a saved answer open with a tap on its seal
   const [proofOpen, setProofOpen] = useState(false);
-  const [card, setCard] = useState<string | null>(null);
-  const [cardSum, setCardSum] = useState('');
+  // one member at a time: her id, or 'end' for the closing step
+  const [at, setAt] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const followed = useRef('');
+  // words a button sent: the button already said them, so they are not shown as heard
+  const tapped = useRef('');
+  const moving = useRef(() => {});
+  const proofRef = useRef(false);
+  // an absent member has nothing more to do, so her button moves on
+  const then = useRef<string | null>(null);
+  const [sum, setSum] = useState('');
   const aiRef = useRef(true);
   aiRef.current = !playing; // the sample meeting runs on the phone's own rules, so it plays the same with no network
   const hasVoiceLog = useMemo(() => new URLSearchParams(location.search).has('voicelog'), []);
@@ -303,6 +317,34 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   }, []);
 
   useEffect(() => { runnerRef.current?.refresh(); }, [ctx.log]);
+  // the screen follows the voice: after a sentence it shows the member it was about
+  useEffect(() => {
+    if (!runView || runView.thinking || runView.heardId === null || !['saved', 'question', 'no action'].includes(runView.reason)) return;
+    const key = runView.heardId + runView.reason;
+    if (followed.current === key) return;
+    followed.current = key;
+    moving.current();
+    const next = (runView.reason === 'saved' && then.current) || shownAfter(runView) || at;
+    then.current = null;
+    if (!next) return;
+    setAt(next); setSum('');
+    if (next === 'end' || runView.state.ask) return;
+    runnerRef.current?.look(next, false);
+    if (runView.reason !== 'saved' || !paidUp(runView, next)) return;
+    // she has paid everything: her tick stays a moment, then the next member comes up by herself
+    const { heardId } = runView;
+    const go = setInterval(() => {
+      if (proofRef.current) return;
+      clearInterval(go);
+      const now = runnerRef.current?.view();
+      // chatter that changed nothing does not hold the screen on a paid member
+      if (!now || now.closed || (now.reason !== 'ignored' && (now.heardId !== heardId || now.reason !== 'saved'))) return;
+      const after = nextPayer(now.state, next) ?? 'end';
+      setAt(after); setSum('');
+      runnerRef.current?.look(after === 'end' ? null : after, false);
+    }, 1500);
+    moving.current = () => clearInterval(go);
+  }, [runView]);
   useEffect(() => {
     syncLiveLanguage(getEar(), runnerRef.current, lang);
   }, [lang]);
@@ -320,12 +362,10 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   const noMic = earState === 'denied' || earState === 'unsupported';
   useEffect(() => { if (noNet || noMic) setKeyboard(true); }, [noNet, noMic]);
 
+  const open = earState === 'listening' || earState === 'hearing' || earState === 'opening' || earState === 'reconnecting';
   const tapListen = () => {
-    if (earState === 'listening' || earState === 'hearing' || earState === 'opening' || earState === 'reconnecting') return;
-    const ear = getEar();
-    void ear.start(lang).then((state) => {
-      if (state === 'denied' || state === 'unsupported') return;
-    });
+    if (open || playing) { stop(); return; }
+    void getEar().start(lang);
   };
   const stop = () => {
     getEar().stop();
@@ -341,23 +381,41 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   };
   const question = liveState?.ask ?? null;
   const choices = liveChoicesFor(question, lang);
-  const nextStep = liveState && !playing ? nextStepFor(liveState, lang) : null;
-  const sayLine = notice ? pickText(notice, lang) : runView?.say ? pickText(runView.say, lang) : question ? liveAskLine(question, lang) : '';
+  proofRef.current = proofOpen;
+  const sayLine = notice ? pickText(notice, lang) : runView?.say ? pickText(runView.say, lang) : question && !(question.kind === 'amount' && question.why.includes('due')) ? liveAskLine(question, lang) : '';
   const how = runView?.how && !runView.thinking ? runView.how : null;
   const lastSaved = runView?.reason === 'saved' ? liveState?.log.find((e) => e.id === liveState.last) : undefined;
   const choiceLabel = sayLine || liveAskLine(question, lang);
   const untouched = !!meeting && !runView?.heard && !Object.keys(meeting.attendance).length && !Object.keys(meeting.turns).length;
-  // one member's card: what she owes today, and three plain actions that go through the same rules as speech
-  const cardFor = card ? group.members.find((m) => m.id === card) : undefined;
-  const cardHere = !!cardFor && meeting?.attendance[cardFor.id] === 'present';
-  const cardBooks = cardFor && (liveState?.members[cardFor.id] ?? ctx.members[cardFor.id]);
-  const cardTurn = cardFor && meeting?.turns[cardFor.id];
-  const cardPaid = !!cardTurn && !undone(cardTurn);
-  const cardOwes = (cardPaid ? cardTurn.values.expected as Expected | undefined : undefined) ?? (cardBooks ? expectedFor(group, cardBooks) : null);
-  const cardDue = cardOwes ? cardOwes.savings + cardOwes.instalment + cardOwes.interest + cardOwes.fine : 0;
-  const cardLoan = !!cardOwes && cardDue > cardOwes.savings;
-  const fromCard = (words: string) => { if (cardFor) getEar().type(`${cardFor.name} ${words}`); setCard(null); };
-  const header = <header className="live-head"><h1>{group.name}</h1></header>;
+  // the one member on the screen: what she owes today and the plain actions, which go through the same rules as speech
+  const people = group.members.filter((m) => !(liveState?.members ?? ctx.members)[m.id]?.exited);
+  const shown = at ?? (liveState && !untouched ? nextPayerOrEnd(liveState) : people[0]?.id ?? 'end');
+  const step = shown === 'end' ? people.length : Math.max(0, people.findIndex((m) => m.id === shown));
+  const one = people[step];
+  const oneMark = one && meeting?.attendance[one.id];
+  const oneBooks = one && (liveState?.members[one.id] ?? ctx.members[one.id]);
+  const oneTurn = one && meeting?.turns[one.id];
+  const onePaid = oneTurn && !undone(oneTurn) ? oneTurn : undefined;
+  const oneOwes = (onePaid?.values.expected as Expected | undefined) ?? (one && oneBooks ? expectedFor(group, withoutTodayLoans(oneBooks, meeting?.loans ?? [], one.id)) : null);
+  const oneDue = oneOwes ? oneOwes.savings + oneOwes.instalment + oneOwes.interest + oneOwes.fine : 0;
+  const oneLeft = Math.max(0, oneDue - (onePaid ? paidSum(onePaid) : 0));
+  const oneLoan = one && meeting?.loans.find((x) => x.member === one.id && x.values.decision === 'given');
+  const tap = (text: string) => { tapped.current = text; getEar().type(text); setSum(''); };
+  const goStep = (to: number) => {
+    const id = people[to]?.id ?? 'end';
+    moving.current();
+    setAt(id); setSum(''); setProofOpen(false); setListOpen(false);
+    runnerRef.current?.look(id === 'end' ? null : id);
+  };
+  // the payment question is already the big button on her card
+  const onCard = question?.kind === 'amount' && question.why.includes('due') && question.member === one?.id;
+  const asking = !!question && choices.length > 0 && !onCard;
+  const heard = runView?.heard && runView.heard !== tapped.current ? runView.heard : '';
+  const header = <header className="live-head">
+    <button type="button" className="live-icon" aria-label={t('home', lang)} onClick={() => ctx.go('home')}><Icon name="home" size={24} /></button>
+    <h1>{group.name}</h1>
+    {!closed && <button type="button" className="live-count" aria-expanded={listOpen} aria-label={label('members', lang)} onClick={() => setListOpen((open) => !open)}><Icon name="list" size={22} /> {Math.min(step + 1, people.length)} / {people.length}</button>}
+  </header>;
 
   const cash = closed ? cashView(closed.totals.cash) : null;
 
@@ -377,42 +435,63 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
 
   return <section className={'live-screen' + (keyboard ? ' is-typing' : '')} aria-label={label('members', lang)}>
     {header}
-    <div className="live-layout">
-      <div className="live-stage">
+    <div className="live-stage">
+      <div className="live-mic">
         <button ref={levelCircle} type="button" className={'live-circle ear-' + earState + (runView?.thinking ? ' is-thinking' : '')} onClick={tapListen}
-          aria-label={earState === 'listening' || earState === 'hearing' ? listenStatus : label('listen', lang)} aria-pressed={earState === 'listening' || earState === 'hearing'}
-          >
+          aria-label={open ? `${listenStatus}. ${label('stop', lang)}` : label('listen', lang)} aria-pressed={open}>
           <span className="live-ring" aria-hidden="true" />
-          <span className="live-circle-inner"><Icon name={earState === 'denied' || earState === 'unsupported' ? 'alert' : 'mic'} size={50} /><b>{listenStatus}</b></span>
+          <span className="live-circle-inner"><Icon name={noMic ? 'alert' : 'mic'} size={46} /><b>{listenStatus}</b></span>
         </button>
-        <div className={'live-heard' + (runView?.heard ? ' has-words' : '')} aria-live="polite" aria-atomic="true" lang={lang}>
-          {runView?.heard && <span>{runView.heard}</span>}
-          {interim && earState === 'hearing' && <small>{interim}</small>}
-        </div>
-        <div className={'live-answer' + (runView?.failed ? ' answer-failed' : '')} aria-live="polite">
-          {sayLine || (untouched && pickText(line('whoHere'), lang))}
-          {question && choices.length > 0 && <div className="live-choices" role="group" aria-label={choiceLabel}>
-            {choices.map((choice) => <button key={choice.text} onClick={() => typeLiveChoice(getEar(), choice)}>{choice.label}</button>)}
-          </div>}
-        </div>
-        {nextStep && <button type="button" className="live-next" disabled={!!runView?.thinking} onClick={() => typeLiveChoice(getEar(), nextStep)}>{nextStep.label}</button>}
-        {how && lastSaved && <button type="button" className="live-how" aria-expanded={proofOpen} onClick={() => setProofOpen((open) => !open)}>
-          <span>{HOW[lang].saved} <b>{receiptCode(lastSaved)}</b></span>
-        </button>}
-        {how && proofOpen && !keyboard && liveState && lastSaved && <ProofPanel lang={lang} log={liveState.log} heard={runView?.heard ?? ''} how={how} saved={!!lastSaved} asking={!!question} onClose={() => setProofOpen(false)} names={Object.fromEntries(group.members.map((m) => [m.id, m.name]))} />}
-        {keyboard && <div className="live-keyboard-panel">
-          {(noNet || noMic) && <p className="live-nonet" role="status">{noNet ? NO_NET[lang] : NO_MIC[lang]}</p>}
-          <form onSubmit={submitTyped}><input aria-label={label('typeWords', lang)} placeholder={label('typeWords', lang)} value={typed} onChange={(e) => setTyped(e.target.value)} /></form>
-        </div>}
-        <div className="live-controls">
-          {earState === 'off' && !playing
-            ? <button className="live-stop live-again" onClick={tapListen}><Icon name="mic" size={18} /> {label('listen', lang)}</button>
-            : <button className="live-stop" onClick={stop}><Icon name="stop" size={18} /> {label('stop', lang)}</button>}
-          <button className={'live-keyboard-toggle' + (keyboard ? ' on' : '')} onClick={() => setKeyboard((open) => !open)} aria-expanded={keyboard}><Icon name="keyboard" size={18} /> {label('keyboard', lang)}</button>
-        </div>
+        <button type="button" className={'live-icon live-keyboard-toggle' + (keyboard ? ' on' : '')} onClick={() => setKeyboard((on) => !on)} aria-expanded={keyboard} aria-label={label('keyboard', lang)}><Icon name="keyboard" size={26} /></button>
       </div>
-      <div className="live-member-list" aria-label={label('members', lang)}>
-        {group.members.map((member) => {
+      {keyboard && <div className="live-keyboard-panel">
+        {(noNet || noMic) && <p className="live-nonet" role="status">{noNet ? NO_NET[lang] : NO_MIC[lang]}</p>}
+        <form onSubmit={submitTyped}><input aria-label={label('typeWords', lang)} placeholder={label('typeWords', lang)} value={typed} onChange={(e) => setTyped(e.target.value)} /></form>
+      </div>}
+      <div className={'live-heard' + (heard ? ' has-words' : '')} aria-live="polite" aria-atomic="true" lang={lang}>
+        {heard && <span>{heard}</span>}
+        {interim && earState === 'hearing' && <small>{interim}</small>}
+      </div>
+      <div className={'live-answer' + (runView?.failed ? ' answer-failed' : '')} aria-live="polite">
+        {sayLine || (untouched && pickText(line('whoHere'), lang))}
+        {asking && <div className="live-choices" role="group" aria-label={choiceLabel}>
+          {choices.map((choice) => <button key={choice.text} onClick={() => { tapped.current = choice.text; typeLiveChoice(getEar(), choice); }}>{choice.label}</button>)}
+        </div>}
+      </div>
+      {untouched && !playing && <button type="button" className="live-main" onClick={() => tap('everyone is present')}>✓ {ALL_HERE[lang]}</button>}
+      <div className={'live-one' + (one && fresh.has(one.id) ? ' just-saved' : '') + (proofOpen && how ? ' has-proof' : '')}>
+        {!one && !asking && <button type="button" className="live-main" disabled={playing} onClick={() => tap('close the meeting')}>{END[lang]}</button>}
+        {one && <>
+          <h2>{one.name}</h2>
+          <p className={'live-one-sum' + (onePaid ? ' is-paid' : oneMark === 'absent' ? ' is-absent' : '')}>
+            {onePaid ? `✓ ${PAID[lang]} ${paidLabel(onePaid, lang)}` : oneMark === 'absent' ? detail[lang].absent : oneMark === 'present' ? STEPS[lang].due.replace('{n}', inr(oneDue)) : detail[lang].unmarked}
+            {onePaid && oneLeft > 0 && <small>{STEPS[lang].due.replace('{n}', inr(oneLeft))}</small>}
+            {oneLoan && <small>{t('loan', lang)} ₹{inr(Number(oneLoan.values.amount))}</small>}
+          </p>
+          {!asking && !playing && <>
+            {oneMark !== 'present' && <div className="live-pair">
+              <button type="button" className={untouched ? 'live-plain' : 'live-main'} onClick={() => tap(`${one.name} is present`)}>✓ {detail[lang].present}</button>
+              {oneMark !== 'absent' && <button type="button" className="live-plain" onClick={() => { then.current = people[step + 1]?.id ?? 'end'; tap(`${one.name} is absent`); }}>{detail[lang].absent}</button>}
+            </div>}
+            {oneMark === 'present' && !onePaid && oneDue > 0 && <button type="button" className="live-main" disabled={!!runView?.thinking} onClick={() => tap(`${one.name} paid in full`)}>✓ {PAID[lang]} ₹{inr(oneDue)}</button>}
+            {oneMark === 'present' && !onePaid && <form onSubmit={(e) => { e.preventDefault(); const n = Number(sum); if (n > 0) tap(`${one.name} ${n === oneDue ? 'paid in full' : oneOwes && oneDue > oneOwes.savings ? `paid ${n}` : `savings ${n}`}`); }}>
+              <input inputMode="numeric" aria-label={OTHER[lang]} placeholder={OTHER[lang]} value={sum} onChange={(e) => setSum(e.target.value.replace(/\D/g, '').slice(0, 7))} />
+              {sum && <button type="submit" aria-label={t('yes', lang)}><Icon name="check" size={22} /></button>}
+            </form>}
+          </>}
+        </>}
+      </div>
+      {!playing && <div className="live-nav">
+        <button type="button" disabled={step === 0} onClick={() => goStep(step - 1)}>‹ {BACK[lang]}</button>
+        <button type="button" className={onePaid ? 'is-go' : ''} disabled={!one} onClick={() => goStep(step + 1)}>{NEXT[lang]} ›</button>
+      </div>}
+      {how && lastSaved && <button type="button" className="live-how" aria-expanded={proofOpen} onClick={() => setProofOpen((open) => !open)}>
+        <span>{HOW[lang].saved} <b>{receiptCode(lastSaved)}</b></span>
+      </button>}
+      {how && proofOpen && !keyboard && liveState && lastSaved && <ProofPanel lang={lang} log={liveState.log} heard={runView?.heard ?? ''} how={how} saved={!!lastSaved} asking={!!question} onClose={() => setProofOpen(false)} names={Object.fromEntries(group.members.map((m) => [m.id, m.name]))} />}
+    </div>
+    <div className={'live-member-list' + (listOpen ? ' is-open' : '')} aria-label={label('members', lang)}>
+        {people.map((member) => {
           const attendance = meeting?.attendance[member.id];
           const saved = meeting?.turns[member.id];
           // a payment taken back leaves a zero correction: she still has to pay
@@ -420,14 +499,14 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
           const paid = !!entry;
           const loan = meeting?.loans.find((x) => x.member === member.id && x.values.decision === 'given');
           const books = liveState?.members[member.id] ?? ctx.members[member.id];
-          const due = (entry?.values.expected as Expected | undefined) ?? (!paid && attendance === 'present' && books ? expectedFor(group, books) : null);
+          const due = (entry?.values.expected as Expected | undefined) ?? (!paid && attendance === 'present' && books ? expectedFor(group, withoutTodayLoans(books, meeting?.loans ?? [], member.id)) : null);
           const dueSum = due ? due.savings + due.instalment + due.interest + due.fine : 0;
           // what she still has to pay: all of it before she pays, the rest after a part payment
           const owed = Math.max(0, dueSum - (entry ? paidSum(entry) : 0));
-          const current = liveState?.current === member.id;
+          const current = one?.id === member.id;
           return <button key={member.id} className={'live-member' + (current ? ' is-current' : '') + (fresh.has(member.id) ? ' just-saved' : '')}
-            onClick={() => { setCardSum(''); setCard(member.id); }} aria-current={current ? 'true' : undefined}>
-            <span className={'live-mark ' + (attendance === 'present' ? 'present' : attendance === 'absent' ? 'absent' : 'unmarked')} aria-label={attendance === 'present' ? detail[lang].present : attendance === 'absent' ? detail[lang].absent : detail[lang].unmarked}>
+            onClick={() => goStep(people.indexOf(member))} aria-current={current ? 'true' : undefined}>
+            <span className={'live-mark ' + (paid ? 'paid' : attendance === 'present' ? 'present' : attendance === 'absent' ? 'absent' : 'unmarked')} aria-label={attendance === 'present' ? detail[lang].present : attendance === 'absent' ? detail[lang].absent : detail[lang].unmarked}>
               {attendance === 'present' ? '✓' : attendance === 'absent' ? '×' : '·'}
             </span>
             <span className="live-member-name">{member.name}{loan && <small className="is-loan">{t('loan', lang)} ₹{inr(Number(loan.values.amount))}</small>}
@@ -435,23 +514,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
             <span className="live-paid">{paid ? paidLabel(entry, lang) : ''}</span>
           </button>;
         })}
-      </div>
     </div>
-    {cardFor && <div className="live-card-back" onClick={() => setCard(null)}>
-      <div className="live-card" role="dialog" aria-modal="true" aria-label={cardFor.name} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') setCard(null); }}>
-        <button type="button" className="live-card-x" aria-label={t('dismiss', lang)} onClick={() => setCard(null)}>✕</button>
-        <h2>{cardFor.name}</h2>
-        {cardHere && <>
-          {cardDue > 0 && <button type="button" className="live-card-main" autoFocus onClick={() => fromCard('paid in full')}><Icon name="check" size={22} /> {PAID[lang]} ₹{inr(cardDue)}</button>}
-          <form onSubmit={(e) => { e.preventDefault(); const n = Number(cardSum); if (n > 0) fromCard(n === cardDue ? 'paid in full' : cardLoan ? `paid ${n}` : `savings ${n}`); }}>
-            <input inputMode="numeric" aria-label={OTHER[lang]} placeholder={OTHER[lang]} value={cardSum} onChange={(e) => setCardSum(e.target.value.replace(/\D/g, '').slice(0, 7))} />
-            <button type="submit" disabled={!Number(cardSum)} aria-label={t('yes', lang)}><Icon name="check" size={22} /></button>
-          </form>
-        </>}
-        {!cardHere && <button type="button" className="live-card-main" autoFocus onClick={() => fromCard('is present')}><Icon name="check" size={22} /> {detail[lang].present}</button>}
-        {meeting?.attendance[cardFor.id] !== 'absent' && !cardPaid && <button type="button" className="live-card-no" onClick={() => fromCard('is absent')}>{detail[lang].absent}</button>}
-      </div>
-    </div>}
     {hasVoiceLog && <aside className="live-log" aria-label={detail[lang].voiceLog}>
       <div className="live-log-head"><b>{detail[lang].voiceLog}</b><button className="live-copy" onClick={async () => { try { await navigator.clipboard?.writeText(JSON.stringify(voiceLog, null, 2)); setCopied(true); } catch { setCopied(false); } }}>{label(copied ? 'copied' : 'copyLog', lang)}</button></div>
       <ol>{voiceLog.map((line, i) => <li key={`${line.time}-${i}`}><time>{new Date(line.time).toLocaleTimeString()}</time><span>{line.heard}</span><code>{JSON.stringify(line.acts)}</code><small>{line.reason}</small></li>)}</ol>

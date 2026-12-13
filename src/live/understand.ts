@@ -512,19 +512,24 @@ const HELP_RE = /^(?:help|help me|what (?:can|should|do) (?:i|we|you) (?:say|do)
 
 /** Waits for what this member pays; anything about someone else simply moves on. */
 const waitFor = (C: C, id: string): Understood => ({ ...memberAnswer(C, id, false), current: id,
-  ask: { kind: 'amount', member: id, values: { savings: 0, principal: 0, interest: 0, fine: 0 }, why: ['undone', 'due'] } });
+  ask: dueAsk(id) });
 
-/** Who pays next: the first woman here who still owes today, then anyone not marked yet. */
-export function nextPayer(s: LiveState): string | null {
+/** The question that is open while a member who owes is on the screen: "paid" or an amount is hers, no name needed. */
+export const dueAsk = (member: string): NonNullable<LiveState['ask']> =>
+  ({ kind: 'amount', member, values: { savings: 0, principal: 0, interest: 0, fine: 0 }, why: ['undone', 'due'] });
+
+/** Who pays next, in the group's order after the given member: first those here who still owe today, then anyone not marked yet. */
+export function nextPayer(s: LiveState, after: string | null = null): string | null {
   const C = ctx(s), M = standing(C);
-  const left = C.g.members.map((m) => m.id).filter((m) => s.members[m] && !s.members[m].exited && M.attendance[m] !== 'absent' && !M.left?.[m] && !M.turns[m]);
+  const ids = C.g.members.map((m) => m.id), from = after ? ids.indexOf(after) + 1 : 0;
+  const left = [...ids.slice(from), ...ids.slice(0, from)].filter((m) => s.members[m] && !s.members[m].exited && M.attendance[m] !== 'absent' && !M.left?.[m] && !M.turns[m]);
   return left.find((m) => M.attendance[m] === 'present') ?? left[0] ?? null;
 }
 
 function nextUp(C: C): Understood {
   const M = standing(C);
   if (!Object.keys(M.attendance).length && !Object.keys(M.turns).length) return out(C, { ask: null, say: line('whoHere') });
-  const id = nextPayer(C.s);
+  const id = nextPayer(C.s, C.s.current);
   return id ? waitFor(C, id) : closeAsk(C);
 }
 
@@ -545,7 +550,14 @@ function plainer(text: string, C: C): string {
     const t = tokenize(n).filter((x) => x.t !== 'sep');
     if (t.length === 1 && t[0].t === 'num' && t[0].v >= 1 && t[0].v <= 60) return `${t[0].v} months`;
   }
-  if (ask?.kind === 'amount' && (ask.why.includes('undone') && JUST_PAID.test(n) || ask.why.includes('due') && AGREED.test(n))) return `${C.nameOf[ask.member]} paid in full`;
+  if (ask?.kind === 'amount' && (ask.why.includes('undone') && JUST_PAID.test(n) || ask.why.includes('due') && !ask.why.includes('screen') && AGREED.test(n))) return `${C.nameOf[ask.member]} paid in full`;
+  // "she is absent" is about the member on the screen
+  if (ask?.kind === 'amount' && ask.why.includes('screen')) {
+    const name = C.nameOf[ask.member];
+    if (/^(?:she is |she s )?(?:absent|not here)$|^she (?:did not come|has not come|is not coming)$/i.test(n)) return `${name} is absent`;
+    if (/^(?:ఆమె|ఈమె) రాలేదు$/.test(n)) return `${name} రాలేదు`;
+    if (/^(?:वह|वो|ये) नहीं आई(?: है)?$/.test(n)) return `${name} नहीं आई`;
+  }
   if (ask) return text;
   if (CLOSE_SHORT.test(n)) return 'close the meeting';
   const unmarked = C.g.members.some((m) => !s.members[m.id]?.exited && !s.meeting.attendance[m.id]);
@@ -1051,7 +1063,8 @@ export function batchOf(log: Entry[], last: string | null): Entry[] {
   const batch = [newest];
   for (let i = at - 1; i >= 0; i--) {
     const e = turns[i];
-    if (e.meetingId !== newest.meetingId || e.chosenText !== newest.chosenText) break;
+    // "paid" said twice is two sentences with the same words
+    if (e.meetingId !== newest.meetingId || e.chosenText !== newest.chosenText || e.values.said !== newest.values.said) break;
     batch.push(e);
   }
   return batch.length > 1 ? batch.reverse() : [newest];
@@ -1487,6 +1500,8 @@ const byRules: Understand = (heard: Heard, s: LiveState): Understood => {
   if (!alts.length || s.meeting.locked || MODEL_INSTRUCTION.test(alts[0])) return ignore(C);
   if (s.ask) {
     const best = chooseAlternative(alts, {}, undefined, C.names);
+    // the screen opened this question without saying it, so "ok" or a bare "not there" from the room answers nothing
+    if (s.ask.kind === 'amount' && s.ask.why.includes('screen') && (yesReply(best.text) || AGREED.test(replyWords(best.text)) || /^(?:లేదు ?)+$/.test(replyWords(best.text)))) return ignore(C);
     if (shortAnswer(C, s.ask, best.text)) {
       const a = answer(alts, C, s.ask);
       if (a) return a;
@@ -1528,8 +1543,12 @@ export const understand: Understand = (heard: Heard, s: LiveState): Understood =
     }
     const n = normalise(first).replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
     if ((NEXT_RE.test(n) || HELP_RE.test(n)) && !scan(first, C).length) return nextUp(C);
-    // "paid" with no name after a saved payment: it asks for the next woman and saves nothing until that is answered
-    if (!s.ask && Object.keys(standing(C).turns).length && JUST_PAID.test(n)) return nextUp(C);
+    // "paid" with no name: it asks about the woman on the screen, or the next one to pay, and saves nothing until that is answered
+    if (!s.ask && JUST_PAID.test(n)) {
+      const M = standing(C);
+      if (s.current && M.attendance[s.current] === 'present' && !M.turns[s.current]) return waitFor(C, s.current);
+      if (Object.keys(M.turns).length) return nextUp(C);
+    }
     const hits = distinct(scan(first, C).filter((x) => x.strong));
     if (hits.length === 1 && !r.ask && !r.ignored && PAID_RE.test(n) && !QUESTION.test(first) && !C.s.meeting.turns[C.idOf[hits[0]]]
       && n.split(' ').length <= 3) return waitFor(C, C.idOf[hits[0]]);

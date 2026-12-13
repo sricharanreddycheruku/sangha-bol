@@ -2,7 +2,7 @@ import { activeMembers, absentUnpaid, appliedOf, canGiveLoan, expectedFor, flags
 import type { Ctx } from '../app/ctx';
 import { inr } from '../i18n';
 import { amountsOf } from '../screens/turnLogic';
-import { understand as defaultUnderstand, checkAbsentPayments, fromReading, shouldRead } from './understand';
+import { understand as defaultUnderstand, checkAbsentPayments, dueAsk, fromReading, shouldRead } from './understand';
 import type { Act, Heard, LiveState, Reader, Understand, Understood } from './types';
 import type { Texts } from '../lang';
 import { LANGS, pickText } from '../lang';
@@ -46,9 +46,21 @@ export interface LiveRunOptions {
 export interface LiveRunner {
   enqueue(heard: Heard): void;
   refresh(): void;
+  /** The member now on the screen: "paid" or an amount without a name is hers. Moving by hand also clears the last words. */
+  look(member: string | null, byHand?: boolean): void;
   view(): LiveRunView;
   cancelReading(): void;
   stop(): void;
+}
+
+const FIXES = /^(?:no|not|nope|sorry|oops|wait|undo|cancel|wrong|mistake|change|actually|remove|delete|correct(?:ion)?|that was wrong)(?![a-z])|^(?:కాదు|తప్పు|రద్దు|వద్దు|మార్చ|సారీ|నో|नहीं|गलत|ग़लत|रद्द|हटा|बदल|सॉरी|नो)/i;
+// "ok no, 75", "అరే కాదు", "अरे नहीं": the small words in front are dropped
+const LEAD = /^(?:(?:ok|okay|hmm+|oh|arey?|hey|అరే|అయ్యో|अरे)[\s,]+)+/i;
+
+/** A correction said after the screen moved on, in the words the rules know; null when the line is not one. */
+function fixWords(text: string): string | null {
+  const t = text.trim().replace(LEAD, '').replace(/^లేదు(?=[\s,]+\d)/, 'కాదు').replace(/^(?:that was|it was|i meant)(?=\s+\d)/i, 'actually it was');
+  return FIXES.test(t) ? t : null;
 }
 
 type QueueItem = { heard: Heard; understood?: Understood; index: number; markIndex: number; retries: number };
@@ -188,6 +200,7 @@ async function saveAct(ctx: Pick<Ctx, 'append'>, state: LiveState, act: Act, hea
       applied: Math.min(act.values.principal, owed),
       flags,
       expected,
+      said: heard.from,
       ...(act.corrects && done ? { disputed: { was: amountsOf(done.values), wasId: done.id } } : {}),
     };
     savedEntry(await ctx.append(entryBase(state, heard, 'turn', act.member, values, act.corrects)), act);
@@ -238,6 +251,9 @@ export function createLiveRun(options: LiveRunOptions) {
   let queue: QueueItem[] = [];
   let savedAt = 0;
   let moved = false;
+  // whose payment question the screen opened by itself, and who was on it just before
+  let onScreen: string | null = null;
+  let before: string | null = null;
 
   const emit = () => options.onChange({ state: viewState, heard: heardText, heardId, say, thinking, failed, closed, acts, reason, how });
   const closeCard = (entry: Entry, before: LiveState) => {
@@ -269,18 +285,25 @@ export function createLiveRun(options: LiveRunOptions) {
         reason = '';
         if (!item.understood) {
           how = { via: item.heard.via, read: 'rules' };
-          viewState = { ...viewState, moved: moved || item.heard.from - savedAt > 30_000 };
-          let rules = understand(item.heard, viewState);
-          const needsReader = (reader || understand === defaultUnderstand) && shouldRead(item.heard, viewState, rules);
+          // "no, 75" right after the screen moved on is still about the member who just paid
+          // chatter in between closes the question but the screen is still on the next member
+          const untouched = !viewState.ask || (viewState.ask.kind === 'amount' && viewState.ask.member === onScreen && viewState.ask.why.includes('screen'));
+          const fix = onScreen && before && viewState.current === onScreen && untouched ? fixWords(heardText) : null;
+          if (fix) viewState = { ...viewState, current: before, ask: null };
+          // the rules read the trimmed words; the book keeps what was said
+          const line = fix ? { ...item.heard, alts: [fix, ...item.heard.alts.slice(1)] } : item.heard;
+          viewState = { ...viewState, moved: moved || line.from - savedAt > 30_000 };
+          let rules = understand(line, viewState);
+          const needsReader = (reader || understand === defaultUnderstand) && shouldRead(line, viewState, rules);
           if (needsReader && !reader) {
-            rules = fromReading(item.heard, viewState, rules, null);
+            rules = fromReading(line, viewState, rules, null);
           } else if (needsReader && reader) {
-            const before = viewState;
+            const asked = viewState;
             pendingRead = new AbortController();
             const { signal } = pendingRead;
             thinking = true;
             emit();
-            const reading = await reader(item.heard, before, signal);
+            const reading = await reader(line, asked, signal);
             pendingRead = null;
             thinking = false;
             if (stopped) break;
@@ -290,17 +313,20 @@ export function createLiveRun(options: LiveRunOptions) {
               continue;
             }
             refresh();
-            if (viewState.meeting.locked || viewState.meeting.id !== before.meeting.id) {
+            if (viewState.meeting.locked || viewState.meeting.id !== asked.meeting.id) {
               queue = [];
               emit();
               break;
             }
-            viewState = { ...viewState, moved: before.moved };
-            rules = understand(item.heard, viewState);
-            rules = fromReading(item.heard, viewState, rules, reading);
-            how = { via: item.heard.via, read: reading ? 'ai' : 'fallback' };
+            viewState = { ...viewState, moved: asked.moved };
+            rules = understand(line, viewState);
+            rules = fromReading(line, viewState, rules, reading);
+            how = { via: line.via, read: reading ? 'ai' : 'fallback' };
           }
-          item.understood = checkAbsentPayments(item.heard, viewState, rules);
+          item.understood = checkAbsentPayments(line, viewState, rules);
+          // a correction that changed nothing leaves the member on the screen in place
+          if (fix && item.understood.ignored) item.understood = { ...item.understood, current: onScreen, ask: null };
+          if (!item.understood.ignored) onScreen = null;
           viewState = { ...viewState, current: item.understood.needsName ? null : item.understood.current, ask: item.understood.ask };
           acts = item.understood.acts;
           reason = item.understood.ignored ? 'ignored' : item.understood.acts.length ? 'acts' : item.understood.ask ? 'question' : 'no action';
@@ -366,7 +392,7 @@ export function createLiveRun(options: LiveRunOptions) {
     }
   };
 
-  return {
+  const runner: LiveRunner = {
     enqueue(heard: Heard) {
       if (stopped) return;
       options.onTrace?.(heard, [], 'queued');
@@ -381,6 +407,19 @@ export function createLiveRun(options: LiveRunOptions) {
       void drain();
     },
     refresh() { refresh(); emit(); },
+    look(member, byHand = true) {
+      if (busy || stopped || closed) return;
+      const owes = !!member && isHere(viewState.meeting, member) && !viewState.meeting.turns[member];
+      // the member just paid, even if the room said something while her tick was still showing
+      const last = log.find((e) => e.id === viewState.last);
+      if (!byHand && last?.type === 'turn' && last.member !== member) before = last.member;
+      if (byHand) before = null;
+      const due = owes ? dueAsk(member) : null;
+      viewState = { ...viewState, current: member, ask: due?.kind === 'amount' ? { ...due, why: [...due.why, 'screen'] } : null };
+      onScreen = owes ? member : null;
+      if (byHand) { heardText = ''; heardId = null; say = null; acts = []; reason = ''; how = null; failed = false; }
+      emit();
+    },
     view() { return { state: viewState, heard: heardText, heardId, say, thinking, failed, closed, acts, reason, how }; },
     cancelReading() {
       if (!pendingRead) return;
@@ -390,4 +429,5 @@ export function createLiveRun(options: LiveRunOptions) {
     },
     stop() { queue = []; stopped = true; thinking = false; pendingRead?.abort(); },
   };
+  return runner;
 }

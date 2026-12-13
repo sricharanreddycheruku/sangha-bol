@@ -37,6 +37,7 @@ const MAX_FLY = 2;
 const SERVER_AGAIN_MS = 60000;
 const SERVER_AGAIN_MAX = 600000;
 const SETTLE_MS = 300;
+const FRESH_MS = 1000;
 const ECHO_AFTER_MS = 1500;
 const BARGE_LEAK_MS = 300;
 const BARGE_MS = 350;
@@ -456,7 +457,8 @@ export function createEar(events: EarEvents, deps: EarDeps = {}): Ear {
       if (prefixOf(b, a)) { pend = { alts, from: pend.from, to: now }; cancel(pendTimer); pendTimer = after(SETTLE_MS, flushPend); return; }
       if (prefixOf(a, b)) return;
       flushPend();
-    } else if (lastDel && now - lastDel.at < 4000) {
+    } else if (lastDel && now - lastDel.at < 4000 && from - lastDel.at < FRESH_MS) {
+      // the phone often gives one sentence twice; the same word begun well after it ("paid", "paid") is a new one
       if (prefixOf(lastDel.words, b)) return;
       if (prefixOf(b, lastDel.words)) {
         // the recogniser said the same sentence again with more words: only the new words are new
