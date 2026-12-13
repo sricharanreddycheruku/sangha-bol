@@ -8,7 +8,7 @@ Money is read by plain rules and saved in a hash-chained book on the phone; an A
 - No keys needed. For the AI paths copy `.env.example` to `.env` and fill only what you have. Names that matter:
   `SARVAM_API_KEY` (speech in, voice out, sentence reader), `GEMINI_API_KEY` (backup reader, server voice),
   `WISPR_API_KEY` (optional Wispr Flow speech). Never print a key and never commit `.env`.
-- Live copy: sangha-bol.onrender.com (free tier, sleeps when idle).
+- Live copy: sangha-bol-live.onrender.com (free tier, sleeps when idle).
 - No keys, no mic: Home > Play sample meeting, or `/?play&lang=en` (`&tour` adds coach lines).
 
 ## What is done
@@ -49,13 +49,13 @@ Money is read by plain rules and saved in a hash-chained book on the phone; an A
 
 ## Next, in order, for demo day
 1. Test the hall mic and a headset.
-2. Warm up sangha-bol.onrender.com (open it a few minutes before).
+2. Warm up sangha-bol-live.onrender.com (open it a few minutes before).
 3. Rehearse the 3 minute script in docs/DEMO.md.
 4. A Telugu speaker tries ten lines on a real phone; write down what fails.
 5. Freeze the speech code (src/live, api.mjs) after that; only docs from then on.
 
 ## Rules
-- Never commit `.env`, keys, CLAUDE.md, `.claude/` or `.build/`. Never print a key.
+- Never commit `.env` or keys. Never print a key.
 - Pushes go only to the private repo; nothing public until the owner says.
 - No new npm packages. Plain short English. No em dashes in code, docs or commits.
 - Never claim offline Telugu speech recognition.

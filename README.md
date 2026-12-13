@@ -15,7 +15,7 @@ Real SHG use and real-phone accuracy: NOT VERIFIED YET.
 | Demo video | **[Watch on YouTube](https://www.youtube.com/watch?v=oySIGRCbPDI)** |
 | Pitch deck (PDF) | [docs/deck.pdf](docs/deck.pdf) |
 | 60 seconds, no keys, no microphone | On Home tap the play button **Play sample meeting** (or open `/?play&lang=en`). The 12-member sample group runs a whole meeting by itself on the Live screen in about 35 seconds and ends on the end card with **Cash to withdraw Rs 4,850** |
-| Code | https://github.com/sricharanreddycheruku/sangha-bol-private |
+| Code | https://github.com/sricharanreddycheruku/sangha-bol |
 | Run it | `docker compose up`, then open http://localhost:8080 |
 | 3-minute demo script and paths | [docs/DEMO.md](docs/DEMO.md) |
 | Say it any way | With keys set, a sentence the rules cannot read goes to `/api/intent`, which picks one action from a fixed list (amounts, next/back/skip, a name, a loan, a question, a page). It is still read back before saving, answers come from the books, and off-topic talk gets a short hint in the meeting language. Eval: [docs/INTENT_EVAL.md](docs/INTENT_EVAL.md) |
