@@ -4,6 +4,7 @@ import { seal } from '../src/chain';
 import type { Entry } from '../src/ledger';
 import { createLiveRun } from '../src/live/run';
 import { sampleGroup } from '../src/sample';
+import { nextStepFor } from '../src/screens/Live';
 
 const ALL = 'everyone is present';
 async function meeting(lang: 'en' | 'te' | 'hi', lines: string[]) {
@@ -56,4 +57,34 @@ test.each([['en', 'loan of 2000 for Anjamma', '10', 'approved'], ['en', 'loan of
 test.each(['finish', 'we are done', "that's all", 'close', 'stop the meeting'])('%s asks, then closes', async (x) => {
   const m = await meeting('en', [ALL, x]); expect(m.closed).toBe(false); expect(m.state.ask?.kind).toBe('close');
   expect((await meeting('en', [ALL, x, 'yes'])).closed).toBe(true);
+});
+describe('the next step is always on the screen', () => {
+  const step = async (lang: 'en' | 'te' | 'hi', lines: string[]) => nextStepFor((await meeting(lang, lines)).state, lang);
+  test('roll call first, then each woman who still owes, then the close', async () => {
+    expect((await step('en', []))?.text).toBe('everyone is present');
+    expect(await step('en', [ALL])).toMatchObject({ text: 'Saraswathi paid in full' });
+    expect(await step('en', [ALL, 'Saraswathi savings 100'])).toEqual({ label: 'Next: Lakshmi ✓ ₹1,170', text: 'Lakshmi paid in full' });
+    expect((await step('en', [ALL, 'everyone paid 100']))?.text).toBe('close the meeting');
+    expect(await step('en', [ALL, 'close the meeting'])).toBeNull();
+  });
+  test('an absent woman is passed over, and a payment taken back comes up again', async () => {
+    expect((await step('en', ['everyone is present except Lakshmi', 'Saraswathi savings 100']))?.text).toBe('Padma paid in full');
+    expect((await step('en', [ALL, 'Saraswathi savings 100', 'undo', 'next', 'Lakshmi paid in full']))?.text).toBe('Saraswathi paid in full');
+  });
+  test.each(['en', 'te', 'hi'] as const)('pressing it all the way ends the meeting: %s', async (lang) => {
+    const lines: string[] = [];
+    for (let i = 0; i < 16; i++) { const s = await step(lang, lines); if (!s) break; lines.push(s.text); }
+    expect(lines).toHaveLength(14); expect(lines.at(-1)).toBe('close the meeting');
+    expect((await meeting(lang, [...lines, 'yes'])).closed).toBe(true);
+  }, 60000);
+});
+test.each([['en', 'paid', 'yes'], ['te', 'కట్టింది', 'అవును'], ['hi', 'दे दिया', 'हाँ']] as const)('%s: "%s" with no name asks for the next woman before saving', async (lang, a, b) => {
+  const asked = await meeting(lang, [ALL, 'Saraswathi savings 100', a]);
+  expect(asked.turns).toBe(1); expect(asked.state.ask).toMatchObject({ kind: 'amount', member: asked.id('Lakshmi') });
+  expect((await meeting(lang, [ALL, 'Saraswathi savings 100', a, b])).sum('Lakshmi')).toBe(1170);
+});
+test('a correction or an extra amount still goes to the woman who just paid', async () => {
+  expect((await meeting('en', [ALL, 'Saraswathi savings 100', 'no 75'])).sum('Saraswathi')).toBe(75);
+  const m = await meeting('en', [ALL, 'Saraswathi savings 100', '100 rupees interest']);
+  expect(m.sum('Saraswathi')).toBe(200); expect(m.sum('Lakshmi')).toBeNull();
 });

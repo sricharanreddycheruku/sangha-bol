@@ -41,7 +41,7 @@ describe('live meeting screen', () => {
     }
 
     expect(html).toContain(group.name);
-    expect(html).toContain('demo');
+    expect(html).not.toContain('demo');
     expect(html).not.toContain('Say:');
     expect(html).toContain('Who is here today?');
     expect(html).not.toContain('#old-steps');
