@@ -3,7 +3,9 @@ import type { Ear, EarState, LiveState } from '../live/types';
 import { createLiveRun, type LiveRunView, type LiveRunner } from '../live/run';
 import { readSentence } from '../live/reader';
 import { pickText } from '../lang';
-import { cashView, expectedFor, type Entry, type Expected, type Lang, type Totals, withoutTodayLoans } from '../ledger';
+import { optionsFor } from '../live/options';
+import { loanWalk } from '../reports/loans';
+import { cashView, expectedFor, owedOf, type Entry, type Expected, type Lang, type Totals, withoutTodayLoans } from '../ledger';
 import { inr, t } from '../i18n';
 import type { Ctx, Screen } from '../app/ctx';
 import type { Texts } from '../lang';
@@ -73,7 +75,6 @@ export interface LiveProps {
   getEar(): Ear;
   earState: EarState;
   subscribeLevel(subscriber: (value: number) => void): () => void;
-  interim: string;
   notice?: Texts | null;
   /** no network, and this phone cannot hear without one */
   offline?: boolean;
@@ -157,6 +158,7 @@ const MONTHS: Record<Lang, string> = { te: 'నెలలు', hi: 'महीन�
 const PAID: Record<Lang, string> = { te: 'కట్టింది', hi: 'दे दिया', en: 'Paid', bn: 'দিয়েছেন', mr: 'दिले', ta: 'கட்டினார்', kn: 'ಕಟ್ಟಿದ್ದಾರೆ', od: 'ଦେଲେ', ml: 'അടച്ചു', gu: 'આપ્યા' };
 const OTHER: Record<Lang, string> = { te: 'వేరే మొత్తం', hi: 'दूसरी रकम', en: 'Other amount', bn: 'অন্য পরিমাণ', mr: 'वेगळी रक्कम', ta: 'வேறு தொகை', kn: 'ಬೇರೆ ಮೊತ್ತ', od: 'ଅନ୍ୟ ରାଶି', ml: 'മറ്റൊരു തുക', gu: 'બીજી રકમ' };
 
+const NEW_LOAN: Partial<Record<Lang, string>> = { te: 'కొత్త అప్పు', hi: 'नया कर्ज़', en: 'New loan' };
 const ALL_HERE: Record<Lang, string> = { te: 'అందరూ ఉన్నారు', hi: 'सब हाज़िर', en: 'All present', bn: 'সবাই উপস্থিত', mr: 'सर्व हजर', ta: 'அனைவரும் உள்ளனர்', kn: 'ಎಲ್ಲರೂ ಹಾಜರು', od: 'ସମସ୍ତେ ଉପସ୍ଥିତ', ml: 'എല്ലാവരും ഹാജർ', gu: 'બધા હાજર' };
 const BACK: Record<Lang, string> = { te: 'వెనక్కి', hi: 'पीछे', en: 'Back', bn: 'পিছনে', mr: 'मागे', ta: 'பின்', kn: 'ಹಿಂದೆ', od: 'ପଛକୁ', ml: 'പിന്നോട്ട്', gu: 'પાછળ' };
 const NEXT: Record<Lang, string> = { te: 'తర్వాత', hi: 'अगली', en: 'Next', bn: 'এরপর', mr: 'पुढे', ta: 'அடுத்து', kn: 'ಮುಂದೆ', od: 'ପରେ', ml: 'അടുത്തത്', gu: 'હવે' };
@@ -191,9 +193,9 @@ export function shownAfter(view: Pick<LiveRunView, 'state' | 'acts' | 'reason'>)
   return state.current ?? (reason === 'saved' ? savedMembers(acts).at(-1) ?? null : null);
 }
 
-const paidUp = ({ state, acts }: LiveRunView, id: string) => {
+export const paidUp = ({ state, acts }: LiveRunView, id: string) => {
   const turn = state.meeting.turns[id], due = turn?.values.expected as Expected | undefined;
-  return acts.length > 0 && acts.every((act) => act.do === 'pay') && !!due && paidSum(turn) >= due.savings + due.instalment + due.interest + due.fine;
+  return acts.length > 0 && acts.every((act) => act.do === 'pay') && !!due && paidDue(turn, due) >= due.savings + due.instalment + due.interest + due.fine;
 };
 const nextPayerOrEnd = (state: LiveState) => nextPayer(state) ?? 'end';
 
@@ -210,6 +212,11 @@ export function syncLiveLanguage(ear: Ear, runner: Pick<LiveRunner, 'refresh'> |
 
 const paidSum = (entry: Pick<Entry, 'values'>) => Number(entry.values.savings ?? 0) + Number(entry.values.principal ?? 0) + Number(entry.values.interest ?? 0) + Number(entry.values.fine ?? 0);
 
+/** What counts towards today's dues: a fine the group adds is on top of them. */
+/** How much of today's due is covered, item by item: extra savings do not cover unpaid interest. */
+const paidDue = ({ values }: Pick<Entry, 'values'>, due: Expected) =>
+  ([['savings', due.savings], ['principal', due.instalment], ['interest', due.interest], ['fine', due.fine]] as const)
+    .reduce((sum, [key, owed]) => sum + Math.min(Number(values[key] ?? 0), owed), 0);
 const undone = (entry: Pick<Entry, 'values' | 'corrects'>) => !!entry.corrects && paidSum(entry) === 0;
 
 export function paidLabel(entry: Pick<Entry, 'values'> | null | undefined, _lang: Lang = 'en') {
@@ -237,7 +244,7 @@ function endRows(totals: Totals, lang: Lang) {
   return rows;
 }
 
-export default function Live({ ctx, getEar, earState, subscribeLevel, interim, notice, offline = false, speak, onCloseSpoken, bindRunner, onRecords, playing = false }: LiveProps) {
+export default function Live({ ctx, getEar, earState, subscribeLevel, notice, offline = false, speak, onCloseSpoken, bindRunner, onRecords, playing = false }: LiveProps) {
   const latestCtx = useRef(ctx);
   latestCtx.current = ctx;
   const runnerRef = useRef<LiveRunner | null>(null);
@@ -262,9 +269,11 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   const tapped = useRef('');
   const moving = useRef(() => {});
   const proofRef = useRef(false);
+  const editing = useRef(false);
   // an absent member has nothing more to do, so her button moves on
   const then = useRef<string | null>(null);
   const [sum, setSum] = useState('');
+  const [fining, setFining] = useState(false);
   const aiRef = useRef(true);
   aiRef.current = !playing; // the sample meeting runs on the phone's own rules, so it plays the same with no network
   const hasVoiceLog = useMemo(() => new URLSearchParams(location.search).has('voicelog'), []);
@@ -317,6 +326,15 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   }, []);
 
   useEffect(() => { runnerRef.current?.refresh(); }, [ctx.log]);
+  // coming back to an open meeting: the card on the screen is the one the next words are about
+  useEffect(() => {
+    if (playing || at !== null || !runView || runView.heardId !== null || runView.state.current || runView.state.ask) return;
+    if (!Object.keys(runView.state.meeting.attendance).length) return;
+    const first = nextPayer(runView.state);
+    if (!first) return;
+    setAt(first);
+    runnerRef.current?.look(first, false);
+  }, [runView, playing, at]);
   // the screen follows the voice: after a sentence it shows the member it was about
   useEffect(() => {
     if (!runView || runView.thinking || runView.heardId === null || !['saved', 'question', 'no action'].includes(runView.reason)) return;
@@ -327,20 +345,20 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
     const next = (runView.reason === 'saved' && then.current) || shownAfter(runView) || at;
     then.current = null;
     if (!next) return;
-    setAt(next); setSum('');
+    setAt(next); setSum(''); setFining(false);
     if (next === 'end' || runView.state.ask) return;
     runnerRef.current?.look(next, false);
     if (runView.reason !== 'saved' || !paidUp(runView, next)) return;
     // she has paid everything: her tick stays a moment, then the next member comes up by herself
     const { heardId } = runView;
     const go = setInterval(() => {
-      if (proofRef.current) return;
+      if (proofRef.current || editing.current) return;
       clearInterval(go);
       const now = runnerRef.current?.view();
       // chatter that changed nothing does not hold the screen on a paid member
       if (!now || now.closed || (now.reason !== 'ignored' && (now.heardId !== heardId || now.reason !== 'saved'))) return;
       const after = nextPayer(now.state, next) ?? 'end';
-      setAt(after); setSum('');
+      setAt(after); setSum(''); setFining(false);
       runnerRef.current?.look(after === 'end' ? null : after, false);
     }, 1500);
     moving.current = () => clearInterval(go);
@@ -382,12 +400,14 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   const question = liveState?.ask ?? null;
   const choices = liveChoicesFor(question, lang);
   proofRef.current = proofOpen;
+  editing.current = fining || !!sum;
   const sayLine = notice ? pickText(notice, lang) : runView?.say ? pickText(runView.say, lang) : question && !(question.kind === 'amount' && question.why.includes('due')) ? liveAskLine(question, lang) : '';
   const how = runView?.how && !runView.thinking ? runView.how : null;
   const lastSaved = runView?.reason === 'saved' ? liveState?.log.find((e) => e.id === liveState.last) : undefined;
   const choiceLabel = sayLine || liveAskLine(question, lang);
   const untouched = !!meeting && !runView?.heard && !Object.keys(meeting.attendance).length && !Object.keys(meeting.turns).length;
   // the one member on the screen: what she owes today and the plain actions, which go through the same rules as speech
+  const lateRun = useMemo(() => loanWalk(group, ctx.log).lateRun, [group, ctx.log]);
   const people = group.members.filter((m) => !(liveState?.members ?? ctx.members)[m.id]?.exited);
   const shown = at ?? (liveState && !untouched ? nextPayerOrEnd(liveState) : people[0]?.id ?? 'end');
   const step = shown === 'end' ? people.length : Math.max(0, people.findIndex((m) => m.id === shown));
@@ -398,19 +418,31 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   const onePaid = oneTurn && !undone(oneTurn) ? oneTurn : undefined;
   const oneOwes = (onePaid?.values.expected as Expected | undefined) ?? (one && oneBooks ? expectedFor(group, withoutTodayLoans(oneBooks, meeting?.loans ?? [], one.id)) : null);
   const oneDue = oneOwes ? oneOwes.savings + oneOwes.instalment + oneOwes.interest + oneOwes.fine : 0;
-  const oneLeft = Math.max(0, oneDue - (onePaid ? paidSum(onePaid) : 0));
+  const oneLeft = Math.max(0, oneDue - (onePaid && oneOwes ? paidDue(onePaid, oneOwes) : 0));
   const oneLoan = one && meeting?.loans.find((x) => x.member === one.id && x.values.decision === 'given');
-  const tap = (text: string) => { tapped.current = text; getEar().type(text); setSum(''); };
+  // what she can do now: the parts she still owes, a new loan only when she has none, a fine after a missed instalment
+  const can = optionsFor(oneOwes, oneBooks, onePaid?.values, one ? lateRun[one.id] ?? 0 : 0);
+  const tap = (text: string) => { tapped.current = text; getEar().type(text); setSum(''); setFining(false); };
   const goStep = (to: number) => {
+    if (playing) return;
     const id = people[to]?.id ?? 'end';
     moving.current();
-    setAt(id); setSum(''); setProofOpen(false); setListOpen(false);
+    setAt(id); setSum(''); setFining(false); setProofOpen(false); setListOpen(false);
     runnerRef.current?.look(id === 'end' ? null : id);
   };
   // the payment question is already the big button on her card
   const onCard = question?.kind === 'amount' && question.why.includes('due') && question.member === one?.id;
   const asking = !!question && choices.length > 0 && !onCard;
-  const heard = runView?.heard && runView.heard !== tapped.current ? runView.heard : '';
+  // "how much loan?": the box on her card takes the loan amount and nothing else
+  const loanSum = question?.kind === 'loan' && !asking;
+  const boxName = loanSum ? `${t('loan', lang)} ₹` : fining ? `${t('fine', lang)} ₹` : OTHER[lang];
+  // what was just written, item by item, in place of the spoken words
+  const acts = runView?.reason === 'saved' ? runView.acts : [];
+  const did = acts.length === 1 ? acts[0] : undefined;
+  const savedParts = did?.do === 'loan' ? [`${did.months} ${MONTHS[lang]}`]
+    : did?.do === 'pay' ? ([['savings', 'savings'], ['principal', 'instalment'], ['interest', 'interest'], ['fine', 'fine']] as const)
+      .filter(([field]) => Number(did.values[field]) > 0).map(([field, word]) => `${t(word, lang)} ₹${inr(Number(did.values[field]))}`)
+    : acts.length > 4 ? [] : acts.flatMap((act) => act.do === 'pay' ? [`${group.members.find((m) => m.id === act.member)?.name ?? ''} ₹${inr(paidSum({ values: { ...act.values } }))}`] : []);
   const header = <header className="live-head">
     <button type="button" className="live-icon" aria-label={t('home', lang)} onClick={() => ctx.go('home')}><Icon name="home" size={24} /></button>
     <h1>{group.name}</h1>
@@ -422,13 +454,20 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
   if (closed && cash) {
     return <section className="live-screen live-ended" aria-label={label('endTitle', lang)}>
       {header}
-      <div className="live-endcard">
-        <span className="live-endicon"><Icon name="check" size={42} /></span>
-        <h2>{label('endTitle', lang)}</h2>
-        <dl className="live-totals">{endRows(closed.totals, lang).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{name === t('presentCount', lang) ? value : '₹' + inr(value)}</dd></div>)}</dl>
-        <p className="live-cash"><span>{t(cash.withdraw ? 'withdraw' : 'cash', lang)}</span><b>₹{inr(cash.amount)}</b></p>
-        <div className="live-receipt"><span>{label('receipt', lang)}</span><b>{closed.code}</b></div>
-        <button className="live-records" onClick={() => onRecords(closed.meetingId)}><Icon name="book" size={20} /> {t('records', lang)}</button>
+      <div className="live-stage">
+        <div className="live-endcard">
+          <div className="live-endhead">
+            <span className="live-endicon"><Icon name="check" size={24} /></span>
+            <h2>{label('endTitle', lang)}</h2>
+          </div>
+          <p className={'live-cash' + (cash.withdraw ? ' is-withdraw' : '')}>
+            <span>{t(cash.withdraw ? 'withdraw' : 'cash', lang)}</span>
+            <b>₹{inr(cash.amount)}</b>
+          </p>
+          <dl className="live-totals">{endRows(closed.totals, lang).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{name === t('presentCount', lang) ? value : '₹' + inr(value)}</dd></div>)}</dl>
+          <div className="live-receipt"><span>{label('receipt', lang)}</span><b>{closed.code}</b></div>
+          <button type="button" className="live-records" onClick={() => onRecords(closed.meetingId)}><Icon name="book" size={22} /> {t('records', lang)}</button>
+        </div>
       </div>
     </section>;
   }
@@ -448,14 +487,11 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
         {(noNet || noMic) && <p className="live-nonet" role="status">{noNet ? NO_NET[lang] : NO_MIC[lang]}</p>}
         <form onSubmit={submitTyped}><input aria-label={label('typeWords', lang)} placeholder={label('typeWords', lang)} value={typed} onChange={(e) => setTyped(e.target.value)} /></form>
       </div>}
-      <div className={'live-heard' + (heard ? ' has-words' : '')} aria-live="polite" aria-atomic="true" lang={lang}>
-        {heard && <span>{heard}</span>}
-        {interim && earState === 'hearing' && <small>{interim}</small>}
-      </div>
-      <div className={'live-answer' + (runView?.failed ? ' answer-failed' : '')} aria-live="polite">
-        {sayLine || (untouched && pickText(line('whoHere'), lang))}
+      <div className={'live-answer' + (runView?.failed ? ' answer-failed' : runView?.reason === 'ignored' ? ' is-quiet' : '') + (earState === 'hearing' ? ' is-old' : '')} aria-live="polite">
+        <span>{sayLine || (untouched && pickText(line('whoHere'), lang))}</span>
+        {savedParts.length > 0 && <span className="live-parts">{savedParts.map((part) => <b key={part}>{part}</b>)}</span>}
         {asking && <div className="live-choices" role="group" aria-label={choiceLabel}>
-          {choices.map((choice) => <button key={choice.text} onClick={() => { tapped.current = choice.text; typeLiveChoice(getEar(), choice); }}>{choice.label}</button>)}
+          {choices.map((choice) => <button key={choice.text} disabled={playing} onClick={() => { tapped.current = choice.text; typeLiveChoice(getEar(), choice); }}>{choice.label}</button>)}
         </div>}
       </div>
       {untouched && !playing && <button type="button" className="live-main" onClick={() => tap('everyone is present')}>✓ {ALL_HERE[lang]}</button>}
@@ -469,13 +505,18 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
             {oneLoan && <small>{t('loan', lang)} ₹{inr(Number(oneLoan.values.amount))}</small>}
           </p>
           {!asking && !playing && <>
-            {oneMark !== 'present' && <div className="live-pair">
+            {oneMark !== 'present' && !loanSum && <div className="live-pair">
               <button type="button" className={untouched ? 'live-plain' : 'live-main'} onClick={() => tap(`${one.name} is present`)}>✓ {detail[lang].present}</button>
               {oneMark !== 'absent' && <button type="button" className="live-plain" onClick={() => { then.current = people[step + 1]?.id ?? 'end'; tap(`${one.name} is absent`); }}>{detail[lang].absent}</button>}
             </div>}
-            {oneMark === 'present' && !onePaid && oneDue > 0 && <button type="button" className="live-main" disabled={!!runView?.thinking} onClick={() => tap(`${one.name} paid in full`)}>✓ {PAID[lang]} ₹{inr(oneDue)}</button>}
-            {oneMark === 'present' && !onePaid && <form onSubmit={(e) => { e.preventDefault(); const n = Number(sum); if (n > 0) tap(`${one.name} ${n === oneDue ? 'paid in full' : oneOwes && oneDue > oneOwes.savings ? `paid ${n}` : `savings ${n}`}`); }}>
-              <input inputMode="numeric" aria-label={OTHER[lang]} placeholder={OTHER[lang]} value={sum} onChange={(e) => setSum(e.target.value.replace(/\D/g, '').slice(0, 7))} />
+            {oneMark === 'present' && !loanSum && !onePaid && oneDue > 0 && <button type="button" className="live-main" disabled={!!runView?.thinking} onClick={() => tap(`${one.name} paid in full`)}>✓ {can.parts.length > 1 ? PAID[lang] : t('savings', lang)} ₹{inr(oneDue)}</button>}
+            {oneMark === 'present' && !loanSum && <div className="live-can">
+              {(onePaid || can.parts.length > 1) && can.parts.map((part) => <button key={part.key} type="button" disabled={!!runView?.thinking} onClick={() => tap(`${one.name} ${part.key} ${part.due}`)}><small>{t(part.key, lang)}</small>₹{inr(part.left)}</button>)}
+              {can.fine && <button type="button" className={'is-fine' + (fining ? ' on' : '')} aria-pressed={fining} onClick={() => { setFining((on) => !on); setSum(''); }}>{t('fine', lang)}</button>}
+              {can.loan && <button type="button" disabled={!!runView?.thinking} onClick={() => tap(`loan for ${one.name}`)}>{NEW_LOAN[lang] ?? `+ ${t('loan', lang)}`}</button>}
+            </div>}
+            {oneMark === 'present' && (loanSum || !onePaid || fining) && <form onSubmit={(e) => { e.preventDefault(); const n = Number(sum); if (n > 0) tap(loanSum ? String(n) : `${one.name} ${fining ? `fine ${n}` : n === oneDue ? 'paid in full' : oneOwes && oneDue > oneOwes.savings ? `paid ${n}` : `savings ${n}`}`); }}>
+              <input key={fining ? 'fine' : loanSum ? 'loan' : 'sum'} autoFocus={fining} inputMode="numeric" aria-label={boxName} placeholder={boxName} value={sum} onChange={(e) => setSum(e.target.value.replace(/\D/g, '').slice(0, 7))} />
               {sum && <button type="submit" aria-label={t('yes', lang)}><Icon name="check" size={22} /></button>}
             </form>}
           </>}
@@ -502,7 +543,9 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
           const due = (entry?.values.expected as Expected | undefined) ?? (!paid && attendance === 'present' && books ? expectedFor(group, withoutTodayLoans(books, meeting?.loans ?? [], member.id)) : null);
           const dueSum = due ? due.savings + due.instalment + due.interest + due.fine : 0;
           // what she still has to pay: all of it before she pays, the rest after a part payment
-          const owed = Math.max(0, dueSum - (entry ? paidSum(entry) : 0));
+          const owed = Math.max(0, dueSum - (entry && due ? paidDue(entry, due) : 0));
+          // an older loan stays in sight from the first minute; one given today has its own line
+          const loanLeft = books && !loan ? owedOf(books) : 0;
           const current = one?.id === member.id;
           return <button key={member.id} className={'live-member' + (current ? ' is-current' : '') + (fresh.has(member.id) ? ' just-saved' : '')}
             onClick={() => goStep(people.indexOf(member))} aria-current={current ? 'true' : undefined}>
@@ -511,6 +554,7 @@ export default function Live({ ctx, getEar, earState, subscribeLevel, interim, n
             </span>
             <span className="live-member-name">{member.name}{loan && <small className="is-loan">{t('loan', lang)} ₹{inr(Number(loan.values.amount))}</small>}
               {owed > 0 && !loan && <small className={paid ? 'is-short' : ''}>{STEPS[lang].due.replace('{n}', inr(owed))}</small>}</span>
+            <span className="live-loan">{loanLeft > 0 && <><small>{t('loanLeft', lang)}</small> ₹{inr(loanLeft)}</>}</span>
             <span className="live-paid">{paid ? paidLabel(entry, lang) : ''}</span>
           </button>;
         })}

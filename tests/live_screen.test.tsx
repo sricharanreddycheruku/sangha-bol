@@ -33,7 +33,7 @@ describe('live meeting screen', () => {
     Object.defineProperty(globalThis, 'location', { configurable: true, value: { search: '' } });
     let html = '';
     try {
-      html = renderToStaticMarkup(<Live ctx={ctx} getEar={() => ear} earState="off" subscribeLevel={() => () => {}} interim="" speak={() => {}} onCloseSpoken={() => {}} bindRunner={() => {}}
+      html = renderToStaticMarkup(<Live ctx={ctx} getEar={() => ear} earState="off" subscribeLevel={() => () => {}} speak={() => {}} onCloseSpoken={() => {}} bindRunner={() => {}}
         onRecords={() => {}} />);
     } finally {
       if (priorLocation) Object.defineProperty(globalThis, 'location', priorLocation);
@@ -115,7 +115,7 @@ describe('live meeting screen', () => {
     Object.defineProperty(globalThis, 'location', { configurable: true, value: { search: '' } });
     let html = '';
     try {
-      html = renderToStaticMarkup(<Live ctx={ctx} getEar={() => ({ start: async () => 'listening', stop: () => {}, setLang: () => {}, state: () => 'off', speaking: () => {}, type: () => {} })} earState="off" subscribeLevel={() => () => {}} interim="" speak={() => {}} onCloseSpoken={() => {}} bindRunner={() => {}}
+      html = renderToStaticMarkup(<Live ctx={ctx} getEar={() => ({ start: async () => 'listening', stop: () => {}, setLang: () => {}, state: () => 'off', speaking: () => {}, type: () => {} })} earState="off" subscribeLevel={() => () => {}} speak={() => {}} onCloseSpoken={() => {}} bindRunner={() => {}}
         onRecords={() => {}} />);
     } finally {
       if (priorLocation) Object.defineProperty(globalThis, 'location', priorLocation);
